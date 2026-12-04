@@ -5,7 +5,7 @@ const station = buildStation(); world.add(station);
 const yaw = (obj, dir) => { obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir.clone().normalize()); };
 const benayahu = buildCapital('frigate', 240, 'בניהו', '12'); benayahu.position.set(2162, -768, 0); yaw(benayahu, new THREE.Vector3(1, 0, 0)); world.add(benayahu);
 const yoav = buildCapital('cruiser', 900, 'יואב', '31'); yoav.position.set(-1900, 900, -2700); yaw(yoav, new THREE.Vector3(1, 0, 0.08)); world.add(yoav);
-const yehoshua = buildCapital('battle', 1800, 'יהושע', '1'); yehoshua.position.set(1700, 1500, -5400); yaw(yehoshua, new THREE.Vector3(1, 0, 0.05)); world.add(yehoshua);
+const yehoshua = buildBattleship(1800, 'יהושע', '1'); yehoshua.position.set(1700, 1500, -5400); yaw(yehoshua, new THREE.Vector3(1, 0, 0.05)); world.add(yehoshua);
 // trade lane from beside the station to the sunlit side of Gilad
 const LANE_S = new THREE.Vector3(-600, -900, 1800);
 const LANE_E = PC.clone().add(toPlanet.clone().negate().multiplyScalar(0.5).add(SUN.clone().multiplyScalar(0.8)).normalize().multiplyScalar(PR + 25000));
@@ -41,5 +41,5 @@ function sdStation(p) { // p in station-local metres; returns distance to the ne
   const aft = Math.max(Math.max(Math.abs(p.x - 2650) - 260, Math.abs(p.y) - 340), Math.abs(p.z) - 340);
   return Math.min(sp, drum, tanks, tower, rad, ringD, arm, aft); }
 const SOLIDS = [ { o: station, sd: sdStation },
-  ...[benayahu, yoav, yehoshua].map(o => ({ o, sd: p => { const L = o.userData.L, H = o.userData.H; const e = new THREE.Vector3(p.x / (L * 0.13), p.y / (H * 1.1), p.z / (L * 0.5)); return (e.length() - 1) * Math.min(L * 0.13, H * 1.1); } })),
+  ...[benayahu, yoav, yehoshua].map(o => ({ o, sd: o.userData.sd || (p => { const L = o.userData.L, H = o.userData.H; const e = new THREE.Vector3(p.x / (L * 0.13), p.y / (H * 1.1), p.z / (L * 0.5)); return (e.length() - 1) * Math.min(L * 0.13, H * 1.1); }) })),
   ...freighters.map(F => ({ o: F.obj, sd: p => Math.max(Math.abs(p.x) - 14, Math.abs(p.y) - 12, Math.abs(p.z) - 76) })) ];

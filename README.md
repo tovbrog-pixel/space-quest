@@ -13,7 +13,7 @@ Free flight with no combat. It includes:
 - **Your Gidon:** chunky, industrial and gunmetal with tekhelet blue, marked with its Hebrew name and hull number, the Menashe roundel and kill marks.
 - **Cockpit:** wide glass with a projected flight display, a live warning scope, and radar, nav, target and status screens.
 - **Shilo Station:** about 5 km long, with a truss spine, a habitat drum, a command tower, cargo tank racks, radiators, a segmented docking ring with hazard striping, and a docking arm.
-- **Israelite capital ships:** the frigate Benayahu (240 m) at the arm, with the cruiser Yoav (900 m) and the battleship Yehoshua (1.8 km) holding station.
+- **Israelite capital ships:** the frigate Benayahu (240 m) at the arm, with the cruiser Yoav (900 m) and the battleship Yehoshua (1.8 km) holding station. The Yehoshua has a split hull: two armoured hulls end in a forked bow, and between them three lit hangar decks open at the bow. You can fly in and back out; the deck edges, walls and roof are solid. Hit zones for each turret, the tower, the engines and the hangar sit in the ship's data for the combat build.
 - **Traffic:** Zevulun freighters working the ring and the trade lane, and the Kinor patrol of two Gidons.
 - **Gilad:** the planet, 240 km across at game scale, with clouds, night lights, rings that cast shadows and a moon.
 - **Trade lane:** nine gates. Fly through gate one and the lane carries you to Gilad at 3 km/s.
@@ -40,7 +40,7 @@ npm run render     # concept stills into renders/
 - `src/00_boot.js` to `src/14_main.js`: engine, materials, sky, planet, ships, station, cockpit, flight, displays, sound, loop
 - `src/lines.json`: every radio line, its speaker and the ambient exchanges
 - `audio/`: one mp3 per line, made by `tools/voices.py`
-- `tools/`: build, test, radio test, voice and render scripts
+- `tools/`: build, test, radio test, hangar fly-in test, voice and render scripts
 
 ## What is documented and what is invented
 

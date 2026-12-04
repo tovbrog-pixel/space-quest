@@ -59,11 +59,13 @@ const M = {
   stn: hullMat({ paint: 0x959ba1, scale: 70, big: true, macro: 0.07, grime: 0.9, chip: 0.35, bump: 0.025 }),
   stnDark: hullMat({ paint: 0x4a5056, chip: 0.3, scale: 70, big: true, macro: 0.07, grime: 1.0, metal: 0.3, bump: 0.025 }),
   stnRust: hullMat({ paint: 0x8e7656, scale: 70, big: true, macro: 0.07, grime: 1.1, chip: 0.6, grimeCol: 0x2a1a0e }),
+  hangar: hullMat({ paint: 0x5d646a, scale: 12, grime: 0.9, chip: 0.4, metal: 0.2, bump: 0.008, env: 0.6 }),        // hangar decks and liners, lit from inside
   frt: hullMat({ paint: 0x857f74, scale: 8, big: true, grime: 1.2, chip: 1.2, grimeCol: 0x261a10 }),
   frtRed: hullMat({ paint: 0x8e4636, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
   frtYel: hullMat({ paint: 0xa8853a, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
   frtBlu: hullMat({ paint: 0x4a6a88, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
 };
+M.hangar.emissive.set(0x1e1c18);   // the decks carry their own light, so they read inside the shadow of the roof
 const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fb6c8, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.16, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
 const blackMat = new THREE.MeshStandardMaterial({ color: 0x0a0c0f, roughness: 0.6, metalness: 0.4 });
 const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.45, metalness: 0.9 });

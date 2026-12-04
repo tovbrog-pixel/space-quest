@@ -74,6 +74,8 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
     case 'frigate': set(benayahu.position.clone().add(new THREE.Vector3(-170, 70, 300)), benayahu.position.clone().add(new THREE.Vector3(10, 10, 0)), benayahu.position, 160); break;
     case 'cruiser': set(yoav.position.clone().add(new THREE.Vector3(820, -260, 760)), yoav.position.clone().add(new THREE.Vector3(120, 30, 0)), yoav.position, 520); break;
     case 'battleship': set(yehoshua.position.clone().add(new THREE.Vector3(1500, -520, 1300)), yehoshua.position.clone().add(new THREE.Vector3(250, 80, 0)), yehoshua.position, 1000); break;
+    case 'battleship_bow': { const Lb = yehoshua.userData.L; set(at(yehoshua, [Lb * 0.22, Lb * 0.07, -Lb * 1.0]), at(yehoshua, [0, -Lb * 0.01, -Lb * 0.15]), yehoshua.position, 1000); break; }
+    case 'hangar': { camera.fov = 70; camera.updateProjectionMatrix(); const Lb = yehoshua.userData.L; set(at(yehoshua, [Lb * 0.006, Lb * 0.001, -Lb * 0.24]), at(yehoshua, [-Lb * 0.002, -Lb * 0.003, Lb * 0.05]), yehoshua.position, 400); break; }
     case 'freighter': { const F = freighters[0]; set(F.pos.clone().add(new THREE.Vector3(150, 45, 175)), F.pos.clone().add(new THREE.Vector3(-25, 0, 0)), F.pos, 120); break; }
     case 'station': camera.fov = 60; camera.updateProjectionMatrix(); set(new THREE.Vector3(1700, 620, 2900), new THREE.Vector3(150, -200, 0), new THREE.Vector3(), 2800); break;
     case 'gate': set(LANE_S.clone().addScaledVector(LANE_D, -900).add(new THREE.Vector3(260, 140, 0)), LANE_S.clone().addScaledVector(LANE_D, 3000), LANE_S, 300); break;
@@ -83,6 +85,6 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
   }
   updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
   for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
-if (Q.has('debug')) window.__dbg = { S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; } };
+if (Q.has('debug')) window.__dbg = { S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, get msg() { return msgT > 0 ? msg : ''; } };
 if (SHOT) { $('loading').style.display = 'none'; $('hud').style.display = 'none'; clockT = 37; shot(SHOT); window.__ready = true; }
 else { $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }

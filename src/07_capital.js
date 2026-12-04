@@ -1,5 +1,5 @@
 // ---------- capital ships: blocky, armoured and menacing, with sleek prows and fins ----------
-// Benayahu frigate 240 m, Yoav cruiser 900 m, Yehoshua battleship 1,800 m (Israelite, kept clean)
+// Benayahu frigate 240 m and Yoav cruiser 900 m (Israelite, kept clean); the Yehoshua has its own builder in 07_yehoshua.js
 progress(0.62, 'Laying keels...');
 await nextFrame();
 // weapons, built in a local frame (forward -z) and placed with a matrix: base * local
