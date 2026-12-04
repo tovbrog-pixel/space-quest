@@ -1,0 +1,16 @@
+{
+  "name": "space-quest",
+  "version": "0.1.0",
+  "description": "Shofar: a VR and screen space combat game in the browser. Look test build.",
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node tools/test.js",
+    "render": "node tools/render.js"
+  },
+  "author": "Tov Binyamin Brog",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "private": true
+}
