@@ -60,8 +60,9 @@ function drawScope(emitters, jam) { const { g, c } = SCR.scope, W = c.width, cx 
 
 // local traffic list: projected on the left of the glass, toggled with L (left Y in VR); drawn from squawks and your own sensors
 const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;
-const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.533), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
-listPanel.position.set(-0.42, 1.4, -2.56); listPanel.rotation.set(-0.05, 0.63, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
+const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
+// about half the earlier area
+listPanel.position.set(-0.4, 1.38, -2.56); listPanel.rotation.set(-0.05, 0.62, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
 // target camera: a stabilised gimbal in the nose renders the target into a small texture; the target screen shows it as grainy monochrome
 const podRT = new THREE.WebGLRenderTarget(320, 256, { depthBuffer: true });
 const podCam = new THREE.PerspectiveCamera(5, 320 / 256, 0.5, 3e6); scene.add(podCam);

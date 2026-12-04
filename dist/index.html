@@ -941,8 +941,9 @@ function drawScope(emitters, jam) { const { g, c } = SCR.scope, W = c.width, cx 
 
 // local traffic list: projected on the left of the glass, toggled with L (left Y in VR); drawn from squawks and your own sensors
 const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;
-const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.533), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
-listPanel.position.set(-0.42, 1.4, -2.56); listPanel.rotation.set(-0.05, 0.63, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
+const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
+// about half the earlier area
+listPanel.position.set(-0.4, 1.38, -2.56); listPanel.rotation.set(-0.05, 0.62, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
 // target camera: a stabilised gimbal in the nose renders the target into a small texture; the target screen shows it as grainy monochrome
 const podRT = new THREE.WebGLRenderTarget(320, 256, { depthBuffer: true });
 const podCam = new THREE.PerspectiveCamera(5, 320 / 256, 0.5, 3e6); scene.add(podCam);
@@ -1323,9 +1324,9 @@ function intentOf(c) { const F = c.F;
   if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
 function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
-  const radar = !S.emcon; g.font = "700 30px 'Space Grotesk'"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 44);
-  g.textAlign = 'right'; g.font = "700 22px 'Space Grotesk'"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RADAR ACTIVE' : 'RADAR PASSIVE', W - 20, 42); g.textAlign = 'left';
-  g.font = '17px Inter'; g.fillStyle = DIM; g.fillText('SQUAWK = what each ship says about itself.  RDR = your radar track.', 20, 74); g.fillText('SQK = position the ship reports.  BRG = emitter bearing, no range.  VIS = eyes only.', 20, 96);
+  const radar = !S.emcon; g.font = "700 36px 'Space Grotesk'"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 46);
+  g.textAlign = 'right'; g.font = "700 26px 'Space Grotesk'"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', W - 20, 44); g.textAlign = 'left';
+  g.font = '21px Inter'; g.fillStyle = DIM; g.fillText('RDR radar  \u00b7  SQK reported  \u00b7  BRG bearing only  \u00b7  VIS eyes', 20, 80);
   _lq.copy(S.q).invert(); const rows = [];
   for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
     const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
@@ -1337,16 +1338,16 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
     const mismatch = src === 'RDR' && mode === 'false' && rp.distanceTo(p) > 300;
     rows.push({ c, id, src, rng, brg, clos: c._cl, mismatch, silent: mode === 'silent' }); }
   rows.sort((a, b) => a.rng - b.rng);
-  let y = 132; for (const r of rows.slice(0, 9)) { const tgt = r.c === target, col = r.mismatch ? RD : r.silent ? AM : CY;
-    if (tgt) { g.fillStyle = 'rgba(111,200,255,0.12)'; g.fillRect(8, y - 4, W - 16, 94); g.fillStyle = CY; g.fillRect(8, y - 4, 5, 94); }
-    g.font = "700 24px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 24);
-    g.font = "700 25px 'Space Grotesk'"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 112, y + 24);
-    g.textAlign = 'right'; g.font = '19px Inter'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type + ' \u00b7 ' + r.id.fac : (r.src === 'VIS' ? 'Unknown, about ' + Math.round(r.c.r * 2) + ' m' : 'Unknown emitter'), W - 20, y + 24); g.textAlign = 'left';
-    g.font = "700 16px 'Space Grotesk'"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 54);
-    g.font = '20px Inter'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
-    g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '\u00b0' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'closing ' : 'opening ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 112, y + 54);
-    g.font = '18px Inter'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar track disagrees with squawk' : r.id ? intentOf(r.c) : 'Not squawking', 112, y + 80);
-    y += 98; }
+  let y = 104; for (const r of rows.slice(0, 8)) { const tgt = r.c === target, col = r.mismatch ? RD : r.silent ? AM : CY;
+    if (tgt) { g.fillStyle = 'rgba(111,200,255,0.12)'; g.fillRect(8, y - 4, W - 16, 110); g.fillStyle = CY; g.fillRect(8, y - 4, 6, 110); }
+    g.font = "700 29px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 30);
+    g.font = "700 30px 'Space Grotesk'"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 122, y + 30);
+    g.textAlign = 'right'; g.font = '23px Inter'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type : (r.src === 'VIS' ? 'Unknown, ~' + Math.round(r.c.r * 2) + ' m' : 'Emitter'), W - 20, y + 30); g.textAlign = 'left';
+    g.font = "700 21px 'Space Grotesk'"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 64);
+    g.font = '25px Inter'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
+    g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '\u00b0' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'clo ' : 'opn ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 122, y + 64);
+    g.font = '22px Inter'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar disagrees with squawk' : r.id ? intentOf(r.c) : 'Not squawking', 122, y + 94);
+    y += 114; }
   if (!rows.length) { g.font = '20px Inter'; g.fillStyle = DIM; g.fillText('Nothing in range.', 22, 150); }
   listT.needsUpdate = true; }
 
