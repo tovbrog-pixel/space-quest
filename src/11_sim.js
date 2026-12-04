@@ -18,6 +18,8 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyC') toggleCruise(); if (e.code === 'KeyT') pickTarget(null); if (e.code === 'KeyF') extView = !extView; if (e.code === 'KeyM') { mouseFlight = !mouseFlight; say('Mouse flight ' + (mouseFlight ? 'on' : 'off')); }
   if (e.code === 'KeyH') helpOn = !helpOn; if (e.code === 'KeyR') reset(); if (e.code === 'KeyV') enterVR(); if (e.code === 'Escape') { paused = true; showMenu(true); }
   if (e.code === 'KeyE') { S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); lockCalls(); }
+  if (e.code === 'KeyB') openComm(!comm.open);
+  if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
   if (e.code === 'KeyL') { listOn = !listOn; listPanel.visible = listOn; if (listOn) drawList(); }
   if (e.code === 'KeyG') { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); }
   if (e.code === 'KeyJ') { S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); } });
@@ -42,7 +44,9 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
     const pressed = k => btn[k] && btn[k].pressed, edge = k => { const id = h + k, p = !!pressed(k), was = lastBtn[id]; lastBtn[id] = p; return p && !was; };
     if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
-      if (edge(0)) pickTarget('gaze'); if (edge(4)) recenter(); if (edge(5)) reset(); }
+      if (edge(0)) { if (comm.open) commSend(comm.sel); else pickTarget('gaze'); } if (edge(4)) recenter();
+      if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
+      else if (bHold.t0 != null) { if (!bHold.fired) { if (comm.open) commNext(); else openComm(true); } bHold.t0 = null; } }
     if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise(); if (edge(4)) { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); }
@@ -54,6 +58,23 @@ function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cr
 // ----- targeting -----
 let target = null; const _tv = new THREE.Vector3(), _cv = new THREE.Vector3();
 function worldPos(o, out) { return o.getWorldPosition(out); }
+// ----- comms: canned calls to the targeted ship, chosen by who it is and what it is doing -----
+const bHold = { t0: null, fired: false };
+const comm = { open: false, sel: 0, idle: 0, opts: [] };
+function commOptions() { const c = target, X = (label, p, r) => ({ label, p, r });
+  if (c && c.F) { const n = c.F.num, st = c.F.state;
+    const intent = () => ['docked', 'request'].includes(st) ? `r_int${n}_dock` : ['laneIn', 'arrive', 'turn', 'final'].includes(st) ? `r_int${n}_in` : `r_int${n}_out`;
+    return { who: 'ZEVULUN ' + n, list: [X('Say intentions', 'p_int' + n, intent), X('Check your squawk', 'p_sqk' + n, 'r_sqk' + n), X('Radio check', 'p_hail' + n, 'r_hail' + n)] }; }
+  if (c && c.sq && c.sq.mode === 'silent') return { who: 'UNKNOWN SHIP', list: [X('Identify yourself', 'p_ident', 'r_ident')] };
+  if (c && c.kind === 'W') { const k = c.obj === benayahu ? 'ben' : c.obj === yoav ? 'yoav' : 'yeh';
+    return { who: c.name.toUpperCase(), list: [X('Request escort', 'p_esc_' + k, 'r_esc_' + k), X('Contact report', 'p_con_' + k, 'r_con_' + k)] }; }
+  return { who: 'SHILO CONTROL', list: [X('Radio check', 'p_radio', 'r_radio'), X('Request lane clearance', 'p_lane', 'r_lane'), X('Request approach', 'p_appr', 'r_appr'), X('Request docking', 'p_dock', 'r_dock')] }; }
+function openComm(v) { comm.open = v; comm.sel = 0; comm.idle = 0; commPanel.visible = v; if (v) { comm.opts = commOptions(); drawComm(); sound.cue('lock'); } }
+function commNext() { comm.sel = (comm.sel + 1) % comm.opts.list.length; comm.idle = 0; drawComm(); }
+function commSend(i) { const o = comm.opts.list[i]; if (!o) return; openComm(false);
+  radioQ.length = 0; radioId(o.p); radioId(typeof o.r === 'function' ? o.r() : o.r);       // the reply follows after the usual radio pause
+  if (o.p === 'p_ident' && target) target.vox = true; }                                // a voice reply identifies a dark ship on the traffic list
+function updateComm(dt) { if (comm.open && (comm.idle += dt) > 9) openComm(false); }
 function pickTarget(mode) { let best = null, bestA = mode === 'gaze' ? 7 * D2R : mode ? 4 * D2R : 16 * D2R; const ray = new THREE.Raycaster();
   let dir = new THREE.Vector3(); if (mode && mode !== 'gaze') { ray.setFromCamera(new THREE.Vector2(mode.x, mode.y), camera); dir.copy(ray.ray.direction); } else camera.getWorldDirection(dir);
   camera.getWorldPosition(_cv);

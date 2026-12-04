@@ -319,6 +319,236 @@
    "v": "ctlA",
    "who": "Shilo Control",
    "t": "Mazal tov, sheva-echad. Bring cake next run."
+  },
+  "p_radio": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Shilo Control, Shofar arba-echad, radio check."
+  },
+  "p_lane": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Shilo Control, Shofar arba-echad, request lane one clearance."
+  },
+  "p_appr": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Shilo Control, Shofar arba-echad, inbound, request approach."
+  },
+  "p_dock": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Shilo Control, Shofar arba-echad, request docking."
+  },
+  "p_int71": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Zevulun seven-one, Shofar arba-echad, say intentions."
+  },
+  "p_sqk71": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Zevulun seven-one, Shofar arba-echad, check your squawk."
+  },
+  "p_hail71": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Zevulun seven-one, Shofar arba-echad, radio check."
+  },
+  "p_int72": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Zevulun seven-two, Shofar arba-echad, say intentions."
+  },
+  "p_sqk72": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Zevulun seven-two, Shofar arba-echad, check your squawk."
+  },
+  "p_hail72": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Zevulun seven-two, Shofar arba-echad, radio check."
+  },
+  "p_int73": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Zevulun seven-three, Shofar arba-echad, say intentions."
+  },
+  "p_sqk73": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Zevulun seven-three, Shofar arba-echad, check your squawk."
+  },
+  "p_hail73": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Zevulun seven-three, Shofar arba-echad, radio check."
+  },
+  "p_esc_ben": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Benayahu, Shofar arba-echad, request escort."
+  },
+  "p_con_ben": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Benayahu, Shofar arba-echad, contact report, unidentified traffic near Shilo."
+  },
+  "p_esc_yoav": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Yoav, Shofar arba-echad, request escort."
+  },
+  "p_con_yoav": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Yoav, Shofar arba-echad, contact report, unidentified traffic near Shilo."
+  },
+  "p_esc_yeh": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Yehoshua, Shofar arba-echad, request escort."
+  },
+  "p_con_yeh": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Yehoshua, Shofar arba-echad, contact report, unidentified traffic near Shilo."
+  },
+  "p_ident": {
+   "v": "pilot",
+   "who": "Shofar arba-echad",
+   "t": "Unknown ship off Shilo, this is Shofar arba-echad. Identify yourself."
+  },
+  "r_radio": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar arba-echad, Shilo Control, loud and clear."
+  },
+  "r_lane": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar arba-echad, Shilo Control. Lane one is clear. Enter at gate one. B'hatzlacha."
+  },
+  "r_appr": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar arba-echad, Shilo Control. Kibalti. Follow the green lights in, and keep it under one hundred inside the zone."
+  },
+  "r_dock": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar arba-echad, Shilo Control. Rega. Fighter berths are full. Hold clear of the ring for now."
+  },
+  "r_int71_out": {
+   "v": "zev71",
+   "who": "Zevulun 71",
+   "t": "Shofar, Zevulun seven-one. Outbound for lane one, then Gilad."
+  },
+  "r_int71_in": {
+   "v": "zev71",
+   "who": "Zevulun 71",
+   "t": "Shofar, Zevulun seven-one. Inbound to Shilo, berth two."
+  },
+  "r_int71_dock": {
+   "v": "zev71",
+   "who": "Zevulun 71",
+   "t": "Shofar, Zevulun seven-one. Alongside at berth two, loading."
+  },
+  "r_sqk71": {
+   "v": "zev71",
+   "who": "Zevulun 71",
+   "t": "Shofar, Zevulun seven-one. Squawking four-two-seven-one. Transponder checks normal."
+  },
+  "r_hail71": {
+   "v": "zev71",
+   "who": "Zevulun 71",
+   "t": "Shofar, Zevulun seven-one, loud and clear."
+  },
+  "r_int72_out": {
+   "v": "zev72",
+   "who": "Zevulun 72",
+   "t": "Shofar, Zevulun seven-two. Outbound for lane one, then Gilad."
+  },
+  "r_int72_in": {
+   "v": "zev72",
+   "who": "Zevulun 72",
+   "t": "Shofar, Zevulun seven-two. Inbound to Shilo, berth four."
+  },
+  "r_int72_dock": {
+   "v": "zev72",
+   "who": "Zevulun 72",
+   "t": "Shofar, Zevulun seven-two. Alongside at berth four, loading."
+  },
+  "r_sqk72": {
+   "v": "zev72",
+   "who": "Zevulun 72",
+   "t": "Shofar, Zevulun seven-two. Squawking four-two-seven-two. Transponder checks normal."
+  },
+  "r_hail72": {
+   "v": "zev72",
+   "who": "Zevulun 72",
+   "t": "Shofar, Zevulun seven-two, loud and clear."
+  },
+  "r_int73_out": {
+   "v": "zev73",
+   "who": "Zevulun 73",
+   "t": "Shofar, Zevulun seven-three. Outbound for lane one, then Gilad."
+  },
+  "r_int73_in": {
+   "v": "zev73",
+   "who": "Zevulun 73",
+   "t": "Shofar, Zevulun seven-three. Inbound to Shilo, berth six."
+  },
+  "r_int73_dock": {
+   "v": "zev73",
+   "who": "Zevulun 73",
+   "t": "Shofar, Zevulun seven-three. Alongside at berth six, loading."
+  },
+  "r_sqk73": {
+   "v": "zev73",
+   "who": "Zevulun 73",
+   "t": "Shofar, Zevulun seven-three. Squawking four-two-seven-three. Transponder checks normal."
+  },
+  "r_hail73": {
+   "v": "zev73",
+   "who": "Zevulun 73",
+   "t": "Shofar, Zevulun seven-three, loud and clear."
+  },
+  "r_esc_ben": {
+   "v": "benayahu",
+   "who": "Benayahu",
+   "t": "Shofar arba-echad, Benayahu. Negative. We hold the arm. Kinor has the patrol."
+  },
+  "r_con_ben": {
+   "v": "benayahu",
+   "who": "Benayahu",
+   "t": "Kibalti, Shofar. Give us bearing and range when you have them."
+  },
+  "r_esc_yoav": {
+   "v": "yoav",
+   "who": "Yoav",
+   "t": "Shofar arba-echad, Yoav. Negative escort. We are holding station off Shilo."
+  },
+  "r_con_yoav": {
+   "v": "yoav",
+   "who": "Yoav",
+   "t": "Yoav copies, Shofar. We will watch for it."
+  },
+  "r_esc_yeh": {
+   "v": "yehoshua",
+   "who": "Yehoshua",
+   "t": "Shofar arba-echad, Yehoshua. No escort today. Stay inside the patrol line."
+  },
+  "r_con_yeh": {
+   "v": "yehoshua",
+   "who": "Yehoshua",
+   "t": "Kibalti, Shofar. Yehoshua is tracking. Keep your radar on it."
+  },
+  "r_ident": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Shofar arba-echad, Kinor flight. Two Gidons on patrol, running dark. Keep it off the air."
   }
  },
  "ambient": [

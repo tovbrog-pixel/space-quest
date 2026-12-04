@@ -39,7 +39,7 @@ let listT0 = 0;
 function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
-  if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); }
+  if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); }
   if (msgT > 0) msgT -= dt;
   placeWorld(); updatePlanet(clockT); laneDiscMat.uniforms.uT.value = clockT;
   for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;

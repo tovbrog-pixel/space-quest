@@ -87,3 +87,8 @@ const podMat = new THREE.ShaderMaterial({ toneMapped: false,
       #include <colorspace_fragment>
     }` });
 SCR.tgt.m.material = podMat;
+
+// comm menu: a small panel on the glass, low and left of centre, open only while choosing a call
+const commC = document.createElement('canvas'); commC.width = 640; commC.height = 400; const commG = commC.getContext('2d'); const commT = new THREE.CanvasTexture(commC); commT.colorSpace = THREE.SRGBColorSpace;
+const commPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15), new THREE.MeshBasicMaterial({ map: commT, transparent: true, depthWrite: false, toneMapped: false }));
+commPanel.position.set(-0.19, 1.27, -2.62); commPanel.rotation.set(-0.15, 0.3, 0); commPanel.renderOrder = 6; commPanel.visible = false; cockpit.add(commPanel);

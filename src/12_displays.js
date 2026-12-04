@@ -127,7 +127,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
   for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
     const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
     let src = null, rp = p, id = sq;
-    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = null; }   // a dark ship shows only what your sensors find
+    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = c.vox ? { code: '', call: sq.call, type: sq.type, fac: sq.fac, vox: true } : null; }   // a dark ship shows only what your sensors find
     else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : 'SQK'; }
     const use = src === 'RDR' || src === 'VIS' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
     const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
@@ -142,7 +142,16 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
     g.font = "700 21px 'Space Grotesk'"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 64);
     g.font = '25px Inter'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
     g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '\u00b0' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'clo ' : 'opn ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 122, y + 64);
-    g.font = '22px Inter'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar disagrees with squawk' : r.id ? intentOf(r.c) : 'Not squawking', 122, y + 94);
+    g.font = '22px Inter'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar disagrees with squawk' : r.id ? (r.id.vox ? 'Identified by voice, not squawking' : intentOf(r.c)) : 'Not squawking', 122, y + 94);
     y += 114; }
   if (!rows.length) { g.font = '20px Inter'; g.fillStyle = DIM; g.fillText('Nothing in range.', 22, 150); }
   listT.needsUpdate = true; }
+
+function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.8)'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(111,200,255,0.45)'; g.lineWidth = 3; g.strokeRect(2, 2, W - 4, H - 4);
+  g.font = "700 30px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('COMM', 22, 44); g.fillStyle = TXT; g.fillText(o.who, 120, 44);
+  o.list.forEach((x, i) => { const y = 100 + i * 66, on = i === comm.sel;
+    if (on) { g.fillStyle = 'rgba(111,200,255,0.16)'; g.fillRect(12, y - 40, W - 24, 58); g.fillStyle = CY; g.fillRect(12, y - 40, 6, 58); }
+    g.font = "700 30px 'Courier New', monospace"; g.fillStyle = CY; g.fillText(String(i + 1), 34, y); g.font = "600 32px Inter"; g.fillStyle = on ? TXT : DIM; g.fillText(x.label, 80, y); });
+  g.font = '20px Inter'; g.fillStyle = DIM; g.fillText(renderer.xr.isPresenting ? 'B next  \u00b7  trigger sends  \u00b7  hold B 2 s restarts' : 'Number key sends  \u00b7  B closes', 22, H - 18);
+  commT.needsUpdate = true; }

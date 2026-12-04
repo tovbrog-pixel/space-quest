@@ -37,12 +37,13 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   sound.waiting = id => !bufs[id] && pending > 0 && performance.now() - t0 < 6000;
   const _sp = new THREE.Vector3(), _sf = new THREE.Vector3(), _su = new THREE.Vector3(), _sq = new THREE.Quaternion(), TOWER = new THREE.Vector3(40, 640, 0);
   const speaker = v => v === 'ctlA' || v === 'ctlB' || v === 'exch' ? station.localToWorld(_sp.copy(TOWER)) : v.startsWith('zev') ? freighters[+v.slice(3) - 71].obj.getWorldPosition(_sp)
-    : v === 'kinor' ? patrol[0].getWorldPosition(_sp) : v === 'benayahu' ? benayahu.getWorldPosition(_sp) : v === 'yehoshua' ? yehoshua.getWorldPosition(_sp) : null;
+    : v === 'kinor' ? patrol[0].getWorldPosition(_sp) : v === 'benayahu' ? benayahu.getWorldPosition(_sp) : v === 'yoav' ? yoav.getWorldPosition(_sp) : v === 'yehoshua' ? yehoshua.getWorldPosition(_sp) : null;
   const setP = (pn, p) => { if (pn.positionX) { pn.positionX.value = p.x; pn.positionY.value = p.y; pn.positionZ.value = p.z; } else pn.setPosition(p.x, p.y, p.z); };
   let live = null;
   sound.play = (id, v) => { const b = bufs[id]; if (!b) return 0; const s = C.createBufferSource(); s.buffer = b; const g = C.createGain(); g.gain.value = 1.6;
     const pn = C.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0; pn.refDistance = 1;     // direction only; every voice arrives at radio level
-    s.connect(g); g.connect(pn); pn.connect(rbus); live = { pn, v }; const p = speaker(v); if (p) setP(pn, p); s.onended = () => { if (live && live.pn === pn) live = null; };
+    s.connect(g); if (v === 'pilot') { g.connect(rbus); live = null; s.start(C.currentTime + 0.12); return b.duration + 0.12; }   // your own voice sits in the middle of your head
+    g.connect(pn); pn.connect(rbus); live = { pn, v }; const p = speaker(v); if (p) setP(pn, p); s.onended = () => { if (live && live.pn === pn) live = null; };
     s.start(C.currentTime + 0.12); return b.duration + 0.12; };
   sound.listen = () => { const L = C.listener; camera.getWorldPosition(_sp); camera.getWorldQuaternion(_sq); _sf.set(0, 0, -1).applyQuaternion(_sq); _su.set(0, 1, 0).applyQuaternion(_sq);
     if (L.positionX) { L.positionX.value = _sp.x; L.positionY.value = _sp.y; L.positionZ.value = _sp.z; L.forwardX.value = _sf.x; L.forwardY.value = _sf.y; L.forwardZ.value = _sf.z; L.upX.value = _su.x; L.upY.value = _su.y; L.upZ.value = _su.z; }
