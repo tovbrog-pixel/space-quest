@@ -1,0 +1,44 @@
+// ---------- sky: nebula and stars baked once into a cube map, used as background and as reflections ----------
+progress(0.3, 'Painting the nebula...');
+await nextFrame();
+const NOISE_GLSL = `
+float hash3(vec3 p){ p = fract(p*0.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vnoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(hash3(i+vec3(0,0,0)),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float f=0.0, a=0.5; for(int i=0;i<6;i++){ f+=a*vnoise(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; } return f; }`;
+const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uSun: { value: SUN } },
+  vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: NOISE_GLSL + `varying vec3 vD; uniform vec3 uSun;
+  void main(){ vec3 d = normalize(vD);
+    float band = exp(-pow(dot(d, normalize(vec3(0.25,0.9,0.35)))*2.2, 2.0));          // a faint galactic band
+    float n1 = fbm(d*2.2 + 3.0), n2 = fbm(d*4.5 + vec3(5.0,1.0,2.0)), dust = fbm(d*9.0+11.0);
+    vec3 neb = vec3(0.10,0.05,0.16)*smoothstep(0.42,0.85,n1)*1.4 + vec3(0.03,0.09,0.12)*smoothstep(0.5,0.9,n2)*1.3;
+    neb *= 0.35 + band*0.9; neb *= 1.0 - smoothstep(0.45,0.75,dust)*0.7;
+    vec3 col = neb + vec3(0.012,0.014,0.02)*band;
+    float s = max(dot(d, uSun), 0.0); col += vec3(1.0,0.85,0.6)*pow(s,350.0)*1.5 + vec3(0.25,0.18,0.12)*pow(s,8.0)*0.08;
+    gl_FragColor = vec4(col, 1.0); }` });
+const skyScene = new THREE.Scene();
+skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 64, 32), skyMat));
+{ // stars: magnitude-weighted points, a few bright ones with tint
+  const N = 9000, p = new Float32Array(N * 3), c = new Float32Array(N * 3), s = new Float32Array(N); SEED = 42;
+  for (let i = 0; i < N; i++) { const u = rnd() * 2 - 1, t = rnd() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+    p.set([r * Math.cos(t) * 90, u * 90, r * Math.sin(t) * 90], i * 3);
+    const m = Math.pow(rnd(), 6), tint = rnd(); const b = 0.25 + m * 2.5;
+    c.set(tint < 0.2 ? [b, b * 0.85, b * 0.7] : tint > 0.85 ? [b * 0.8, b * 0.9, b] : [b, b, b], i * 3); s[i] = 1.2 + m * 4.5; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('size', new THREE.BufferAttribute(s, 1));
+  skyScene.add(new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+    vertexShader: 'attribute float size; varying vec3 vC; void main(){ vC = color; gl_PointSize = size; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'varying vec3 vC; void main(){ float d = length(gl_PointCoord-0.5); float a = smoothstep(0.5,0.0,d); gl_FragColor = vec4(vC*a*a, 1.0); }' })));
+}
+const cubeRT = new THREE.WebGLCubeRenderTarget([1024, 2048, 2048][quality], { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+const cubeCam = new THREE.CubeCamera(1, 1000, cubeRT); skyScene.add(cubeCam); cubeCam.update(renderer, skyScene);
+scene.background = cubeRT.texture;
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envRT = pmrem.fromCubemap(cubeRT.texture); scene.environment = envRT.texture;
+scene.environmentIntensity = 0.9;
+// the star itself: a hot disc with a soft corona that tracks the sun direction at infinity
+const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  gr.addColorStop(0, 'rgba(255,255,250,1)'); gr.addColorStop(0.06, 'rgba(255,246,220,1)'); gr.addColorStop(0.12, 'rgba(255,200,140,0.45)'); gr.addColorStop(0.4, 'rgba(255,170,110,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, w); }), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
+sunSprite.scale.setScalar(160000); sunSprite.renderOrder = -1; scene.add(sunSprite);

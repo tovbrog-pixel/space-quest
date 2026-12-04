@@ -1,0 +1,87 @@
+// ---------- menu, VR session, main loop, still renders ----------
+progress(0.95, 'Final checks...');
+await nextFrame();
+const gloveGeo = bbox(0.08, 0.04, 0.12, 0.015), gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b2722, roughness: 0.85 });
+grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); head.add(g); g.add(new THREE.Mesh(gloveGeo, gloveMat)); return g; });
+[0, 1].forEach(i => head.add(renderer.xr.getController(i)));
+function showMenu(v) { $('menu').style.display = v ? 'flex' : 'none'; $('hud').style.display = v ? 'none' : 'block'; }
+{ const sel = $('start'); sel.innerHTML = START.map(p => `<option value="${p.id}">${p.name}</option>`).join(''); sel.value = startId;
+  sel.onchange = e => { startId = e.target.value; try { localStorage.setItem('shofarStart', startId); } catch (er) {} reset(); }; }
+$('quality').value = String(quality); $('quality').onchange = e => { try { localStorage.setItem('shofarQ', e.target.value); } catch (er) {} location.reload(); };
+$('fly').onclick = () => { startAudio(); paused = false; showMenu(false); if (!target) { target = CONTACTS[3]; } radio('ctlA', 'Shilo Control', 'Shofar arba-echad, Shilo Control. Kibalti, you are clear of the ring. Lane one is open. B\'hatzlacha.'); };
+$('vrbtn').onclick = () => enterVR();
+$('copylog').onclick = () => { navigator.clipboard?.writeText(LOG.join('\n')).catch(() => {}); };
+let xrOK = null, vrPending = false, vrStart = 0;
+function setStatus(t) { $('vrstatus').textContent = t; }
+async function pollXR() { if (!navigator.xr) { setStatus('This browser has no WebXR. Use Edge or Chrome with Meta Horizon Link running.'); return; }
+  try { const ok = await navigator.xr.isSessionSupported('immersive-vr'); if (ok !== xrOK) { xrOK = ok; log('headset check: ' + (ok ? 'found' : 'not found')); }
+    if (!renderer.xr.isPresenting && !vrPending) setStatus(ok ? 'Headset found. Press Enter VR (or V). Opening the session can take about a minute.' : 'No headset yet. Checking again every 3 s; start Link and the page will find it.'); } catch (e) { log('check failed: ' + e.message); } }
+if (navigator.xr) navigator.xr.addEventListener('devicechange', pollXR); if (!SHOT) { setInterval(pollXR, 3000); pollXR(); }
+async function enterVR() { if (renderer.xr.isPresenting || vrPending) return; if (!navigator.xr) { setStatus('No WebXR in this browser.'); return; }
+  vrPending = true; vrStart = performance.now(); startAudio(); log('requesting immersive-vr session');
+  const tick = setInterval(() => { if (vrPending) setStatus(`Opening the headset session: ${((performance.now() - vrStart) / 1000) | 0} s. Put the headset on.`); }, 1000);
+  try { const ses = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); log('session opened after ' + ((performance.now() - vrStart) / 1000).toFixed(1) + ' s');
+    ses.addEventListener('end', () => { log('session ended'); head.position.copy(EYE); head.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); setStatus('VR ended. Press Enter VR to go back in.'); showMenu(true); paused = true; });
+    renderer.xr.setFoveation(1); await renderer.xr.setSession(ses); paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); say('In VR. A recenters your seat.'); }
+  catch (e) { log('VR failed: ' + e.message); setStatus('The headset did not open (' + e.message + '). Press Enter VR to try again.'); }
+  finally { vrPending = false; clearInterval(tick); } }
+// ---------- loop ----------
+const clock = new THREE.Clock(); let clockT = 0, scrT = 0, hudT0 = 0, perfT = 0, frames = 0, ftSum = 0, lastErr = '';
+reset();
+function placeWorld() {
+  world.position.copy(S.pos).negate(); craft.quaternion.copy(S.q); craft.position.set(0, 0, 0);
+  sunSprite.position.copy(SUN).multiplyScalar(1.5e6);
+  sunLight.position.copy(SUN).multiplyScalar(2000).add(shadowCenter); sunLight.target.position.copy(shadowCenter); }
+const shadowCenter = new THREE.Vector3();
+function frame() { const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
+  frames++; ftSum += performance.now() - t0; }
+function frameBody() {
+  const dt = Math.min(clock.getDelta(), 0.05); const vr = renderer.xr.isPresenting;
+  if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateRadio(dt); }
+  if (msgT > 0) msgT -= dt;
+  placeWorld(); updatePlanet(clockT); laneDiscMat.uniforms.uT.value = clockT;
+  for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;
+  for (const gt of gates) for (let i = 0; i < gt.userData.lights.length; i++) gt.userData.lights[i].material.opacity = ((clockT * 3 - i * 0.25) % 3) < 0.5 ? 1 : 0.25;
+  const thrG = S.boosting ? 1.4 : 0.35 + S.thr * 0.8; for (const gl of gidon.userData.glows) { gl.material.opacity = Math.min(1, thrG); gl.scale.setScalar(2 + thrG * 1.4); }
+  // cameras: cockpit, outside view, or free look on screen
+  if (!vr && !SHOT) { if (extView) { head.position.set(0, 5.5, 26); head.rotation.set(-0.12, 0, 0); camera.rotation.set(0, 0, 0); cockpit.visible = false; }
+    else { head.position.copy(EYE); head.rotation.set(0, 0, 0); camera.rotation.set(lookPitch, lookYaw, 0, 'YXZ'); cockpit.visible = true; } }
+  stick.rotation.set(-input.pitch * 0.3, 0, -input.roll * 0.3); throttle.rotation.x = 0.5 - S.thr * 1.0;
+  if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreens(); } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; drawHud(); } updateBracket(); }
+  sound.update(dt);
+  if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + target.name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; F outside view &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
+  renderer.render(scene, camera);
+  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
+}
+// ---------- still renders for the concept boards (page opened with ?shot=name) ----------
+const showGidon = buildGidon(), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
+function hero(obj, P, dist, front, bias) { // camera on the sunlit side; ship turned three-quarters toward or away from it
+  const c = SUN.clone().add(new THREE.Vector3(...bias)).normalize(); const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), c).normalize();
+  const f = side.clone().multiplyScalar(1 - Math.abs(front)).addScaledVector(c, front).normalize(); obj.visible = true; obj.position.copy(P); yaw(obj, f); obj.updateMatrixWorld(true);
+  shotSet(P.clone().addScaledVector(c, dist).add(new THREE.Vector3(0, dist * 0.12, 0)), P, P, dist * 0.9); }
+let shotSet;
+function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name === 'cockpit'; hud.visible = name === 'cockpit'; capPanel.visible = false;
+  const set = (camPos, look, shadowAt, half = 60) => { S.pos.copy(camPos); const m = new THREE.Matrix4().lookAt(camPos, look, new THREE.Vector3(0, 1, 0)); S.q.setFromRotationMatrix(m); head.position.set(0, 0, 0);
+    camera.rotation.set(0, 0, 0); shadowCenter.copy(shadowAt).sub(camPos); SC.left = SC.bottom = -half; SC.right = SC.top = half; SC.far = half * 6; SC.updateProjectionMatrix(); sunLight.shadow.camera.near = 1; };
+  shotSet = set;
+  const at = (o, local) => o.localToWorld(new THREE.Vector3(...local)).sub(world.position);   // world metres of a point given in an object's own frame
+  world.position.set(0, 0, 0); world.updateMatrixWorld(true); camera.fov = 50; camera.updateProjectionMatrix();
+  switch (name) {
+    case 'gidon': hero(showGidon, new THREE.Vector3(500, 200, 3000), 19, 0.45, [-0.7, -0.4, -0.1]); break;
+    case 'gidon_rear': hero(showGidon, new THREE.Vector3(400, 300, 3200), 21, -0.55, [-0.4, -0.3, -0.5]); break;
+    case 'orev': hero(showOrev, new THREE.Vector3(-3000, -2500, -1000), 17, 0.4, [0.5, -0.35, -0.5]); break;
+    case 'frigate': set(benayahu.position.clone().add(new THREE.Vector3(-170, 70, 300)), benayahu.position.clone().add(new THREE.Vector3(10, 10, 0)), benayahu.position, 160); break;
+    case 'cruiser': set(yoav.position.clone().add(new THREE.Vector3(-760, 260, 980)), yoav.position.clone().add(new THREE.Vector3(60, 0, 0)), yoav.position, 520); break;
+    case 'battleship': set(yehoshua.position.clone().add(new THREE.Vector3(-900, -380, 1750)), yehoshua.position.clone().add(new THREE.Vector3(150, 120, 0)), yehoshua.position, 1000); break;
+    case 'freighter': { const F = freighters[0]; set(F.pos.clone().add(new THREE.Vector3(150, 45, 175)), F.pos.clone().add(new THREE.Vector3(-25, 0, 0)), F.pos, 120); break; }
+    case 'station': camera.fov = 60; camera.updateProjectionMatrix(); set(new THREE.Vector3(2400, 900, 3900), new THREE.Vector3(100, -250, 0), new THREE.Vector3(), 2800); break;
+    case 'gate': set(LANE_S.clone().addScaledVector(LANE_D, -900).add(new THREE.Vector3(260, 140, 0)), LANE_S.clone().addScaledVector(LANE_D, 3000), LANE_S, 300); break;
+    case 'planet': { camera.fov = 70; camera.updateProjectionMatrix(); const n = LANE_E.clone().sub(PC).normalize(), tg = new THREE.Vector3().crossVectors(n, AXIS).normalize(); const cp = LANE_E.clone().addScaledVector(n, 30000); set(cp, cp.clone().addScaledVector(tg, 100000).addScaledVector(n, -60000), LANE_E, 60); break; }
+    case 'cockpit': { camera.fov = 75; camera.updateProjectionMatrix(); startId = 'off'; reset(); head.position.copy(EYE); target = CONTACTS[3]; shadowCenter.set(0, 0, 0); SC.left = SC.bottom = -60; SC.right = SC.top = 60; SC.updateProjectionMatrix();
+      radio('ctlA', 'Shilo Control', 'Shofar arba-echad, Shilo Control. Kibalti, you are clear of the ring.'); updateRadio(0.1); capsOn = true; capPanel.visible = true; setCaption(radioCur.who, radioCur.text); break; }
+  }
+  updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
+  for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
+if (Q.has('debug')) window.__dbg = { S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; } };
+if (SHOT) { $('loading').style.display = 'none'; $('hud').style.display = 'none'; clockT = 37; shot(SHOT); window.__ready = true; }
+else { $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }

@@ -1,11 +1,46 @@
 # Shofar (working title)
 
-A space combat game for the Quest 3S over Link, with a PC screen mode, built as a single browser page with three.js.
+A space combat game for the Quest 3S over Link, with a PC screen mode. It runs as a single browser page built on three.js.
 
-You fly a Gidon fighter out of Shilo Station over the planet Gilad. Israelite ships face Midianite, Philistine and Canaanite enemies. The look draws on worn, industrial hardware.
+You fly a Gidon fighter, callsign Shofar arba-echad, out of Shilo Station over the planet Gilad. Israelite ships face Midianite raiders first, with Philistine and Canaanite enemies to follow. The hardware looks worn and industrial.
 
 By Tov Binyamin Brog.
 
-## Status
+## Build 1: look test
 
-Build 1 is a look test: free flight around the station, the trade lane and the capital ships, with no combat yet.
+Free flight with no combat. It includes:
+
+- **Your Gidon:** chunky, industrial and gunmetal with tekhelet blue, marked with its Hebrew name and hull number, the Menashe roundel and kill marks.
+- **Cockpit:** wide glass with a projected flight display, a live warning scope, and radar, nav, target and status screens.
+- **Shilo Station:** about 5 km long, with a truss spine, a habitat drum, a command tower, cargo tank racks, radiators, a segmented docking ring with hazard striping, and a docking arm.
+- **Israelite capital ships:** the frigate Benayahu (240 m) at the arm, with the cruiser Yoav (900 m) and the battleship Yehoshua (1.8 km) holding station.
+- **Traffic:** Zevulun freighters working the ring and the trade lane, and the Kinor patrol of two Gidons.
+- **Gilad:** the planet, 240 km across at game scale, with clouds, night lights, rings that cast shadows and a moon.
+- **Trade lane:** nine gates. Fly through gate one and the lane carries you to Gilad at 3 km/s.
+- **Radio:** chatter tied to real ship events, with Hebrew callsigns and brevity words. It shows as captions only for now; recorded voices will follow.
+- **Controls:** keyboard and mouse flight, gamepad, and WebXR grip-and-move stick and throttle.
+
+## Run it
+
+Open `dist/index.html` in Edge or Chrome. For VR, start Meta Horizon Link first, then press Enter VR.
+
+## Build and test
+
+```
+npm install
+npm run build      # writes dist/index.html with three.js inlined
+npm test           # headless load test
+node tools/flytest.js
+npm run render     # concept stills into renders/
+```
+
+## Layout
+
+- `src/shell.html`: the page shell and menu
+- `src/00_boot.js` to `src/14_main.js`: engine, materials, sky, planet, ships, station, cockpit, flight, displays, sound, loop
+- `tools/`: build, test and render scripts
+
+## What is documented and what is invented
+
+- **Biblical sources:** Gidon, Orev, Ze'ev and the shofar come from Judges 6 to 8. Sisra is the Canaanite commander in Judges 4. Golyat and Ashdod are Philistine. Benayahu and Yoav served David. Yehoshua led Israel after Moses. The Tabernacle stood at Shilo. Genesis 49:13 calls Zevulun a haven for ships. The horns on the Menashe roundel follow Deuteronomy 33:17.
+- **Invented for the game:** every ship design, size and class assignment; the Kinor callsign; the planet Gilad; the station layout; the radio phrasing; and using everyday Hebrew words (kibalti, ken, b'hatzlacha, todah) as brevity words. These are not documented IAF usage.
