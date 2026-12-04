@@ -1,0 +1,411 @@
+{
+ "lines": {
+  "start": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar arba-echad, Shilo Control. Kibalti, you are clear of the ring. Lane one is open. B'hatzlacha."
+  },
+  "laneIn": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar arba-echad, you are on lane one. B'hatzlacha."
+  },
+  "laneOut": {
+   "v": "ctlB",
+   "who": "Gilad Approach",
+   "t": "Shofar arba-echad, Gilad Approach. Welcome off the lane. Mind the rings."
+  },
+  "zone": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar arba-echad, you are inside the traffic zone. Slow down and keep clear of the ring."
+  },
+  "bump": {
+   "v": "ctlB",
+   "who": "Shilo Control",
+   "t": "Shofar arba-echad, Shilo Control. We saw that. Check your shields and keep your distance."
+  },
+  "tYeh": {
+   "v": "yehoshua",
+   "who": "Yehoshua",
+   "t": "Shofar arba-echad, Yehoshua. You are painting us with your radar. Point it somewhere else."
+  },
+  "tBen": {
+   "v": "benayahu",
+   "who": "Benayahu",
+   "t": "Shofar arba-echad, Benayahu. We see your lock. Friendly ship. Friendly ship."
+  },
+  "71_depReq": {
+   "v": "zev71",
+   "who": "Zevulun sheva-echad",
+   "t": "Shilo Control, Zevulun sheva-echad at berth 2, request departure for lane one."
+  },
+  "71_depOk": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Zevulun sheva-echad, departure approved, lane one. Follow the blue lights out."
+  },
+  "71_depAck": {
+   "v": "zev71",
+   "who": "Zevulun sheva-echad",
+   "t": "Ken, departing berth 2."
+  },
+  "71_lane": {
+   "v": "zev71",
+   "who": "Zevulun sheva-echad",
+   "t": "Zevulun sheva-echad, entering lane one. Shalom, Shilo."
+  },
+  "71_arrReq": {
+   "v": "zev71",
+   "who": "Zevulun sheva-echad",
+   "t": "Shilo Control, Zevulun sheva-echad off lane one, request a berth."
+  },
+  "71_arrOk": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Zevulun sheva-echad, berth 2. Approach on the green lights."
+  },
+  "71_arrAck": {
+   "v": "zev71",
+   "who": "Zevulun sheva-echad",
+   "t": "Kibalti, berth 2."
+  },
+  "71_dock": {
+   "v": "zev71",
+   "who": "Zevulun sheva-echad",
+   "t": "Clamps on at berth 2. Todah, Shilo."
+  },
+  "72_depReq": {
+   "v": "zev72",
+   "who": "Zevulun sheva-shtayim",
+   "t": "Shilo Control, Zevulun sheva-shtayim at berth 4, request departure for lane one."
+  },
+  "72_depOk": {
+   "v": "ctlB",
+   "who": "Shilo Control",
+   "t": "Zevulun sheva-shtayim, departure approved, lane one. Follow the blue lights out."
+  },
+  "72_depAck": {
+   "v": "zev72",
+   "who": "Zevulun sheva-shtayim",
+   "t": "Ken, departing berth 4."
+  },
+  "72_lane": {
+   "v": "zev72",
+   "who": "Zevulun sheva-shtayim",
+   "t": "Zevulun sheva-shtayim, entering lane one. Shalom, Shilo."
+  },
+  "72_arrReq": {
+   "v": "zev72",
+   "who": "Zevulun sheva-shtayim",
+   "t": "Shilo Control, Zevulun sheva-shtayim off lane one, request a berth."
+  },
+  "72_arrOk": {
+   "v": "ctlB",
+   "who": "Shilo Control",
+   "t": "Zevulun sheva-shtayim, berth 4. Approach on the green lights."
+  },
+  "72_arrAck": {
+   "v": "zev72",
+   "who": "Zevulun sheva-shtayim",
+   "t": "Kibalti, berth 4."
+  },
+  "72_dock": {
+   "v": "zev72",
+   "who": "Zevulun sheva-shtayim",
+   "t": "Clamps on at berth 4. Todah, Shilo."
+  },
+  "73_depReq": {
+   "v": "zev73",
+   "who": "Zevulun sheva-shalosh",
+   "t": "Shilo Control, Zevulun sheva-shalosh at berth 6, request departure for lane one."
+  },
+  "73_depOk": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Zevulun sheva-shalosh, departure approved, lane one. Follow the blue lights out."
+  },
+  "73_depAck": {
+   "v": "zev73",
+   "who": "Zevulun sheva-shalosh",
+   "t": "Ken, departing berth 6."
+  },
+  "73_lane": {
+   "v": "zev73",
+   "who": "Zevulun sheva-shalosh",
+   "t": "Zevulun sheva-shalosh, entering lane one. Shalom, Shilo."
+  },
+  "73_arrReq": {
+   "v": "zev73",
+   "who": "Zevulun sheva-shalosh",
+   "t": "Shilo Control, Zevulun sheva-shalosh off lane one, request a berth."
+  },
+  "73_arrOk": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Zevulun sheva-shalosh, berth 6. Approach on the green lights."
+  },
+  "73_arrAck": {
+   "v": "zev73",
+   "who": "Zevulun sheva-shalosh",
+   "t": "Kibalti, berth 6."
+  },
+  "73_dock": {
+   "v": "zev73",
+   "who": "Zevulun sheva-shalosh",
+   "t": "Clamps on at berth 6. Todah, Shilo."
+  },
+  "k1": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Shilo Control, Kinor flight, two Gidons on the outer loop. Sector quiet."
+  },
+  "k1r": {
+   "v": "ctlB",
+   "who": "Shilo Control",
+   "t": "Kinor, Shilo Control, kibalti."
+  },
+  "k2": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Kinor two, close it up. We're coming round past the tank racks."
+  },
+  "k3": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Shilo, Kinor. Scope is clean out to forty kilometers."
+  },
+  "k4": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Kinor two, rega. Checking a contact near the lane. It's a Zevulun hauler. Disregard."
+  },
+  "k5": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Kinor flight, fuel and shields good. Starting another lap."
+  },
+  "b1": {
+   "v": "benayahu",
+   "who": "Benayahu",
+   "t": "Shilo, Benayahu. Reactor warm, crew rotation at the arm complete."
+  },
+  "b1r": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Benayahu, Shilo Control, kibalti."
+  },
+  "b2": {
+   "v": "benayahu",
+   "who": "Benayahu",
+   "t": "Shilo, Benayahu. Running a search radar check for the next ten minutes. Expect our sweep on your scopes."
+  },
+  "b3": {
+   "v": "benayahu",
+   "who": "Benayahu",
+   "t": "Benayahu to the arm crew. Clamp pressure is reading low on number three. Have a look when you can."
+  },
+  "y1": {
+   "v": "yehoshua",
+   "who": "Yehoshua",
+   "t": "All stations, this is Yehoshua. Holding station east of Shilo. Range is cold."
+  },
+  "y2": {
+   "v": "yehoshua",
+   "who": "Yehoshua",
+   "t": "Yoav, Yehoshua. Keep your interval. We hold this formation until relieved."
+  },
+  "y3": {
+   "v": "yehoshua",
+   "who": "Yehoshua",
+   "t": "Shilo Control, Yehoshua. Launching two shuttles to the habitat drum. Clear the upper approach."
+  },
+  "y3r": {
+   "v": "ctlB",
+   "who": "Shilo Control",
+   "t": "Yehoshua, upper approach is clear. Shuttles cleared to the drum."
+  },
+  "c1": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "All traffic, Shilo Control. Lane one is running normal. Gilad Approach reports the rings clear."
+  },
+  "c2": {
+   "v": "ctlB",
+   "who": "Shilo Control",
+   "t": "Shilo Control, all stations. Habitat shift change in five minutes. Expect shuttle traffic round the drum."
+  },
+  "c3": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Zevulun traffic, Shilo. Keep your speed under one hundred inside the ring."
+  },
+  "c4": {
+   "v": "ctlB",
+   "who": "Shilo Control",
+   "t": "All stations, maintenance on the station array. Expect a gap in our sweep."
+  },
+  "z1": {
+   "v": "zev72",
+   "who": "Zevulun sheva-shtayim",
+   "t": "Shilo, Zevulun sheva-shtayim. Who left a pallet of oranges on berth four? It's floating."
+  },
+  "z1r": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Sheva-shtayim, that's yours now. Todah."
+  },
+  "z2": {
+   "v": "zev73",
+   "who": "Zevulun sheva-shalosh",
+   "t": "Shilo Control, Zevulun sheva-shalosh, running a little late. Cargo is fine. Crew is tired."
+  },
+  "z3": {
+   "v": "zev71",
+   "who": "Zevulun sheva-echad",
+   "t": "Sheva-echad to sheva-shtayim. Coffee at the drum when you dock?"
+  },
+  "z3r": {
+   "v": "zev72",
+   "who": "Zevulun sheva-shtayim",
+   "t": "Ken. You're buying."
+  },
+  "x1": {
+   "v": "exch",
+   "who": "Shilo Exchange",
+   "t": "Shilo Exchange, the noon board. Water ice steady, refined copper up two, Gilad grain down on a full harvest."
+  },
+  "x2": {
+   "v": "exch",
+   "who": "Shilo Exchange",
+   "t": "Shilo Exchange. Buyers wanted for medical stores at the habitat drum. Paying above the board."
+  },
+  "x3": {
+   "v": "exch",
+   "who": "Shilo Exchange",
+   "t": "Shilo Exchange. Lane fees unchanged this week. Insurance rates up for runs past the outer moon."
+  },
+  "m1": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Shilo Control, Kinor. A Zevulun crew reports two Midianite raiders past the outer moon. Unconfirmed."
+  },
+  "m1r": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Kinor, kibalti. Logging it. All Zevulun traffic, stay on the lane past the moon."
+  },
+  "m2": {
+   "v": "zev73",
+   "who": "Zevulun sheva-shalosh",
+   "t": "Shilo, sheva-shalosh. A fast contact shadowed us near the lane end. It broke off when we lit our running lights."
+  },
+  "r1": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shilo Control, all traffic. Gilad Approach reports debris drifting in the outer ring. Mind your vectors."
+  },
+  "h1": {
+   "v": "ctlB",
+   "who": "Shilo Control",
+   "t": "Shilo Control. Medical shuttle departing the drum for the Yehoshua. Give it room."
+  },
+  "z4": {
+   "v": "zev71",
+   "who": "Zevulun sheva-echad",
+   "t": "Shilo, sheva-echad. My cousin got married on Gilad last night, and I missed it for a load of pipe fittings."
+  },
+  "z4r": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Mazal tov, sheva-echad. Bring cake next run."
+  }
+ },
+ "ambient": [
+  [
+   "k1",
+   "k1r"
+  ],
+  [
+   "k2"
+  ],
+  [
+   "k3"
+  ],
+  [
+   "k4"
+  ],
+  [
+   "k5"
+  ],
+  [
+   "b1",
+   "b1r"
+  ],
+  [
+   "b2"
+  ],
+  [
+   "b3"
+  ],
+  [
+   "y1"
+  ],
+  [
+   "y2"
+  ],
+  [
+   "y3",
+   "y3r"
+  ],
+  [
+   "c1"
+  ],
+  [
+   "c2"
+  ],
+  [
+   "c3"
+  ],
+  [
+   "c4"
+  ],
+  [
+   "z1",
+   "z1r"
+  ],
+  [
+   "z2"
+  ],
+  [
+   "z3",
+   "z3r"
+  ],
+  [
+   "x1"
+  ],
+  [
+   "x2"
+  ],
+  [
+   "x3"
+  ],
+  [
+   "m1",
+   "m1r"
+  ],
+  [
+   "m2"
+  ],
+  [
+   "r1"
+  ],
+  [
+   "h1"
+  ],
+  [
+   "z4",
+   "z4r"
+  ]
+ ]
+}

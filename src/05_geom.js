@@ -1,0 +1,74 @@
+// ---------- geometry helpers: merged parts per material keep draw calls low ----------
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+function mergeGeos(list) { // list of non-indexed geometries with position + normal
+  let n = 0; for (const g of list) n += g.attributes.position.count;
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3); let o = 0;
+  for (const g of list) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  if (list.every(g => g.attributes.uv)) { const U = new Float32Array(n * 2); let q = 0; for (const g of list) { U.set(g.attributes.uv.array, q * 2); q += g.attributes.uv.count; } out.setAttribute('uv', new THREE.BufferAttribute(U, 2)); }
+  out.computeBoundingSphere(); return out; }
+function prep(g, uv) { let x = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(x.attributes)) if (k !== 'position' && k !== 'normal' && !(uv && k === 'uv')) x.deleteAttribute(k); if (!x.attributes.normal) x.computeVertexNormals(); return x; }
+class Kit { // collects parts by material key, then builds one mesh per material
+  constructor() { this.parts = {}; }
+  add(mat, geo, pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) {
+    const g = prep(geo, mat === 'hazard'); _e.set(rot[0], rot[1], rot[2]); _q.setFromEuler(_e); _m4.compose(_v.set(...pos), _q, _s.set(...scl)); g.applyMatrix4(_m4);
+    (this.parts[mat] ||= []).push(g); return this; }
+  build(shadows = true) { const grp = new THREE.Group();
+    for (const [k, list] of Object.entries(this.parts)) { const mat = typeof k === 'string' && M[k] ? M[k] : MATS[k]; const mesh = new THREE.Mesh(mergeGeos(list), mat);
+      mesh.castShadow = shadows && !mat.transparent; mesh.receiveShadow = shadows; grp.add(mesh); }
+    return grp; }
+}
+const MATS = { glass, black: blackMat, nozzle: nozzleMat, hazard: hazardMat };
+function bbox(w, h, d, b = Math.min(w, h, d) * 0.08) { // bevelled box centred on the origin, depth along z
+  b = Math.min(b, w / 2.2, h / 2.2, d / 2.2); const s = new THREE.Shape(); const x = w / 2 - b, y = h / 2 - b;
+  s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.lineTo(-x, -y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1, steps: 1 }); g.translate(0, 0, -(d - 2 * b) / 2); return g; }
+function box(w, h, d) { return new THREE.BoxGeometry(w, h, d); }
+function cylZ(r1, r2, len, seg = 24, open = false) { const g = new THREE.CylinderGeometry(r1, r2, len, seg, 1, open); g.rotateX(Math.PI / 2); return g; } // axis along z, r1 at +z
+function plan(pts, depth, bevel) { // outline in (x, z) top view, extruded up along y, centred on y = 0
+  const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+  const g = new THREE.ExtrudeGeometry(s, { depth: depth - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, steps: 1 });
+  g.rotateX(Math.PI / 2); g.translate(0, depth / 2 - bevel, 0); return g; }
+function profile(pts, width, bevel) { // outline in (z, y) side view, extruded across x, centred on x = 0
+  const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+  const g = new THREE.ExtrudeGeometry(s, { depth: width - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, steps: 1 });
+  g.rotateY(-Math.PI / 2); g.translate((width - 2 * bevel) / 2, 0, 0); return g; }
+const GLOW = {};
+function glowTex(col) { return GLOW[col] ||= canvasTex(128, 128, (g, w) => { const c = new THREE.Color(col); const r = c.r * 255 | 0, gg = c.g * 255 | 0, b = c.b * 255 | 0;
+  const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, `rgba(${r},${gg},${b},0.9)`); gr.addColorStop(0.5, `rgba(${r},${gg},${b},0.18)`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, w); }); }
+function glow(col, size, pos, parent, opacity = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(col), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity, toneMapped: false }));
+  s.scale.setScalar(size); s.position.set(...pos); parent.add(s); return s; }
+function emissive(col, i = 3) { return new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(i), toneMapped: false }); }
+function decal(tex, w, h, pos, rot, parent, opts = {}) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.7, metalness: 0.1,
+  polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false, envMapIntensity: 0.6, ...opts })); m.position.set(...pos); m.rotation.set(...rot); m.receiveShadow = true; parent.add(m); return m; }
+function textTex(lines, w, h, o = {}) { return canvasTex(w, h, (g) => { g.clearRect(0, 0, w, h); g.fillStyle = o.color || '#e8e6e0'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach((l, i) => { g.font = `${o.weight || 700} ${l.size || o.size || h * 0.6}px ${o.font || "'Arial Hebrew', 'Noto Sans Hebrew', Arial, sans-serif"}`; g.direction = l.rtl ? 'rtl' : 'ltr'; g.fillText(l.t ?? l, w / 2, l.y ?? h / 2); });
+  wornAlpha(g, w, h, o.wear ?? 0.22); }); }
+function windowsInst(positions, normals, size, col, parent) { // lit ports as one instanced mesh
+  const geo = new THREE.PlaneGeometry(size[0], size[1]); const im = new THREE.InstancedMesh(geo, emissive(0xffffff, 1), positions.length);
+  const up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(0, 0, 1), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  positions.forEach((p, i) => { q.setFromUnitVectors(z, normals[i]); m.compose(p, q, _s.set(1, 1, 1)); im.setMatrixAt(i, m); const k = 0.55 + Math.random() * 0.6; im.setColorAt(i, c.set(col).multiplyScalar(k * 1.6)); });
+  im.frustumCulled = false; parent.add(im); return im; }
+function loft(secs, n = 3.2, seg = 40) { // smooth hull through super-ellipse sections {z, w, top, bot, y}
+  const pos = [], idx = []; const ring = s => { const pts = []; for (let i = 0; i < seg; i++) { const t = i / seg * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t);
+    const x = s.w * Math.sign(c) * Math.pow(Math.abs(c), 2 / n), yy = (sn > 0 ? s.top : s.bot) * Math.sign(sn) * Math.pow(Math.abs(sn), 2 / n); pts.push([x, (s.y || 0) + yy, s.z]); } return pts; };
+  const rings = secs.map(ring); rings.forEach(r => r.forEach(p => pos.push(...p)));
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < seg; i++) { const a = j * seg + i, b = j * seg + (i + 1) % seg, c = (j + 1) * seg + i, d = (j + 1) * seg + (i + 1) % seg; idx.push(a, c, b, b, c, d); }
+  const cap = (j, flip) => { const ci = pos.length / 3; const s = secs[j]; pos.push(0, s.y || 0, s.z); for (let i = 0; i < seg; i++) { const a = j * seg + i, b = j * seg + (i + 1) % seg; flip ? idx.push(ci, b, a) : idx.push(ci, a, b); } };
+  cap(0, secs[0].z > secs[1].z); cap(rings.length - 1, !(secs[0].z > secs[1].z));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+function latheZ(profile, seg = 32) { // profile of [radius, z] pairs, revolved round the z axis
+  const g = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), seg); g.rotateX(Math.PI / 2); return g; }
+function facetLoft(secs) { // hard-edged hull through chamfered-rectangle sections {z, w, top, bot, y, c}; flat shaded
+  const pos = [], idx = [], N = 8;
+  const ring = s => { const c = Math.min(s.c ?? Math.min(s.w, s.top, s.bot) * 0.3, s.w * 0.9, s.top * 0.9, s.bot * 0.9), y = s.y || 0;
+    return [[s.w, s.top - c], [s.w - c, s.top], [-s.w + c, s.top], [-s.w, s.top - c], [-s.w, -s.bot + c], [-s.w + c, -s.bot], [s.w - c, -s.bot], [s.w, -s.bot + c]].map(([x, yy]) => [x, y + yy, s.z]); };
+  secs.map(ring).forEach(r => r.forEach(p => pos.push(...p)));
+  for (let j = 0; j < secs.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N, c = (j + 1) * N + i, d = (j + 1) * N + (i + 1) % N; idx.push(a, c, b, b, c, d); }
+  const cap = (j, flip) => { const ci = pos.length / 3; pos.push(0, secs[j].y || 0, secs[j].z); for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; flip ? idx.push(ci, b, a) : idx.push(ci, a, b); } };
+  const desc = secs[0].z > secs[1].z; cap(0, desc); cap(secs.length - 1, !desc);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return f; }
+Kit.prototype.addM = function (mat, geo, m) { const g = prep(geo, mat === 'hazard'); g.applyMatrix4(m); (this.parts[mat] ||= []).push(g); return this; };
+const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _te = new THREE.Euler();
+function mtx(pos, rot = [0, 0, 0], scl = [1, 1, 1]) { _te.set(rot[0], rot[1], rot[2]); _tq.setFromEuler(_te); return new THREE.Matrix4().compose(new THREE.Vector3(...pos), _tq.clone(), new THREE.Vector3(...scl)); }

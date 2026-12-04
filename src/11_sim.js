@@ -1,0 +1,155 @@
+// ---------- simulation: flight model, input, traffic, lane, collisions, targeting, radio ----------
+const S = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: new THREE.Vector3(), w: new THREE.Vector3(), thr: 0.35, spd: 0, boost: 1, boosting: false,
+  cruise: 0, cruiseOn: false, lane: null, emcon: true, jam: false, decoys: 6, shield: 1, armor: 1 };
+const START = [
+  { id: 'off', name: 'Off Shilo Station', pos: [300, 250, 3800], look: [0, 0, 0], thr: 0.3 },
+  { id: 'arm', name: 'Benayahu at the docking arm', pos: [2350, -560, 420], look: [2162, -768, 0], thr: 0.1 },
+  { id: 'bs', name: 'Beside the Yehoshua', pos: [800, 1650, -4700], look: [2600, 1500, -5400], thr: 0.4 },
+  { id: 'gate', name: 'Lane gate one', pos: [LANE_S.x - LANE_D.x * 1500, LANE_S.y - LANE_D.y * 1500 + 60, LANE_S.z - LANE_D.z * 1500], look: [LANE_S.x, LANE_S.y, LANE_S.z], thr: 0.5 },
+  { id: 'gilad', name: 'Above Gilad, lane end', pos: [LANE_E.x, LANE_E.y, LANE_E.z], look: [PC.x, PC.y, PC.z], thr: 0.4 } ];
+let startId = (() => { try { return localStorage.getItem('shofarStart') || 'off'; } catch (e) { return 'off'; } })();
+function reset() { const st = START.find(s => s.id === startId) || START[0]; S.pos.set(...st.pos); const m = new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...st.look), new THREE.Vector3(0, 1, 0));
+  S.q.setFromRotationMatrix(m); S.thr = st.thr; S.spd = st.thr * 260; S.vel.set(0, 0, -1).applyQuaternion(S.q).multiplyScalar(S.spd); S.w.set(0, 0, 0); S.lane = null; S.cruiseOn = false; S.cruise = 0; S.boost = 1; }
+// ----- input -----
+const keys = {}; let mouseFlight = true, freeLook = false, extView = false, helpOn = true, capsOn = false, paused = true;
+const mouse = { x: 0, y: 0, in: false }; let lookYaw = 0, lookPitch = 0;
+addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyC') toggleCruise(); if (e.code === 'KeyT') pickTarget(null); if (e.code === 'KeyF') extView = !extView; if (e.code === 'KeyM') { mouseFlight = !mouseFlight; say('Mouse flight ' + (mouseFlight ? 'on' : 'off')); }
+  if (e.code === 'KeyH') helpOn = !helpOn; if (e.code === 'KeyR') reset(); if (e.code === 'KeyV') enterVR(); if (e.code === 'Escape') { paused = true; showMenu(true); }
+  if (e.code === 'KeyE') { S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); lockCalls(); }
+  if (e.code === 'KeyG') { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); }
+  if (e.code === 'KeyJ') { S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); } });
+addEventListener('keyup', e => { keys[e.code] = false; });
+renderer.domElement.addEventListener('mousemove', e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; mouse.in = true;
+  if (freeLook) { lookYaw -= e.movementX * 0.004; lookPitch = clamp(lookPitch - e.movementY * 0.004, -1.4, 1.4); } });
+renderer.domElement.addEventListener('mouseleave', () => { mouse.in = false; });
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+renderer.domElement.addEventListener('mousedown', e => { if (e.button === 2) freeLook = true; if (e.button === 0) pickTarget({ x: e.clientX / innerWidth * 2 - 1, y: -(e.clientY / innerHeight * 2 - 1) }); });
+addEventListener('mouseup', e => { if (e.button === 2) { freeLook = false; } });
+renderer.domElement.addEventListener('dblclick', () => { lookYaw = 0; lookPitch = 0; });
+function readPad() { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.mapping === 'standard') : null; if (!gp) return null;
+  const dz = v => Math.abs(v) < 0.1 ? 0 : v, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+  const o = { pitch: dz(gp.axes[3]), roll: dz(gp.axes[2]), yaw: dz(gp.axes[0]), thrD: -dz(gp.axes[1]), boost: (gp.buttons[7]?.value || 0) > 0.5 };
+  if (b(0) && !readPad.a) pickTarget(null); if (b(1) && !readPad.b) toggleCruise(); readPad.a = b(0); readPad.b = b(1); return o; }
+// VR: grip-and-move stick and throttle as in the SPAD
+const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [];
+function handInCraft(grip) { return grip.position.clone().applyMatrix4(head.matrix); }
+function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return null; const out = { pitch: 0, roll: 0, yaw: 0, thrD: 0, thrAbs: null, boost: false };
+  const srcs = [...ses.inputSources];
+  for (const src of srcs) { const gp = src.gamepad; if (!gp) continue; const grip = grips[srcs.indexOf(src)]; const ax = gp.axes, btn = gp.buttons, h = src.handedness, sx = ax[2] || 0, sy = ax[3] || 0, dz = v => Math.abs(v) < 0.12 ? 0 : v;
+    const pressed = k => btn[k] && btn[k].pressed, edge = k => { const id = h + k, p = !!pressed(k), was = lastBtn[id]; lastBtn[id] = p; return p && !was; };
+    if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
+      if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
+      if (edge(0)) pickTarget('gaze'); if (edge(4)) recenter(); if (edge(5)) reset(); }
+    if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0);
+      if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
+      if (edge(3)) toggleCruise(); if (edge(4)) { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); } } }
+  return out; }
+function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
+  const v = camera.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yawA + seatYaw); head.position.copy(EYE).sub(v); }
+function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cruiseOn ? 'Cruise engine spooling' : 'Cruise off'); sound.cue(S.cruiseOn ? 'spool' : 'thunk'); }
+// ----- targeting -----
+let target = null; const _tv = new THREE.Vector3(), _cv = new THREE.Vector3();
+function worldPos(o, out) { return o.getWorldPosition(out); }
+function pickTarget(mode) { let best = null, bestA = mode === 'gaze' ? 7 * D2R : mode ? 4 * D2R : 16 * D2R; const ray = new THREE.Raycaster();
+  let dir = new THREE.Vector3(); if (mode && mode !== 'gaze') { ray.setFromCamera(new THREE.Vector2(mode.x, mode.y), camera); dir.copy(ray.ray.direction); } else camera.getWorldDirection(dir);
+  camera.getWorldPosition(_cv);
+  for (const c of CONTACTS) { if (!c.obj.visible) continue; worldPos(c.obj, _tv).sub(_cv); const d = _tv.length(); const ang = Math.max(0, _tv.angleTo(dir) - Math.atan(c.r / d)); if (ang < bestA) { bestA = ang; best = c; } }
+  if (best) { target = best; sound.cue('lock'); say('Target: ' + best.name); lockCalls(); } else if (!mode || mode === 'gaze') { target = null; } }
+// ----- traffic -----
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qq = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1);
+function steer(F, goal, speed, dt, arrive = 120) { _a.copy(goal).sub(F.pos); const d = _a.length(); const sp = Math.min(speed, Math.max(25, d * 0.25));
+  _b.copy(_a).normalize().multiplyScalar(sp); F.vel.lerp(_b, 1 - Math.exp(-dt * 0.6)); F.pos.addScaledVector(F.vel, dt);
+  if (F.vel.lengthSq() > 4) { _qq.setFromUnitVectors(FWD, _b.clone().normalize()); F.q.slerp(_qq, 1 - Math.exp(-dt * 0.5)); }
+  return d < arrive; }
+function updateTraffic(dt) {
+  for (const F of freighters) { F.t -= dt; const o = F.obj;
+    switch (F.state) {
+      case 'docked': F.vel.set(0, 0, 0); if (F.t < 0) { F.state = 'request'; F.t = 9; radioId(F.num + '_depReq');
+          radioId(F.num + '_depOk'); radioId(F.num + '_depAck'); } break;
+      case 'request': if (F.t < 0) F.state = 'depart'; break;
+      case 'depart': if (steer(F, F.out, 90, dt, 150)) F.state = 'toLane'; break;
+      case 'toLane': if (steer(F, LANE_S, 160, dt, 200)) { F.state = 'laneOut'; F.t = 0; radioId(F.num + '_lane'); } break;
+      case 'laneOut': { const sp = Math.min(3000, (F.vel.length() || 100) + dt * 400); F.vel.copy(LANE_D).multiplyScalar(sp); F.pos.addScaledVector(F.vel, dt); _qq.setFromUnitVectors(FWD, LANE_D); F.q.slerp(_qq, 1 - Math.exp(-dt * 2));
+        if (F.pos.distanceTo(LANE_S) > 30000) { F.state = 'away'; F.t = 50 + Math.random() * 40; o.visible = false; } break; }
+      case 'away': if (F.t < 0) { F.state = 'laneIn'; o.visible = true; F.pos.copy(LANE_S).addScaledVector(LANE_D, 30000); F.vel.copy(LANE_D).multiplyScalar(-3000); F.q.setFromUnitVectors(FWD, LANE_D.clone().negate()); } break;
+      case 'laneIn': { const d = F.pos.distanceTo(LANE_S); const sp = clamp(d * 0.12, 140, 3000); F.vel.copy(LANE_D).multiplyScalar(-sp); F.pos.addScaledVector(F.vel, dt);
+        if (d < 1500) { F.state = 'arrive'; radioId(F.num + '_arrReq');
+          radioId(F.num + '_arrOk'); radioId(F.num + '_arrAck'); } break; }
+      case 'arrive': if (steer(F, F.out, 150, dt, 200)) F.state = 'final'; break;
+      case 'final': if (steer(F, F.berth, 60, dt, 12)) { F.state = 'docked'; F.t = 45 + Math.random() * 40; radioId(F.num + '_dock'); } break; }
+    o.position.copy(F.pos); o.quaternion.copy(F.q);
+    const thrust = F.vel.length() > 30 ? 1 : 0.15; for (const gl of o.userData.glows) gl.material.opacity = 0.25 + 0.7 * thrust; }
+  // Kinor patrol flies an outer loop round the station
+  const T = clockT * 0.035; patrol.forEach((p, i) => { const a = T + i * 0.06, r = 4200; const pos = new THREE.Vector3(Math.cos(a) * r * 1.2, 600 + Math.sin(a * 2) * 300 + i * 40, Math.sin(a) * r - 300 + i * 30);
+    const nx = new THREE.Vector3(Math.cos(a + 0.01) * r * 1.2, 600 + Math.sin((a + 0.01) * 2) * 300 + i * 40, Math.sin(a + 0.01) * r - 300 + i * 30);
+    p.position.copy(pos); const m = new THREE.Matrix4().lookAt(pos, nx, new THREE.Vector3(0, 1, 0)); p.quaternion.setFromRotationMatrix(m); p.rotateZ(-0.5); });
+}
+const ctlFor = F => F.num === 72 ? 'ctlB' : 'ctlA';
+// ----- radio: recorded voices, each from its own ship; captions only when asked for -----
+const radioQ = [], heard = []; let radioCur = null, radioT = 0, radioGap = 0, capText = '', capWho = '';
+function radioId(id) { const L = LINES[id]; if (L && radioQ.length < 12) radioQ.push({ id, voice: L.v, who: L.who, text: L.t }); }
+// ambient exchanges keep the place alive: one every half minute or so, never the same one twice in a short while
+let ambT = 20, ambLast = []; const callT = {};
+function updateAmbient(dt) { ambT -= dt; if (ambT > 0 || radioQ.length || radioCur) return; ambT = 28 + Math.random() * 30;
+  const pool = AMBIENT.filter(x => !ambLast.includes(x[0])); const pick = pool[(Math.random() * pool.length) | 0]; if (!pick) return;
+  ambLast.push(pick[0]); if (ambLast.length > 12) ambLast.shift(); pick.forEach(radioId); }
+// paint a capital ship with your radar and it answers
+function lockCalls() { if (S.emcon || !target) return; const id = target.obj === yehoshua ? 'tYeh' : target.obj === benayahu ? 'tBen' : null;
+  if (id && !(callT[id] > clockT)) { callT[id] = clockT + 90; radioId(id); } }
+function updateRadio(dt) { if (radioCur) { radioT -= dt; if (radioT <= 0) { radioCur = null; radioGap = 1.2; sound.cue('squelchOff'); setCaption('', ''); } return; }
+  if (radioGap > 0) { radioGap -= dt; return; }
+  if (radioQ.length && sound.waiting(radioQ[0].id)) return;     // the first voices may still be decoding
+  const n = radioQ.shift(); if (!n) return; radioCur = n; const dur = sound.play(n.id, n.voice); heard.push(n.id + (dur ? ' ' + dur.toFixed(1) + 's' : ' silent')); if (heard.length > 30) heard.shift(); radioT = dur ? dur + 0.2 : 2.2 + n.text.length / 15; sound.cue('squelchOn'); setCaption(n.who, n.text); }
+function setCaption(who, text) { capWho = who; capText = text; const el = $('cap'); el.style.display = text && capsOn && !renderer.xr.isPresenting ? 'block' : 'none'; el.innerHTML = text ? `<b>${who}:</b> ${text}` : '';
+  const g = capC.getContext('2d'); g.clearRect(0, 0, 1024, 160); if (text && capsOn) { g.fillStyle = 'rgba(4,8,12,0.82)'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#9cc8ff'; g.font = "600 30px Inter, sans-serif"; g.fillText(who, 20, 40);
+    g.fillStyle = '#e8edf2'; g.font = "28px Inter, sans-serif"; wrap(g, text, 20, 82, 984, 34); } capT.needsUpdate = true; }
+function wrap(g, t, x, y, w, lh) { const words = t.split(' '); let line = ''; for (const wd of words) { const tst = line ? line + ' ' + wd : wd; if (g.measureText(tst).width > w) { g.fillText(line, x, y); y += lh; line = wd; } else line = tst; } if (line) g.fillText(line, x, y); }
+let msg = '', msgT = 0; function say(t) { msg = t; msgT = 4; }
+// ----- flight -----
+const _f = new THREE.Vector3(), _u = new THREE.Vector3(), _r = new THREE.Vector3(), _w = new THREE.Vector3(), _sp = new THREE.Vector3();
+const input = { pitch: 0, roll: 0, yaw: 0 };
+let collideT = 0, laneMsg = 0, zoneT = 0;
+function flight(dt) {
+  const vr = renderer.xr.isPresenting; const inp = { pitch: 0, roll: 0, yaw: 0 }; let thrD = 0, thrAbs = null, boost = false;
+  const k = (a, b) => (keys[a] ? 1 : 0) - (keys[b] ? 1 : 0);
+  inp.pitch = k('ArrowDown', 'ArrowUp'); inp.yaw = k('ArrowRight', 'ArrowLeft'); inp.roll = k('KeyD', 'KeyA'); thrD = k('KeyW', 'KeyS'); boost = !!keys.Tab;
+  if (mouseFlight && !freeLook && mouse.in && !vr && !extView) { const dz = v => Math.abs(v) < 0.05 ? 0 : (v - Math.sign(v) * 0.05) / 0.95; inp.pitch += clamp(-dz(mouse.y) * 1.6, -1, 1); inp.yaw += clamp(dz(mouse.x) * 1.6, -1, 1); }
+  const pad = readPad(); if (pad) { inp.pitch += pad.pitch; inp.roll += pad.roll; inp.yaw += pad.yaw; thrD += pad.thrD; boost ||= pad.boost; }
+  const x = vr ? readXR(dt) : null; if (x) { inp.pitch += x.pitch; inp.roll += x.roll; inp.yaw += x.yaw; thrD += x.thrD; thrAbs = x.thrAbs; boost ||= x.boost; }
+  for (const a of ['pitch', 'roll', 'yaw']) { inp[a] = clamp(inp[a], -1, 1); input[a] += (inp[a] - input[a]) * Math.min(1, dt * 8); }
+  S.thr = thrAbs !== null ? thrAbs : clamp(S.thr + thrD * dt * 0.45, 0, 1);
+  S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
+  _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
+  if (S.lane) { // carried along the lane
+    S.lane.t += dt; const sp = Math.min(3000, S.spd + dt * 600); S.spd = sp; _qq.setFromUnitVectors(FWD, LANE_D); S.q.slerp(_qq, 1 - Math.exp(-dt * 2.5));
+    S.vel.copy(LANE_D).multiplyScalar(sp); S.pos.addScaledVector(S.vel, dt);
+    const along = S.pos.clone().sub(LANE_S).dot(LANE_D); _sp.copy(LANE_S).addScaledVector(LANE_D, along); S.pos.lerp(_sp, 1 - Math.exp(-dt * 1.5));
+    if (along > LANE_LEN * 0.97) { S.lane = null; S.spd = 400; say('Lane exit. Gilad below.'); radioId('laneOut'); sound.cue('laneOut'); }
+    return; }
+  const rateP = 1.15, rateY = 0.55, rateR = 2.3, cruiseLimit = S.cruise > 0.5 ? 0.35 : 1;
+  _w.set(input.pitch * rateP * cruiseLimit, -input.yaw * rateY * cruiseLimit, -input.roll * rateR * cruiseLimit);
+  S.w.lerp(_w, 1 - Math.exp(-dt * 5));
+  _qq.setFromEuler(new THREE.Euler(S.w.x * dt, S.w.y * dt, S.w.z * dt, 'XYZ')); S.q.multiply(_qq).normalize();
+  S.cruise = clamp(S.cruise + (S.cruiseOn ? dt / 3 : -dt / 1.5), 0, 1);
+  const tgt = S.cruise > 0.999 ? 1400 : S.boosting ? 520 : S.thr * 260;
+  const acc = S.cruise > 0.999 ? 500 : S.boosting ? 120 : 70; S.spd += clamp(tgt - S.spd, -acc * dt * 1.4, acc * dt);
+  _f.set(0, 0, -1).applyQuaternion(S.q);
+  S.vel.lerp(_f.multiplyScalar(S.spd), 1 - Math.exp(-dt * 2.2));     // flight model 2: mostly aircraft, a little drift
+  S.pos.addScaledVector(S.vel, dt);
+  // enter the lane through gate one, nose along the lane
+  const rel = S.pos.clone().sub(LANE_S), ax = rel.dot(LANE_D), radial = rel.clone().addScaledVector(LANE_D, -ax).length();
+  if (Math.abs(ax) < 60 && radial < 140 && S.vel.dot(LANE_D) > S.vel.length() * 0.6 && S.vel.length() > 20) { S.lane = { t: 0 }; S.cruiseOn = false; say('Lane engaged. Hands off; the lane flies you.'); sound.cue('laneIn');
+    radioId('laneIn'); }
+  // collisions
+  collideT -= dt; for (const so of SOLIDS) { if (!so.o.visible) continue; const lp = so.o.worldToLocal(S.pos.clone().add(world.position)); const d = so.sd(lp);
+    if (d < 12) { const e = 2; const g = new THREE.Vector3(so.sd(lp.clone().add(new THREE.Vector3(e, 0, 0))) - so.sd(lp.clone().add(new THREE.Vector3(-e, 0, 0))),
+        so.sd(lp.clone().add(new THREE.Vector3(0, e, 0))) - so.sd(lp.clone().add(new THREE.Vector3(0, -e, 0))), so.sd(lp.clone().add(new THREE.Vector3(0, 0, e))) - so.sd(lp.clone().add(new THREE.Vector3(0, 0, -e)))).normalize();
+      g.transformDirection(so.o.matrixWorld); S.pos.addScaledVector(g, 12 - d); const vn = S.vel.dot(g); if (vn < 0) S.vel.addScaledVector(g, -vn * 1.4); S.spd *= 0.5;
+      if (collideT < 0) { say('Collision alarm. Shields took the hit.'); sound.cue('bump'); collideT = 2; S.shield = Math.max(0, S.shield - 0.15); if (so.o === station && !(callT.bump > clockT)) { callT.bump = clockT + 60; radioId('bump'); } } } }
+  const pd = S.pos.distanceTo(PC) - PR; if (pd < 4000) { const n = S.pos.clone().sub(PC).normalize(); S.pos.copy(PC).addScaledVector(n, PR + 4000); const vn = S.vel.dot(n); if (vn < 0) S.vel.addScaledVector(n, -vn); if (collideT < 0) { say('Atmosphere warning. Pull up.'); collideT = 3; } }
+  S.shield = Math.min(1, S.shield + dt * 0.02);
+  // traffic zone call when you fly in close
+  zoneT -= dt; if (zoneT < 0 && sdStation(station.worldToLocal(S.pos.clone().add(world.position))) < 220 && S.spd > 60) { zoneT = 40; radioId('zone'); }
+}
