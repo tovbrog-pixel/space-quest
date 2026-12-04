@@ -56,12 +56,19 @@ function drawScreens() {
     g.strokeStyle = TXT; const sp = P(new THREE.Vector3()); g.strokeRect(sp[0] - 5, sp[1] - 5, 10, 10); g.fillStyle = TXT; g.fillText('Shilo', sp[0] + 8, sp[1] - 6);
     const me = P(S.pos), f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q); g.fillStyle = AM; g.save(); g.translate(me[0], me[1]); g.rotate(Math.atan2(f.x, -f.z)); g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 6); g.lineTo(-6, 6); g.fill(); g.restore();
     g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('NAV  LANE 1', 12, 24); t.needsUpdate = true; }
-  { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('TARGET', 12, 24);
+  { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
+    const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
+    band(0, 34); g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('TARGET CAM', 12, 24);
     if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
-      g.fillStyle = TXT; g.font = "700 30px 'Space Grotesk'"; g.fillText(target.name, 12, 64); g.font = "600 30px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(target.he, W - 12, 64); g.textAlign = 'left';
-      g.font = '19px Inter'; g.fillStyle = DIM; g.fillText(target.cls, 12, 94); g.fillStyle = CY; g.fillText('Range ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' km' : Math.round(rng) + ' m'), 12, 130);
-      g.strokeStyle = CY; g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2 + 120, 230); g.lineTo(W / 2 - 100, 205); g.lineTo(W / 2 - 120, 230); g.lineTo(W / 2 - 100, 255); g.closePath(); g.stroke(); }
-    else { g.fillStyle = DIM; g.font = '19px Inter'; g.fillText('No target. Press T, click a ship,', 12, 70); g.fillText('or look and pull the trigger in VR.', 12, 96); }
+      const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
+      g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
+      band(H - 62, 62); g.fillStyle = TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText(target.name, 12, H - 36);
+      g.font = "600 24px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(target.he, W - 12, H - 36); g.textAlign = 'left';
+      g.font = '16px Inter'; g.fillStyle = CY; g.fillText((rng > 2000 ? (rng / 1000).toFixed(1) + ' km' : Math.round(rng) + ' m') + '   FOV ' + pod.fov.toFixed(1) + '\u00b0', 12, H - 12);
+      g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(target.cls, W - 12, H - 12); g.textAlign = 'left';
+      if (pod.state === 'track') { g.strokeStyle = 'rgba(160,230,255,0.85)'; g.lineWidth = 2; const cx = W / 2, cy = H / 2 - 14, a = 46, b = 16;      // track gate
+        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(cx + sx * a, cy + sy * (a - b)); g.lineTo(cx + sx * a, cy + sy * a); g.lineTo(cx + sx * (a - b), cy + sy * a); g.stroke(); } } }
+    else { band(H / 2 - 40, 80); g.fillStyle = DIM; g.font = '19px Inter'; g.fillText('No target. Press T, click a ship,', 12, H / 2 - 6); g.fillText('or look and pull the trigger in VR.', 12, H / 2 + 22); }
     t.needsUpdate = true; }
   { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('SHOFAR 41  STATUS', 14, 28);
     const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Boost', S.boost, AM], ['Cruise', S.cruise, CY]];
@@ -69,3 +76,73 @@ function drawScreens() {
     g.font = "700 18px 'Space Grotesk'"; [['EMCON', S.emcon ? 'PASSIVE' : 'ACTIVE'], ['JAMMER', S.jam ? 'NOISE' : 'OFF'], ['DECOYS', String(S.decoys)]].forEach(([a, b], i) => { const x = 340, y = 64 + i * 80; g.strokeStyle = '#3a4a58'; g.strokeRect(x, y - 24, 156, 60); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = CY; g.fillText(b, x + 10, y + 26); });
     t.needsUpdate = true; }
 }
+
+// ---------- target camera: gimbal tracking, track breaks and reacquisition ----------
+// The gimbal holds its aim in the craft's frame and slews at most POD_SLEW toward the target. Turn or pass faster than that
+// and the target leaves the picture: the track breaks, the feed tears, and the gimbal keeps slewing until it can reacquire.
+const pod = { loc: new THREE.Vector3(0, 0, -1), fov: 6, state: 'lost', t: 0, lost: 1, last: null, frame: 0 };
+const POD_SLEW = 1.0, POD_LIMIT = 115 * D2R, _pp = new THREE.Vector3(), _pd = new THREE.Vector3(), _pq = new THREE.Quaternion();
+function updatePod(dt) {
+  if (!target || !target.obj.visible) { pod.state = 'lost'; pod.lost = 1; podMat.uniforms.uOn.value = 0; pod.last = null; return; }
+  podMat.uniforms.uOn.value = 1;
+  if (pod.last !== target) { pod.last = target; pod.state = 'lost'; pod.t = 0; }                  // a new target starts as a fresh acquisition
+  _pp.set(0, -0.6, -7.8).applyQuaternion(S.q).add(craft.position);                                     // the pod sits under the nose
+  const tp = worldPos(target.obj, new THREE.Vector3()), dist = tp.distanceTo(_pp);
+  _pq.copy(S.q).invert(); _pd.copy(tp).sub(_pp).normalize().applyQuaternion(_pq);                     // where the target is, in the craft's frame
+  const off = Math.acos(clamp(-_pd.z, -1, 1)), want = _pd.clone();
+  if (off > POD_LIMIT) want.copy(pod.loc);                                                             // past the gimbal stops: hold
+  const err0 = pod.loc.angleTo(want), step = POD_SLEW * dt;
+  if (err0 > 1e-6) { const ax = new THREE.Vector3().crossVectors(pod.loc, want).normalize(); if (ax.lengthSq() > 0.5) pod.loc.applyAxisAngle(ax, Math.min(step, err0)); }
+  const fovWant = clamp(2 * Math.atan(target.r / Math.max(dist, 1)) / D2R * 3, 0.5, 25); pod.fov += (fovWant - pod.fov) * Math.min(1, dt * 1.5);
+  const err = pod.loc.angleTo(_pd) / D2R, half = pod.fov * 0.5;
+  pod.t += dt;
+  if (off > POD_LIMIT) { pod.state = 'limit'; pod.t = 0; }
+  else if (pod.state === 'track') { if (err > half * 0.8) { pod.state = 'lost'; pod.t = 0; } }
+  else if (pod.state === 'lost' || pod.state === 'limit') { if (err < half * 0.3) { pod.state = 'reacq'; pod.t = 0; } else pod.t = 0; }
+  else if (pod.state === 'reacq') { if (err > half * 0.6) { pod.state = 'lost'; pod.t = 0; } else if (pod.t > 0.9) pod.state = 'track'; }
+  const lostWant = pod.state === 'track' ? 0 : pod.state === 'reacq' ? 0.35 : 1; pod.lost += (lostWant - pod.lost) * Math.min(1, dt * (lostWant > pod.lost ? 12 : 3));
+  podMat.uniforms.uLost.value = pod.lost; podMat.uniforms.uTime.value = performance.now() / 1000;
+  // aim the camera: the gimbal line plus a little stabiliser jitter while tracking
+  const j = pod.state === 'track' ? pod.fov * D2R * 0.012 : 0;
+  _pd.copy(pod.loc).add(new THREE.Vector3((Math.random() - 0.5) * j, (Math.random() - 0.5) * j, 0)).normalize().applyQuaternion(S.q);
+  podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
+function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
+  if (!target || !target.obj.visible || (pod.frame++ % every)) return;
+  const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible];
+  hud.visible = bracket.visible = listPanel.visible = capPanel.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+  renderer.setRenderTarget(podRT); renderer.render(scene, podCam); renderer.setRenderTarget(prev);
+  renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; [hud.visible, bracket.visible, listPanel.visible, capPanel.visible] = hv; }
+// ---------- local traffic list: squawk data checked against your own sensors ----------
+const _lq = new THREE.Quaternion();
+function intentOf(c) { const F = c.F;
+  if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
+    laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
+  if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
+function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(111,200,255,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
+  const radar = !S.emcon; g.font = "700 30px 'Space Grotesk'"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 44);
+  g.textAlign = 'right'; g.font = "700 22px 'Space Grotesk'"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RADAR ACTIVE' : 'RADAR PASSIVE', W - 20, 42); g.textAlign = 'left';
+  g.font = '17px Inter'; g.fillStyle = DIM; g.fillText('SQUAWK = what each ship says about itself.  RDR = your radar track.', 20, 74); g.fillText('SQK = position the ship reports.  BRG = emitter bearing, no range.  VIS = eyes only.', 20, 96);
+  _lq.copy(S.q).invert(); const rows = [];
+  for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
+    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
+    let src = null, rp = p, id = sq;
+    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = null; }   // a dark ship shows only what your sensors find
+    else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : 'SQK'; }
+    const use = src === 'RDR' || src === 'VIS' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
+    const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
+    const mismatch = src === 'RDR' && mode === 'false' && rp.distanceTo(p) > 300;
+    rows.push({ c, id, src, rng, brg, clos: c._cl, mismatch, silent: mode === 'silent' }); }
+  rows.sort((a, b) => a.rng - b.rng);
+  let y = 132; for (const r of rows.slice(0, 9)) { const tgt = r.c === target, col = r.mismatch ? RD : r.silent ? AM : CY;
+    if (tgt) { g.fillStyle = 'rgba(111,200,255,0.12)'; g.fillRect(8, y - 4, W - 16, 94); g.fillStyle = CY; g.fillRect(8, y - 4, 5, 94); }
+    g.font = "700 24px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 24);
+    g.font = "700 25px 'Space Grotesk'"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 112, y + 24);
+    g.textAlign = 'right'; g.font = '19px Inter'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type + ' \u00b7 ' + r.id.fac : (r.src === 'VIS' ? 'Unknown, about ' + Math.round(r.c.r * 2) + ' m' : 'Unknown emitter'), W - 20, y + 24); g.textAlign = 'left';
+    g.font = "700 16px 'Space Grotesk'"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 54);
+    g.font = '20px Inter'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
+    g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '\u00b0' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'closing ' : 'opening ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 112, y + 54);
+    g.font = '18px Inter'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar track disagrees with squawk' : r.id ? intentOf(r.c) : 'Not squawking', 112, y + 80);
+    y += 98; }
+  if (!rows.length) { g.font = '20px Inter'; g.fillStyle = DIM; g.fillText('Nothing in range.', 22, 150); }
+  listT.needsUpdate = true; }

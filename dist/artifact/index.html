@@ -46,9 +46,9 @@ pre{white-space:pre-wrap;max-height:160px;overflow:auto;background:#000;padding:
 <div id="vrstatus">Checking for a headset...</div>
 <table>
 <tr><td>Screen, mouse</td><td>The ship turns toward the mouse pointer (mouse flight). Hold the right button to look round instead. Click a ship to target it.</td></tr>
-<tr><td>Screen, keys</td><td>W and S set throttle; A and D roll; arrow keys pitch and yaw; Tab boosts; C engages cruise; T targets what is nearest the center; F swaps to the outside view; M turns mouse flight off and on; E turns your radar on or off; G shows or hides radio captions; H hides the help line; R restarts; Esc pauses.</td></tr>
+<tr><td>Screen, keys</td><td>W and S set throttle; A and D roll; arrow keys pitch and yaw; Tab boosts; C engages cruise; T targets what is nearest the center; F swaps to the outside view; M turns mouse flight off and on; E turns your radar on or off; L shows the local traffic list; G shows or hides radio captions; H hides the help line; R restarts; Esc pauses.</td></tr>
 <tr><td>VR right hand</td><td>Grip and move your hand like a stick (8 cm full travel), or use the thumbstick. Trigger targets whatever you are looking at. A recentres your seat; B restarts.</td></tr>
-<tr><td>VR left hand</td><td>Grip and slide your hand forward or back to set throttle, or push the thumbstick. Trigger boosts. Click the thumbstick for cruise. X shows or hides radio captions.</td></tr>
+<tr><td>VR left hand</td><td>Grip and slide your hand forward or back to set throttle, or push the thumbstick. Trigger boosts. Click the thumbstick for cruise. X shows or hides radio captions; Y shows the local traffic list.</td></tr>
 <tr><td>Gamepad</td><td>Right stick flies, left stick sets throttle and roll, right trigger boosts, A targets, B engages cruise.</td></tr>
 <tr><td>Trade lane</td><td>Fly through the first gate near the station, nose along the lane, and the lane carries you to Gilad at about 3 km/s.</td></tr>
 </table>
@@ -890,10 +890,10 @@ const cockpit = new THREE.Group(); craft.add(cockpit);
 const pitLight = new THREE.PointLight(0xa8c0dc, 1.2, 3.5, 1.5); pitLight.position.set(0, 1.75, -2.6); cockpit.add(pitLight);
 { const k = new Kit();
   k.add('pit', box(1.2, 0.04, 2.6), [0, 0.84, -2.25]);                                             // tub floor
-  for (const s of [-1, 1]) { k.add('pit', bbox(0.2, 0.14, 1.7, 0.03), [s * 0.6, 0.93, -2.0]); k.add('pit', box(0.03, 0.1, 1.7), [s * 0.71, 0.94, -2.0]); for (let i = 0; i < 6; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.6 + (i % 2 ? 0.04 : -0.04), 1.005, -2.5 + i * 0.12]); }
+  for (const s of [-1, 1]) { k.add('pit', bbox(0.2, 0.14, 1.3, 0.03), [s * 0.6, 0.93, -1.8]); k.add('pit', box(0.03, 0.1, 1.3), [s * 0.71, 0.94, -1.8]); for (let i = 0; i < 6; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.6 + (i % 2 ? 0.04 : -0.04), 1.005, -2.5 + i * 0.12]); }
   k.add('pit', bbox(0.62, 0.9, 0.16, 0.05), [0, 1.36, -1.42]); k.add('pit', bbox(0.34, 0.26, 0.16, 0.05), [0, 1.86, -1.44]);   // seat back and headrest
   k.add('pit', bbox(0.6, 0.12, 0.55, 0.04), [0, 1.0, -1.72]);                                        // seat pan
-  k.add('pit', bbox(1.6, 0.22, 0.42, 0.04), [0, 0.84, -2.98], [-0.7, 0, 0]);                         // low dash under the wide glass
+  k.add('pit', bbox(1.6, 0.22, 0.42, 0.04), [0, 0.74, -3.02], [-0.7, 0, 0]);                         // low dash under the wide glass, set down behind the screens
   k.add('pit', cylZ(0.04, 0.04, 0.05, 12), [0.58, 1.0, -2.2], [Math.PI / 2, 0, 0]);                   // side-stick base on the right console
   cockpit.add(k.build(false)); }
 const stick = new THREE.Group(); stick.position.set(0.58, 1.0, -2.2); cockpit.add(stick);
@@ -907,8 +907,9 @@ function screen(w, h, cw, ch, pos, rot) { const c = document.createElement('canv
   const bez = new THREE.Mesh(bbox(w + 0.03, h + 0.03, 0.02, 0.006), M.pit); bez.position.copy(m.position); bez.rotation.copy(m.rotation); bez.translateZ(-0.012); cockpit.add(bez);
   return { c, g: c.getContext('2d'), t, m }; }
 const tilt = [-0.7, 0, 0];
-const SCR = { radar: screen(0.34, 0.27, 512, 410, [-0.6, 1.0, -2.86], [-0.7, 0.25, 0]), nav: screen(0.27, 0.22, 400, 330, [-0.3, 0.98, -2.9], tilt),
-  scope: screen(0.3, 0.3, 512, 512, [0, 0.99, -2.88], tilt), tgt: screen(0.27, 0.22, 400, 330, [0.3, 0.98, -2.9], tilt), stat: screen(0.34, 0.27, 512, 410, [0.6, 1.0, -2.86], [-0.7, -0.25, 0]) };
+// screens 20% larger than the first cut, brought in front of the dash edge and curved round the pilot
+const SCR = { radar: screen(0.408, 0.324, 512, 410, [-0.66, 1.05, -2.6], [-0.62, 0.55, 0]), nav: screen(0.324, 0.264, 400, 330, [-0.345, 1.02, -2.65], [-0.66, 0.16, 0]),
+  scope: screen(0.36, 0.36, 512, 512, [0, 1.03, -2.68], tilt), tgt: screen(0.324, 0.264, 400, 330, [0.345, 1.02, -2.65], [-0.66, -0.16, 0]), stat: screen(0.408, 0.324, 512, 410, [0.66, 1.05, -2.6], [-0.62, -0.55, 0]) };
 // projected display on the glass: drawn on a transparent plane that sits ahead of the eye
 const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 1024; const hudG = hudC.getContext('2d'); const hudT = new THREE.CanvasTexture(hudC);
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -917,7 +918,7 @@ const brTex = canvasTex(128, 128, (g, w) => { g.strokeStyle = '#8fd0ff'; g.lineW
 const bracket = new THREE.Sprite(new THREE.SpriteMaterial({ map: brTex, depthTest: false, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending })); bracket.renderOrder = 6; bracket.visible = false; craft.add(bracket);
 const capC = document.createElement('canvas'); capC.width = 1024; capC.height = 160; const capT = new THREE.CanvasTexture(capC);
 const capPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.097), new THREE.MeshBasicMaterial({ map: capT, transparent: true, toneMapped: false, depthWrite: false }));
-capPanel.position.set(0, 1.1, -3.0); capPanel.rotation.x = -0.45; capPanel.renderOrder = 6; cockpit.add(capPanel);
+capPanel.position.set(0, 1.19, -2.74); capPanel.rotation.x = -0.5; capPanel.renderOrder = 6; cockpit.add(capPanel);
 
 const CY = '#6fc8ff', AM = '#ffb347', RD = '#ff6b5a', TXT = '#e8edf2', DIM = '#8fa2b4';
 function glyphG(g, kind, x, y, col, s = 1) { s *= 11; g.strokeStyle = col; g.lineWidth = 2.4; g.beginPath();
@@ -938,6 +939,35 @@ function drawScope(emitters, jam) { const { g, c } = SCR.scope, W = c.width, cx 
   g.font = "700 22px 'Space Grotesk', sans-serif"; g.textAlign = 'center'; g.fillStyle = jam ? AM : CY; g.fillText(jam ? 'JAMMED' : 'CLEAR', cx, W - 12);
   SCR.scope.t.needsUpdate = true; }
 
+// local traffic list: projected on the left of the glass, toggled with L (left Y in VR); drawn from squawks and your own sensors
+const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;
+const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.533), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
+listPanel.position.set(-0.42, 1.4, -2.56); listPanel.rotation.set(-0.05, 0.63, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
+// target camera: a stabilised gimbal in the nose renders the target into a small texture; the target screen shows it as grainy monochrome
+const podRT = new THREE.WebGLRenderTarget(320, 256, { depthBuffer: true });
+const podCam = new THREE.PerspectiveCamera(5, 320 / 256, 0.5, 3e6); scene.add(podCam);
+const podMat = new THREE.ShaderMaterial({ toneMapped: false,
+  uniforms: { tCam: { value: podRT.texture }, tOver: { value: SCR.tgt.t }, uTime: { value: 0 }, uLost: { value: 0 }, uOn: { value: 0 } },
+  vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
+  fragmentShader: `#include <logdepthbuf_pars_fragment>
+    uniform sampler2D tCam, tOver; uniform float uTime, uLost, uOn; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      #include <logdepthbuf_fragment>
+      vec2 uv = vUv; float row = floor(uv.y * 128.0);
+      uv.x += (h(vec2(row, floor(uTime * 24.0))) - 0.5) * 0.06 * uLost;                         // torn lines while the track is broken
+      vec3 c = texture2D(tCam, uv).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); l = l / (1.0 + l) * 1.5; l = pow(clamp(l, 0.0, 1.0), 0.5);
+      l += (h(floor(vUv * vec2(320.0, 256.0)) + fract(uTime * 7.3) * 91.0) - 0.5) * 0.14;      // sensor grain
+      l *= 0.9 + 0.1 * sin(vUv.y * 256.0 * 3.14159);                                             // scan lines
+      float st = h(floor(vUv * vec2(160.0, 128.0)) + floor(uTime * 30.0) * 7.0);
+      l = mix(l, st * 0.8, clamp(uLost, 0.0, 1.0) * 0.85); l = mix(st * 0.08, l, uOn);
+      vec2 q = vUv - 0.5; l *= 1.0 - dot(q, q) * 0.9;
+      vec3 col = vec3(0.80, 0.94, 0.86) * l; vec4 ov = texture2D(tOver, vUv); col = mix(col, ov.rgb, ov.a);
+      gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+    }` });
+SCR.tgt.m.material = podMat;
+
 // ===== 10_world.js =====
 // ---------- placing the world: station, capital ships, lane, traffic, patrol ----------
 progress(0.86, 'Moving ships into position...');
@@ -957,19 +987,21 @@ const RX = station.userData.ringX, RRg = station.userData.ringR;
 const freighters = [0, 1, 2].map(i => { const f = buildFreighter(i); world.add(f); const a = [0.4, 2.3, 4.2][i];
   const berth = new THREE.Vector3(RX + 330, Math.cos(a) * RRg * 0.6, Math.sin(a) * RRg * 0.6), out = new THREE.Vector3(RX + 1600, Math.cos(a) * 420, Math.sin(a) * 420);
   return { obj: f, berth, out, call: ['שבע-אחת', 'שבע-שתיים', 'שבע-שלוש'][i], callEn: ['sheva-echad', 'sheva-shtayim', 'sheva-shalosh'][i], num: 71 + i,
-    voice: ['zev71', 'zev72', 'zev73'][i], berthNo: [2, 4, 6][i], state: i === 0 ? 'docked' : i === 1 ? 'away' : 'toLane', t: [10, 25, 0][i], pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion() }; });
+    voice: ['zev71', 'zev72', 'zev73'][i], berthNo: [2, 4, 6][i], state: i === 0 ? 'docked' : i === 1 ? 'away' : 'toLane', t: [10, 25, 0][i], pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), spd: 0, acc: 0, ang: 0 }; });
 freighters.forEach((F, i) => { if (F.state === 'toLane') F.pos.copy(F.out); else F.pos.copy(F.berth); F.q.setFromUnitVectors(new THREE.Vector3(0, 0, -1), F.out.clone().sub(F.berth).normalize()); F.obj.position.copy(F.pos); F.obj.quaternion.copy(F.q); F.obj.visible = F.state !== 'away'; });
 // Kinor patrol: two Gidons on the outer loop
 const patrol = [0, 1].map(i => { const p = buildGidon({ name: 'גדעון', num: String(43 + i), kills: false }); world.add(p); return p; });
-// everything a pilot can target or see on the scope
+// everything a pilot can target or see on the scope. sq is the transponder squawk: what the ship says about itself.
+// sq.mode: 'on' (default) tells the truth; 'silent' sends nothing (the Kinor patrol flies dark); 'false' sends sq.fake and a
+// reported position offset by sq.fake.off, for raiders posing as traders later. Your radar is the only check on a squawk.
 const CONTACTS = [
-  { name: 'Shilo Station', he: 'שילה', cls: 'Station', obj: station, kind: 'S', emit: 0.9, sweep: 4.0, r: 2800, plan: 'station' },
-  { name: 'Benayahu', he: 'בניהו', cls: 'Frigate, 240 m', obj: benayahu, kind: 'W', emit: 0.6, sweep: 3.0, r: 140, plan: 'frigate' },
-  { name: 'Yoav', he: 'יואב', cls: 'Cruiser, 900 m', obj: yoav, kind: 'W', emit: 0.7, sweep: 5.0, r: 500, plan: 'cruiser' },
-  { name: 'Yehoshua', he: 'יהושע', cls: 'Battleship, 1.8 km', obj: yehoshua, kind: 'W', emit: 0.8, sweep: 6.0, r: 1000, plan: 'battle' },
-  ...freighters.map(F => ({ name: 'Zevulun ' + F.num, he: 'זבולון', cls: 'Freighter, 130 m', obj: F.obj, kind: null, r: 80, plan: 'freighter' })),
-  ...patrol.map((p, i) => ({ name: 'Kinor ' + (i + 1), he: 'כינור', cls: 'Gidon fighter, 14 m', obj: p, kind: 'F', emit: 0.25, sweep: 2.2, r: 9, plan: 'fighter' })),
-  { name: 'Lane gate 1', he: 'שער', cls: 'Trade lane gate', obj: gates[0], kind: null, r: 200, plan: 'gate' } ];
+  { name: 'Shilo Station', he: 'שילה', cls: 'Station', sq: { code: '0100', call: 'SHILO CONTROL', type: 'Station', fac: 'Israelite' }, obj: station, kind: 'S', emit: 0.9, sweep: 4.0, r: 2800, plan: 'station' },
+  { name: 'Benayahu', he: 'בניהו', cls: 'Frigate, 240 m', sq: { code: '1012', call: 'BENAYAHU 12', type: 'Frigate', fac: 'Israelite' }, obj: benayahu, kind: 'W', emit: 0.6, sweep: 3.0, r: 140, plan: 'frigate' },
+  { name: 'Yoav', he: 'יואב', cls: 'Cruiser, 900 m', sq: { code: '1031', call: 'YOAV 31', type: 'Cruiser', fac: 'Israelite' }, obj: yoav, kind: 'W', emit: 0.7, sweep: 5.0, r: 500, plan: 'cruiser' },
+  { name: 'Yehoshua', he: 'יהושע', cls: 'Battleship, 1.8 km', sq: { code: '1001', call: 'YEHOSHUA 1', type: 'Battleship', fac: 'Israelite' }, obj: yehoshua, kind: 'W', emit: 0.8, sweep: 6.0, r: 1000, plan: 'battle' },
+  ...freighters.map(F => ({ name: 'Zevulun ' + F.num, he: 'זבולון', cls: 'Freighter, 130 m', F, sq: { code: '42' + F.num, call: 'ZEVULUN ' + F.num, type: 'Freighter', fac: 'Zevulun Line' }, obj: F.obj, kind: null, r: 80, plan: 'freighter' })),
+  ...patrol.map((p, i) => ({ name: 'Kinor ' + (i + 1), he: 'כינור', cls: 'Gidon fighter, 14 m', sq: { mode: 'silent', code: '', call: 'KINOR ' + (i + 1), type: 'Fighter', fac: 'Israelite' }, obj: p, kind: 'F', emit: 0.25, sweep: 2.2, r: 9, plan: 'fighter' })),
+  { name: 'Lane gate 1', he: 'שער', cls: 'Trade lane gate', sq: { code: '7701', call: 'LANE 1 GATE', type: 'Beacon', fac: 'Shilo traffic' }, obj: gates[0], kind: null, r: 200, plan: 'gate' } ];
 // collisions: simple solids for the big things
 function sdStation(p) { // p in station-local metres; returns distance to the nearest solid
   const sp = Math.max(Math.abs(p.x) - 2900, Math.max(Math.abs(p.y), Math.abs(p.z)) - 80);
@@ -999,13 +1031,14 @@ let startId = (() => { try { return localStorage.getItem('shofarStart') || 'off'
 function reset() { const st = START.find(s => s.id === startId) || START[0]; S.pos.set(...st.pos); const m = new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...st.look), new THREE.Vector3(0, 1, 0));
   S.q.setFromRotationMatrix(m); S.thr = st.thr; S.spd = st.thr * 260; S.vel.set(0, 0, -1).applyQuaternion(S.q).multiplyScalar(S.spd); S.w.set(0, 0, 0); S.lane = null; S.cruiseOn = false; S.cruise = 0; S.boost = 1; }
 // ----- input -----
-const keys = {}; let mouseFlight = true, freeLook = false, extView = false, helpOn = true, capsOn = false, paused = true;
+const keys = {}; let mouseFlight = true, freeLook = false, extView = false, helpOn = true, capsOn = false, paused = true, listOn = false;
 const mouse = { x: 0, y: 0, in: false }; let lookYaw = 0, lookPitch = 0;
 addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'KeyC') toggleCruise(); if (e.code === 'KeyT') pickTarget(null); if (e.code === 'KeyF') extView = !extView; if (e.code === 'KeyM') { mouseFlight = !mouseFlight; say('Mouse flight ' + (mouseFlight ? 'on' : 'off')); }
   if (e.code === 'KeyH') helpOn = !helpOn; if (e.code === 'KeyR') reset(); if (e.code === 'KeyV') enterVR(); if (e.code === 'Escape') { paused = true; showMenu(true); }
   if (e.code === 'KeyE') { S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); lockCalls(); }
+  if (e.code === 'KeyL') { listOn = !listOn; listPanel.visible = listOn; if (listOn) drawList(); }
   if (e.code === 'KeyG') { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); }
   if (e.code === 'KeyJ') { S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -1032,7 +1065,8 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
       if (edge(0)) pickTarget('gaze'); if (edge(4)) recenter(); if (edge(5)) reset(); }
     if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
-      if (edge(3)) toggleCruise(); if (edge(4)) { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); } } }
+      if (edge(3)) toggleCruise(); if (edge(4)) { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); }
+      if (edge(5)) { listOn = !listOn; listPanel.visible = listOn; if (listOn) drawList(); } } }
   return out; }
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
   const v = camera.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yawA + seatYaw); head.position.copy(EYE).sub(v); }
@@ -1046,29 +1080,53 @@ function pickTarget(mode) { let best = null, bestA = mode === 'gaze' ? 7 * D2R :
   for (const c of CONTACTS) { if (!c.obj.visible) continue; worldPos(c.obj, _tv).sub(_cv); const d = _tv.length(); const ang = Math.max(0, _tv.angleTo(dir) - Math.atan(c.r / d)); if (ang < bestA) { bestA = ang; best = c; } }
   if (best) { target = best; sound.cue('lock'); say('Target: ' + best.name); lockCalls(); } else if (!mode || mode === 'gaze') { target = null; } }
 // ----- traffic -----
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qq = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1);
-function steer(F, goal, speed, dt, arrive = 120) { _a.copy(goal).sub(F.pos); const d = _a.length(); const sp = Math.min(speed, Math.max(25, d * 0.25));
-  _b.copy(_a).normalize().multiplyScalar(sp); F.vel.lerp(_b, 1 - Math.exp(-dt * 0.6)); F.pos.addScaledVector(F.vel, dt);
-  if (F.vel.lengthSq() > 4) { _qq.setFromUnitVectors(FWD, _b.clone().normalize()); F.q.slerp(_qq, 1 - Math.exp(-dt * 0.5)); }
-  return d < arrive; }
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qq = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1), UPV = new THREE.Vector3(0, 1, 0);
+// NPC flight: a ship turns at a limited rate that builds up and eases off, changes speed with limited acceleration and jerk,
+// banks into turns and always moves along its nose (negative speed backs it up). Nothing snaps.
+const FR = { rate: 0.065, angAcc: 0.022, acc: 5 };     // freighter: about 3.7 deg/s at most, 5 m/s2 outside the lane
+const _nf = new THREE.Vector3(), _nu = new THREE.Vector3(), _ax = new THREE.Vector3(), _wd = new THREE.Vector3(), _ud = new THREE.Vector3(), _dq = new THREE.Quaternion();
+function fly(F, dt, want, spdWant, accMax = FR.acc) {
+  _nf.copy(FWD).applyQuaternion(F.q); _nu.copy(UPV).applyQuaternion(F.q);
+  _ax.crossVectors(_nf, want); let sn = _ax.length(); const cs = _nf.dot(want); if (sn < 1e-6) { if (cs > 0) _ax.set(0, 0, 0); else { _ax.copy(_nu); sn = 1; } }
+  const ang = Math.atan2(sn, cs); _wd.copy(_ax).normalize().multiplyScalar(Math.min(FR.rate, Math.sqrt(2 * FR.angAcc * ang) * 0.9));
+  // bank into the turn, level out after it
+  const yawRate = F.w.dot(_nu), bank = clamp(-yawRate * 5, -0.32, 0.32);
+  _ud.copy(UPV).addScaledVector(_nf, -_nf.dot(UPV)).normalize().applyAxisAngle(_nf, bank);
+  const rollErr = Math.atan2(_a.crossVectors(_nu, _ud).dot(_nf), _nu.dot(_ud)); _wd.addScaledVector(_nf, clamp(rollErr * 0.3, -0.035, 0.035));
+  _a.copy(_wd).sub(F.w); const step = FR.angAcc * dt; if (_a.length() > step) _a.setLength(step); F.w.add(_a);
+  const wl = F.w.length(); if (wl > 1e-7) { _dq.setFromAxisAngle(_a.copy(F.w).divideScalar(wl), wl * dt); F.q.premultiply(_dq).normalize(); }
+  const accWant = clamp((spdWant - F.spd) * 0.4, -accMax, accMax), jerk = accMax * 0.6 * dt;
+  F.acc += clamp(accWant - F.acc, -jerk, jerk); const before = F.spd - spdWant; F.spd += F.acc * dt; if (before * (F.spd - spdWant) < 0) { F.spd = spdWant; F.acc = 0; }
+  F.vel.copy(_nf).multiplyScalar(F.spd); F.pos.addScaledVector(F.vel, dt); return ang; }
+const toward = (F, p) => _b.copy(p).sub(F.pos).normalize().clone();
+const arriveSpd = (d, cruise, decel) => Math.min(cruise, Math.sqrt(2 * decel * Math.max(0, d)) * 0.85);
+const LANE_A = LANE_S.clone().addScaledVector(LANE_D, -1800);                 // line-up point behind gate one
 function updateTraffic(dt) {
   for (const F of freighters) { F.t -= dt; const o = F.obj;
     switch (F.state) {
-      case 'docked': F.vel.set(0, 0, 0); if (F.t < 0) { F.state = 'request'; F.t = 9; radioId(F.num + '_depReq');
-          radioId(F.num + '_depOk'); radioId(F.num + '_depAck'); } break;
+      case 'docked': F.vel.set(0, 0, 0); F.w.set(0, 0, 0); F.spd = F.acc = 0;
+        if (F.t < 0) { F.state = 'request'; F.t = 9; radioId(F.num + '_depReq'); radioId(F.num + '_depOk'); radioId(F.num + '_depAck'); } break;
       case 'request': if (F.t < 0) F.state = 'depart'; break;
-      case 'depart': if (steer(F, F.out, 90, dt, 150)) F.state = 'toLane'; break;
-      case 'toLane': if (steer(F, LANE_S, 160, dt, 200)) { F.state = 'laneOut'; F.t = 0; radioId(F.num + '_lane'); } break;
-      case 'laneOut': { const sp = Math.min(3000, (F.vel.length() || 100) + dt * 400); F.vel.copy(LANE_D).multiplyScalar(sp); F.pos.addScaledVector(F.vel, dt); _qq.setFromUnitVectors(FWD, LANE_D); F.q.slerp(_qq, 1 - Math.exp(-dt * 2));
-        if (F.pos.distanceTo(LANE_S) > 30000) { F.state = 'away'; F.t = 50 + Math.random() * 40; o.visible = false; } break; }
-      case 'away': if (F.t < 0) { F.state = 'laneIn'; o.visible = true; F.pos.copy(LANE_S).addScaledVector(LANE_D, 30000); F.vel.copy(LANE_D).multiplyScalar(-3000); F.q.setFromUnitVectors(FWD, LANE_D.clone().negate()); } break;
-      case 'laneIn': { const d = F.pos.distanceTo(LANE_S); const sp = clamp(d * 0.12, 140, 3000); F.vel.copy(LANE_D).multiplyScalar(-sp); F.pos.addScaledVector(F.vel, dt);
-        if (d < 1500) { F.state = 'arrive'; radioId(F.num + '_arrReq');
-          radioId(F.num + '_arrOk'); radioId(F.num + '_arrAck'); } break; }
-      case 'arrive': if (steer(F, F.out, 150, dt, 200)) F.state = 'final'; break;
-      case 'final': if (steer(F, F.berth, 60, dt, 12)) { F.state = 'docked'; F.t = 45 + Math.random() * 40; radioId(F.num + '_dock'); } break; }
+      case 'depart': { const d = F.pos.distanceTo(F.out), ang = fly(F, dt, toward(F, F.out), arriveSpd(d, 60, 0.8) + 20, FR.acc); if (d < 150) F.state = 'toLane'; break; }
+      case 'toLane': { const d = F.pos.distanceTo(LANE_A), ang = fly(F, dt, toward(F, LANE_A), Math.max(30, arriveSpd(d, 170, 1.5) * Math.max(0.2, Math.cos(F.ang || 0)))); F.ang = ang; if (d < 260) F.state = 'lineUp'; break; }
+      case 'lineUp': { fly(F, dt, toward(F, LANE_S), 170); if (_a.copy(F.pos).sub(LANE_S).dot(LANE_D) > -60) { F.state = 'laneOut'; radioId(F.num + '_lane'); } break; }
+      case 'laneOut': { const along = _a.copy(F.pos).sub(LANE_S).dot(LANE_D); const onLine = LANE_S.clone().addScaledVector(LANE_D, along + 400);
+        fly(F, dt, toward(F, onLine), 3000, 320);
+        if (along > 30000) { F.state = 'away'; F.t = 50 + Math.random() * 40; o.visible = false; } break; }
+      case 'away': if (F.t < 0) { F.state = 'laneIn'; o.visible = true; F.pos.copy(LANE_S).addScaledVector(LANE_D, 30000); F.q.setFromUnitVectors(FWD, LANE_D.clone().negate());
+        F.spd = 3000; F.acc = 0; F.w.set(0, 0, 0); } break;
+      case 'laneIn': { const d = F.pos.distanceTo(LANE_S); const onLine = LANE_S.clone().addScaledVector(LANE_D, Math.max(0, d - 400));
+        fly(F, dt, toward(F, onLine), clamp(d * 0.12, 140, 3000), 450);
+        if (d < 1500) { F.state = 'arrive'; F.acc = clamp(F.acc, -FR.acc, FR.acc); radioId(F.num + '_arrReq'); radioId(F.num + '_arrOk'); radioId(F.num + '_arrAck'); } break; }
+      case 'arrive': { const d = F.pos.distanceTo(F.out), ang = fly(F, dt, toward(F, F.out), Math.max(4, arriveSpd(d, 140, 1.2) * Math.max(0.15, Math.cos(F.ang || 0)))); F.ang = ang;
+        if (d < 150) F.state = 'turn'; break; }
+      case 'turn': { const ang = fly(F, dt, F.out.clone().sub(F.berth).normalize(), 0, 1.2);        // stop off the berth and pivot to face out
+        if (ang < 0.03 && F.w.length() < 0.004 && Math.abs(F.spd) < 0.6) F.state = 'final'; break; }
+      case 'final': { const d = F.pos.distanceTo(F.berth);                                              // back in, nose pointed away from the berth
+        fly(F, dt, F.pos.clone().sub(F.berth).normalize(), -Math.min(12, Math.sqrt(0.8 * d) * 0.8), 0.8);
+        if (d < 2.5) { F.state = 'docked'; F.t = 45 + Math.random() * 40; radioId(F.num + '_dock'); } break; } }
     o.position.copy(F.pos); o.quaternion.copy(F.q);
-    const thrust = F.vel.length() > 30 ? 1 : 0.15; for (const gl of o.userData.glows) gl.material.opacity = 0.25 + 0.7 * thrust; }
+    const thrust = Math.abs(F.acc) > 0.2 || Math.abs(F.spd) > 30 ? 1 : 0.15; for (const gl of o.userData.glows) gl.material.opacity += ((0.25 + 0.7 * thrust) - gl.material.opacity) * Math.min(1, dt * 2); }
   // Kinor patrol flies an outer loop round the station
   const T = clockT * 0.035; patrol.forEach((p, i) => { const a = T + i * 0.06, r = 4200; const pos = new THREE.Vector3(Math.cos(a) * r * 1.2, 600 + Math.sin(a * 2) * 300 + i * 40, Math.sin(a) * r - 300 + i * 30);
     const nx = new THREE.Vector3(Math.cos(a + 0.01) * r * 1.2, 600 + Math.sin((a + 0.01) * 2) * 300 + i * 40, Math.sin(a + 0.01) * r - 300 + i * 30);
@@ -1201,12 +1259,19 @@ function drawScreens() {
     g.strokeStyle = TXT; const sp = P(new THREE.Vector3()); g.strokeRect(sp[0] - 5, sp[1] - 5, 10, 10); g.fillStyle = TXT; g.fillText('Shilo', sp[0] + 8, sp[1] - 6);
     const me = P(S.pos), f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q); g.fillStyle = AM; g.save(); g.translate(me[0], me[1]); g.rotate(Math.atan2(f.x, -f.z)); g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 6); g.lineTo(-6, 6); g.fill(); g.restore();
     g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('NAV  LANE 1', 12, 24); t.needsUpdate = true; }
-  { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('TARGET', 12, 24);
+  { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
+    const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
+    band(0, 34); g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('TARGET CAM', 12, 24);
     if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
-      g.fillStyle = TXT; g.font = "700 30px 'Space Grotesk'"; g.fillText(target.name, 12, 64); g.font = "600 30px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(target.he, W - 12, 64); g.textAlign = 'left';
-      g.font = '19px Inter'; g.fillStyle = DIM; g.fillText(target.cls, 12, 94); g.fillStyle = CY; g.fillText('Range ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' km' : Math.round(rng) + ' m'), 12, 130);
-      g.strokeStyle = CY; g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2 + 120, 230); g.lineTo(W / 2 - 100, 205); g.lineTo(W / 2 - 120, 230); g.lineTo(W / 2 - 100, 255); g.closePath(); g.stroke(); }
-    else { g.fillStyle = DIM; g.font = '19px Inter'; g.fillText('No target. Press T, click a ship,', 12, 70); g.fillText('or look and pull the trigger in VR.', 12, 96); }
+      const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
+      g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
+      band(H - 62, 62); g.fillStyle = TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText(target.name, 12, H - 36);
+      g.font = "600 24px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(target.he, W - 12, H - 36); g.textAlign = 'left';
+      g.font = '16px Inter'; g.fillStyle = CY; g.fillText((rng > 2000 ? (rng / 1000).toFixed(1) + ' km' : Math.round(rng) + ' m') + '   FOV ' + pod.fov.toFixed(1) + '\u00b0', 12, H - 12);
+      g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(target.cls, W - 12, H - 12); g.textAlign = 'left';
+      if (pod.state === 'track') { g.strokeStyle = 'rgba(160,230,255,0.85)'; g.lineWidth = 2; const cx = W / 2, cy = H / 2 - 14, a = 46, b = 16;      // track gate
+        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(cx + sx * a, cy + sy * (a - b)); g.lineTo(cx + sx * a, cy + sy * a); g.lineTo(cx + sx * (a - b), cy + sy * a); g.stroke(); } } }
+    else { band(H / 2 - 40, 80); g.fillStyle = DIM; g.font = '19px Inter'; g.fillText('No target. Press T, click a ship,', 12, H / 2 - 6); g.fillText('or look and pull the trigger in VR.', 12, H / 2 + 22); }
     t.needsUpdate = true; }
   { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('SHOFAR 41  STATUS', 14, 28);
     const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Boost', S.boost, AM], ['Cruise', S.cruise, CY]];
@@ -1214,6 +1279,76 @@ function drawScreens() {
     g.font = "700 18px 'Space Grotesk'"; [['EMCON', S.emcon ? 'PASSIVE' : 'ACTIVE'], ['JAMMER', S.jam ? 'NOISE' : 'OFF'], ['DECOYS', String(S.decoys)]].forEach(([a, b], i) => { const x = 340, y = 64 + i * 80; g.strokeStyle = '#3a4a58'; g.strokeRect(x, y - 24, 156, 60); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = CY; g.fillText(b, x + 10, y + 26); });
     t.needsUpdate = true; }
 }
+
+// ---------- target camera: gimbal tracking, track breaks and reacquisition ----------
+// The gimbal holds its aim in the craft's frame and slews at most POD_SLEW toward the target. Turn or pass faster than that
+// and the target leaves the picture: the track breaks, the feed tears, and the gimbal keeps slewing until it can reacquire.
+const pod = { loc: new THREE.Vector3(0, 0, -1), fov: 6, state: 'lost', t: 0, lost: 1, last: null, frame: 0 };
+const POD_SLEW = 1.0, POD_LIMIT = 115 * D2R, _pp = new THREE.Vector3(), _pd = new THREE.Vector3(), _pq = new THREE.Quaternion();
+function updatePod(dt) {
+  if (!target || !target.obj.visible) { pod.state = 'lost'; pod.lost = 1; podMat.uniforms.uOn.value = 0; pod.last = null; return; }
+  podMat.uniforms.uOn.value = 1;
+  if (pod.last !== target) { pod.last = target; pod.state = 'lost'; pod.t = 0; }                  // a new target starts as a fresh acquisition
+  _pp.set(0, -0.6, -7.8).applyQuaternion(S.q).add(craft.position);                                     // the pod sits under the nose
+  const tp = worldPos(target.obj, new THREE.Vector3()), dist = tp.distanceTo(_pp);
+  _pq.copy(S.q).invert(); _pd.copy(tp).sub(_pp).normalize().applyQuaternion(_pq);                     // where the target is, in the craft's frame
+  const off = Math.acos(clamp(-_pd.z, -1, 1)), want = _pd.clone();
+  if (off > POD_LIMIT) want.copy(pod.loc);                                                             // past the gimbal stops: hold
+  const err0 = pod.loc.angleTo(want), step = POD_SLEW * dt;
+  if (err0 > 1e-6) { const ax = new THREE.Vector3().crossVectors(pod.loc, want).normalize(); if (ax.lengthSq() > 0.5) pod.loc.applyAxisAngle(ax, Math.min(step, err0)); }
+  const fovWant = clamp(2 * Math.atan(target.r / Math.max(dist, 1)) / D2R * 3, 0.5, 25); pod.fov += (fovWant - pod.fov) * Math.min(1, dt * 1.5);
+  const err = pod.loc.angleTo(_pd) / D2R, half = pod.fov * 0.5;
+  pod.t += dt;
+  if (off > POD_LIMIT) { pod.state = 'limit'; pod.t = 0; }
+  else if (pod.state === 'track') { if (err > half * 0.8) { pod.state = 'lost'; pod.t = 0; } }
+  else if (pod.state === 'lost' || pod.state === 'limit') { if (err < half * 0.3) { pod.state = 'reacq'; pod.t = 0; } else pod.t = 0; }
+  else if (pod.state === 'reacq') { if (err > half * 0.6) { pod.state = 'lost'; pod.t = 0; } else if (pod.t > 0.9) pod.state = 'track'; }
+  const lostWant = pod.state === 'track' ? 0 : pod.state === 'reacq' ? 0.35 : 1; pod.lost += (lostWant - pod.lost) * Math.min(1, dt * (lostWant > pod.lost ? 12 : 3));
+  podMat.uniforms.uLost.value = pod.lost; podMat.uniforms.uTime.value = performance.now() / 1000;
+  // aim the camera: the gimbal line plus a little stabiliser jitter while tracking
+  const j = pod.state === 'track' ? pod.fov * D2R * 0.012 : 0;
+  _pd.copy(pod.loc).add(new THREE.Vector3((Math.random() - 0.5) * j, (Math.random() - 0.5) * j, 0)).normalize().applyQuaternion(S.q);
+  podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
+function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
+  if (!target || !target.obj.visible || (pod.frame++ % every)) return;
+  const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible];
+  hud.visible = bracket.visible = listPanel.visible = capPanel.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+  renderer.setRenderTarget(podRT); renderer.render(scene, podCam); renderer.setRenderTarget(prev);
+  renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; [hud.visible, bracket.visible, listPanel.visible, capPanel.visible] = hv; }
+// ---------- local traffic list: squawk data checked against your own sensors ----------
+const _lq = new THREE.Quaternion();
+function intentOf(c) { const F = c.F;
+  if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
+    laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
+  if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
+function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(111,200,255,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
+  const radar = !S.emcon; g.font = "700 30px 'Space Grotesk'"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 44);
+  g.textAlign = 'right'; g.font = "700 22px 'Space Grotesk'"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RADAR ACTIVE' : 'RADAR PASSIVE', W - 20, 42); g.textAlign = 'left';
+  g.font = '17px Inter'; g.fillStyle = DIM; g.fillText('SQUAWK = what each ship says about itself.  RDR = your radar track.', 20, 74); g.fillText('SQK = position the ship reports.  BRG = emitter bearing, no range.  VIS = eyes only.', 20, 96);
+  _lq.copy(S.q).invert(); const rows = [];
+  for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
+    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
+    let src = null, rp = p, id = sq;
+    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = null; }   // a dark ship shows only what your sensors find
+    else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : 'SQK'; }
+    const use = src === 'RDR' || src === 'VIS' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
+    const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
+    const mismatch = src === 'RDR' && mode === 'false' && rp.distanceTo(p) > 300;
+    rows.push({ c, id, src, rng, brg, clos: c._cl, mismatch, silent: mode === 'silent' }); }
+  rows.sort((a, b) => a.rng - b.rng);
+  let y = 132; for (const r of rows.slice(0, 9)) { const tgt = r.c === target, col = r.mismatch ? RD : r.silent ? AM : CY;
+    if (tgt) { g.fillStyle = 'rgba(111,200,255,0.12)'; g.fillRect(8, y - 4, W - 16, 94); g.fillStyle = CY; g.fillRect(8, y - 4, 5, 94); }
+    g.font = "700 24px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 24);
+    g.font = "700 25px 'Space Grotesk'"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 112, y + 24);
+    g.textAlign = 'right'; g.font = '19px Inter'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type + ' \u00b7 ' + r.id.fac : (r.src === 'VIS' ? 'Unknown, about ' + Math.round(r.c.r * 2) + ' m' : 'Unknown emitter'), W - 20, y + 24); g.textAlign = 'left';
+    g.font = "700 16px 'Space Grotesk'"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 54);
+    g.font = '20px Inter'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
+    g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '\u00b0' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'closing ' : 'opening ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 112, y + 54);
+    g.font = '18px Inter'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar track disagrees with squawk' : r.id ? intentOf(r.c) : 'Not squawking', 112, y + 80);
+    y += 98; }
+  if (!rows.length) { g.font = '20px Inter'; g.fillStyle = DIM; g.fillText('Nothing in range.', 22, 150); }
+  listT.needsUpdate = true; }
 
 // ===== 13_audio.js =====
 // ---------- sound: engine, boost, cruise, lane, recorded radio voices placed by direction, a light radio filter, scope tones ----------
@@ -1280,7 +1415,7 @@ function showMenu(v) { $('menu').style.display = v ? 'flex' : 'none'; $('hud').s
 { const sel = $('start'); sel.innerHTML = START.map(p => `<option value="${p.id}">${p.name}</option>`).join(''); sel.value = startId;
   sel.onchange = e => { startId = e.target.value; try { localStorage.setItem('shofarStart', startId); } catch (er) {} reset(); }; }
 $('quality').value = String(quality); $('quality').onchange = e => { try { localStorage.setItem('shofarQ', e.target.value); } catch (er) {} location.reload(); };
-$('fly').onclick = () => { startAudio(); paused = false; showMenu(false); if (!target) { target = CONTACTS[3]; } radioId('start'); };
+$('fly').onclick = () => { startAudio(); paused = false; showMenu(false); radioId('start'); };
 $('vrbtn').onclick = () => enterVR();
 $('copylog').onclick = () => { navigator.clipboard?.writeText(LOG.join('\n')).catch(() => {}); };
 let xrOK = null, vrPending = false, vrStart = 0;
@@ -1307,6 +1442,7 @@ function placeWorld() {
 const shadowCenter = new THREE.Vector3();
 function frame() { const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
   frames++; ftSum += performance.now() - t0; }
+let listT0 = 0;
 function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
@@ -1320,9 +1456,10 @@ function frameBody() {
   if (!vr && !SHOT) { if (extView) { head.position.set(0, 5.5, 26); head.rotation.set(-0.12, 0, 0); camera.rotation.set(0, 0, 0); cockpit.visible = false; }
     else { head.position.copy(EYE); head.rotation.set(0, 0, 0); camera.rotation.set(lookPitch, lookYaw, 0, 'YXZ'); cockpit.visible = true; } }
   stick.rotation.set(-input.pitch * 0.3, 0, -input.roll * 0.3); throttle.rotation.x = 0.5 - S.thr * 1.0;
-  if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreens(); } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; drawHud(); } updateBracket(); }
+  if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreens(); } if (listOn) { listT0 -= dt; if (listT0 < 0) { listT0 = 0.4; drawList(); } } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; drawHud(); } updateBracket(); }
   sound.update(dt); sound.listen();
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + target.name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; F outside view &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
+  updatePod(dt); renderPod(vr ? 3 : 2);
   renderer.render(scene, camera);
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
 }
@@ -1356,8 +1493,9 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
       radioId('start'); updateRadio(0.1); capsOn = true; capPanel.visible = true; setCaption(radioCur.who, radioCur.text); break; }
   }
   updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
+  for (let i = 0; i < 120; i++) updatePod(0.05); renderPod(1); if (name === 'cockpit') { listOn = true; listPanel.visible = true; drawList(); drawScreens(); }
   for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
-if (Q.has('debug')) window.__dbg = { S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, get msg() { return msgT > 0 ? msg : ''; } };
+if (Q.has('debug')) window.__dbg = { S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, setTarget: i => { target = CONTACTS[i]; }, get msg() { return msgT > 0 ? msg : ''; } };
 if (SHOT) { $('loading').style.display = 'none'; $('hud').style.display = 'none'; clockT = 37; shot(SHOT); window.__ready = true; }
 else { $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }
 
