@@ -5,6 +5,10 @@ function hudPt(dirCraft) { // where a direction in craft space lands on the glas
 function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 3; g.font = "600 30px 'Space Grotesk', sans-serif"; g.textAlign = 'center';
   // boresight
   g.beginPath(); g.moveTo(492, 512); g.lineTo(504, 512); g.moveTo(520, 512); g.lineTo(532, 512); g.moveTo(512, 492); g.lineTo(512, 504); g.moveTo(512, 520); g.lineTo(512, 532); g.stroke();
+  // target off the glass: an arrow on the rim pointing the shortest way round to it
+  if (target && target.obj.visible) { _hq.copy(S.q).invert(); const dc = worldPos(target.obj, new THREE.Vector3()).sub(craft.position).applyQuaternion(_hq).normalize(); const v = hudPt(dc);
+    if (!v || Math.abs(v[0] - 512) > 430 || Math.abs(v[1] - 512) > 430) { let ax = dc.x, ay = -dc.y; if (Math.hypot(ax, ay) < 1e-3) ay = 1; const a = Math.atan2(ay, ax), r = 400, px = 512 + Math.cos(a) * r, py = 512 + Math.sin(a) * r;
+      g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(26, 0); g.lineTo(-10, -18); g.lineTo(-2, 0); g.lineTo(-10, 18); g.closePath(); g.fill(); g.restore(); } }
   // lead pipper: put it on the target and fire
   { const lp = leadPoint(target); if (lp) { _hq.copy(S.q).invert(); const v = hudPt(lp.sub(S.pos).normalize().applyQuaternion(_hq)); if (v && Math.abs(v[0] - 512) < 460 && Math.abs(v[1] - 512) < 460) {
     g.save(); g.strokeStyle = '#ffd27a'; g.lineWidth = 3; g.beginPath(); g.arc(v[0], v[1], 16, 0, 7); g.moveTo(v[0] - 4, v[1]); g.lineTo(v[0] + 4, v[1]); g.stroke(); g.restore(); } } }
@@ -38,7 +42,7 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   // target box and readout
   if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv); _hq.copy(S.q).invert();
     const dc = tp.clone().sub(craft.position).applyQuaternion(_hq).normalize(); const p = hudPt(dc);
-    g.font = "600 24px 'Space Grotesk', sans-serif"; g.fillText(target.name.toUpperCase() + '   ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' KM' : Math.round(rng) + ' M'), 512, 780);
+    g.font = "600 24px 'Space Grotesk', sans-serif"; g.fillText(known(target).name.toUpperCase() + '   ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' KM' : Math.round(rng) + ' M'), 512, 780);
     if (!p || Math.abs(p[0] - 512) > 470 || Math.abs(p[1] - 512) > 470) { const a = Math.atan2(-dc.y, dc.x); g.save(); g.translate(512 + Math.cos(a) * 200, 512 + Math.sin(a) * 200); g.rotate(a); g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-10, 12); g.closePath(); g.fill(); g.restore(); } }
   if (msgT > 0) { g.font = "600 24px Inter, sans-serif"; g.fillStyle = '#e8f4ff'; g.fillText(msg, 512, 860); }
   hudT.needsUpdate = true; }
@@ -55,11 +59,15 @@ function emitters() { const out = []; camera.getWorldPosition(_cv); _hq.copy(S.q
 function drawScreens() {
   drawScope(emitters(), false);
   { const { g, c, t } = SCR.radar, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.56, R = H * 0.42, RNG = S.emcon ? 20000 : 40000;
-    g.strokeStyle = 'rgba(111,200,255,.22)'; for (const f of [0.33, 0.66, 1]) { g.beginPath(); g.arc(cx, cy, R * f, 0, 7); g.stroke(); }
+    // the radar is a tilted disc in your wing plane; each contact stands on a stalk that rises above it or hangs below it
+    const TILT = 0.5; g.strokeStyle = 'rgba(111,200,255,.22)'; for (const f of [0.33, 0.66, 1]) { g.beginPath(); g.ellipse(cx, cy, R * f, R * f * TILT, 0, 0, 7); g.stroke(); }
+    g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R * TILT); g.lineTo(cx, cy + R * TILT); g.stroke();
     g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 8); g.lineTo(cx + 6, cy + 6); g.lineTo(cx - 6, cy + 6); g.fill(); _hq.copy(S.q).invert();
     for (const ct of CONTACTS) { if (!ct.obj.visible) continue; const p = worldPos(ct.obj, new THREE.Vector3()).sub(craft.position).applyQuaternion(_hq); const d = Math.hypot(p.x, p.z); if (d > RNG) continue;
-      const x = cx + p.x / RNG * R, y = cy + p.z / RNG * R; g.fillStyle = ct === target ? AM : ct.kind === 'F' ? '#9fe0a0' : CY; g.fillRect(x - 4, y - 4, 8, 8);
-      g.fillStyle = DIM; g.font = '15px Inter, sans-serif'; g.fillText(ct.name, x + 8, y + 4); }
+      const x = cx + p.x / RNG * R, y0 = cy + p.z / RNG * R * TILT, h = clamp(p.y / RNG * R * 0.9, -R * 0.8, R * 0.8), y = y0 - h, col = ct === target ? AM : ct.kind === 'F' ? '#9fe0a0' : CY;
+      g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.fillRect(x - 2, y0 - 2, 4, 4);
+      if (p.y >= 0) g.fillRect(x - 5, y - 5, 10, 10); else { g.lineWidth = 2; g.strokeRect(x - 5, y - 5, 10, 10); }   // above your wing plane: solid; below: hollow
+      if (ct === target || ct.kind === 'F' || d < RNG * 0.5) { g.fillStyle = ct === target ? AM : DIM; g.font = '15px Inter, sans-serif'; g.fillText(known(ct).short, x + 9, y + 4); } }
     g.font = "700 20px 'Space Grotesk', sans-serif"; g.fillStyle = S.emcon ? AM : CY; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM', W - 80, 28); t.needsUpdate = true; }
   { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const sc = 0.0011, ox = W * 0.32, oy = H * 0.3;
     const P = v => [ox + v.x * sc, oy + v.z * sc];
@@ -74,10 +82,12 @@ function drawScreens() {
     if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
       const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
       g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
-      band(H - 62, 62); g.fillStyle = TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText(target.name, 12, H - 36);
-      g.font = "600 24px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(target.he, W - 12, H - 36); g.textAlign = 'left';
-      g.font = '16px Inter'; g.fillStyle = CY; g.fillText((rng > 2000 ? (rng / 1000).toFixed(1) + ' km' : Math.round(rng) + ' m') + '   FOV ' + pod.fov.toFixed(1) + '\u00b0', 12, H - 12);
-      g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(target.cls, W - 12, H - 12); g.textAlign = 'left';
+      band(H - 62, 62); const K = known(target); g.fillStyle = TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText(K.name, 12, H - 36);
+      g.font = "600 24px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(K.he, W - 12, H - 36); g.textAlign = 'left';
+      g.font = '16px Inter'; g.fillStyle = CY; { _hq.copy(S.q).invert(); const l = tp.clone().sub(_hv).applyQuaternion(_hq), el = Math.round(Math.atan2(l.y, Math.hypot(l.x, l.z)) / D2R), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
+        const e = target.ent || target.obj.userData.ent, rv = e && e.vel ? e.vel.clone().sub(S.vel) : S.vel.clone().negate(), clo = -Math.round(rv.dot(l.clone().normalize()));
+        g.fillText((rng > 2000 ? (rng / 1000).toFixed(1) + ' km' : Math.round(rng) + ' m') + '  brg ' + String(brg).padStart(3, '0') + '  el ' + (el >= 0 ? '+' : '') + el + '\u00b0  ' + (clo >= 0 ? 'clo ' : 'opn ') + Math.abs(clo), 12, H - 12); }
+      g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(K.cls, W - 12, H - 12); g.textAlign = 'left';
       { const e = target.ent; if (e && e.kind !== 'station' && !e.dead) { band(36, 26); const sw = (W - 24) / 2 - 6;
         g.fillStyle = '#13202a'; g.fillRect(12, 44, sw, 10); g.fillRect(24 + sw, 44, sw, 10); g.fillStyle = CY; g.fillRect(12, 44, sw * clamp(e.sh / e.shMax, 0, 1), 10); g.fillStyle = e.hl < e.hlMax * 0.3 ? RD : '#c8d2dc'; g.fillRect(24 + sw, 44, sw * clamp(e.hl / e.hlMax, 0, 1), 10); } }
       if (pod.state === 'track') { g.strokeStyle = 'rgba(160,230,255,0.85)'; g.lineWidth = 2; const cx = W / 2, cy = H / 2 - 14, a = 46, b = 16;      // track gate
@@ -127,8 +137,12 @@ function renderPod(every) { // a second view of the scene into the small target;
   hud.visible = bracket.visible = listPanel.visible = capPanel.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(podRT); renderer.render(scene, podCam); renderer.setRenderTarget(prev);
   renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; [hud.visible, bracket.visible, listPanel.visible, capPanel.visible] = hv; }
+// what you actually know about a contact: a dark ship stays unknown until your camera holds it close or it answers a challenge
+function known(c) { if (!c || !c.sq || c.sq.mode !== 'silent' || c.vox) return { name: c ? c.name : '', he: c ? c.he : '', cls: c ? c.cls : '', short: c ? c.name : '' };
+  const d = worldPos(c.obj, new THREE.Vector3()).distanceTo(craft.position), seen = c === target && pod.state === 'track' && d < 6000;
+  if (seen) c.seen = true; return c.seen ? { name: c.cls.split(',')[0] + ' (visual)', he: c.he, cls: c.cls, short: c.sq.type } : { name: 'Unknown contact', he: '', cls: 'No squawk', short: 'UNK' }; }
 // ---------- local traffic list: squawk data checked against your own sensors ----------
-const _lq = new THREE.Quaternion();
+const _lq = new THREE.Quaternion(); let LIST_ROWS = [];
 function intentOf(c) { const F = c.F;
   if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
     laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
@@ -149,6 +163,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
     const mismatch = src === 'RDR' && mode === 'false' && rp.distanceTo(p) > 300;
     rows.push({ c, id, src, rng, brg, clos: c._cl, mismatch, silent: mode === 'silent' }); }
   rows.sort((a, b) => a.rng - b.rng);
+  LIST_ROWS = rows.slice(0, 8).map(r => r.c);
   let y = 104; for (const r of rows.slice(0, 8)) { const tgt = r.c === target, col = r.mismatch ? RD : r.silent ? AM : CY;
     if (tgt) { g.fillStyle = 'rgba(111,200,255,0.12)'; g.fillRect(8, y - 4, W - 16, 110); g.fillStyle = CY; g.fillRect(8, y - 4, 6, 110); }
     g.font = "700 29px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 30);

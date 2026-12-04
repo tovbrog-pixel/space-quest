@@ -58,7 +58,7 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
   const v = camera.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yawA + seatYaw); head.position.copy(EYE).sub(v); }
 function toggleMatch() { if (S.match) { S.match = false; say('Match speed off'); return; } if (!target) { say('Match speed needs a target'); return; }
-  S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Matching speed with ' + target.name); }
+  S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Matching speed with ' + known(target).name); }
 function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cruiseOn ? 'Cruise engine spooling' : 'Cruise off'); sound.cue(S.cruiseOn ? 'spool' : 'thunk'); }
 // ----- targeting -----
 let target = null; const _tv = new THREE.Vector3(), _cv = new THREE.Vector3();
@@ -83,8 +83,11 @@ function updateComm(dt) { if (comm.open && (comm.idle += dt) > 9) openComm(false
 function pickTarget(mode) { let best = null, bestA = mode === 'gaze' ? 7 * D2R : mode ? 4 * D2R : 16 * D2R; const ray = new THREE.Raycaster();
   let dir = new THREE.Vector3(); if (mode && mode !== 'gaze') { ray.setFromCamera(new THREE.Vector2(mode.x, mode.y), camera); dir.copy(ray.ray.direction); } else camera.getWorldDirection(dir);
   camera.getWorldPosition(_cv);
+  // the traffic list: click a row, or look at it and press A in VR
+  if (listPanel.visible) { if (mode === 'gaze' || !mode) ray.set(_cv, dir); const hit = ray.intersectObject(listPanel)[0];
+    if (hit && hit.uv) { const i = Math.floor(((1 - hit.uv.y) * 1024 - 100) / 114), c = LIST_ROWS[i]; if (c) { target = c; sound.cue('lock'); say('Target: ' + known(c).name); lockCalls(); drawList(); return; } } }
   for (const c of CONTACTS) { if (!c.obj.visible) continue; worldPos(c.obj, _tv).sub(_cv); const d = _tv.length(); const ang = Math.max(0, _tv.angleTo(dir) - Math.atan(c.r / d)); if (ang < bestA) { bestA = ang; best = c; } }
-  if (best) { target = best; sound.cue('lock'); say('Target: ' + best.name); lockCalls(); } else if (!mode || mode === 'gaze') { target = null; } }
+  if (best) { target = best; sound.cue('lock'); say('Target: ' + known(best).name); lockCalls(); } else if (!mode || mode === 'gaze') { target = null; } }
 // ----- traffic -----
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qq = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1), UPV = new THREE.Vector3(0, 1, 0);
 // NPC flight: a ship turns at a limited rate that builds up and eases off, changes speed with limited acceleration and jerk,
