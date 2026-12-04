@@ -8,6 +8,25 @@ const menasheTex = canvasTex(256, 256, (g, w) => { // tribal roundel: Menashe, h
   g.strokeStyle = '#e8e3d4'; g.lineWidth = 16; g.lineCap = 'round';
   g.beginPath(); g.moveTo(-14, 30); g.bezierCurveTo(-60, 20, -78, -20, -56, -62); g.stroke(); g.beginPath(); g.moveTo(14, 30); g.bezierCurveTo(60, 20, 78, -20, 56, -62); g.stroke();
   g.fillStyle = '#e8e3d4'; g.font = "700 46px 'Arial Hebrew', Arial"; g.textAlign = 'center'; g.direction = 'rtl'; g.fillText('מנשה', 0, 78); g.setTransform(1, 0, 0, 1, 0, 0); wornAlpha(g, w, w, 0.25); });
+// personal emblem for a freelance Israelite pilot: a shofar crossed with a torch (Judges 7:20), hand-painted on a rough patch, "שופר" on a banner
+const shofarTex = canvasTex(256, 256, (g, w) => {
+  SEED = 4141; const j = (v, a = 2.2) => v + (rnd() - 0.5) * a;                 // brush wobble
+  g.translate(w / 2, w / 2);
+  g.fillStyle = '#2b2620'; g.beginPath(); for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, r = 112 + (rnd() - 0.5) * 9; g.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.96); } g.closePath(); g.fill();   // rough patch
+  g.strokeStyle = '#c8a24a'; g.lineWidth = 7; g.beginPath(); for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, r = 101 + (rnd() - 0.5) * 6; g.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.96); } g.stroke();
+  // torch: shaft and flame, leaning right
+  g.save(); g.rotate(0.45); g.fillStyle = '#6b4a2b'; g.fillRect(-7, -20, 14, 92); g.fillStyle = '#3a2a1a'; g.fillRect(-10, -26, 20, 12);
+  g.fillStyle = '#e8732c'; g.beginPath(); g.moveTo(0, -28); g.bezierCurveTo(j(-30), -48, j(-14), -78, j(2), -98); g.bezierCurveTo(j(8), -80, j(30), -60, 0, -28); g.fill();
+  g.fillStyle = '#f6c34a'; g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(j(-14), -46, j(-6), -62, j(2), -76); g.bezierCurveTo(j(6), -62, j(14), -48, 0, -30); g.fill(); g.restore();
+  // shofar: a ram's horn sweeping across, bell to the left, ridged
+  g.save(); g.rotate(-0.25); g.lineCap = 'round';
+  const horn = t => { const x = -78 + t * 150, y = 30 - Math.sin(t * Math.PI) * 46 + t * t * 18; return [x, y]; };
+  for (let i = 0; i < 40; i++) { const t0 = i / 40, t1 = (i + 1) / 40, [x0, y0] = horn(t0), [x1, y1] = horn(t1); g.strokeStyle = i % 4 === 0 ? '#9c7a4c' : '#e3cfa0'; g.lineWidth = 30 * (1 - t0 * 0.82) + 3; g.beginPath(); g.moveTo(j(x0, 1), j(y0, 1)); g.lineTo(x1, y1); g.stroke(); }
+  g.fillStyle = '#2b2620'; g.beginPath(); g.ellipse(-80, 31, 6, 13, 0.3, 0, 7); g.fill(); g.restore();
+  // banner with the callsign in Hebrew
+  g.fillStyle = '#3a6fb4'; g.beginPath(); g.moveTo(-86, 62); g.lineTo(86, 58); g.lineTo(80, 94); g.lineTo(-80, 98); g.closePath(); g.fill();
+  g.fillStyle = '#efe6cf'; g.font = "700 34px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText('שופר', 0, 79);
+  g.setTransform(1, 0, 0, 1, 0, 0); wornAlpha(g, w, w, 0.35); });
 const killTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c9c3b6'; for (let i = 0; i < 4; i++) { const x = 28 + i * 58; g.beginPath(); g.moveTo(x, 12); g.lineTo(x + 8, 30); g.lineTo(x + 24, 18); g.lineTo(x + 20, 44); g.lineTo(x - 20, 44); g.lineTo(x - 24, 18); g.lineTo(x - 8, 30); g.closePath(); g.fill(); } wornAlpha(g, w, h, 0.3); });
 function buildGidon(o = {}) {
   // Faceted armour throughout: a low wedge nose, blended engine nacelles, a cranked delta with drooping tips and wingtip cannons.
@@ -64,7 +83,7 @@ function buildGidon(o = {}) {
   // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
   const nm = hullTex(o.name || 'גדעון', o.en || 'GIDON', o.num || '41', { color: '#dfe3e6' });
   decal(nm, 2.6, 0.41, [2.27, 0.05, 3.2], [0, Math.PI / 2, 0], grp); decal(nm, 2.6, 0.41, [-2.27, 0.05, 3.2], [0, -Math.PI / 2, 0], grp);
-  for (const s of [-1, 1]) { const g = new THREE.Group(); g.rotation.z = -s * 0.07; g.position.set(0, -0.36, 0); grp.add(g); decal(menasheTex, 0.95, 0.95, [s * 3.7, 0.16, 4.3], [-Math.PI / 2, 0, 0], g); }
+  for (const s of [-1, 1]) { const g = new THREE.Group(); g.rotation.z = -s * 0.07; g.position.set(0, -0.36, 0); grp.add(g); decal(o.emblem === 'navy' ? menasheTex : shofarTex, o.emblem === 'navy' ? 0.95 : 1.35, o.emblem === 'navy' ? 0.95 : 1.35, [s * 3.7, 0.16, 4.3], [-Math.PI / 2, 0, 0], g); }
   if (o.kills !== false) decal(killTex, 0.9, 0.22, [-1.215, 0.3, -2.6], [0, -Math.PI / 2 - 0.05, 0], grp);
   // engines and running lights
   const glows = [];
