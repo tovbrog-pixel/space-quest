@@ -45,6 +45,17 @@ function decal(tex, w, h, pos, rot, parent, opts = {}) { const m = new THREE.Mes
 function textTex(lines, w, h, o = {}) { return canvasTex(w, h, (g) => { g.clearRect(0, 0, w, h); g.fillStyle = o.color || '#e8e6e0'; g.textAlign = 'center'; g.textBaseline = 'middle';
   lines.forEach((l, i) => { g.font = `${o.weight || 700} ${l.size || o.size || h * 0.6}px ${o.font || "'Arial Hebrew', 'Noto Sans Hebrew', Arial, sans-serif"}`; g.direction = l.rtl ? 'rtl' : 'ltr'; g.fillText(l.t ?? l, w / 2, l.y ?? h / 2); });
   wornAlpha(g, w, h, o.wear ?? 0.22); }); }
+// Israelite hull names: Hebrew and English on one line, with the hull number after the English (1024 x 160, aspect 6.4)
+const hullTexCache = {};
+function hullTex(he, en, num, o = {}) { const key = he + en + num + (o.color || ''); return hullTexCache[key] ||= canvasTex(1024, 160, (g) => {
+  g.clearRect(0, 0, 1024, 160); g.fillStyle = o.color || '#e3e6e8'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  const fh = "700 104px 'Arial Hebrew', 'Noto Sans Hebrew', Arial, sans-serif", fe = "700 88px Arial, sans-serif", en2 = (en + ' ' + num).trim();
+  g.font = fh; g.direction = 'rtl'; const wh = g.measureText(he).width; g.font = fe; g.direction = 'ltr'; const we = g.measureText(en2).width;
+  const gap = 70, x0 = Math.max(10, (1024 - wh - gap - we) / 2);
+  g.font = fh; g.direction = 'rtl'; g.textAlign = 'right'; g.fillText(he, x0 + wh, 84);
+  g.fillRect(x0 + wh + gap / 2 - 4, 40, 8, 84);
+  g.font = fe; g.direction = 'ltr'; g.textAlign = 'left'; g.fillText(en2, x0 + wh + gap, 84);
+  wornAlpha(g, 1024, 160, o.wear ?? 0.25); }); }
 function windowsInst(positions, normals, size, col, parent) { // lit ports as one instanced mesh
   const geo = new THREE.PlaneGeometry(size[0], size[1]); const im = new THREE.InstancedMesh(geo, emissive(0xffffff, 1), positions.length);
   const up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(0, 0, 1), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();

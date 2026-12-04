@@ -119,8 +119,8 @@ function buildBattleship(L, name, num) {
   const P2 = [], N2 = []; for (let u = 0.08; u < 0.66; u += 1 / 140) { if (rnd() < 0.35) continue; for (const s of [-1, 1]) { P2.push(new THREE.Vector3(s * (xo(u) + L * 0.0062), H * 0.3, zOf(u))); N2.push(new THREE.Vector3(s, 0, 0)); } }
   windowsInst(P2, N2, [L * 0.0035, H * 0.02], 0xffd9a0, grp);
   // Hebrew name and hull number on each outer flank, aft
-  const nt = textTex([{ t: name, rtl: true, y: 70, size: 92 }, { t: num, y: 150, size: 54 }], 512, 190, { color: '#e3e6e8', wear: 0.3 });
-  for (const s of [-1, 1]) decal(nt, L * 0.07, L * 0.026, [s * (xo(0.12) + L * 0.0075), H * 0.02, zOf(0.12)], [0, s * Math.PI / 2, 0], grp);
+  const nt = hullTex(name, 'YEHOSHUA', num, { wear: 0.3 });
+  for (const s of [-1, 1]) decal(nt, L * 0.12, L * 0.01875, [s * (xo(0.15) + L * 0.0075), H * 0.02, zOf(0.15)], [0, s * Math.PI / 2, 0], grp);
   glow(0xff4a3a, L * 0.006, [-(xo(0.5) + L * 0.01), H * 0.25, zOf(0.5)], grp); glow(0x4aff8a, L * 0.006, [xo(0.5) + L * 0.01, H * 0.25, zOf(0.5)], grp);
   // ----- collision shape: solid hulls, roof, keel, decks and core; the hangar channel stays open -----
   const bx = (p, cx, cy, cz, hx, hy, hz) => Math.max(Math.abs(p.x - cx) - hx, Math.abs(p.y - cy) - hy, Math.abs(p.z - cz) - hz);

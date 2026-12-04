@@ -429,6 +429,17 @@ function decal(tex, w, h, pos, rot, parent, opts = {}) { const m = new THREE.Mes
 function textTex(lines, w, h, o = {}) { return canvasTex(w, h, (g) => { g.clearRect(0, 0, w, h); g.fillStyle = o.color || '#e8e6e0'; g.textAlign = 'center'; g.textBaseline = 'middle';
   lines.forEach((l, i) => { g.font = `${o.weight || 700} ${l.size || o.size || h * 0.6}px ${o.font || "'Arial Hebrew', 'Noto Sans Hebrew', Arial, sans-serif"}`; g.direction = l.rtl ? 'rtl' : 'ltr'; g.fillText(l.t ?? l, w / 2, l.y ?? h / 2); });
   wornAlpha(g, w, h, o.wear ?? 0.22); }); }
+// Israelite hull names: Hebrew and English on one line, with the hull number after the English (1024 x 160, aspect 6.4)
+const hullTexCache = {};
+function hullTex(he, en, num, o = {}) { const key = he + en + num + (o.color || ''); return hullTexCache[key] ||= canvasTex(1024, 160, (g) => {
+  g.clearRect(0, 0, 1024, 160); g.fillStyle = o.color || '#e3e6e8'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  const fh = "700 104px 'Arial Hebrew', 'Noto Sans Hebrew', Arial, sans-serif", fe = "700 88px Arial, sans-serif", en2 = (en + ' ' + num).trim();
+  g.font = fh; g.direction = 'rtl'; const wh = g.measureText(he).width; g.font = fe; g.direction = 'ltr'; const we = g.measureText(en2).width;
+  const gap = 70, x0 = Math.max(10, (1024 - wh - gap - we) / 2);
+  g.font = fh; g.direction = 'rtl'; g.textAlign = 'right'; g.fillText(he, x0 + wh, 84);
+  g.fillRect(x0 + wh + gap / 2 - 4, 40, 8, 84);
+  g.font = fe; g.direction = 'ltr'; g.textAlign = 'left'; g.fillText(en2, x0 + wh + gap, 84);
+  wornAlpha(g, 1024, 160, o.wear ?? 0.25); }); }
 function windowsInst(positions, normals, size, col, parent) { // lit ports as one instanced mesh
   const geo = new THREE.PlaneGeometry(size[0], size[1]); const im = new THREE.InstancedMesh(geo, emissive(0xffffff, 1), positions.length);
   const up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(0, 0, 1), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
@@ -522,8 +533,8 @@ function buildGidon(o = {}) {
   const hoop = new THREE.TorusGeometry(1, 0.04, 6, 32, Math.PI); hoop.scale(0.98, 0.62, 1); k.add('gunDark', hoop, [0, 0.87, -0.9]);
   grp.add(k.build());
   // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
-  const nm = hebrewName(o.name || 'גדעון', o.num || '41');
-  decal(nm, 1.35, 0.8, [2.27, 0.05, 3.3], [0, Math.PI / 2, 0], grp); decal(nm, 1.35, 0.8, [-2.27, 0.05, 3.3], [0, -Math.PI / 2, 0], grp);
+  const nm = hullTex(o.name || 'גדעון', o.en || 'GIDON', o.num || '41', { color: '#dfe3e6' });
+  decal(nm, 2.6, 0.41, [2.27, 0.05, 3.2], [0, Math.PI / 2, 0], grp); decal(nm, 2.6, 0.41, [-2.27, 0.05, 3.2], [0, -Math.PI / 2, 0], grp);
   for (const s of [-1, 1]) { const g = new THREE.Group(); g.rotation.z = -s * 0.07; g.position.set(0, -0.36, 0); grp.add(g); decal(menasheTex, 0.95, 0.95, [s * 3.7, 0.16, 4.3], [-Math.PI / 2, 0, 0], g); }
   if (o.kills !== false) decal(killTex, 0.9, 0.22, [-1.215, 0.3, -2.6], [0, -Math.PI / 2 - 0.05, 0], grp);
   // engines and running lights
@@ -640,8 +651,8 @@ function buildCapital(type, L, name, num) {
   const P2 = [], N2 = []; for (let u = 0.08; u < 0.66; u += 1 / (type === 'frigate' ? 60 : 140)) { if (rnd() < 0.35) continue; for (const s of [-1, 1]) { P2.push(new THREE.Vector3(s * (wF(u) + L * 0.0062), H * 0.3, zOf(u))); N2.push(new THREE.Vector3(s, 0, 0)); } }
   windowsInst(P2, N2, [L * 0.0035, H * 0.02], 0xffd9a0, grp);
   // Hebrew name and hull number on the flank, above the belt aft
-  const nt = textTex([{ t: name, rtl: true, y: 70, size: 92 }, { t: num, y: 150, size: 54 }], 512, 190, { color: '#e3e6e8', wear: 0.3 });
-  for (const s of [-1, 1]) { const u = 0.12; decal(nt, L * 0.07, L * 0.026, [s * (wF(u) + L * 0.0075), H * 0.02, zOf(u)], [0, s * Math.PI / 2, 0], grp); }
+  const nt = hullTex(name, { 'בניהו': 'BENAYAHU', 'יואב': 'YOAV' }[name] || '', num, { wear: 0.3 });
+  for (const s of [-1, 1]) { const u = 0.15; decal(nt, L * 0.12, L * 0.01875, [s * (wF(u) + L * 0.0075), H * 0.02, zOf(u)], [0, s * Math.PI / 2, 0], grp); }
   glow(0xff4a3a, L * 0.006, [-(wF(0.5) + L * 0.01), H * 0.25, zOf(0.5)], grp); glow(0x4aff8a, L * 0.006, [wF(0.5) + L * 0.01, H * 0.25, zOf(0.5)], grp);
   grp.userData = { glows, L, H, radius: L * 0.55 };
   return grp;
@@ -660,8 +671,8 @@ function buildFreighter(seed) {
   for (const s of [-1, 1]) k.add('frt', box(0.6, 18, 10), [s * 12, 0, 58]);
   grp.add(k.build());
   const bw = [], bn = []; for (let x = -6; x <= 6; x += 1.2) { bw.push(new THREE.Vector3(x, 4, -66.05)); bn.push(new THREE.Vector3(0, 0, -1)); } windowsInst(bw, bn, [0.8, 1.2], 0xffe0b0, grp);
-  const nt = textTex([{ t: 'זבולון', rtl: true, y: 64, size: 84 }, { t: '7' + (seed + 1), y: 140, size: 50 }], 512, 180, { color: '#e8e2d0', wear: 0.35 });
-  for (const s of [-1, 1]) decal(nt, 14, 5, [s * 8.05, 2, -56], [0, s * Math.PI / 2, 0], grp);
+  const nt = hullTex('זבולון', 'ZEVULUN', '7' + (seed + 1), { color: '#e8e2d0', wear: 0.35 });
+  for (const s of [-1, 1]) decal(nt, 22, 3.44, [s * 8.05, 2, -52], [0, s * Math.PI / 2, 0], grp);
   glow(0xff4a3a, 1.6, [-11, 0, 0], grp); glow(0x4aff8a, 1.6, [11, 0, 0], grp); glow(0xffffff, 1.4, [0, 12, -60], grp);
   grp.userData = { glows, L, radius: 80 };
   return grp;
@@ -789,8 +800,8 @@ function buildBattleship(L, name, num) {
   const P2 = [], N2 = []; for (let u = 0.08; u < 0.66; u += 1 / 140) { if (rnd() < 0.35) continue; for (const s of [-1, 1]) { P2.push(new THREE.Vector3(s * (xo(u) + L * 0.0062), H * 0.3, zOf(u))); N2.push(new THREE.Vector3(s, 0, 0)); } }
   windowsInst(P2, N2, [L * 0.0035, H * 0.02], 0xffd9a0, grp);
   // Hebrew name and hull number on each outer flank, aft
-  const nt = textTex([{ t: name, rtl: true, y: 70, size: 92 }, { t: num, y: 150, size: 54 }], 512, 190, { color: '#e3e6e8', wear: 0.3 });
-  for (const s of [-1, 1]) decal(nt, L * 0.07, L * 0.026, [s * (xo(0.12) + L * 0.0075), H * 0.02, zOf(0.12)], [0, s * Math.PI / 2, 0], grp);
+  const nt = hullTex(name, 'YEHOSHUA', num, { wear: 0.3 });
+  for (const s of [-1, 1]) decal(nt, L * 0.12, L * 0.01875, [s * (xo(0.15) + L * 0.0075), H * 0.02, zOf(0.15)], [0, s * Math.PI / 2, 0], grp);
   glow(0xff4a3a, L * 0.006, [-(xo(0.5) + L * 0.01), H * 0.25, zOf(0.5)], grp); glow(0x4aff8a, L * 0.006, [xo(0.5) + L * 0.01, H * 0.25, zOf(0.5)], grp);
   // ----- collision shape: solid hulls, roof, keel, decks and core; the hangar channel stays open -----
   const bx = (p, cx, cy, cz, hx, hy, hz) => Math.max(Math.abs(p.x - cx) - hx, Math.abs(p.y - cy) - hy, Math.abs(p.z - cz) - hz);
@@ -1535,6 +1546,7 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
     case 'gidon': hero(showGidon, new THREE.Vector3(500, 200, 3000), 19, 0.45, [-0.7, -0.4, -0.1]); break;
     case 'gidon_rear': hero(showGidon, new THREE.Vector3(400, 300, 3200), 21, -0.55, [-0.4, -0.3, -0.5]); break;
     case 'orev': hero(showOrev, new THREE.Vector3(-3000, -2500, -1000), 17, 0.4, [0.5, -0.35, -0.5]); break;
+    case 'names': set(at(benayahu, [95, 8, 84]), at(benayahu, [0, 4, 84]), benayahu.position, 160); break;
     case 'frigate': set(benayahu.position.clone().add(new THREE.Vector3(-170, 70, 300)), benayahu.position.clone().add(new THREE.Vector3(10, 10, 0)), benayahu.position, 160); break;
     case 'cruiser': set(yoav.position.clone().add(new THREE.Vector3(820, -260, 760)), yoav.position.clone().add(new THREE.Vector3(120, 30, 0)), yoav.position, 520); break;
     case 'battleship': set(yehoshua.position.clone().add(new THREE.Vector3(1500, -520, 1300)), yehoshua.position.clone().add(new THREE.Vector3(250, 80, 0)), yehoshua.position, 1000); break;

@@ -62,8 +62,8 @@ function buildGidon(o = {}) {
   const hoop = new THREE.TorusGeometry(1, 0.04, 6, 32, Math.PI); hoop.scale(0.98, 0.62, 1); k.add('gunDark', hoop, [0, 0.87, -0.9]);
   grp.add(k.build());
   // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
-  const nm = hebrewName(o.name || 'גדעון', o.num || '41');
-  decal(nm, 1.35, 0.8, [2.27, 0.05, 3.3], [0, Math.PI / 2, 0], grp); decal(nm, 1.35, 0.8, [-2.27, 0.05, 3.3], [0, -Math.PI / 2, 0], grp);
+  const nm = hullTex(o.name || 'גדעון', o.en || 'GIDON', o.num || '41', { color: '#dfe3e6' });
+  decal(nm, 2.6, 0.41, [2.27, 0.05, 3.2], [0, Math.PI / 2, 0], grp); decal(nm, 2.6, 0.41, [-2.27, 0.05, 3.2], [0, -Math.PI / 2, 0], grp);
   for (const s of [-1, 1]) { const g = new THREE.Group(); g.rotation.z = -s * 0.07; g.position.set(0, -0.36, 0); grp.add(g); decal(menasheTex, 0.95, 0.95, [s * 3.7, 0.16, 4.3], [-Math.PI / 2, 0, 0], g); }
   if (o.kills !== false) decal(killTex, 0.9, 0.22, [-1.215, 0.3, -2.6], [0, -Math.PI / 2 - 0.05, 0], grp);
   // engines and running lights

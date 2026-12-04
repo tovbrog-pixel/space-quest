@@ -87,8 +87,8 @@ function buildCapital(type, L, name, num) {
   const P2 = [], N2 = []; for (let u = 0.08; u < 0.66; u += 1 / (type === 'frigate' ? 60 : 140)) { if (rnd() < 0.35) continue; for (const s of [-1, 1]) { P2.push(new THREE.Vector3(s * (wF(u) + L * 0.0062), H * 0.3, zOf(u))); N2.push(new THREE.Vector3(s, 0, 0)); } }
   windowsInst(P2, N2, [L * 0.0035, H * 0.02], 0xffd9a0, grp);
   // Hebrew name and hull number on the flank, above the belt aft
-  const nt = textTex([{ t: name, rtl: true, y: 70, size: 92 }, { t: num, y: 150, size: 54 }], 512, 190, { color: '#e3e6e8', wear: 0.3 });
-  for (const s of [-1, 1]) { const u = 0.12; decal(nt, L * 0.07, L * 0.026, [s * (wF(u) + L * 0.0075), H * 0.02, zOf(u)], [0, s * Math.PI / 2, 0], grp); }
+  const nt = hullTex(name, { 'בניהו': 'BENAYAHU', 'יואב': 'YOAV' }[name] || '', num, { wear: 0.3 });
+  for (const s of [-1, 1]) { const u = 0.15; decal(nt, L * 0.12, L * 0.01875, [s * (wF(u) + L * 0.0075), H * 0.02, zOf(u)], [0, s * Math.PI / 2, 0], grp); }
   glow(0xff4a3a, L * 0.006, [-(wF(0.5) + L * 0.01), H * 0.25, zOf(0.5)], grp); glow(0x4aff8a, L * 0.006, [wF(0.5) + L * 0.01, H * 0.25, zOf(0.5)], grp);
   grp.userData = { glows, L, H, radius: L * 0.55 };
   return grp;
@@ -107,8 +107,8 @@ function buildFreighter(seed) {
   for (const s of [-1, 1]) k.add('frt', box(0.6, 18, 10), [s * 12, 0, 58]);
   grp.add(k.build());
   const bw = [], bn = []; for (let x = -6; x <= 6; x += 1.2) { bw.push(new THREE.Vector3(x, 4, -66.05)); bn.push(new THREE.Vector3(0, 0, -1)); } windowsInst(bw, bn, [0.8, 1.2], 0xffe0b0, grp);
-  const nt = textTex([{ t: 'זבולון', rtl: true, y: 64, size: 84 }, { t: '7' + (seed + 1), y: 140, size: 50 }], 512, 180, { color: '#e8e2d0', wear: 0.35 });
-  for (const s of [-1, 1]) decal(nt, 14, 5, [s * 8.05, 2, -56], [0, s * Math.PI / 2, 0], grp);
+  const nt = hullTex('זבולון', 'ZEVULUN', '7' + (seed + 1), { color: '#e8e2d0', wear: 0.35 });
+  for (const s of [-1, 1]) decal(nt, 22, 3.44, [s * 8.05, 2, -52], [0, s * Math.PI / 2, 0], grp);
   glow(0xff4a3a, 1.6, [-11, 0, 0], grp); glow(0x4aff8a, 1.6, [11, 0, 0], grp); glow(0xffffff, 1.4, [0, 12, -60], grp);
   grp.userData = { glows, L, radius: 80 };
   return grp;
