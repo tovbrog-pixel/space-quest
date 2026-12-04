@@ -13,6 +13,7 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   if (clockT - S.hurtT < 0.6 && S.hurtDir) { const k = 1 - (clockT - S.hurtT) / 0.6, a0 = Math.atan2(-S.hurtDir.y, S.hurtDir.x); g.save(); g.strokeStyle = `rgba(255,80,50,${0.85 * k})`; g.lineWidth = 14;
     g.beginPath(); g.arc(512, 512, 170, a0 - 0.45, a0 + 0.45); g.stroke(); g.restore(); }
   if (S.dead) { g.save(); g.fillStyle = '#ff6b5a'; g.font = "700 46px 'Space Grotesk', sans-serif"; g.fillText('EJECTED', 512, 420); g.restore(); }
+  if (S.match) { g.save(); g.fillStyle = '#9fe0a0'; g.font = "700 26px 'Space Grotesk', sans-serif"; g.fillText('MATCH', 512, 640); g.restore(); }
   // gun energy arc, lower left of the boresight
   g.save(); g.strokeStyle = 'rgba(127,208,255,0.25)'; g.lineWidth = 6; g.beginPath(); g.arc(512, 512, 92, Math.PI * 0.62, Math.PI * 0.88); g.stroke();
   g.strokeStyle = S.gunE < 0.15 ? '#ff6b5a' : '#7fd0ff'; g.beginPath(); g.arc(512, 512, 92, Math.PI * 0.62, Math.PI * (0.62 + 0.26 * S.gunE)); g.stroke(); g.restore();

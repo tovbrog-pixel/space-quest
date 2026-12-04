@@ -20,6 +20,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyE') { S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); lockCalls(); }
   if (e.code === 'KeyB') openComm(!comm.open);
   if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
+  if (e.code === 'KeyX') toggleMatch();
   if (e.code === 'KeyL') { listOn = !listOn; listPanel.visible = listOn; if (listOn) drawList(); }
   if (e.code === 'KeyG') { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); }
   if (e.code === 'KeyJ') { S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); } });
@@ -34,7 +35,7 @@ renderer.domElement.addEventListener('dblclick', () => { lookYaw = 0; lookPitch 
 function readPad() { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.mapping === 'standard') : null; if (!gp) return null;
   const dz = v => Math.abs(v) < 0.1 ? 0 : v, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
   const o = { pitch: dz(gp.axes[3]), roll: dz(gp.axes[2]), yaw: dz(gp.axes[0]), thrD: -dz(gp.axes[1]), boost: (gp.buttons[6]?.value || 0) > 0.5, fire: (gp.buttons[7]?.value || 0) > 0.5 };
-  if (b(0) && !readPad.a) pickTarget(null); if (b(1) && !readPad.b) toggleCruise(); readPad.a = b(0); readPad.b = b(1); return o; }
+  if (b(0) && !readPad.a) pickTarget(null); if (b(1) && !readPad.b) toggleCruise(); if (b(3) && !readPad.y) toggleMatch(); readPad.a = b(0); readPad.b = b(1); readPad.y = b(3); return o; }
 // VR: grip-and-move stick and throttle as in the SPAD
 const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [];
 function handInCraft(grip) { return grip.position.clone().applyMatrix4(head.matrix); }
@@ -44,7 +45,7 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
     const pressed = k => btn[k] && btn[k].pressed, edge = k => { const id = h + k, p = !!pressed(k), was = lastBtn[id]; lastBtn[id] = p; return p && !was; };
     if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
-      if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock;
+      if (edge(3)) toggleMatch(); if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock;
       if (pressed(4)) { if (aHold.t0 == null) { aHold.t0 = performance.now(); aHold.fired = false; } else if (!aHold.fired && performance.now() - aHold.t0 > 1500) { aHold.fired = true; recenter(); say('Seat recentred'); } }
       else if (aHold.t0 != null) { if (!aHold.fired) pickTarget('gaze'); aHold.t0 = null; }
       if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
@@ -56,6 +57,8 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
   return out; }
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
   const v = camera.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yawA + seatYaw); head.position.copy(EYE).sub(v); }
+function toggleMatch() { if (S.match) { S.match = false; say('Match speed off'); return; } if (!target) { say('Match speed needs a target'); return; }
+  S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Matching speed with ' + target.name); }
 function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cruiseOn ? 'Cruise engine spooling' : 'Cruise off'); sound.cue(S.cruiseOn ? 'spool' : 'thunk'); }
 // ----- targeting -----
 let target = null; const _tv = new THREE.Vector3(), _cv = new THREE.Vector3();
@@ -167,6 +170,9 @@ function flight(dt) {
   playerFire(dt, fire && !paused);
   for (const a of ['pitch', 'roll', 'yaw']) { inp[a] = clamp(inp[a], -1, 1); input[a] += (inp[a] - input[a]) * Math.min(1, dt * 8); }
   S.thr = thrAbs !== null ? thrAbs : clamp(S.thr + thrD * dt * 0.45, 0, 1);
+  // match speed: hold the throttle at the target's speed until the pilot moves the throttle, drops the target or goes to cruise
+  if (S.match) { if (thrD !== 0 || thrAbs !== null || !target || target !== S.matchT || S.cruiseOn || S.lane) { S.match = false; say('Match speed off'); }
+    else { const e = target.ent || target.obj.userData.ent, v = e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05) boost = true; } }
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
   if (S.lane) { // carried along the lane
