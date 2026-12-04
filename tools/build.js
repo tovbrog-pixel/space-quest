@@ -10,8 +10,14 @@ three = 'const THREE=(()=>{' + three.slice(0, m.index) + '\nreturn Object.freeze
 const parts = fs.readdirSync(src).filter(f => /^\d\d_.*\.js$/.test(f)).sort();
 const main = parts.map(f => `// ===== ${f} =====\n` + fs.readFileSync(path.join(src, f), 'utf8')).join('\n');
 for (const [n, s] of [['three', three], ['main', main]]) if (/<\/script/i.test(s)) throw new Error(n + ' contains a closing script tag');
-const html = fs.readFileSync(path.join(src, 'shell.html'), 'utf8').replace('%%THREE%%', () => three).replace('%%MAIN%%', () => main);
-for (const d of ['dist', 'dist/artifact']) fs.mkdirSync(path.join(root, d), { recursive: true });
-fs.writeFileSync(path.join(root, 'dist/index.html'), html);
-fs.writeFileSync(path.join(root, 'dist/artifact/index.html'), html);      // the hosted copy is the same single file now
+// radio lines and voices: the offline page carries every mp3 inside it; the hosted copy fetches them from audio/ beside index.html
+const L = JSON.parse(fs.readFileSync(path.join(src, 'lines.json'), 'utf8')), adir = path.join(root, 'audio');
+const ids = Object.keys(L.lines), missing = ids.filter(id => !fs.existsSync(path.join(adir, id + '.mp3'))); if (missing.length) throw new Error('missing voices: ' + missing.join(' '));
+const data = v => `const LINES=${JSON.stringify(L.lines)};\nconst AMBIENT=${JSON.stringify(L.ambient)};\nconst VOICE_DATA=${v};`;
+const embed = JSON.stringify(Object.fromEntries(ids.map(id => [id, fs.readFileSync(path.join(adir, id + '.mp3')).toString('base64')])));
+const page = d => fs.readFileSync(path.join(src, 'shell.html'), 'utf8').replace('%%THREE%%', () => three).replace('%%DATA%%', () => d).replace('%%MAIN%%', () => main);
+for (const d of ['dist', 'dist/artifact/audio']) fs.mkdirSync(path.join(root, d), { recursive: true });
+const html = page(data(embed)); fs.writeFileSync(path.join(root, 'dist/index.html'), html);
+fs.writeFileSync(path.join(root, 'dist/artifact/index.html'), page(data('{}')));
+for (const id of ids) fs.copyFileSync(path.join(adir, id + '.mp3'), path.join(root, 'dist/artifact/audio', id + '.mp3'));
 console.log('built dist/index.html', (html.length / 1024).toFixed(0) + ' KB from', parts.length, 'modules');

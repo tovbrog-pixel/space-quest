@@ -17,7 +17,7 @@ Free flight with no combat. It includes:
 - **Traffic:** Zevulun freighters working the ring and the trade lane, and the Kinor patrol of two Gidons.
 - **Gilad:** the planet, 240 km across at game scale, with clouds, night lights, rings that cast shadows and a moon.
 - **Trade lane:** nine gates. Fly through gate one and the lane carries you to Gilad at 3 km/s.
-- **Radio:** chatter tied to real ship events, with Hebrew callsigns and brevity words. It shows as captions only for now; recorded voices will follow.
+- **Radio:** 64 recorded lines in nine voices, American and British, men and women. Freighter calls follow each Zevulun's real departures and arrivals; control answers your lane entry, lane exit, speeding in the traffic zone and bumping the station; Yehoshua and Benayahu answer when your radar paints them; ambient exchanges play every 30 to 60 seconds. Each voice arrives from the direction of the ship or station that speaks it, through a light radio filter. Captions stay off; G on the keyboard or X on the left controller shows them.
 - **Controls:** keyboard and mouse flight, gamepad, and WebXR grip-and-move stick and throttle.
 
 ## Run it
@@ -38,9 +38,11 @@ npm run render     # concept stills into renders/
 
 - `src/shell.html`: the page shell and menu
 - `src/00_boot.js` to `src/14_main.js`: engine, materials, sky, planet, ships, station, cockpit, flight, displays, sound, loop
-- `tools/`: build, test and render scripts
+- `src/lines.json`: every radio line, its speaker and the ambient exchanges
+- `audio/`: one mp3 per line, made by `tools/voices.py`
+- `tools/`: build, test, radio test, voice and render scripts
 
 ## What is documented and what is invented
 
 - **Biblical sources:** Gidon, Orev, Ze'ev and the shofar come from Judges 6 to 8. Sisra is the Canaanite commander in Judges 4. Golyat and Ashdod are Philistine. Benayahu and Yoav served David. Yehoshua led Israel after Moses. The Tabernacle stood at Shilo. Genesis 49:13 calls Zevulun a haven for ships. The horns on the Menashe roundel follow Deuteronomy 33:17.
-- **Invented for the game:** every ship design, size and class assignment; the Kinor callsign; the planet Gilad; the station layout; the radio phrasing; and using everyday Hebrew words (kibalti, ken, b'hatzlacha, todah) as brevity words. These are not documented IAF usage.
+- **Invented for the game:** every ship design, size and class assignment; the Kinor callsign; the planet Gilad; the station layout; the radio phrasing; the Hebrew pronunciations given to the speech model (hand-written phonemes); and using everyday Hebrew words (kibalti, ken, b'hatzlacha, todah) as brevity words. These are not documented IAF usage.
