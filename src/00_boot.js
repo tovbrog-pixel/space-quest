@@ -1,5 +1,5 @@
 // Shofar: Look Test. By Tov Binyamin Brog. Build 1.
-const THREE = await import(URL.createObjectURL(new Blob([document.getElementById('three-src').textContent], { type: 'text/javascript' })));
+const THREE = await (document.getElementById('three-src') ? import(URL.createObjectURL(new Blob([document.getElementById('three-src').textContent], { type: 'text/javascript' }))) : import('./three.module.min.js'));
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const SHOT = Q.get('shot');            // still-render mode for concept renders
