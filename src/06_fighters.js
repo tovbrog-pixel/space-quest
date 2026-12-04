@@ -10,49 +10,67 @@ const menasheTex = canvasTex(256, 256, (g, w) => { // tribal roundel: Menashe, h
   g.fillStyle = '#e8e3d4'; g.font = "700 46px 'Arial Hebrew', Arial"; g.textAlign = 'center'; g.direction = 'rtl'; g.fillText('מנשה', 0, 78); g.setTransform(1, 0, 0, 1, 0, 0); wornAlpha(g, w, w, 0.25); });
 const killTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c9c3b6'; for (let i = 0; i < 4; i++) { const x = 28 + i * 58; g.beginPath(); g.moveTo(x, 12); g.lineTo(x + 8, 30); g.lineTo(x + 24, 18); g.lineTo(x + 20, 44); g.lineTo(x - 20, 44); g.lineTo(x - 24, 18); g.lineTo(x - 8, 30); g.closePath(); g.fill(); } wornAlpha(g, w, h, 0.3); });
 function buildGidon(o = {}) {
+  // Faceted armour throughout: a low wedge nose, blended engine nacelles, a cranked delta with drooping tips and wingtip cannons.
+  // The cockpit opening keeps its old size and height, so the interior in 09_cockpit.js still fits.
   const k = new Kit(), grp = new THREE.Group();
-  // fuselage: lofted, boxy-rounded sections from tail to nose
-  k.add('gun', loft([{ z: 7.0, w: 0.9, top: 0.5, bot: 0.5, y: 0.08 }, { z: 5.6, w: 1.18, top: 0.82, bot: 0.68, y: 0.1 }, { z: 2.2, w: 1.24, top: 0.92, bot: 0.74, y: 0.1 },
-    { z: -0.6, w: 1.2, top: 0.86, bot: 0.76, y: 0.06 }, { z: -3.4, w: 1.04, top: 0.76, bot: 0.72, y: 0.02 }, { z: -5.4, w: 0.76, top: 0.52, bot: 0.56, y: -0.08 },
-    { z: -6.8, w: 0.46, top: 0.3, bot: 0.36, y: -0.14 }, { z: -7.6, w: 0.16, top: 0.1, bot: 0.14, y: -0.16 }], 3.4, 44));
-  k.add('gun', loft([{ z: 6.4, w: 0.25, top: 0.12, bot: 0.05, y: 0.9 }, { z: 4.0, w: 0.45, top: 0.3, bot: 0.05, y: 0.92 }, { z: 0.2, w: 0.5, top: 0.28, bot: 0.05, y: 0.86 }, { z: -0.7, w: 0.3, top: 0.08, bot: 0.05, y: 0.86 }], 2.6, 24)); // dorsal spine
-  for (const s of [-1, 1]) k.add('gunDark', loft([{ z: 1.5, w: 0.3, top: 0.24, bot: 0.24 }, { z: -1.2, w: 0.42, top: 0.3, bot: 0.3 }, { z: -2.4, w: 0.3, top: 0.24, bot: 0.24 }], 3, 20), [s * 1.12, -0.25, 0]); // cheek fairings
-  SEED = 77; for (let i = 0; i < 30; i++) { const z = 0.6 + rnd() * 5.2, x = (rnd() - 0.5) * 1.7, top = 0.92 + 0.1 * (1 - Math.abs(x) / 1.2); if (Math.abs(x) < 0.55) continue; k.add(rnd() < 0.5 ? 'gunDark' : 'gun', box(0.12 + rnd() * 0.3, 0.05 + rnd() * 0.08, 0.2 + rnd() * 0.5), [x, top, z]); }
+  const FUS = [[-7.9, 0.1, 0.05, 0.1, -0.3, 0.03], [-6.7, 0.5, 0.26, 0.3, -0.22, 0.12], [-5.1, 0.92, 0.5, 0.48, -0.1, 0.24], [-3.6, 1.14, 0.78, 0.6, 0.0, 0.32],
+    [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
+  k.add('gun', facetLoft(FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }))));
+  k.add('gunDark', facetLoft([{ z: -7.95, w: 0.06, top: 0.03, bot: 0.06, y: -0.33, c: 0.02 }, { z: -6.9, w: 0.42, top: 0.06, bot: 0.12, y: -0.4, c: 0.05 }, { z: -4.8, w: 0.82, top: 0.08, bot: 0.16, y: -0.5, c: 0.06 }]));   // chin plate
+  // dorsal spine and sensor hump behind the canopy
+  k.add('gun', facetLoft([{ z: -0.2, w: 0.2, top: 0.04, bot: 0.04, y: 0.92, c: 0.03 }, { z: 0.8, w: 0.46, top: 0.24, bot: 0.04, y: 0.94, c: 0.12 }, { z: 4.2, w: 0.5, top: 0.26, bot: 0.04, y: 0.86, c: 0.14 }, { z: 6.4, w: 0.26, top: 0.1, bot: 0.04, y: 0.6, c: 0.06 }]));
+  k.add('gunDark', bbox(0.5, 0.16, 1.1, 0.06), [0, 1.24, 2.6]); k.add('gunDark', box(0.04, 0.6, 0.04), [0.18, 1.5, 3.4]); k.add('gunDark', box(0.04, 0.42, 0.04), [-0.18, 1.42, 3.8]);
   for (const s of [-1, 1]) {
-    k.add('gun', bbox(1.6, 0.42, 3.4, 0.1), [s * 1.75, -0.2, 1.6]);                         // pylons
-    k.add('gun', latheZ([[0.62, -1.15], [0.74, -0.85], [0.76, 0.2], [0.76, 4.6], [0.7, 5.5], [0.62, 5.7]], 32), [s * 2.6, -0.15, 0]);   // engine pods
-    k.add('gunDark', latheZ([[0.5, -1.0], [0.62, -1.2], [0.66, -1.1]], 32), [s * 2.6, -0.15, 0]);                                         // intake lip
-    k.add('black', cylZ(0.52, 0.52, 0.2, 24), [s * 2.6, -0.15, -0.95]); k.add('gunDark', new THREE.ConeGeometry(0.22, 0.7, 20).rotateX(-Math.PI / 2), [s * 2.6, -0.15, -1.2]); // spike
-    k.add('nozzle', latheZ([[0.6, 5.6], [0.56, 6.2], [0.6, 6.6], [0.5, 6.6], [0.46, 6.0]], 28), [s * 2.6, -0.15, 0]);
-    k.add('tek', cylZ(0.735, 0.735, 0.55, 28), [s * 2.6, -0.15, 0.4]);                       // tekhelet bands
-    k.add('tek', cylZ(0.735, 0.735, 0.3, 28), [s * 2.6, -0.15, 4.9]);
-    k.add('gun', plan([[s * 1.0, -0.8], [s * 5.4, 3.5], [s * 5.7, 5.8], [s * 1.0, 5.6]].map(p => [p[0], p[1]]), 0.3, 0.06), [0, -0.3, 0]); // stub delta
-    k.add('tek', bbox(0.32, 0.36, 2.3, 0.05), [s * 5.55, -0.3, 4.65]);                        // wingtip caps
-    k.add('gun', profile([[5.6, 0.6], [3.4, 0.6], [5.0, 2.2], [6.2, 2.2]], 0.16, 0.03), [s * 2.6, 0, 0], [0, 0, -s * 0.25]); // canted fins
-    k.add('tek', profile([[6.25, 2.2], [5.0, 2.2], [5.1, 2.32], [6.3, 2.32]], 0.17, 0.0), [s * 2.6, 0, 0], [0, 0, -s * 0.25]);
-    k.add('gunDark', cylZ(0.08, 0.1, 2.6, 10), [s * 1.35, -0.45, -2.6]);                     // laser cannon barrels
-    k.add('gunDark', bbox(0.34, 0.3, 1.2, 0.05), [s * 1.35, -0.45, -1.0]);
-    k.add('gunDark', bbox(0.12, 0.14, 2.8, 0.03), [s * 3.7, -0.55, 2.6]);                    // missile rails
-    k.add('gun', cylZ(0.12, 0.12, 2.4, 12), [s * 3.7, -0.75, 2.4]); k.add('gunDark', new THREE.ConeGeometry(0.12, 0.4, 12).rotateX(-Math.PI / 2), [s * 3.7, -0.75, 1.0]);
+    // engine nacelles blended into the rear hull, angular intakes with hazard lips
+    const nx = s * 1.6;
+    k.add('gun', facetLoft([{ z: -0.4, w: 0.5, top: 0.46, bot: 0.5, x: nx, y: -0.02, c: 0.16 }, { z: 0.6, w: 0.64, top: 0.6, bot: 0.6, x: nx, y: 0.0, c: 0.2 }, { z: 5.6, w: 0.66, top: 0.62, bot: 0.6, x: nx, y: 0.0, c: 0.22 }, { z: 6.9, w: 0.6, top: 0.56, bot: 0.54, x: nx, y: 0.0, c: 0.2 }]));
+    k.add('black', box(0.82, 0.78, 0.1), [nx + s * 0.05, -0.02, -0.42]); k.add('hazard', box(0.92, 0.07, 0.12), [nx + s * 0.05, 0.42, -0.44]); k.add('hazard', box(0.92, 0.07, 0.12), [nx + s * 0.05, -0.46, -0.44]);
+    k.add('gunDark', box(0.06, 0.8, 0.6), [nx, -0.02, -0.1]);                                                            // intake splitter
+    k.add('nozzle', latheZ([[0.56, 6.85], [0.6, 7.25], [0.66, 7.6], [0.5, 7.6], [0.44, 7.2]], 8).rotateZ(Math.PI / 8), [nx, 0, 0]);   // octagonal nozzle
+    k.add('tek', box(1.34, 0.09, 0.32), [nx, 0.62, 1.4]); k.add('tek', box(1.34, 0.09, 0.2), [nx, 0.6, 5.2]);
+    // cranked delta, set low, tips drooping
+    const wing = plan([[s * 1.0, -2.4], [s * 3.4, 1.6], [s * 5.2, 4.2], [s * 5.4, 5.7], [s * 1.0, 5.9]], 0.26, 0.05);
+    k.add('gun', wing, [0, -0.36, 0], [0, 0, -s * 0.07]);
+    k.add('tek', plan([[s * 1.4, -1.65], [s * 3.4, 1.6], [s * 3.55, 1.9], [s * 1.5, -1.3]], 0.28, 0.0), [0, -0.36, 0], [0, 0, -s * 0.07]);   // leading-edge stripe
+    k.add('gunDark', bbox(0.4, 0.3, 0.9, 0.04), [s * 2.9, -0.62, 3.0]);                                               // actuator fairing
+    // wingtip cannon: housing and long barrel
+    const tx = s * 5.25, ty = -0.36 - 0.07 * 4.25;
+    k.add('gunDark', facetLoft([{ z: 5.6, w: 0.2, top: 0.22, bot: 0.22, x: tx, y: ty, c: 0.07 }, { z: 2.4, w: 0.26, top: 0.26, bot: 0.26, x: tx, y: ty, c: 0.08 }, { z: 1.2, w: 0.18, top: 0.18, bot: 0.18, x: tx, y: ty, c: 0.06 }]));
+    k.add('gunDark', cylZ(0.07, 0.09, 3.6, 8), [tx, ty, -0.6]); k.add('gunDark', cylZ(0.12, 0.12, 0.4, 8), [tx, ty, -2.3]);
+    // canards
+    k.add('gun', plan([[s * 0.8, -5.4], [s * 2.0, -4.3], [s * 2.0, -3.9], [s * 0.8, -3.8]], 0.12, 0.03), [0, -0.16, 0], [0, 0, -s * 0.05]);
+    // chin guns
+    k.add('gunDark', bbox(0.32, 0.28, 1.4, 0.05), [s * 0.95, -0.52, -3.4]); k.add('gunDark', cylZ(0.07, 0.09, 2.2, 8), [s * 0.95, -0.52, -5.1]);
+    // fins canted out on the nacelles, ventral strakes
+    k.add('gun', profile([[6.9, 0.5], [4.2, 0.5], [6.0, 2.3], [7.2, 2.3]], 0.15, 0.03), [nx + s * 0.2, 0, 0], [0, 0, -s * 0.32]);
+    k.add('tek', profile([[7.25, 2.3], [6.0, 2.3], [6.12, 2.44], [7.3, 2.44]], 0.16, 0.0), [nx + s * 0.2, 0, 0], [0, 0, -s * 0.32]);
+    k.add('gunDark', profile([[6.8, -0.5], [4.8, -0.5], [6.2, -1.25], [7.0, -1.25]], 0.1, 0.02), [nx, 0, 0], [0, 0, s * 0.35]);
+    // missiles under the wings
+    for (const mx of [3.0, 4.1]) { k.add('gunDark', bbox(0.1, 0.12, 2.2, 0.02), [s * mx, -0.62, 3.0]); k.add('gun', cylZ(0.11, 0.11, 2.0, 8), [s * mx, -0.8, 2.9]);
+      k.add('gunDark', new THREE.ConeGeometry(0.11, 0.36, 8).rotateX(-Math.PI / 2), [s * mx, -0.8, 1.72]); }
   }
-  k.add('gunDark', cylZ(0.3, 0.3, 2.4, 16), [0, -1.05, 1.8]);                                  // jammer pod
-  k.add('gunDark', new THREE.SphereGeometry(0.3, 16, 8), [0, -1.05, 0.6]); k.add('gunDark', new THREE.SphereGeometry(0.3, 16, 8), [0, -1.05, 3.0]);
-  k.add('gunDark', box(0.04, 0.5, 0.04), [0.4, 1.25, 3.4]); k.add('gunDark', box(0.04, 0.35, 0.04), [-0.4, 1.17, 3.9]);   // antennas
+  // ventral jammer pod (EW), armour plates and vents
+  k.add('gunDark', facetLoft([{ z: 0.2, w: 0.2, top: 0.2, bot: 0.2, y: -0.98, c: 0.08 }, { z: 0.9, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 3.4, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 4.1, w: 0.18, top: 0.18, bot: 0.18, y: -0.98, c: 0.07 }]));
+  SEED = 77; for (let i = 0; i < 34; i++) { const z = -4.5 + rnd() * 10.5, s = rnd() < 0.5 ? -1 : 1, w = rnd() < 0.5;
+    if (w && z > -1.5 && z < -0.2) continue;
+    k.add(rnd() < 0.55 ? 'gunDark' : 'gun', box(0.18 + rnd() * 0.4, 0.05, 0.25 + rnd() * 0.7), [s * (0.15 + rnd() * 0.55), 0.86 + (z > 0 ? 0.05 : -0.08) + 0.03, z]); }
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.add('black', box(0.03, 0.08, 0.32), [s * 1.29, 0.36, 1.2 + i * 0.42]);   // side vents
+  // canopy: same shape and seat as before
   const canopyGeo = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2); canopyGeo.scale(0.98, 0.62, 2.1);
   k.add('glass', canopyGeo, [0, 0.86, -2.2]);
-  const rim = new THREE.TorusGeometry(1, 0.03, 6, 48); rim.scale(0.98, 2.1, 1); rim.rotateX(Math.PI / 2); k.add('gunDark', rim, [0, 0.87, -2.2]);
-  const hoop = new THREE.TorusGeometry(1, 0.035, 6, 32, Math.PI); hoop.scale(0.98, 0.62, 1); k.add('gunDark', hoop, [0, 0.87, -0.9]);
-  const g = k.build(); grp.add(g);
-  // markings: Hebrew name and hull number, Menashe roundels, kill marks
+  const rim = new THREE.TorusGeometry(1, 0.035, 6, 48); rim.scale(0.98, 2.1, 1); rim.rotateX(Math.PI / 2); k.add('gunDark', rim, [0, 0.87, -2.2]);
+  const hoop = new THREE.TorusGeometry(1, 0.04, 6, 32, Math.PI); hoop.scale(0.98, 0.62, 1); k.add('gunDark', hoop, [0, 0.87, -0.9]);
+  grp.add(k.build());
+  // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
   const nm = hebrewName(o.name || 'גדעון', o.num || '41');
-  decal(nm, 1.5, 0.88, [1.255, 0.12, 3.2], [0, Math.PI / 2, 0], grp); decal(nm, 1.5, 0.88, [-1.255, 0.12, 3.2], [0, -Math.PI / 2, 0], grp);
-  for (const s of [-1, 1]) decal(menasheTex, 1.0, 1.0, [s * 4.25, -0.13, 4.45], [-Math.PI / 2, 0, 0], grp);
-  if (o.kills !== false) decal(killTex, 0.9, 0.22, [-1.17, 0.45, -2.6], [0, -Math.PI / 2 - 0.05, 0], grp);
+  decal(nm, 1.35, 0.8, [2.27, 0.05, 3.3], [0, Math.PI / 2, 0], grp); decal(nm, 1.35, 0.8, [-2.27, 0.05, 3.3], [0, -Math.PI / 2, 0], grp);
+  for (const s of [-1, 1]) { const g = new THREE.Group(); g.rotation.z = -s * 0.07; g.position.set(0, -0.36, 0); grp.add(g); decal(menasheTex, 0.95, 0.95, [s * 3.7, 0.16, 4.3], [-Math.PI / 2, 0, 0], g); }
+  if (o.kills !== false) decal(killTex, 0.9, 0.22, [-1.215, 0.3, -2.6], [0, -Math.PI / 2 - 0.05, 0], grp);
   // engines and running lights
   const glows = [];
-  for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.47, 24), emissive(0x9fd4ff, 2.2)); d.position.set(s * 2.6, -0.15, 6.6); grp.add(d);
-    glows.push(glow(0x7fc4ff, 2.4, [s * 2.6, -0.15, 6.9], grp, 0.9)); glow(0x4f9bff, 0.5, [s * 5.75, -0.3, 5.8], grp); }
-  glow(0xffffff, 0.35, [0, 1.0, 6.7], grp, 0.8);
+  for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.5, 8).rotateZ(Math.PI / 8), emissive(0x9fd4ff, 2.2)); d.position.set(s * 1.6, 0, 7.55); grp.add(d);
+    glows.push(glow(0x7fc4ff, 2.6, [s * 1.6, 0, 7.9], grp, 0.9)); glow(s < 0 ? 0xff4a3a : 0x4aff8a, 0.45, [s * 5.45, -0.68, 5.6], grp); }
+  glow(0xffffff, 0.35, [0, 0.72, 6.6], grp, 0.8);
   grp.userData.glows = glows;
   return grp;
 }
