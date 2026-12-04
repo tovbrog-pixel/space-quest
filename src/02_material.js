@@ -53,7 +53,7 @@ const M = {
   tek: hullMat({ paint: TEKHELET, scale: 5.5, grime: 0.6, chip: 1.0 }),
   orev: hullMat({ paint: 0x5b5048, scale: 4.5, grime: 1.7, chip: 1.6, grimeCol: 0x5a2810, bare: 0x8a8a86, }),
   orevDark: hullMat({ paint: 0x463a31, scale: 4.5, grime: 1.2, chip: 1.2, grimeCol: 0x22140a }),
-  capHull: hullMat({ paint: 0x8a9198, scale: 42, big: true, macro: 0.09, grime: 0.6, chip: 0.3, bump: 0.02 }),
+  capHull: hullMat({ paint: 0x6f767d, scale: 42, big: true, macro: 0.09, grime: 0.6, chip: 0.3, bump: 0.02 }),
   capDark: hullMat({ paint: 0x4a5056, scale: 42, big: true, macro: 0.09, grime: 0.8, metal: 0.2, bump: 0.02 }),
   capTek: hullMat({ paint: TEKHELET, scale: 42, big: true, grime: 0.5, chip: 0.6 }),
   stn: hullMat({ paint: 0x959ba1, scale: 70, big: true, macro: 0.07, grime: 0.9, chip: 0.35, bump: 0.025 }),

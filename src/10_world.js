@@ -31,14 +31,14 @@ const CONTACTS = [
   { name: 'Lane gate 1', he: 'שער', cls: 'Trade lane gate', obj: gates[0], kind: null, r: 200, plan: 'gate' } ];
 // collisions: simple solids for the big things
 function sdStation(p) { // p in station-local metres; returns distance to the nearest solid
-  const sp = Math.max(Math.abs(p.x) - 2780, Math.hypot(p.y, p.z) - 40);
-  const drum = Math.max(Math.abs(p.x) - 450, Math.hypot(p.y, p.z) - 240);
-  const tanks = Math.max(Math.max(Math.abs(p.x + 1600) - 740, Math.abs(p.y) - 240), Math.abs(p.z) - 80);
-  const tower = Math.max(Math.max(Math.abs(p.x - 40) - 90, Math.abs(p.y - 330) - 130), Math.abs(p.z) - 70);
+  const sp = Math.max(Math.abs(p.x) - 2900, Math.max(Math.abs(p.y), Math.abs(p.z)) - 80);
+  const drum = Math.max(Math.abs(p.x) - 500, Math.hypot(p.y, p.z) - 330);
+  const tanks = Math.max(Math.max(Math.abs(p.x + 1500) - 900, Math.abs(p.y) - 400), Math.abs(p.z) - 160);
+  const tower = Math.max(Math.max(Math.abs(p.x - 40) - 140, Math.abs(p.y - 420) - 180), Math.abs(p.z) - 110);
   const rad = Math.max(Math.max(Math.abs(p.x - 925) - 270, Math.abs(p.y) - 6), Math.abs(p.z) - 450);
-  const q = Math.hypot(p.y, p.z) - RRg; const ringD = Math.hypot(Math.max(Math.abs(p.x - RX) - 40, 0), q) - 38;
+  const q = Math.hypot(p.y, p.z) - RRg; const ringD = Math.hypot(Math.max(Math.abs(p.x - RX) - 60, 0), q) - 90;
   const arm = Math.max(Math.max(Math.abs(p.x - 2150) - 45, Math.abs(p.y + 360) - 360), Math.abs(p.z) - 40);
-  const aft = Math.max(Math.max(Math.abs(p.x - 2600) - 120, Math.abs(p.y) - 110), Math.abs(p.z) - 110);
+  const aft = Math.max(Math.max(Math.abs(p.x - 2650) - 260, Math.abs(p.y) - 340), Math.abs(p.z) - 340);
   return Math.min(sp, drum, tanks, tower, rad, ringD, arm, aft); }
 const SOLIDS = [ { o: station, sd: sdStation },
   ...[benayahu, yoav, yehoshua].map(o => ({ o, sd: p => { const L = o.userData.L, H = o.userData.H; const e = new THREE.Vector3(p.x / (L * 0.13), p.y / (H * 1.1), p.z / (L * 0.5)); return (e.length() - 1) * Math.min(L * 0.13, H * 1.1); } })),

@@ -71,10 +71,10 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
     case 'gidon_rear': hero(showGidon, new THREE.Vector3(400, 300, 3200), 21, -0.55, [-0.4, -0.3, -0.5]); break;
     case 'orev': hero(showOrev, new THREE.Vector3(-3000, -2500, -1000), 17, 0.4, [0.5, -0.35, -0.5]); break;
     case 'frigate': set(benayahu.position.clone().add(new THREE.Vector3(-170, 70, 300)), benayahu.position.clone().add(new THREE.Vector3(10, 10, 0)), benayahu.position, 160); break;
-    case 'cruiser': set(yoav.position.clone().add(new THREE.Vector3(-760, 260, 980)), yoav.position.clone().add(new THREE.Vector3(60, 0, 0)), yoav.position, 520); break;
-    case 'battleship': set(yehoshua.position.clone().add(new THREE.Vector3(-900, -380, 1750)), yehoshua.position.clone().add(new THREE.Vector3(150, 120, 0)), yehoshua.position, 1000); break;
+    case 'cruiser': set(yoav.position.clone().add(new THREE.Vector3(820, -260, 760)), yoav.position.clone().add(new THREE.Vector3(120, 30, 0)), yoav.position, 520); break;
+    case 'battleship': set(yehoshua.position.clone().add(new THREE.Vector3(1500, -520, 1300)), yehoshua.position.clone().add(new THREE.Vector3(250, 80, 0)), yehoshua.position, 1000); break;
     case 'freighter': { const F = freighters[0]; set(F.pos.clone().add(new THREE.Vector3(150, 45, 175)), F.pos.clone().add(new THREE.Vector3(-25, 0, 0)), F.pos, 120); break; }
-    case 'station': camera.fov = 60; camera.updateProjectionMatrix(); set(new THREE.Vector3(2400, 900, 3900), new THREE.Vector3(100, -250, 0), new THREE.Vector3(), 2800); break;
+    case 'station': camera.fov = 60; camera.updateProjectionMatrix(); set(new THREE.Vector3(1700, 620, 2900), new THREE.Vector3(150, -200, 0), new THREE.Vector3(), 2800); break;
     case 'gate': set(LANE_S.clone().addScaledVector(LANE_D, -900).add(new THREE.Vector3(260, 140, 0)), LANE_S.clone().addScaledVector(LANE_D, 3000), LANE_S, 300); break;
     case 'planet': { camera.fov = 70; camera.updateProjectionMatrix(); const n = LANE_E.clone().sub(PC).normalize(), tg = new THREE.Vector3().crossVectors(n, AXIS).normalize(); const cp = LANE_E.clone().addScaledVector(n, 30000); set(cp, cp.clone().addScaledVector(tg, 100000).addScaledVector(n, -60000), LANE_E, 60); break; }
     case 'cockpit': { camera.fov = 75; camera.updateProjectionMatrix(); startId = 'off'; reset(); head.position.copy(EYE); target = CONTACTS[3]; shadowCenter.set(0, 0, 0); SC.left = SC.bottom = -60; SC.right = SC.top = 60; SC.updateProjectionMatrix();

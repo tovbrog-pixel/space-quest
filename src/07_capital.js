@@ -1,74 +1,98 @@
-// ---------- capital ships: Benayahu frigate 240 m, Yoav cruiser 900 m, Yehoshua battleship 1,800 m (Israelite, kept clean) ----------
+// ---------- capital ships: blocky, armoured and menacing, with sleek prows and fins ----------
+// Benayahu frigate 240 m, Yoav cruiser 900 m, Yehoshua battleship 1,800 m (Israelite, kept clean)
 progress(0.62, 'Laying keels...');
 await nextFrame();
-const OUTLINE = { // top-view outlines from the concept boards, nose at u = 1, stern at u = 0; v is half-width as a fraction of length
-  frigate: [[1, 0], [0.88, 0.027], [0.68, 0.087], [0.38, 0.131], [0.065, 0.151], [0, 0.10]],
-  cruiser: [[1, 0], [0.955, 0.05], [0.88, 0.085], [0.75, 0.095], [0.05, 0.11], [0, 0.07]],
-  battle: [[1, 0], [0.975, 0.035], [0.93, 0.06], [0.85, 0.07], [0.04, 0.124], [0, 0.09]] };
-function halfW(ol, u) { for (let i = 0; i < ol.length - 1; i++) { const a = ol[i], b = ol[i + 1]; if (u <= a[0] && u >= b[0]) return lerp(b[1], a[1], (u - b[0]) / (a[0] - b[0] || 1)); } return ol[ol.length - 1][1]; }
-function outlinePts(ol, L, sc = 1) { const R = ol.map(([u, v]) => [v * L * sc, -(u - 0.5) * L]); return [...R, [-R[R.length - 1][0], R[R.length - 1][1]], ...R.slice(1, -1).reverse().map(p => [-p[0], p[1]])].filter((p, i, a) => i === 0 || p[0] !== a[i - 1][0] || p[1] !== a[i - 1][1]); }
-function turret(k, x, y, z, s, mat = 'capDark', flip = 1) {
-  k.add(mat, cylZ(1.6 * s, 1.8 * s, 0.7 * s, 20), [x, y + 0.35 * s * flip, z], [Math.PI / 2, 0, 0]);
-  k.add('capHull', bbox(2.6 * s, 1.2 * s, 3.2 * s, 0.2 * s), [x, y + 1.2 * s * flip, z]);
-  for (const o of [-0.5, 0.5]) k.add('capDark', cylZ(0.18 * s, 0.24 * s, 4.2 * s, 10), [x + o * s, y + 1.25 * s * flip, z - 3.4 * s]);
-}
+// weapons, built in a local frame (forward -z) and placed with a matrix: base * local
+function partsTo(k, base, list) { for (const [mat, geo, m] of list) k.addM(mat, geo, base.clone().multiply(m)); }
+function heavyTurret(k, base, s, mat = 'capHull') { // three long guns in a faceted house on a barbette
+  const L = [['capDark', cylZ(1.7 * s, 1.9 * s, 0.9 * s, 24), mtx([0, 0.45 * s, 0], [Math.PI / 2, 0, 0])],
+    [mat, plan([[-1.05 * s, -1.9 * s], [1.05 * s, -1.9 * s], [1.75 * s, 0.4 * s], [1.6 * s, 1.7 * s], [-1.6 * s, 1.7 * s], [-1.75 * s, 0.4 * s]], 1.15 * s, 0.12 * s), mtx([0, 1.45 * s, 0])],
+    [mat, plan([[-0.8 * s, -1.2 * s], [0.8 * s, -1.2 * s], [1.1 * s, 1.3 * s], [-1.1 * s, 1.3 * s]], 0.35 * s, 0.08 * s), mtx([0, 2.15 * s, 0.2 * s])],      // sloped roof plate
+    ['capDark', bbox(2.3 * s, 0.75 * s, 0.6 * s, 0.1 * s), mtx([0, 1.35 * s, -1.95 * s])]];                                                        // mantlet
+  for (const x of [-0.62, 0, 0.62]) { L.push(['capDark', cylZ(0.15 * s, 0.2 * s, 6.2 * s, 12), mtx([x * s, 1.35 * s, -5.1 * s])]); L.push(['capDark', cylZ(0.24 * s, 0.24 * s, 0.6 * s, 12), mtx([x * s, 1.35 * s, -8.1 * s])]); }
+  L.push(['capDark', box(0.12 * s, 0.7 * s, 0.12 * s), mtx([0.9 * s, 2.5 * s, 1.0 * s])]);                                                     // rangefinder post
+  partsTo(k, base, L); }
+function twinTurret(k, base, s, mat = 'capHull') {
+  const L = [['capDark', cylZ(1.0 * s, 1.1 * s, 0.6 * s, 18), mtx([0, 0.3 * s, 0], [Math.PI / 2, 0, 0])],
+    [mat, plan([[-0.7 * s, -1.1 * s], [0.7 * s, -1.1 * s], [1.05 * s, 0.9 * s], [-1.05 * s, 0.9 * s]], 0.85 * s, 0.1 * s), mtx([0, 1.0 * s, 0])]];
+  for (const x of [-0.32, 0.32]) L.push(['capDark', cylZ(0.1 * s, 0.13 * s, 3.4 * s, 10), mtx([x * s, 1.0 * s, -2.7 * s])]);
+  partsTo(k, base, L); }
+function pdMount(k, base, s) { // point defence: small faceted ball with four fine barrels
+  const L = [['capDark', cylZ(0.5 * s, 0.6 * s, 0.4 * s, 12), mtx([0, 0.2 * s, 0], [Math.PI / 2, 0, 0])], ['capHull', new THREE.IcosahedronGeometry(0.5 * s, 0), mtx([0, 0.75 * s, 0])]];
+  for (const [x, y] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) L.push(['capDark', cylZ(0.04 * s, 0.05 * s, 1.5 * s, 6), mtx([x * s, 0.75 * s + y * s, -1.0 * s])]);
+  partsTo(k, base, L); }
+function casemate(k, base, s) { // broadside weapon station set into the armour belt, guns pointing outboard (+x)
+  partsTo(k, base, [['capDark', bbox(1.0 * s, 1.6 * s, 3.0 * s, 0.15 * s), mtx([0.3 * s, 0, 0])],
+    ['capDark', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, 0.35 * s, -0.5 * s], [0, -Math.PI / 2, 0])], ['capDark', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, -0.35 * s, 0.5 * s], [0, -Math.PI / 2, 0])]]); }
+function vlsBlock(k, base, w, d, cell) { // missile cells: armoured plate with a grid of hatches
+  partsTo(k, base, [['capDark', bbox(w, cell * 0.5, d, cell * 0.1), mtx([0, cell * 0.25, 0])]]);
+  for (let x = -w / 2 + cell * 0.7; x < w / 2 - cell * 0.5; x += cell * 1.15) for (let z = -d / 2 + cell * 0.7; z < d / 2 - cell * 0.5; z += cell * 1.15) partsTo(k, base, [['capHull', box(cell * 0.9, cell * 0.12, cell * 0.9), mtx([x, cell * 0.55, z])]]); }
+const SHIP = {
+  frigate: { H: 0.15, W: 0.14, heavy: [0.78], heavyS: 1 / 30, twin: [0.45, 0.62], twinS: 1 / 60, pd: 6, cas: [0.25, 0.4, 0.55], vls: [[0.66, 0.5]], tower: 0.3, nozzles: 3 },
+  cruiser: { H: 0.125, W: 0.12, heavy: [0.83, 0.745, 0.16], heavyS: 1 / 55, twin: [0.32, 0.44, 0.56, 0.66], twinS: 1 / 120, pd: 10, cas: [0.2, 0.28, 0.36, 0.44, 0.52, 0.6], vls: [[0.66, 0.45], [0.5, 0.4]], tower: 0.28, nozzles: 4 },
+  battle: { H: 0.12, W: 0.125, heavy: [0.86, 0.79, 0.72, 0.15], heavyS: 1 / 68, twin: [0.3, 0.38, 0.46, 0.54, 0.6, 0.66], twinS: 1 / 150, pd: 16, cas: [0.16, 0.22, 0.28, 0.34, 0.4, 0.46, 0.52, 0.58], vls: [[0.64, 0.45], [0.5, 0.4], [0.4, 0.35]], tower: 0.27, nozzles: 5 } };
 function buildCapital(type, L, name, num) {
-  const ol = OUTLINE[type], k = new Kit(), grp = new THREE.Group(); const H = L * (type === 'frigate' ? 0.11 : 0.09), BV = L * 0.008;   // BV: hull bevel, the skin sits this far outside the outline
-  // hull: lofted sections, flat-ish deck and keel with rounded chines, tapering into the prow
-  const NX = 2.8, secs = []; for (let i = 0; i <= 18; i++) { const u = 0.005 + 0.99 * i / 18, w = Math.max(halfW(ol, u) * L, L * 0.004); const nose = 1 - sstep(0.8, 1.0, u) * 0.75;
-    secs.push({ z: -(u - 0.5) * L, w, top: H * 0.5 * nose, bot: H * 0.5 * (0.6 + 0.4 * nose), y: -H * 0.08 * (1 - nose) }); }
-  k.add('capHull', loft(secs, NX, 56));
-  k.add('capHull', loft(secs.filter((_, i) => i > 1 && i < 16).map(c => ({ z: c.z * 0.92 + L * 0.03, w: c.w * 0.62, top: H * 0.28, bot: H * 0.05, y: c.top * 0.95 })), 3.2, 40));   // raised deck
-  k.add('capDark', loft(secs.filter((_, i) => i > 0 && i < 17).map(c => ({ z: c.z * 0.95 + L * 0.01, w: c.w * 0.7, top: H * 0.05, bot: H * 0.2, y: -c.bot * 0.92 })), 3.0, 40)); // keel
-  const skinX = (u, yAbs) => { const w = halfW(ol, u) * L, f = clamp(Math.abs(yAbs) / (H * 0.5), 0, 0.98); return w * Math.pow(1 - Math.pow(f, NX), 1 / NX); };
-  // tekhelet flank stripe along the upper edge
-  for (const s of [-1, 1]) for (let u = 0.08; u < 0.78; u += 0.02) { const w = skinX(u + 0.01, H * 0.28), z = -(u + 0.01 - 0.5) * L;
-    k.add('capTek', box(L * 0.004, H * 0.08, L * 0.02 * 1.02), [s * (w + L * 0.0008), H * 0.28, z], [0, -s * Math.atan2(skinX(u + 0.02, H * 0.28) - skinX(u, H * 0.28), L * 0.02), 0]); }
-  // turrets along the deck edges
-  const nT = { frigate: 2, cruiser: 6, battle: 8 }[type], ts = L / ({ frigate: 26, cruiser: 70, battle: 95 }[type]);
-  for (let i = 0; i < nT; i++) { const u = 0.22 + 0.6 * i / Math.max(1, nT - 1); const w = halfW(ol, u) * L * 0.6;
-    for (const s of [-1, 1]) turret(k, s * w, H * 0.47, -(u - 0.5) * L, ts); }
-  if (type === 'frigate') { turret(k, 0, H * 0.87, -0.28 * L, ts * 1.3); turret(k, 0, -H * 0.82, -0.2 * L, ts * 1.1, 'capDark', -1); }
-  // superstructure
-  const zb = type === 'frigate' ? 0.05 * L : 0.14 * L, hs = type === 'battle' ? 1.3 : 1;
-  k.add('capHull', bbox(L * 0.07 * hs, H * 0.55, L * 0.11, L * 0.004), [0, H * 1.0, zb]);
-  k.add('capHull', bbox(L * 0.045 * hs, H * 0.45, L * 0.06, L * 0.003), [0, H * 1.45, zb + L * 0.005]);
-  if (type === 'battle') k.add('capHull', bbox(L * 0.03, H * 0.35, L * 0.035, L * 0.002), [0, H * 1.82, zb + L * 0.01]);
-  k.add('capDark', box(L * 0.04 * hs, H * 0.06, L * 0.004), [0, H * 1.5, zb - L * 0.025]);              // bridge window band (lit below)
-  k.add('capDark', box(L * 0.002, H * 0.9, L * 0.002), [0, H * 2.0, zb + L * 0.02]);                  // mast
-  if (type === 'frigate') { k.add('capDark', cylZ(L * 0.022, L * 0.02, L * 0.004, 24), [0, H * 2.35, zb + L * 0.02], [Math.PI / 2.6, 0, 0]); }
-  // stern engine block and nozzles
-  const sternW = halfW(ol, 0.02) * L * 1.6, nN = { frigate: 4, cruiser: 3, battle: 5 }[type], nr = sternW / (nN * 1.15);
-  k.add('capDark', bbox(sternW * 2.1, H * 0.9, L * 0.05, L * 0.004), [0, 0, L * 0.5]);
-  const glows = [];
-  for (let i = 0; i < nN; i++) { const x = (i - (nN - 1) / 2) * nr * 2.2; k.add('nozzle', cylZ(nr * 0.85, nr, L * 0.04, 24, true), [x, 0, L * 0.54]);
-    const d = new THREE.Mesh(new THREE.CircleGeometry(nr * 0.82, 24), emissive(0x9fd4ff, 1.6)); d.position.set(x, 0, L * 0.56); grp.add(d);
-    glows.push(glow(0x6fb4ff, nr * 4.5, [x, 0, L * 0.565], grp, 0.75)); }
-  // hangar mouth on cruiser and battleship flanks
-  if (type !== 'frigate') for (const s of [-1, 1]) { const u = 0.42, w = skinX(u, H * 0.1) - BV; const z0 = -(u - 0.5) * L; const lit = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.085, H * 0.28), emissive(0xd9b880, 0.45)); lit.position.set(s * (w + BV + L * 0.001), -H * 0.08, z0); lit.rotation.y = s * Math.PI / 2; grp.add(lit);
-    for (let i = -3; i <= 3; i++) k.add('capDark', box(L * 0.004, H * 0.3, L * 0.0025), [s * (w + BV + L * 0.0015), -H * 0.08, z0 + i * L * 0.013]);
-    k.add('capDark', box(L * 0.005, H * 0.035, L * 0.095), [s * (w + BV + L * 0.0015), H * 0.075, z0]); k.add('capDark', box(L * 0.005, H * 0.035, L * 0.095), [s * (w + BV + L * 0.0015), -H * 0.235, z0]); }
-  // deck clutter
-  SEED = L | 0; for (let i = 0; i < (type === 'frigate' ? 120 : 260); i++) { const u = 0.08 + rnd() * 0.8, w = halfW(ol, u) * L * 0.7 * (rnd() * 2 - 1), sz = L * (0.004 + rnd() * 0.012);
-    k.add(rnd() < 0.5 ? 'capDark' : 'capHull', box(sz, sz * (0.3 + rnd() * 0.6), sz * (1 + rnd() * 2)), [w, H * 0.5 + sz * 0.2, -(u - 0.5) * L]); }
+  const P = SHIP[type], k = new Kit(), grp = new THREE.Group(), H = L * P.H;
+  const wF = u => L * (u < 0.62 ? P.W * (0.92 + 0.08 * Math.min(1, u / 0.1)) * (1 - (u - 0.1) * 0.06) : P.W * 0.95 * Math.pow(Math.max(0, (1 - u) / 0.38), 0.85) + 0.0005);
+  const topF = u => H * (u < 0.7 ? 0.5 : lerp(0.5, 0.1, Math.pow((u - 0.7) / 0.3, 1.2)));
+  const botF = u => H * (u < 0.6 ? 0.5 : lerp(0.5, 0.25, (u - 0.6) / 0.4));
+  const zOf = u => -(u - 0.5) * L;
+  const US = [0, 0.04, 0.12, 0.25, 0.4, 0.55, 0.62, 0.7, 0.78, 0.86, 0.93, 0.98, 1];
+  const secs = US.map(u => ({ z: zOf(u), w: Math.max(wF(u), L * 0.002), top: Math.max(topF(u), L * 0.002), bot: Math.max(botF(u), L * 0.002), c: Math.min(wF(u), H * 0.5) * 0.32 }));
+  k.add('capHull', facetLoft(secs));
+  // armour belt: separate overlapping plates along both flanks, some dark replacements
+  SEED = (L | 0) + 3; const step = 0.045;
+  for (const s of [-1, 1]) for (let u = 0.06; u < 0.68; u += step) { const w0 = wF(u), w1 = wF(u + step), ang = Math.atan2(w1 - w0, L * step);
+    k.add(rnd() < 0.2 ? 'capDark' : 'capHull', bbox(L * 0.007, H * 0.46, L * step * 0.96, L * 0.0015), [s * ((w0 + w1) / 2 + L * 0.0025), -H * 0.04, zOf(u + step / 2)], [0, -s * ang, 0]); }
+  // tekhelet band along the top of the belt
+  for (const s of [-1, 1]) for (let u = 0.06; u < 0.68; u += step) { const w0 = wF(u), w1 = wF(u + step), ang = Math.atan2(w1 - w0, L * step);
+    k.add('capTek', box(L * 0.003, H * 0.05, L * step), [s * ((w0 + w1) / 2 + L * 0.006), H * 0.215, zOf(u + step / 2)], [0, -s * ang, 0]); }
+  // raised citadel and deck sponsons
+  k.add('capHull', facetLoft([0.2, 0.3, 0.55, 0.64].map((u, i) => ({ z: zOf(u), w: wF(u) * (i === 0 || i === 3 ? 0.45 : 0.6), top: H * 0.26, bot: H * 0.02, y: topF(u) + H * 0.01, c: H * 0.09 }))));
+  for (const s of [-1, 1]) for (const u of P.twin) k.add('capHull', bbox(L * 0.03, H * 0.14, L * 0.04, L * 0.003), [s * (wF(u) - L * 0.012), topF(u) + H * 0.03, zOf(u)]);
+  // the bridge tower: stepped blocks with slit windows and swept sensor fins
+  const zt = zOf(P.tower), tw = wF(P.tower) * 0.5;
+  k.add('capHull', bbox(tw * 1.5, H * 0.5, L * 0.09, L * 0.004), [0, H * 0.72, zt]);
+  k.add('capHull', bbox(tw * 1.15, H * 0.42, L * 0.065, L * 0.003), [0, H * 1.15, zt + L * 0.008]);
+  k.add('capDark', bbox(tw * 0.8, H * 0.3, L * 0.045, L * 0.003), [0, H * 1.5, zt + L * 0.015]);
+  for (const s of [-1, 1]) k.add('capDark', profile([[zt + L * 0.05, H * 0.95], [zt - L * 0.02, H * 1.05], [zt + L * 0.07, H * 1.9], [zt + L * 0.085, H * 1.85]], L * 0.003, 0), [s * tw * 0.42, 0, 0], [0, 0, -s * 0.18]);
+  k.add('capDark', box(L * 0.0025, H * 1.1, L * 0.0025), [0, H * 2.05, zt + L * 0.02]); k.add('capDark', box(tw * 0.9, L * 0.002, L * 0.002), [0, H * 2.3, zt + L * 0.02]);
+  // keel blade under the bow and a dorsal fin aft: the sleek, menacing lines
+  k.add('capDark', profile([[zOf(0.55), -H * 0.45], [zOf(0.8), -H * 0.98], [zOf(0.97), -H * 0.3], [zOf(0.97), -H * 0.22], [zOf(0.55), -H * 0.35]], L * 0.012, L * 0.002));
+  k.add('capDark', profile([[zOf(0.03), H * 0.5], [zOf(0.03), H * 0.9], [zOf(0.12), H * 0.5]], L * 0.006, L * 0.001));
+  // weapons
+  const hs = L * P.heavyS;
+  P.heavy.forEach((u, i) => { const aft = u < 0.3, sup = !aft && i === 1; const y = topF(u) + (sup ? H * 0.18 : 0);
+    if (sup) k.add('capDark', cylZ(1.9 * hs, 2.1 * hs, H * 0.2, 24), [0, topF(u) + H * 0.1, zOf(u)], [Math.PI / 2, 0, 0]);
+    heavyTurret(k, mtx([0, y, zOf(u)], [0, aft ? Math.PI : (i === 0 ? 0.0 : 0.35), 0]), hs); });
+  const ts = L * P.twinS;
+  for (const s of [-1, 1]) P.twin.forEach((u, i) => twinTurret(k, mtx([s * (wF(u) - L * 0.012), topF(u) + H * 0.1, zOf(u)], [0, s * (i % 2 ? -0.9 : -0.4), 0]), ts));
+  for (let i = 0; i < P.pd; i++) { const s = i % 2 ? 1 : -1, u = 0.12 + 0.62 * Math.floor(i / 2) / Math.max(1, P.pd / 2 - 1); pdMount(k, mtx([s * wF(u) * 0.78, topF(u), zOf(u)]), ts * 0.7); }
+  for (const s of [-1, 1]) P.cas.forEach(u => casemate(k, mtx([s * (wF(u) + L * 0.006), -H * 0.04, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), L / (type === 'frigate' ? 90 : 230)));
+  P.vls.forEach(([u, f]) => vlsBlock(k, mtx([0, topF(u), zOf(u)]), wF(u) * f * 2 * 0.5, L * 0.035, L * (type === 'frigate' ? 0.006 : 0.004)));
+  // armoured engine block, nozzles, swept radiator fins
+  const ew = wF(0.04) * 1.12; k.add('capDark', facetLoft([{ z: L * 0.56, w: ew * 0.9, top: H * 0.48, bot: H * 0.48, c: H * 0.15 }, { z: L * 0.5, w: ew, top: H * 0.56, bot: H * 0.56, c: H * 0.18 }, { z: L * 0.44, w: ew * 0.98, top: H * 0.54, bot: H * 0.54, c: H * 0.18 }]));
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.add('capDark', profile([[L * 0.53 - i * L * 0.03, H * 0.1], [L * 0.45 - i * L * 0.03, H * 0.1], [L * 0.5 - i * L * 0.03, H * 0.5], [L * 0.545 - i * L * 0.03, H * 0.5]], L * 0.002, 0), [s * (ew + L * 0.004), -H * 0.3, 0], [0, 0, s * Math.PI / 2]);
+  const glows = []; const nn = P.nozzles, nr = ew / (nn * 1.05);
+  for (let i = 0; i < nn; i++) { const x = (i - (nn - 1) / 2) * nr * 2.05; k.add('nozzle', latheZ([[nr, L * 0.56], [nr * 1.05, L * 0.585], [nr * 0.9, L * 0.585], [nr * 0.8, L * 0.565]], 28), [x, 0, 0]);
+    const d = new THREE.Mesh(new THREE.CircleGeometry(nr * 0.82, 24), emissive(0x9fd4ff, 1.6)); d.position.set(x, 0, L * 0.575); grp.add(d); glows.push(glow(0x6fb4ff, nr * 4.2, [x, 0, L * 0.58], grp, 0.75)); }
+  // hangar bays on the cruiser and battleship
+  if (type !== 'frigate') for (const s of [-1, 1]) { const u = 0.44, z0 = zOf(u), w = wF(u) + L * 0.007;
+    const lit = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.07, H * 0.24), emissive(0xd9b880, 0.4)); lit.position.set(s * (w + L * 0.0015), -H * 0.05, z0); lit.rotation.y = s * Math.PI / 2; grp.add(lit);
+    k.add('capDark', box(L * 0.004, H * 0.05, L * 0.08), [s * (w + L * 0.002), H * 0.1, z0]); k.add('capDark', box(L * 0.004, H * 0.05, L * 0.08), [s * (w + L * 0.002), -H * 0.2, z0]); }
   grp.add(k.build());
-  // lit ports along both flanks, several decks
-  const P = [], Nn = []; const decks = type === 'frigate' ? [0.05, -0.12] : type === 'cruiser' ? [0.12, 0.0, -0.14] : [0.16, 0.06, -0.04, -0.15];
-  const step = L / (type === 'frigate' ? 70 : type === 'cruiser' ? 160 : 260);
-  for (const dy of decks) for (let u = 0.06; u < 0.8; u += step / L) { if (rnd() < 0.3) continue; const w = skinX(u, dy * H * 2);
-    for (const s of [-1, 1]) { P.push(new THREE.Vector3(s * (w + 0.25), dy * H * 2, -(u - 0.5) * L)); Nn.push(new THREE.Vector3(s, 0, 0)); } }
-  windowsInst(P, Nn, [step * 0.45, step * 0.25], 0xffd9a0, grp);
-  { const bw = []; const bn = []; for (let x = -L * 0.018 * hs; x <= L * 0.018 * hs; x += L * 0.0025) { bw.push(new THREE.Vector3(x, H * 1.5, zb - L * 0.0275)); bn.push(new THREE.Vector3(0, 0, -1)); }
-    windowsInst(bw, bn, [L * 0.0018, H * 0.04], 0xcfe6ff, grp); }
-  // name in Hebrew and hull number on the flank
+  // slit windows: few, narrow, on the tower and a single row along each flank
+  const P1 = [], N1 = []; for (let x = -tw * 0.5; x <= tw * 0.5; x += L * 0.0022) { P1.push(new THREE.Vector3(x, H * 1.32, zt + L * 0.008 - L * 0.0326)); N1.push(new THREE.Vector3(0, 0, -1)); }
+  windowsInst(P1, N1, [L * 0.0015, H * 0.035], 0xcfe6ff, grp);
+  const P2 = [], N2 = []; for (let u = 0.08; u < 0.66; u += 1 / (type === 'frigate' ? 60 : 140)) { if (rnd() < 0.35) continue; for (const s of [-1, 1]) { P2.push(new THREE.Vector3(s * (wF(u) + L * 0.0062), H * 0.3, zOf(u))); N2.push(new THREE.Vector3(s, 0, 0)); } }
+  windowsInst(P2, N2, [L * 0.0035, H * 0.02], 0xffd9a0, grp);
+  // Hebrew name and hull number on the flank, above the belt aft
   const nt = textTex([{ t: name, rtl: true, y: 70, size: 92 }, { t: num, y: 150, size: 54 }], 512, 190, { color: '#e3e6e8', wear: 0.3 });
-  for (const s of [-1, 1]) { const u = 0.62, w = skinX(u, H * 0.05); decal(nt, L * 0.09, L * 0.033, [s * (w + 0.4), H * 0.05, -(u - 0.5) * L], [0, s * Math.PI / 2, 0], grp); }
-  // running lights
-  glow(0xff4a3a, L * 0.006, [-(skinX(0.5, 0) + 2), 0, 0], grp); glow(0x4aff8a, L * 0.006, [skinX(0.5, 0) + 2, 0, 0], grp);
+  for (const s of [-1, 1]) { const u = 0.12; decal(nt, L * 0.07, L * 0.026, [s * (wF(u) + L * 0.0075), H * 0.02, zOf(u)], [0, s * Math.PI / 2, 0], grp); }
+  glow(0xff4a3a, L * 0.006, [-(wF(0.5) + L * 0.01), H * 0.25, zOf(0.5)], grp); glow(0x4aff8a, L * 0.006, [wF(0.5) + L * 0.01, H * 0.25, zOf(0.5)], grp);
   grp.userData = { glows, L, H, radius: L * 0.55 };
   return grp;
 }
-// ---------- Zevulun container freighter, 130 m ----------
 function buildFreighter(seed) {
   SEED = seed * 31 + 7; const k = new Kit(), grp = new THREE.Group(), L = 130;
   k.add('frt', bbox(5, 5, 96, 0.4), [0, 0, 6]); k.add('frt', bbox(7, 2, 96, 0.3), [0, -4.5, 6]);       // spine
