@@ -5,6 +5,17 @@ function hudPt(dirCraft) { // where a direction in craft space lands on the glas
 function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 3; g.font = "600 30px 'Space Grotesk', sans-serif"; g.textAlign = 'center';
   // boresight
   g.beginPath(); g.moveTo(492, 512); g.lineTo(504, 512); g.moveTo(520, 512); g.lineTo(532, 512); g.moveTo(512, 492); g.lineTo(512, 504); g.moveTo(512, 520); g.lineTo(512, 532); g.stroke();
+  // lead pipper: put it on the target and fire
+  { const lp = leadPoint(target); if (lp) { _hq.copy(S.q).invert(); const v = hudPt(lp.sub(S.pos).normalize().applyQuaternion(_hq)); if (v && Math.abs(v[0] - 512) < 460 && Math.abs(v[1] - 512) < 460) {
+    g.save(); g.strokeStyle = '#ffd27a'; g.lineWidth = 3; g.beginPath(); g.arc(v[0], v[1], 16, 0, 7); g.moveTo(v[0] - 4, v[1]); g.lineTo(v[0] + 4, v[1]); g.stroke(); g.restore(); } } }
+  if (clockT - S.hitT < 0.15) { g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(512 + a * 10, 512 + b * 10); g.lineTo(512 + a * 22, 512 + b * 22); g.stroke(); } g.restore(); }
+  // damage: a red arc on the side the hit came from
+  if (clockT - S.hurtT < 0.6 && S.hurtDir) { const k = 1 - (clockT - S.hurtT) / 0.6, a0 = Math.atan2(-S.hurtDir.y, S.hurtDir.x); g.save(); g.strokeStyle = `rgba(255,80,50,${0.85 * k})`; g.lineWidth = 14;
+    g.beginPath(); g.arc(512, 512, 170, a0 - 0.45, a0 + 0.45); g.stroke(); g.restore(); }
+  if (S.dead) { g.save(); g.fillStyle = '#ff6b5a'; g.font = "700 46px 'Space Grotesk', sans-serif"; g.fillText('EJECTED', 512, 420); g.restore(); }
+  // gun energy arc, lower left of the boresight
+  g.save(); g.strokeStyle = 'rgba(127,208,255,0.25)'; g.lineWidth = 6; g.beginPath(); g.arc(512, 512, 92, Math.PI * 0.62, Math.PI * 0.88); g.stroke();
+  g.strokeStyle = S.gunE < 0.15 ? '#ff6b5a' : '#7fd0ff'; g.beginPath(); g.arc(512, 512, 92, Math.PI * 0.62, Math.PI * (0.62 + 0.26 * S.gunE)); g.stroke(); g.restore();
   // flight path marker from the velocity vector
   if (S.vel.lengthSq() > 4) { _hq.copy(S.q).invert(); const vp = hudPt(S.vel.clone().normalize().applyQuaternion(_hq)); if (vp && Math.abs(vp[0] - 512) < 440 && Math.abs(vp[1] - 512) < 440) {
     g.beginPath(); g.arc(vp[0], vp[1], 13, 0, 7); g.moveTo(vp[0] - 30, vp[1]); g.lineTo(vp[0] - 13, vp[1]); g.moveTo(vp[0] + 13, vp[1]); g.lineTo(vp[0] + 30, vp[1]); g.moveTo(vp[0], vp[1] - 13); g.lineTo(vp[0], vp[1] - 26); g.stroke(); } }
@@ -66,13 +77,16 @@ function drawScreens() {
       g.font = "600 24px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(target.he, W - 12, H - 36); g.textAlign = 'left';
       g.font = '16px Inter'; g.fillStyle = CY; g.fillText((rng > 2000 ? (rng / 1000).toFixed(1) + ' km' : Math.round(rng) + ' m') + '   FOV ' + pod.fov.toFixed(1) + '\u00b0', 12, H - 12);
       g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(target.cls, W - 12, H - 12); g.textAlign = 'left';
+      { const e = target.ent; if (e && e.kind !== 'station' && !e.dead) { band(36, 26); const sw = (W - 24) / 2 - 6;
+        g.fillStyle = '#13202a'; g.fillRect(12, 44, sw, 10); g.fillRect(24 + sw, 44, sw, 10); g.fillStyle = CY; g.fillRect(12, 44, sw * clamp(e.sh / e.shMax, 0, 1), 10); g.fillStyle = e.hl < e.hlMax * 0.3 ? RD : '#c8d2dc'; g.fillRect(24 + sw, 44, sw * clamp(e.hl / e.hlMax, 0, 1), 10); } }
       if (pod.state === 'track') { g.strokeStyle = 'rgba(160,230,255,0.85)'; g.lineWidth = 2; const cx = W / 2, cy = H / 2 - 14, a = 46, b = 16;      // track gate
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(cx + sx * a, cy + sy * (a - b)); g.lineTo(cx + sx * a, cy + sy * a); g.lineTo(cx + sx * (a - b), cy + sy * a); g.stroke(); } } }
     else { band(H / 2 - 40, 80); g.fillStyle = DIM; g.font = '19px Inter'; g.fillText('No target. Press T, click a ship,', 12, H / 2 - 6); g.fillText('or look and pull the trigger in VR.', 12, H / 2 + 22); }
     t.needsUpdate = true; }
   { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('SHOFAR 41  STATUS', 14, 28);
-    const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Boost', S.boost, AM], ['Cruise', S.cruise, CY]];
+    const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Guns', S.gunE, '#7fd4ff'], ['Boost', S.boost, AM]];
     bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Inter'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
+    g.fillStyle = TXT; g.font = "700 20px 'Space Grotesk'"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Inter'; g.fillText('Raiders downed: ' + S.kills + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px 'Space Grotesk'"; [['EMCON', S.emcon ? 'PASSIVE' : 'ACTIVE'], ['JAMMER', S.jam ? 'NOISE' : 'OFF'], ['DECOYS', String(S.decoys)]].forEach(([a, b], i) => { const x = 340, y = 64 + i * 80; g.strokeStyle = '#3a4a58'; g.strokeRect(x, y - 24, 156, 60); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = CY; g.fillText(b, x + 10, y + 26); });
     t.needsUpdate = true; }
 }

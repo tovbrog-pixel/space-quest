@@ -1,0 +1,152 @@
+// ---------- combat: guns and bolts, damage, explosions, fighter AI for the Kinor patrol and Midianite Orev raiders ----------
+// Everything that can be shot is an entity: { obj, fac: 'isr' | 'mid', kind, sh, shMax, hl, hlMax, r, ... }. The player is S.
+// Positions are world coordinates (the world group is shifted by -S.pos), so bolts live in the world group too.
+const BOLT = { laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a } };
+const bolts = []; const boltMesh = {};
+const boltHalo = {};
+for (const k of ['laser', 'tracer']) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(5), toneMapped: false }), 400);
+  m.count = 0; m.frustumCulled = false; world.add(m); boltMesh[k] = m;
+  // a soft halo round each bolt so it still reads at a few hundred metres
+  const h = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.8, 1.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 400);
+  h.count = 0; h.frustumCulled = false; world.add(h); boltHalo[k] = h; }
+// sparks and debris: one additive point cloud
+const SPARKS = 600, spPos = new Float32Array(SPARKS * 3), spVel = new Float32Array(SPARKS * 3), spLife = new Float32Array(SPARKS), spCol = new Float32Array(SPARKS * 3);
+const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); spGeo.setAttribute('color', new THREE.BufferAttribute(spCol, 3));
+const sparks = new THREE.Points(spGeo, new THREE.PointsMaterial({ size: 1.6, vertexColors: true, map: glowTex(0xffffff), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+sparks.frustumCulled = false; world.add(sparks); let spNext = 0;
+function spark(p, n, speed, col, life = 0.8) { const c = new THREE.Color(col); for (let i = 0; i < n; i++) { const j = spNext = (spNext + 1) % SPARKS;
+  spPos[j * 3] = p.x; spPos[j * 3 + 1] = p.y; spPos[j * 3 + 2] = p.z; const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.3 + Math.random()));
+  spVel[j * 3] = v.x; spVel[j * 3 + 1] = v.y; spVel[j * 3 + 2] = v.z; spLife[j] = life * (0.5 + Math.random() * 0.8); spCol[j * 3] = c.r * 3; spCol[j * 3 + 1] = c.g * 3; spCol[j * 3 + 2] = c.b * 3; } }
+const flashes = [];
+function flash(p, size, col, life) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(col), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+  s.position.copy(p); s.scale.setScalar(size * 0.3); world.add(s); flashes.push({ s, t: 0, life, size }); }
+// ----- entities -----
+const ENTS = [];
+function addEnt(obj, o) { const e = Object.assign({ obj, sh: 0, shMax: 0, hl: 1000, hlMax: 1000, r: 10, vel: new THREE.Vector3(), lastHit: -99, dead: false }, o); e.sh = e.shMax; e.hl = e.hlMax; ENTS.push(e); obj.userData.ent = e; return e; }
+// shields and hull: fighters can die; freighters can be shot up; capital ships and the station only register hits (for now)
+for (const c of CONTACTS) { if (c.plan === 'gate') continue;
+  const big = c.obj === station ? { shMax: 1e9, hlMax: 1e9, kind: 'station' } : c.kind === 'W' ? { shMax: 4e4, hlMax: 1.5e5, kind: 'capital' } : c.F ? { shMax: 1500, hlMax: 3000, kind: 'freighter', r: 45 } : null;
+  if (big) c.ent = addEnt(c.obj, Object.assign({ fac: 'isr', contact: c, r: c.r, F: c.F }, big)); }
+// ----- fighter flight and AI -----
+const FIGHTER = { rate: 1.25, angAcc: 3.2, acc: 70, cruise: 210, max: 330 };
+const _fa = new THREE.Vector3(), _ff = new THREE.Vector3(), _fu = new THREE.Vector3(), _fw = new THREE.Vector3(), _fq = new THREE.Quaternion();
+function flyFighter(e, dt, want, spdWant) { const q = e.obj.quaternion; _ff.set(0, 0, -1).applyQuaternion(q); _fu.set(0, 1, 0).applyQuaternion(q);
+  _fa.crossVectors(_ff, want); let sn = _fa.length(); const cs = _ff.dot(want); if (sn < 1e-6) { if (cs > 0) _fa.set(0, 0, 0); else { _fa.copy(_fu); sn = 1; } }
+  const ang = Math.atan2(sn, cs); _fw.copy(_fa).normalize().multiplyScalar(Math.min(FIGHTER.rate, Math.sqrt(2 * FIGHTER.angAcc * ang) * 0.9));
+  // bank into the turn like an aircraft: roll so the lift vector points into the turn
+  const side = _fa.lengthSq() > 1e-8 ? _fa.clone().cross(_ff).normalize() : null;
+  const upWant = side && ang > 0.05 ? _fu.clone().lerp(side.negate(), Math.min(1, ang * 1.5)).normalize() : new THREE.Vector3(0, 1, 0).addScaledVector(_ff, -_ff.y).normalize();
+  const roll = Math.atan2(new THREE.Vector3().crossVectors(_fu, upWant).dot(_ff), _fu.dot(upWant)); _fw.addScaledVector(_ff, clamp(roll * 2.5, -2.2, 2.2));
+  _fa.copy(_fw).sub(e.w); const st = FIGHTER.angAcc * dt * 1.6; if (_fa.length() > st) _fa.setLength(st); e.w.add(_fa);
+  const wl = e.w.length(); if (wl > 1e-7) { _fq.setFromAxisAngle(_fa.copy(e.w).divideScalar(wl), wl * dt); q.premultiply(_fq).normalize(); }
+  e.spd += clamp(spdWant - e.spd, -FIGHTER.acc * dt * 1.5, FIGHTER.acc * dt); _ff.set(0, 0, -1).applyQuaternion(q);
+  e.vel.lerp(_ff.clone().multiplyScalar(e.spd), 1 - Math.exp(-dt * 2.5)); e.obj.position.addScaledVector(e.vel, dt); return ang; }
+function makeFighter(obj, fac, o = {}) { return addEnt(obj, Object.assign({ fac, kind: 'fighter', shMax: fac === 'mid' ? 260 : 400, hlMax: fac === 'mid' ? 380 : 500, r: 8, w: new THREE.Vector3(), spd: 150,
+  st: 'patrol', t: 0, tgt: null, fireT: 0, burst: 0, breakDir: null, gun: 0 }, o)); }
+// Kinor patrol: now flown by the AI, still on its outer loop until something needs fighting
+const LOOP = [...Array(8)].map((_, k) => { const a = k * Math.PI / 4; return new THREE.Vector3(Math.cos(a) * 5040, 600 + Math.sin(2 * a) * 300, Math.sin(a) * 4200 - 300); });
+patrol.forEach((p, i) => { const e = makeFighter(p, 'isr', { contact: CONTACTS.find(c => c.obj === p), wp: i * 4, spd: 190 }); p.position.copy(LOOP[e.wp]).add(new THREE.Vector3(i * 40, i * 30, 0)); p.lookAt(LOOP[(e.wp + 1) % 8]); p.rotateY(Math.PI); });
+// player state for combat
+Object.assign(S, { gunE: 1, gunT: 0, gunSide: 0, ff: 0, ffT: -99, rogue: false, dead: 0, money: 0, kills: 0, hitT: -99, hurtT: -99 });
+function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22);
+  if (!trigger || S.gunT > 0 || S.gunE < 0.05 || S.dead || S.lane) return; S.gunT = 0.11; S.gunE -= 0.05;
+  const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], m = mounts[S.gunSide = (S.gunSide + 1) % 4];
+  const p = new THREE.Vector3(...m).applyQuaternion(S.q).add(S.pos), f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
+  // the guns converge 700 m ahead
+  const aim = S.pos.clone().addScaledVector(f, 700).sub(p).normalize(); shoot('laser', p, aim, S.vel, 'player'); sound.cue('laser'); }
+function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
+// ----- damage -----
+function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; }
+  const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5);
+  if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
+  if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
+function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
+  if (!S.rogue && (S.ff > 1500 || e.hl <= 0)) { S.rogue = true; radioId('w_rogue'); say('You are now hostile to the Israelite fleet'); } }
+function kill(e, by) { e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
+  sound.cue('boom', p); e.obj.visible = false; if (e.F) { e.F.state = 'away'; e.F.t = 120; e.hl = e.hlMax; e.sh = e.shMax; e.dead = false; }
+  if (e.contact) { const i = CONTACTS.indexOf(e.contact); if (e.fac === 'mid' && i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; }
+  if (by === 'player' && e.fac === 'mid') { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
+  if (e.fac === 'isr' && e.kind === 'fighter') { e.respawn = clockT + 90; } }
+function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, s = Math.min(sh, dmg); S.shield = (sh - s) / 600; dmg -= s;
+  S.armor = Math.max(0, S.armor - dmg / 800); spark(at, 8, 25, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.4); sound.cue(dmg > 0 ? 'hitIn' : 'shieldHit');
+  if (S.armor <= 0) eject(); }
+function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. Escape pod away. Your Gidon is lost.');
+  radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
+// ----- raids -----
+const raid = { next: 75, active: false, list: [], called: false };
+function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.list = []; raidCalls();
+  for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3000, (Math.random() - 0.5) * 1200, (Math.random() - 0.5) * 3000));
+    o.position.copy(p); o.lookAt(station.position); o.rotateY(Math.PI);
+    const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
+    CONTACTS.push(c); const e = makeFighter(o, 'mid', { contact: c, spd: 240, st: 'hunt' }); c.ent = e; raid.list.push(e); } }
+function raidCalls() { radioQ.length = 0; radioId('w_raid'); setTimeout(() => radioId('w_kinor'), 200); }
+function updateRaid(dt) { if (paused || SHOT) return;
+  if (!raid.active) { raid.next -= dt; if (raid.next <= 0) spawnRaid(); return; }
+  if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; radioId('w_clear');
+    raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (ENTS[i].fac === 'mid') ENTS.splice(i, 1); } }
+// ----- AI brain -----
+const _ap = new THREE.Vector3(), _ad = new THREE.Vector3();
+function enemiesOf(e) { const out = [];
+  if (e.fac === 'mid') { for (const x of ENTS) if (!x.dead && x.fac === 'isr' && (x.kind === 'fighter' || x.kind === 'freighter') && x.obj.visible) out.push(x); if (!S.dead) out.push(PLAYER); }
+  else { for (const x of ENTS) if (!x.dead && x.fac === 'mid') out.push(x); if (S.rogue && !S.dead) out.push(PLAYER); }
+  return out; }
+const PLAYER = { isPlayer: true, get obj() { return { position: S.pos, visible: true }; }, get vel() { return S.vel; }, r: 8, fac: 'player' };
+function aiFighter(e, dt) {
+  if (e.dead) { if (e.respawn && clockT > e.respawn) { e.dead = false; e.respawn = 0; e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = true; e.obj.position.copy(LOOP[0]); e.st = 'patrol'; } return; }
+  e.t -= dt; e.fireT -= dt; e.sh = Math.min(e.shMax, e.sh + dt * (clockT - e.lastHit > 6 ? e.shMax * 0.05 : 0));
+  const P = e.obj.position; let want = null, spd = FIGHTER.cruise;
+  // choose a target: raiders prefer freighters unless the player is close or has shot them; the patrol hunts raiders (and you, if you turn)
+  if (!e.tgt || e.tgt.dead || (e.tgt.isPlayer && S.dead) || e.t < -8) { const list = enemiesOf(e); let best = null, bd = e.fac === 'mid' ? 12000 : raid.active ? 25000 : 9000;     // Shilo vectors the patrol onto a reported raid
+    for (const x of list) { let d = x.obj.position.distanceTo(P); if (x.isPlayer && e.fac === 'mid') d *= (clockT - (e.aggro || -99) < 20) ? 0.3 : 1.3; if (x.kind === 'freighter') d *= 0.8; if (d < bd) { bd = d; best = x; } }
+    e.tgt = best; e.t = 0; if (best && e.st === 'patrol') e.st = 'attack'; if (!best && e.fac === 'isr') e.st = 'patrol'; }
+  if (e.fac === 'mid' && e.hl < e.hlMax * 0.25 && e.st !== 'flee') { e.st = 'flee'; e.fleeDir = P.clone().sub(station.position).normalize(); }
+  if (e.st === 'flee') { want = e.fleeDir; spd = FIGHTER.max; if (P.distanceTo(S.pos) > 14000) { e.gone = true; e.obj.visible = false; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; radioId('w_flee'); } }
+  else if (e.st === 'patrol' || !e.tgt) { e.wp = e.wp || 0; if (P.distanceTo(LOOP[e.wp]) < 400) e.wp = (e.wp + 1) % 8; want = _ad.copy(LOOP[e.wp]).sub(P).normalize().clone(); spd = 190; }
+  else if (e.st === 'break') { want = e.breakDir; spd = FIGHTER.max; if (e.t < -2.6) { e.st = 'attack'; e.t = 0; } }
+  else { // attack: lead the target, fire in bursts when the nose is on
+    const T = e.tgt, tp = T.obj.position, d = tp.distanceTo(P), B = BOLT[e.fac === 'mid' ? 'tracer' : 'laser'], tof = d / B.speed;
+    _ap.copy(tp).addScaledVector(T.vel || new THREE.Vector3(), tof).sub(e.vel.clone().multiplyScalar(tof)); want = _ad.copy(_ap).sub(P).normalize().clone();
+    spd = d > 1800 ? FIGHTER.max : clamp(((T.vel && T.vel.length()) || 0) + 60, 140, FIGHTER.max);
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(e.obj.quaternion), off = Math.acos(clamp(f.dot(want), -1, 1));
+    if (d < 1400 && off < 0.07 && e.fireT <= 0) { if (e.burst <= 0) e.burst = 0.9; }
+    if (e.burst > 0) { e.burst -= dt; if (e.fireT <= 0) { e.fireT = e.fac === 'mid' ? 0.13 : 0.16; e.gun = 1 - e.gun;
+      const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 5.25 : -5.25, -0.73, -2.6];
+      const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = e.fac === 'mid' ? 0.016 : 0.01;
+      const dir = want.clone().add(new THREE.Vector3((Math.random() - 0.5) * err, (Math.random() - 0.5) * err, (Math.random() - 0.5) * err)).normalize();
+      shoot(e.fac === 'mid' ? 'tracer' : 'laser', p, dir, e.vel, e); sound.cue(e.fac === 'mid' ? 'tracer' : 'laser', p); }
+      if (e.burst <= 0) e.fireT = 0.5 + Math.random() * 0.5; }
+    if (d < 260 || (clockT - e.lastHit < 0.6 && Math.random() < dt * 2)) { e.st = 'break'; e.t = 0; const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+      e.breakDir = r.addScaledVector(want, -r.dot(want)).normalize().addScaledVector(want, 0.3).normalize(); } }
+  flyFighter(e, dt, want, spd);
+  // keep fighters out of the big hulls
+  for (const so of SOLIDS) { const lp = so.o.worldToLocal(P.clone().add(world.position)); const dd = so.sd(lp); if (dd < 60) { const n = P.clone().sub(so.o.position).normalize(); P.addScaledVector(n, (60 - dd) * 0.5); e.vel.addScaledVector(n, 40 * dt); } }
+  for (const gl of e.obj.userData.glows || []) gl.material.opacity = 0.5 + 0.5 * clamp(e.spd / FIGHTER.max, 0, 1); }
+// ----- per-frame update -----
+const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3(), _bz = new THREE.Vector3(0, 0, 1), _seg = new THREE.Vector3(), _rel = new THREE.Vector3();
+function segHit(p0, d, len, c, r) { _rel.copy(c).sub(p0); const t = clamp(_rel.dot(d), 0, len); return _rel.addScaledVector(d, -t).lengthSq() < r * r ? t : -1; }
+function updateWar(dt) {
+  if (paused && !SHOT) return;
+  for (const e of ENTS) if (e.kind === 'fighter') aiFighter(e, dt); else if (e.F) e.vel.copy(e.F.vel);
+  updateRaid(dt);
+  if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
+  // bolts: move, test along the path, draw
+  const counts = { laser: 0, tracer: 0 };
+  for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.life -= dt; if (b.life <= 0) { bolts.splice(i, 1); continue; }
+    const len = b.v.length() * dt; _seg.copy(b.v).normalize(); let hit = false;
+    for (const e of ENTS) { if (e.dead || e === b.owner || !e.obj.visible || e.kind === 'station' || e.kind === 'capital') continue; if (b.owner !== 'player' && b.owner.fac === e.fac) continue;
+      const t = segHit(b.p, _seg, len, e.obj.position, e.r); if (t >= 0) { hurt(e, b.dmg, b.owner === 'player' ? 'player' : 'ai', b.p.clone().addScaledVector(_seg, t)); if (b.owner === 'player') sound.cue('hitOut'); hit = true; break; } }
+    if (!hit && b.owner !== 'player' && !S.dead && (b.owner.fac === 'mid' || S.rogue)) { const t = segHit(b.p, _seg, len, S.pos, 7); if (t >= 0) { playerHurt(b.dmg, b.p.clone().addScaledVector(_seg, t)); hit = true; } }
+    if (!hit) for (const so of SOLIDS) { const end = b.p.clone().addScaledVector(_seg, len); if (end.distanceTo(so.o.position) > 3500) continue; const lp = so.o.worldToLocal(end.clone().add(world.position));
+      if (so.sd(lp) < 0) { spark(end, 6, 30, 0xffc080, 0.5); const e = so.o.userData.ent; if (e && b.owner === 'player') hurt(e, b.dmg, 'player', end); hit = true; break; } }
+    if (hit) { bolts.splice(i, 1); continue; }
+    b.p.addScaledVector(b.v, dt); const B = BOLT[b.kind], m = boltMesh[b.kind];
+    _bq.setFromUnitVectors(_bz, _seg); _bs.set(1, 1, B.len); _bm.compose(b.p, _bq, _bs); boltHalo[b.kind].setMatrixAt(counts[b.kind], _bm); m.setMatrixAt(counts[b.kind]++, _bm); }
+  for (const k in counts) { for (const M of [boltMesh[k], boltHalo[k]]) { M.count = counts[k]; M.instanceMatrix.needsUpdate = true; } }
+  for (let j = 0; j < SPARKS; j++) { if (spLife[j] <= 0) continue; spLife[j] -= dt; const f = spLife[j] <= 0 ? 0 : 1;
+    spPos[j * 3] += spVel[j * 3] * dt; spPos[j * 3 + 1] += spVel[j * 3 + 1] * dt; spPos[j * 3 + 2] += spVel[j * 3 + 2] * dt; if (!f) { spCol[j * 3] = spCol[j * 3 + 1] = spCol[j * 3 + 2] = 0; } else { spCol[j * 3] *= 0.985; spCol[j * 3 + 1] *= 0.975; spCol[j * 3 + 2] *= 0.97; } }
+  spGeo.attributes.position.needsUpdate = true; spGeo.attributes.color.needsUpdate = true;
+  for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / f.life; if (k >= 1) { world.remove(f.s); flashes.splice(i, 1); continue; }
+    f.s.scale.setScalar(f.size * (0.3 + 0.7 * Math.sqrt(k))); f.s.material.opacity = 1 - k; } }
+// lead pipper for the HUD: where to aim so the lasers meet the target
+function leadPoint(c) { const e = c && (c.ent || c.obj.userData.ent); if (!e) return null; const tp = c.obj.position, d = tp.distanceTo(S.pos); if (d > 3000) return null;
+  const tof = d / BOLT.laser.speed; return tp.clone().addScaledVector(e.vel || new THREE.Vector3(), tof).addScaledVector(S.vel, -tof); }

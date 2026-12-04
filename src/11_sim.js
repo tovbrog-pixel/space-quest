@@ -11,7 +11,7 @@ let startId = (() => { try { return localStorage.getItem('shofarStart') || 'off'
 function reset() { const st = START.find(s => s.id === startId) || START[0]; S.pos.set(...st.pos); const m = new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...st.look), new THREE.Vector3(0, 1, 0));
   S.q.setFromRotationMatrix(m); S.thr = st.thr; S.spd = st.thr * 260; S.vel.set(0, 0, -1).applyQuaternion(S.q).multiplyScalar(S.spd); S.w.set(0, 0, 0); S.lane = null; S.cruiseOn = false; S.cruise = 0; S.boost = 1; }
 // ----- input -----
-const keys = {}; let mouseFlight = true, freeLook = false, extView = false, helpOn = true, capsOn = false, paused = true, listOn = false;
+const keys = {}; let mouseFire = false, mouseFlight = true, freeLook = false, extView = false, helpOn = true, capsOn = false, paused = true, listOn = false;
 const mouse = { x: 0, y: 0, in: false }; let lookYaw = 0, lookPitch = 0;
 addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
@@ -33,18 +33,20 @@ addEventListener('mouseup', e => { if (e.button === 2) { freeLook = false; } });
 renderer.domElement.addEventListener('dblclick', () => { lookYaw = 0; lookPitch = 0; });
 function readPad() { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.mapping === 'standard') : null; if (!gp) return null;
   const dz = v => Math.abs(v) < 0.1 ? 0 : v, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
-  const o = { pitch: dz(gp.axes[3]), roll: dz(gp.axes[2]), yaw: dz(gp.axes[0]), thrD: -dz(gp.axes[1]), boost: (gp.buttons[7]?.value || 0) > 0.5 };
+  const o = { pitch: dz(gp.axes[3]), roll: dz(gp.axes[2]), yaw: dz(gp.axes[0]), thrD: -dz(gp.axes[1]), boost: (gp.buttons[6]?.value || 0) > 0.5, fire: (gp.buttons[7]?.value || 0) > 0.5 };
   if (b(0) && !readPad.a) pickTarget(null); if (b(1) && !readPad.b) toggleCruise(); readPad.a = b(0); readPad.b = b(1); return o; }
 // VR: grip-and-move stick and throttle as in the SPAD
 const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [];
 function handInCraft(grip) { return grip.position.clone().applyMatrix4(head.matrix); }
-function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return null; const out = { pitch: 0, roll: 0, yaw: 0, thrD: 0, thrAbs: null, boost: false };
+function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return null; const out = { pitch: 0, roll: 0, yaw: 0, thrD: 0, thrAbs: null, boost: false, fire: false };
   const srcs = [...ses.inputSources];
   for (const src of srcs) { const gp = src.gamepad; if (!gp) continue; const grip = grips[srcs.indexOf(src)]; const ax = gp.axes, btn = gp.buttons, h = src.handedness, sx = ax[2] || 0, sy = ax[3] || 0, dz = v => { const a = Math.abs(v); if (a < 0.1) return 0; const t = (a - 0.1) / 0.9; return Math.sign(v) * (0.35 * t + 0.65 * t * t * t); };   // thumbsticks: dead zone plus a curve, fine near centre, full at the stops
     const pressed = k => btn[k] && btn[k].pressed, edge = k => { const id = h + k, p = !!pressed(k), was = lastBtn[id]; lastBtn[id] = p; return p && !was; };
     if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
-      if (edge(0)) { if (comm.open) commSend(comm.sel); else pickTarget('gaze'); } if (edge(4)) recenter();
+      if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock;
+      if (pressed(4)) { if (aHold.t0 == null) { aHold.t0 = performance.now(); aHold.fired = false; } else if (!aHold.fired && performance.now() - aHold.t0 > 1500) { aHold.fired = true; recenter(); say('Seat recentred'); } }
+      else if (aHold.t0 != null) { if (!aHold.fired) pickTarget('gaze'); aHold.t0 = null; }
       if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
       else if (bHold.t0 != null) { if (!bHold.fired) { if (comm.open) commNext(); else openComm(true); } bHold.t0 = null; } }
     if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0);
@@ -59,7 +61,7 @@ function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cr
 let target = null; const _tv = new THREE.Vector3(), _cv = new THREE.Vector3();
 function worldPos(o, out) { return o.getWorldPosition(out); }
 // ----- comms: canned calls to the targeted ship, chosen by who it is and what it is doing -----
-const bHold = { t0: null, fired: false };
+const bHold = { t0: null, fired: false }, aHold = { t0: null, fired: false }; let trigLock = false;
 const comm = { open: false, sel: 0, idle: 0, opts: [] };
 function commOptions() { const c = target, X = (label, p, r) => ({ label, p, r });
   if (c && c.F) { const n = c.F.num, st = c.F.state;
@@ -128,10 +130,7 @@ function updateTraffic(dt) {
         if (d < 2.5) { F.state = 'docked'; F.t = 45 + Math.random() * 40; radioId(F.num + '_dock'); } break; } }
     o.position.copy(F.pos); o.quaternion.copy(F.q);
     const thrust = Math.abs(F.acc) > 0.2 || Math.abs(F.spd) > 30 ? 1 : 0.15; for (const gl of o.userData.glows) gl.material.opacity += ((0.25 + 0.7 * thrust) - gl.material.opacity) * Math.min(1, dt * 2); }
-  // Kinor patrol flies an outer loop round the station
-  const T = clockT * 0.035; patrol.forEach((p, i) => { const a = T + i * 0.06, r = 4200; const pos = new THREE.Vector3(Math.cos(a) * r * 1.2, 600 + Math.sin(a * 2) * 300 + i * 40, Math.sin(a) * r - 300 + i * 30);
-    const nx = new THREE.Vector3(Math.cos(a + 0.01) * r * 1.2, 600 + Math.sin((a + 0.01) * 2) * 300 + i * 40, Math.sin(a + 0.01) * r - 300 + i * 30);
-    p.position.copy(pos); const m = new THREE.Matrix4().lookAt(pos, nx, new THREE.Vector3(0, 1, 0)); p.quaternion.setFromRotationMatrix(m); p.rotateZ(-0.5); });
+  // the Kinor patrol is flown by the fighter AI in 11_war.js
 }
 const ctlFor = F => F.num === 72 ? 'ctlB' : 'ctlA';
 // ----- radio: recorded voices, each from its own ship; captions only when asked for -----
@@ -161,10 +160,11 @@ let collideT = 0, laneMsg = 0, zoneT = 0;
 function flight(dt) {
   const vr = renderer.xr.isPresenting; const inp = { pitch: 0, roll: 0, yaw: 0 }; let thrD = 0, thrAbs = null, boost = false;
   const k = (a, b) => (keys[a] ? 1 : 0) - (keys[b] ? 1 : 0);
-  inp.pitch = k('ArrowDown', 'ArrowUp'); inp.yaw = k('ArrowRight', 'ArrowLeft'); inp.roll = k('KeyD', 'KeyA'); thrD = k('KeyW', 'KeyS'); boost = !!keys.Tab;
+  inp.pitch = k('ArrowDown', 'ArrowUp'); inp.yaw = k('ArrowRight', 'ArrowLeft'); inp.roll = k('KeyD', 'KeyA'); thrD = k('KeyW', 'KeyS'); boost = !!keys.Tab; let fire = !!keys.Space || mouseFire;
   if (mouseFlight && !freeLook && mouse.in && !vr && !extView) { const dz = v => Math.abs(v) < 0.05 ? 0 : (v - Math.sign(v) * 0.05) / 0.95; inp.pitch += clamp(-dz(mouse.y) * 1.6, -1, 1); inp.yaw += clamp(dz(mouse.x) * 1.6, -1, 1); }
-  const pad = readPad(); if (pad) { inp.pitch += pad.pitch; inp.roll += pad.roll; inp.yaw += pad.yaw; thrD += pad.thrD; boost ||= pad.boost; }
-  const x = vr ? readXR(dt) : null; if (x) { inp.pitch += x.pitch; inp.roll += x.roll; inp.yaw += x.yaw; thrD += x.thrD; thrAbs = x.thrAbs; boost ||= x.boost; }
+  const pad = readPad(); if (pad) { inp.pitch += pad.pitch; inp.roll += pad.roll; inp.yaw += pad.yaw; thrD += pad.thrD; boost ||= pad.boost; fire ||= pad.fire; }
+  const x = vr ? readXR(dt) : null; if (x) { inp.pitch += x.pitch; inp.roll += x.roll; inp.yaw += x.yaw; thrD += x.thrD; thrAbs = x.thrAbs; boost ||= x.boost; fire ||= x.fire; }
+  playerFire(dt, fire && !paused);
   for (const a of ['pitch', 'roll', 'yaw']) { inp[a] = clamp(inp[a], -1, 1); input[a] += (inp[a] - input[a]) * Math.min(1, dt * 8); }
   S.thr = thrAbs !== null ? thrAbs : clamp(S.thr + thrD * dt * 0.45, 0, 1);
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
