@@ -2,7 +2,7 @@
 
 A space combat game for the Quest 3S over Link, with a PC screen mode. It runs as a single browser page built on three.js.
 
-You fly a Gidon fighter, callsign Shofar arba-echad, out of Shilo Station over the planet Gilad. Israelite ships face Midianite raiders first, with Philistine and Canaanite enemies to follow. The hardware looks worn and industrial.
+You fly a Gidon fighter, callsign Shofar four-one, out of Shilo Station over the planet Gilad. Israelite ships face Midianite raiders first, with Philistine and Canaanite enemies to follow. The hardware looks worn and industrial.
 
 By Tov Binyamin Brog.
 
@@ -18,6 +18,7 @@ Free flight with no combat. It includes:
 - **Squawks:** every contact carries a transponder squawk (code, callsign, type, owner) that the traffic list shows next to what your own sensors find: RDR for your radar track, SQK for the position the ship reports, BRG for an emitter bearing with no range, VIS for eyes only. A squawk can be honest, silent (the Kinor patrol flies dark) or false; a false squawk that your radar contradicts shows MISMATCH. Nobody sends a false squawk yet.
 - **Gilad:** the planet, 240 km across at game scale, with clouds, night lights, rings that cast shadows and a moon.
 - **Trade lane:** nine gates. Fly through gate one and the lane carries you to Gilad at 3 km/s.
+- **Comms:** B opens a menu of canned calls to your target or Shilo Control; replies depend on who you call and what they are doing. Your pilot speaks in Tov's own voice, cloned with Chatterbox (Resemble AI) from his sample and processed by tools/pilot.sh.
 - **Radio:** 64 recorded lines in nine voices, American and British, men and women. Freighter calls follow each Zevulun's real departures and arrivals; control answers your lane entry, lane exit, speeding in the traffic zone and bumping the station; Yehoshua and Benayahu answer when your radar paints them; ambient exchanges play every 30 to 60 seconds. Each voice arrives from the direction of the ship or station that speaks it, through a light radio filter. Captions stay off; G on the keyboard or X on the left controller shows them.
 - **Controls:** keyboard and mouse flight, gamepad, and WebXR grip-and-move stick and throttle.
 

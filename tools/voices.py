@@ -27,7 +27,9 @@ data = json.load(open(os.path.join(root, 'src/lines.json')))
 ids = sys.argv[1:] or list(data['lines'])
 os.makedirs(os.path.join(root, 'audio'), exist_ok=True)
 for i in ids:
-    ln = data['lines'][i]; voice, lang = VOICE[ln['v']]
+    ln = data['lines'][i]
+    if ln['v'] == 'pilot' and not os.environ.get('PILOT'): continue   # the pilot is Tov's own voice via Chatterbox: tools/pilot.sh
+    voice, lang = VOICE[ln['v']]
     ph = phonemes(ln['t'], lang)
     a, sr = k.create(ph, voice=voice, speed=1.08, lang=lang, is_phonemes=True)
     a = np.concatenate([np.zeros(int(sr * 0.08), np.float32), a, np.zeros(int(sr * 0.12), np.float32)])

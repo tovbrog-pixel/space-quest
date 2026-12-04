@@ -3,47 +3,47 @@
   "start": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Shofar arba-echad, Shilo Control. Kibalti, you are clear of the ring. Lane one is open. B'hatzlacha."
+   "t": "Shofar four-one, Shilo Control. Kibalti, you are clear of the ring. Lane one is open. B'hatzlacha."
   },
   "laneIn": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Shofar arba-echad, you are on lane one. B'hatzlacha."
+   "t": "Shofar four-one, you are on lane one. B'hatzlacha."
   },
   "laneOut": {
    "v": "ctlB",
    "who": "Gilad Approach",
-   "t": "Shofar arba-echad, Gilad Approach. Welcome off the lane. Mind the rings."
+   "t": "Shofar four-one, Gilad Approach. Welcome off the lane. Mind the rings."
   },
   "zone": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Shofar arba-echad, you are inside the traffic zone. Slow down and keep clear of the ring."
+   "t": "Shofar four-one, you are inside the traffic zone. Slow down and keep clear of the ring."
   },
   "bump": {
    "v": "ctlB",
    "who": "Shilo Control",
-   "t": "Shofar arba-echad, Shilo Control. We saw that. Check your shields and keep your distance."
+   "t": "Shofar four-one, Shilo Control. We saw that. Check your shields and keep your distance."
   },
   "tYeh": {
    "v": "yehoshua",
    "who": "Yehoshua",
-   "t": "Shofar arba-echad, Yehoshua. You are painting us with your radar. Point it somewhere else."
+   "t": "Shofar four-one, Yehoshua. You are painting us with your radar. Point it somewhere else."
   },
   "tBen": {
    "v": "benayahu",
    "who": "Benayahu",
-   "t": "Shofar arba-echad, Benayahu. We see your lock. Friendly ship. Friendly ship."
+   "t": "Shofar four-one, Benayahu. We see your lock. Friendly ship. Friendly ship."
   },
   "71_depReq": {
    "v": "zev71",
    "who": "Zevulun sheva-echad",
-   "t": "Shilo Control, Zevulun sheva-echad at berth 2, request departure for lane one."
+   "t": "Shilo Control, Zevulun seven-one at berth 2, request departure for lane one."
   },
   "71_depOk": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Zevulun sheva-echad, departure approved, lane one. Follow the blue lights out."
+   "t": "Zevulun seven-one, departure approved, lane one. Follow the blue lights out."
   },
   "71_depAck": {
    "v": "zev71",
@@ -53,17 +53,17 @@
   "71_lane": {
    "v": "zev71",
    "who": "Zevulun sheva-echad",
-   "t": "Zevulun sheva-echad, entering lane one. Shalom, Shilo."
+   "t": "Zevulun seven-one, entering lane one. Shalom, Shilo."
   },
   "71_arrReq": {
    "v": "zev71",
    "who": "Zevulun sheva-echad",
-   "t": "Shilo Control, Zevulun sheva-echad off lane one, request a berth."
+   "t": "Shilo Control, Zevulun seven-one off lane one, request a berth."
   },
   "71_arrOk": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Zevulun sheva-echad, berth 2. Approach on the green lights."
+   "t": "Zevulun seven-one, berth 2. Approach on the green lights."
   },
   "71_arrAck": {
    "v": "zev71",
@@ -78,12 +78,12 @@
   "72_depReq": {
    "v": "zev72",
    "who": "Zevulun sheva-shtayim",
-   "t": "Shilo Control, Zevulun sheva-shtayim at berth 4, request departure for lane one."
+   "t": "Shilo Control, Zevulun seven-two at berth 4, request departure for lane one."
   },
   "72_depOk": {
    "v": "ctlB",
    "who": "Shilo Control",
-   "t": "Zevulun sheva-shtayim, departure approved, lane one. Follow the blue lights out."
+   "t": "Zevulun seven-two, departure approved, lane one. Follow the blue lights out."
   },
   "72_depAck": {
    "v": "zev72",
@@ -93,17 +93,17 @@
   "72_lane": {
    "v": "zev72",
    "who": "Zevulun sheva-shtayim",
-   "t": "Zevulun sheva-shtayim, entering lane one. Shalom, Shilo."
+   "t": "Zevulun seven-two, entering lane one. Shalom, Shilo."
   },
   "72_arrReq": {
    "v": "zev72",
    "who": "Zevulun sheva-shtayim",
-   "t": "Shilo Control, Zevulun sheva-shtayim off lane one, request a berth."
+   "t": "Shilo Control, Zevulun seven-two off lane one, request a berth."
   },
   "72_arrOk": {
    "v": "ctlB",
    "who": "Shilo Control",
-   "t": "Zevulun sheva-shtayim, berth 4. Approach on the green lights."
+   "t": "Zevulun seven-two, berth 4. Approach on the green lights."
   },
   "72_arrAck": {
    "v": "zev72",
@@ -118,12 +118,12 @@
   "73_depReq": {
    "v": "zev73",
    "who": "Zevulun sheva-shalosh",
-   "t": "Shilo Control, Zevulun sheva-shalosh at berth 6, request departure for lane one."
+   "t": "Shilo Control, Zevulun seven-three at berth 6, request departure for lane one."
   },
   "73_depOk": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Zevulun sheva-shalosh, departure approved, lane one. Follow the blue lights out."
+   "t": "Zevulun seven-three, departure approved, lane one. Follow the blue lights out."
   },
   "73_depAck": {
    "v": "zev73",
@@ -133,17 +133,17 @@
   "73_lane": {
    "v": "zev73",
    "who": "Zevulun sheva-shalosh",
-   "t": "Zevulun sheva-shalosh, entering lane one. Shalom, Shilo."
+   "t": "Zevulun seven-three, entering lane one. Shalom, Shilo."
   },
   "73_arrReq": {
    "v": "zev73",
    "who": "Zevulun sheva-shalosh",
-   "t": "Shilo Control, Zevulun sheva-shalosh off lane one, request a berth."
+   "t": "Shilo Control, Zevulun seven-three off lane one, request a berth."
   },
   "73_arrOk": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Zevulun sheva-shalosh, berth 6. Approach on the green lights."
+   "t": "Zevulun seven-three, berth 6. Approach on the green lights."
   },
   "73_arrAck": {
    "v": "zev73",
@@ -248,22 +248,22 @@
   "z1": {
    "v": "zev72",
    "who": "Zevulun sheva-shtayim",
-   "t": "Shilo, Zevulun sheva-shtayim. Who left a pallet of oranges on berth four? It's floating."
+   "t": "Shilo, Zevulun seven-two. Who left a pallet of oranges on berth four? It's floating."
   },
   "z1r": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Sheva-shtayim, that's yours now. Todah."
+   "t": "Seven-two, that's yours now. Todah."
   },
   "z2": {
    "v": "zev73",
    "who": "Zevulun sheva-shalosh",
-   "t": "Shilo Control, Zevulun sheva-shalosh, running a little late. Cargo is fine. Crew is tired."
+   "t": "Shilo Control, Zevulun seven-three, running a little late. Cargo is fine. Crew is tired."
   },
   "z3": {
    "v": "zev71",
    "who": "Zevulun sheva-echad",
-   "t": "Sheva-echad to sheva-shtayim. Coffee at the drum when you dock?"
+   "t": "Seven-one to seven-two. Coffee at the drum when you dock?"
   },
   "z3r": {
    "v": "zev72",
@@ -298,7 +298,7 @@
   "m2": {
    "v": "zev73",
    "who": "Zevulun sheva-shalosh",
-   "t": "Shilo, sheva-shalosh. A fast contact shadowed us near the lane end. It broke off when we lit our running lights."
+   "t": "Shilo, seven-three. A fast contact shadowed us near the lane end. It broke off when we lit our running lights."
   },
   "r1": {
    "v": "ctlA",
@@ -313,132 +313,132 @@
   "z4": {
    "v": "zev71",
    "who": "Zevulun sheva-echad",
-   "t": "Shilo, sheva-echad. My cousin got married on Gilad last night, and I missed it for a load of pipe fittings."
+   "t": "Shilo, seven-one. My cousin got married on Gilad last night, and I missed it for a load of pipe fittings."
   },
   "z4r": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Mazal tov, sheva-echad. Bring cake next run."
+   "t": "Mazal tov, seven-one. Bring cake next run."
   },
   "p_radio": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Shilo Control, Shofar arba-echad, radio check."
+   "t": "Shilo Control, Shofar four-one, radio check."
   },
   "p_lane": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Shilo Control, Shofar arba-echad, request lane one clearance."
+   "t": "Shilo Control, Shofar four-one, request lane one clearance."
   },
   "p_appr": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Shilo Control, Shofar arba-echad, inbound, request approach."
+   "t": "Shilo Control, Shofar four-one, inbound, request approach."
   },
   "p_dock": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Shilo Control, Shofar arba-echad, request docking."
+   "t": "Shilo Control, Shofar four-one, request docking."
   },
   "p_int71": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Zevulun seven-one, Shofar arba-echad, say intentions."
+   "t": "Zevulun seven-one, Shofar four-one, say intentions."
   },
   "p_sqk71": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Zevulun seven-one, Shofar arba-echad, check your squawk."
+   "t": "Zevulun seven-one, Shofar four-one, check your squawk."
   },
   "p_hail71": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Zevulun seven-one, Shofar arba-echad, radio check."
+   "t": "Zevulun seven-one, Shofar four-one, radio check."
   },
   "p_int72": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Zevulun seven-two, Shofar arba-echad, say intentions."
+   "t": "Zevulun seven-two, Shofar four-one, say intentions."
   },
   "p_sqk72": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Zevulun seven-two, Shofar arba-echad, check your squawk."
+   "t": "Zevulun seven-two, Shofar four-one, check your squawk."
   },
   "p_hail72": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Zevulun seven-two, Shofar arba-echad, radio check."
+   "t": "Zevulun seven-two, Shofar four-one, radio check."
   },
   "p_int73": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Zevulun seven-three, Shofar arba-echad, say intentions."
+   "t": "Zevulun seven-three, Shofar four-one, say intentions."
   },
   "p_sqk73": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Zevulun seven-three, Shofar arba-echad, check your squawk."
+   "t": "Zevulun seven-three, Shofar four-one, check your squawk."
   },
   "p_hail73": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Zevulun seven-three, Shofar arba-echad, radio check."
+   "t": "Zevulun seven-three, Shofar four-one, radio check."
   },
   "p_esc_ben": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Benayahu, Shofar arba-echad, request escort."
+   "t": "Benayahu, Shofar four-one, request escort."
   },
   "p_con_ben": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Benayahu, Shofar arba-echad, contact report, unidentified traffic near Shilo."
+   "t": "Benayahu, Shofar four-one, contact report, unidentified traffic near Shilo."
   },
   "p_esc_yoav": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Yoav, Shofar arba-echad, request escort."
+   "t": "Yoav, Shofar four-one, request escort."
   },
   "p_con_yoav": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Yoav, Shofar arba-echad, contact report, unidentified traffic near Shilo."
+   "t": "Yoav, Shofar four-one, contact report, unidentified traffic near Shilo."
   },
   "p_esc_yeh": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Yehoshua, Shofar arba-echad, request escort."
+   "t": "Yehoshua, Shofar four-one, request escort."
   },
   "p_con_yeh": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Yehoshua, Shofar arba-echad, contact report, unidentified traffic near Shilo."
+   "t": "Yehoshua, Shofar four-one, contact report, unidentified traffic near Shilo."
   },
   "p_ident": {
    "v": "pilot",
    "who": "Shofar arba-echad",
-   "t": "Unknown ship off Shilo, this is Shofar arba-echad. Identify yourself."
+   "t": "Unknown ship off Shilo, this is Shofar four-one. Identify yourself."
   },
   "r_radio": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Shofar arba-echad, Shilo Control, loud and clear."
+   "t": "Shofar four-one, Shilo Control, loud and clear."
   },
   "r_lane": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Shofar arba-echad, Shilo Control. Lane one is clear. Enter at gate one. B'hatzlacha."
+   "t": "Shofar four-one, Shilo Control. Lane one is clear. Enter at gate one. B'hatzlacha."
   },
   "r_appr": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Shofar arba-echad, Shilo Control. Kibalti. Follow the green lights in, and keep it under one hundred inside the zone."
+   "t": "Shofar four-one, Shilo Control. Kibalti. Follow the green lights in, and keep it under one hundred inside the zone."
   },
   "r_dock": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Shofar arba-echad, Shilo Control. Rega. Fighter berths are full. Hold clear of the ring for now."
+   "t": "Shofar four-one, Shilo Control. Rega. Fighter berths are full. Hold clear of the ring for now."
   },
   "r_int71_out": {
    "v": "zev71",
@@ -518,7 +518,7 @@
   "r_esc_ben": {
    "v": "benayahu",
    "who": "Benayahu",
-   "t": "Shofar arba-echad, Benayahu. Negative. We hold the arm. Kinor has the patrol."
+   "t": "Shofar four-one, Benayahu. Negative. We hold the arm. Kinor has the patrol."
   },
   "r_con_ben": {
    "v": "benayahu",
@@ -528,7 +528,7 @@
   "r_esc_yoav": {
    "v": "yoav",
    "who": "Yoav",
-   "t": "Shofar arba-echad, Yoav. Negative escort. We are holding station off Shilo."
+   "t": "Shofar four-one, Yoav. Negative escort. We are holding station off Shilo."
   },
   "r_con_yoav": {
    "v": "yoav",
@@ -538,7 +538,7 @@
   "r_esc_yeh": {
    "v": "yehoshua",
    "who": "Yehoshua",
-   "t": "Shofar arba-echad, Yehoshua. No escort today. Stay inside the patrol line."
+   "t": "Shofar four-one, Yehoshua. No escort today. Stay inside the patrol line."
   },
   "r_con_yeh": {
    "v": "yehoshua",
@@ -548,7 +548,7 @@
   "r_ident": {
    "v": "kinor",
    "who": "Kinor",
-   "t": "Shofar arba-echad, Kinor flight. Two Gidons on patrol, running dark. Keep it off the air."
+   "t": "Shofar four-one, Kinor flight. Two Gidons on patrol, running dark. Keep it off the air."
   }
  },
  "ambient": [

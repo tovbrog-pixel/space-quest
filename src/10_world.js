@@ -15,7 +15,7 @@ const gates = []; for (let i = 0; i <= 8; i++) { const g = buildGate(); g.positi
 const RX = station.userData.ringX, RRg = station.userData.ringR;
 const freighters = [0, 1, 2].map(i => { const f = buildFreighter(i); world.add(f); const a = [0.4, 2.3, 4.2][i];
   const berth = new THREE.Vector3(RX + 330, Math.cos(a) * RRg * 0.6, Math.sin(a) * RRg * 0.6), out = new THREE.Vector3(RX + 1600, Math.cos(a) * 420, Math.sin(a) * 420);
-  return { obj: f, berth, out, call: ['שבע-אחת', 'שבע-שתיים', 'שבע-שלוש'][i], callEn: ['sheva-echad', 'sheva-shtayim', 'sheva-shalosh'][i], num: 71 + i,
+  return { obj: f, berth, out, call: ['שבע-אחת', 'שבע-שתיים', 'שבע-שלוש'][i], callEn: ['seven-one', 'seven-two', 'seven-three'][i], num: 71 + i,
     voice: ['zev71', 'zev72', 'zev73'][i], berthNo: [2, 4, 6][i], state: i === 0 ? 'docked' : i === 1 ? 'away' : 'toLane', t: [10, 25, 0][i], pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), spd: 0, acc: 0, ang: 0 }; });
 freighters.forEach((F, i) => { if (F.state === 'toLane') F.pos.copy(F.out); else F.pos.copy(F.berth); F.q.setFromUnitVectors(new THREE.Vector3(0, 0, -1), F.out.clone().sub(F.berth).normalize()); F.obj.position.copy(F.pos); F.obj.quaternion.copy(F.q); F.obj.visible = F.state !== 'away'; });
 // Kinor patrol: two Gidons on the outer loop
