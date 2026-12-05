@@ -100,7 +100,9 @@ const PADS = {
   bay: { p: BAY.c.clone().add(new THREE.Vector3(-39, -BAY.hy + BAY.wall + 5, 40)), n: new THREE.Vector3(0, 0, 1), lift: 240 },   // between pads one and two, clear of your pad
   arm: { p: atL(benayahu, [0, benayahu.userData.H * 0.62 + 5, benayahu.userData.L * 0.12]).add(new THREE.Vector3(0, 0, -60)), n: new THREE.Vector3(0, 0, -1), lift: 140 },
   yoav: { p: atL(yoav, yoav.userData.bay).add(dirL(yoav, [1, 0, 0]).multiplyScalar(9)), n: dirL(yoav, [1, 0, 0]), lift: 220 },
-  yeh: { p: atL(yehoshua, yehoshua.userData.deck), n: dirL(yehoshua, [0, 0, -1]), lift: yehoshua.userData.L * 0.56 } };
+  yeh: { p: atL(yehoshua, yehoshua.userData.deck), n: dirL(yehoshua, [0, 0, -1]), lift: yehoshua.userData.L * 0.56 },
+  // Gilad: the point where a shuttle drops into the atmosphere, 1.5 km above the surface under the station. Craft that reach it are on the planet until they come back up.
+  gilad: (() => { const up = PC.clone().negate().normalize(); return { p: PC.clone().addScaledVector(up, PR + 1500), n: up, lift: 1200 }; })() };
 // routes fly pad, lift point, any via points, approach point, pad. Via points keep craft clear of the spine, the ring and the radiators.
 const VIA = { 'drumLow>arm': [[1100, -640, -620], [1900, -700, -520]], 'arm>drumLow': [[1900, -700, -520], [1100, -640, -620]], 'tanks>ring': [[-600, -560, -700], [1300, -420, -900]], 'ring>tanks': [[1300, -420, -900], [-600, -560, -700]],
   'bay>drumD': [[1360, -430, 520], [600, -560, -300]], 'drumD>bay': [[600, -560, -300], [1360, -430, 560]], 'bay>drumB': [[1360, -430, 520], [640, -560, -300]], 'drumB>bay': [[640, -560, -300], [1360, -430, 560]] };
@@ -114,10 +116,14 @@ const CRAFT = {
   yeh1: makeCraft('navy', 'Yehoshua shuttle 1', '5101', 'yeh'), yeh2: makeCraft('navy', 'Yehoshua shuttle 2', '5102', 'yeh', { off: new THREE.Vector3(0, 9, 0) }),
   med: makeCraft('med', 'Shilo medical', '5190', 'drumA'), yoav: makeCraft('navy', 'Yoav shuttle', '5131', 'yoav'), crew: makeCraft('std', 'Shilo shuttle 3', '5203', 'drumLow'),
   cargo: makeCraft('std', 'Shilo lighter 5', '5205', 'tanks'), shiftA: makeCraft('std', 'Shilo shuttle 6', '5206', 'drumB'), shiftB: makeCraft('std', 'Shilo shuttle 7', '5207', 'bay'),
-  tug1: makeCraft('tug', 'Shilo tug 1', '5301', 'ring'), tug2: makeCraft('tug', 'Shilo tug 2', '5302', 'ring', { off: new THREE.Vector3(0, 40, 0) }) };
+  tug1: makeCraft('tug', 'Shilo tug 1', '5301', 'ring'), tug2: makeCraft('tug', 'Shilo tug 2', '5302', 'ring', { off: new THREE.Vector3(0, 40, 0) }),
+  // longer hauls: ship to ship, and up and down from Gilad. These cruise at several times pad speed once clear of the pads.
+  yoav2: makeCraft('navy', 'Yoav shuttle 2', '5132', 'yoav', { off: new THREE.Vector3(0, 14, 0), cruise: 3.5 }),
+  gil1: makeCraft('std', 'Gilad lighter 1', '5401', 'tanks', { off: new THREE.Vector3(34, 0, 0), cruise: 6 }), gil2: makeCraft('std', 'Gilad lighter 2', '5402', 'gilad', { off: new THREE.Vector3(60, 0, 40), cruise: 6 }) };
+CRAFT.gil2.obj.visible = false; CRAFT.gil2.note = 'On the surface at Gilad';
 for (const c of LIFE.craft) if (c.off) { c.pos.add(c.off); c.obj.position.copy(c.pos); }
 flushGlows();   // the shuttles' own lamps
-function sendCraft(c, to, note) { if (!c || c.path || c.dead || c.pad === to) return false; c.path = route(c.pad, to); if (c.off) c.path.forEach((p, i) => { if (i) p.add(c.off); }); c.i = 0; c.to = to; c.note = note || 'Under way'; return true; }
+function sendCraft(c, to, note) { if (!c || c.path || c.dead || c.pad === to) return false; c.obj.visible = true; c.path = route(c.pad, to); if (c.off) c.path.forEach((p, i) => { if (i) p.add(c.off); }); c.i = 0; c.to = to; c.note = note || 'Under way'; return true; }
 // scheduled runs. Each names the radio exchange that goes with it, so a call about shuttles always has shuttles behind it.
 const RUNS = [
   { id: 'y3', go: () => { const a = CRAFT.yeh1, b = CRAFT.yeh2; if (a.pad !== b.pad || a.path || b.path || a.dead || b.dead) return false;
@@ -127,7 +133,10 @@ const RUNS = [
   { id: 'c2', go: () => { const a = sendCraft(CRAFT.shiftA, CRAFT.shiftA.pad === 'drumB' ? 'bay' : 'drumB', 'Shift change'), b = sendCraft(CRAFT.shiftB, CRAFT.shiftB.pad === 'bay' ? 'drumD' : 'bay', 'Shift change'); return a || b; } },
   { id: 'b1', go: () => CRAFT.crew.pad === 'drumLow' ? sendCraft(CRAFT.crew, 'arm', 'Crew rotation, Benayahu') : (sendCraft(CRAFT.crew, 'drumLow', 'Returning to the drum'), false) },
   { id: null, go: () => sendCraft(CRAFT.yoav, CRAFT.yoav.pad === 'yoav' ? 'drumC' : 'yoav', CRAFT.yoav.pad === 'yoav' ? 'Yoav to the habitat drum' : 'Returning to Yoav') },
-  { id: null, go: () => sendCraft(CRAFT.cargo, CRAFT.cargo.pad === 'tanks' ? 'ring' : 'tanks', 'Stores run') } ];
+  { id: null, go: () => sendCraft(CRAFT.cargo, CRAFT.cargo.pad === 'tanks' ? 'ring' : 'tanks', 'Stores run') },
+  { id: null, go: () => sendCraft(CRAFT.yoav2, CRAFT.yoav2.pad === 'yoav' ? 'yeh' : 'yoav', CRAFT.yoav2.pad === 'yoav' ? 'Staff transfer, Yoav to Yehoshua' : 'Staff transfer, Yehoshua to Yoav') },
+  { id: null, go: () => sendCraft(CRAFT.gil1, CRAFT.gil1.pad === 'tanks' ? 'gilad' : 'tanks', CRAFT.gil1.pad === 'tanks' ? 'Down to Gilad' : 'Up from Gilad with stores for Shilo') },
+  { id: null, go: () => { const c = CRAFT.gil2; if (c.pad === 'gilad') { const to = Math.random() < 0.5 ? 'yeh' : 'yoav'; return sendCraft(c, to, 'Up from Gilad for ' + (to === 'yeh' ? 'Yehoshua' : 'Yoav')); } return sendCraft(c, 'gilad', 'Down to Gilad'); } } ];
 const RUN_IDS = RUNS.map(r => r.id).filter(Boolean);
 // the ambient picker in 11_sim.js calls this when it chooses one of the shuttle exchanges; false means "not now", and the call is skipped
 function lifeRadio(id) { const r = RUNS.find(x => x.id === id); return r ? !!r.go() : true; }
@@ -142,10 +151,12 @@ function stepCraft(c, dt) {
   if (dist > 0.5) d.multiplyScalar(1 / dist);
   // leave a pad tail-first along its normal, then turn; arrive nose-first and slow to a stop
   const want = backing ? PADS[c.pad].n : d; if (!backing || c.dir.dot(want) < 0.999) { const k = Math.min(1, dt * c.turn * (c.spd < 12 ? 2.2 : 1)); c.dir.lerp(backing ? c.dir : want, k).normalize(); }
-  const vWant = Math.min(c.vmax * (backing ? 0.3 : 1), last ? Math.sqrt(2 * c.acc * 0.6 * Math.max(0, dist - 1)) + 1.5 : c.vmax, 12 + 70 * Math.max(0, backing ? 1 : c.dir.dot(d)));
-  c.spd += clamp(vWant - c.spd, -c.acc * dt, c.acc * dt);
+  // clear of the pads a long-haul craft opens up to its cruise speed, and slows again before the next turn
+  const far = c.cruise && !c.tow && !backing && !last && c.pos.distanceTo(c.path[0]) > 600 ? c.cruise : 1, vm = c.vmax * far;
+  const vWant = Math.min(c.vmax * (backing ? 0.3 : 1) * far, last ? Math.sqrt(2 * c.acc * 0.6 * Math.max(0, dist - 1)) + 1.5 : far > 1 ? Math.sqrt(2 * c.acc * far * 0.5 * dist) + c.vmax : c.vmax, 12 + (vm - 15) * Math.max(0, backing ? 1 : c.dir.dot(d)));
+  c.spd += clamp(vWant - c.spd, -c.acc * far * dt, c.acc * far * dt);
   if (backing) c.pos.addScaledVector(d, c.spd * dt); else c.pos.addScaledVector(c.dir, c.spd * dt * (dist < 60 && last ? 0.4 : 1)).addScaledVector(d, dist < 60 && last ? c.spd * dt * 0.6 : 0);
-  if (!c.tow && dist < (last ? 2 : Math.max(30, c.spd * 1.1))) { if (last) { c.pad = c.to; c.path = null; c.spd = 0; c.idle = 25 + Math.random() * 40; c.note = 'On the pad'; } else c.i++; }
+  if (!c.tow && dist < (last ? 2 : Math.max(30, c.spd * 1.1))) { if (last) { c.pad = c.to; c.path = null; c.spd = 0; c.idle = 25 + Math.random() * 40; c.note = 'On the pad'; if (c.pad === 'gilad') { c.obj.visible = false; c.note = 'On the surface at Gilad'; } } else c.i++; }
   c.obj.position.copy(c.pos); _lm.lookAt(_lv.set(0, 0, 0), c.dir, _up); c.obj.quaternion.slerp(_lq2.setFromRotationMatrix(_lm), Math.min(1, dt * 3));
   for (const g of c.obj.userData.glows) g.material.opacity = 0.25 + 0.6 * Math.min(1, c.spd / 40);
   if (c.ent) c.ent.vel.copy(c.dir).multiplyScalar(c.spd); }

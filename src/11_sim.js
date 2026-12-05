@@ -110,7 +110,10 @@ const _ah = new THREE.Vector3(), _ag = new THREE.Vector3(), _al = new THREE.Vect
 function avoidHulls(aim, dGoal) { const look = clamp(S.vel.length() * 5, 250, 1600), keep = Math.min(140, dGoal * 0.5); let worst = 1e9, wso = null, wk = 0;
   for (const so of SOLIDS) { if (!so.o.visible) continue; if (so.o === station && (S.docked || BAY.phase)) continue;
     for (let k = 1; k <= 4; k++) { const L = look * k / 4; if (L > dGoal) break; _ah.copy(S.pos).addScaledVector(aim, L); const sd = so.sd(so.o.worldToLocal(_al.copy(_ah).add(world.position))) - L * 0.12; if (sd < worst) { worst = sd; wso = so; wk = L; } } }
+  // the planet counts too: stay 5.5 km above the surface, which is 1.5 km above where the atmosphere stops you
+  for (let k = 1; k <= 4; k++) { const L = look * 2 * k / 4; if (L > dGoal) break; const sd = _ah.copy(S.pos).addScaledVector(aim, L).distanceTo(PC) - PR - 5500 - L * 0.12; if (sd < worst) { worst = sd; wso = 'planet'; wk = L; } }
   if (!wso || worst > keep) { S.followClr = worst; return; }
+  if (wso === 'planet') { _ag.copy(S.pos).addScaledVector(aim, wk).sub(PC).normalize(); const into = aim.dot(_ag); if (into < 0) aim.addScaledVector(_ag, -into); aim.addScaledVector(_ag, clamp((keep - worst) / keep, 0, 1) * 0.9).normalize(); S.followClr = worst; return; }
   // the outward direction of that hull at the trouble spot, by sampling its distance field
   _ah.copy(S.pos).addScaledVector(aim, wk); const e = 6, f = (x, y, z) => wso.sd(wso.o.worldToLocal(_al.set(_ah.x + x, _ah.y + y, _ah.z + z).add(world.position)));
   _ag.set(f(e, 0, 0) - f(-e, 0, 0), f(0, e, 0) - f(0, -e, 0), f(0, 0, e) - f(0, 0, -e)); if (_ag.lengthSq() < 1e-9) return; _ag.normalize();
@@ -119,7 +122,7 @@ function avoidHulls(aim, dGoal) { const look = clamp(S.vel.length() * 5, 250, 16
   S.followClr = worst; S.followSpd = Math.min(S.followSpd, Math.max(70, 70 + worst * 1.2 + wk * 0.15)); }
 const _gt = new THREE.Vector3(), _gv = new THREE.Vector3(), _gq2 = new THREE.Quaternion(), _gup = new THREE.Vector3(0, 1, 0);
 function followSteer(dt) { const o = target.obj, e = target.ent || o.userData.ent; if (!o.visible) return null;
-  const tp = world.worldToLocal(worldPos(o, _gt));                                             // where the target is, in the same frame as your own position
+  const tp = world.worldToLocal(worldPos(o, _gt)); if (tp.distanceTo(PC) < PR + 5200) return 'atmo';   // it is going down to the planet, and you cannot follow                                             // where the target is, in the same frame as your own position
   // its velocity, measured from how it moves: works for every kind of craft, and for things that do not move at all
   if (S.fT !== target) { S.fT = target; S.fP = tp.clone(); S.fV = (e && e.vel ? e.vel.clone() : new THREE.Vector3()); }
   else if (dt > 0) { _gv.copy(tp).sub(S.fP).divideScalar(dt); if (_gv.length() < 3000) S.fV.lerp(_gv, Math.min(1, dt * 3)); S.fP.copy(tp); }
@@ -257,7 +260,7 @@ function flight(dt) {
   const pad = readPad(); if (pad) { inp.pitch += pad.pitch; inp.roll += pad.roll; inp.yaw += pad.yaw; thrD += pad.thrD; boost ||= pad.boost; fire ||= pad.fire; }
   const x = vr ? readXR(dt) : null; if (x) { inp.pitch += x.pitch; inp.roll += x.roll; inp.yaw += x.yaw; thrD += x.thrD; thrAbs = x.thrAbs; boost ||= x.boost; fire ||= x.fire; }
   playerFire(dt, fire && !paused);
-  if (S.match && S.follow && target && target === S.matchT) { const ap = followSteer(dt); if (ap) { inp.pitch = ap.pitch * FOLLOW_SIGN[0]; inp.yaw = ap.yaw * FOLLOW_SIGN[1]; inp.roll = 0; } else { S.match = false; say('Intercept off: target lost'); } }
+  if (S.match && S.follow && target && target === S.matchT) { const ap = followSteer(dt); if (ap === 'atmo') { S.match = false; S.thr = 0; say('Intercept off: ' + known(target).name + ' is entering the atmosphere. Your Gidon stays in space.'); } else if (ap) { inp.pitch = ap.pitch * FOLLOW_SIGN[0]; inp.yaw = ap.yaw * FOLLOW_SIGN[1]; inp.roll = 0; } else { S.match = false; say('Intercept off: target lost'); } }
   for (const a of ['pitch', 'roll', 'yaw']) { inp[a] = clamp(inp[a], -1, 1); input[a] += (inp[a] - input[a]) * Math.min(1, dt * 8); }
   S.thr = thrAbs !== null ? thrAbs : clamp(S.thr + thrD * dt * 0.45, 0, 1);
   // match speed: hold the throttle at the target's speed until the pilot moves the throttle, drops the target or goes to cruise
