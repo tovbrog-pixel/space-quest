@@ -40,15 +40,15 @@ const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', '
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false;
 function drawGuide() { const g = guideG, W = 1024, vr = renderer.xr.isPresenting; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.93)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
-  g.fillStyle = CY; g.font = "700 44px 'Space Grotesk', sans-serif"; g.textAlign = 'left'; g.fillText('CONTROLS', 36, 62); g.font = "500 26px 'Space Grotesk', sans-serif"; g.fillStyle = DIM; g.fillText(vr ? 'Headset   R right hand, L left hand' : 'Keyboard and mouse', 300, 60);
+  g.fillStyle = CY; g.font = "700 44px Oxanium, sans-serif"; g.textAlign = 'left'; g.fillText('CONTROLS', 36, 62); g.font = "500 26px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText(vr ? 'Headset   R right hand, L left hand' : 'Keyboard and mouse', 300, 60);
   const rows = GUIDE.map(r => [r[0], vr ? r[3] : r[1]]).filter(r => r[1]); let y = 112; const dy = Math.min(44, 720 / rows.length);
-  for (const [f, k] of rows) { g.fillStyle = TXT; g.font = "600 29px 'Space Grotesk', sans-serif"; g.fillText(f, 36, y); g.fillStyle = AM; g.font = "500 29px 'Space Grotesk', sans-serif"; g.fillText(k, 400, y); y += dy; }
-  g.fillStyle = DIM; g.font = "500 25px 'Space Grotesk', sans-serif"; let line = '', yy = Math.max(y + 16, 880); for (const w of GUIDE_DOCK.split(' ')) { if (g.measureText(line + w).width > W - 80) { g.fillText(line, 36, yy); yy += 32; line = ''; } line += w + ' '; } g.fillText(line, 36, yy);
+  for (const [f, k] of rows) { g.fillStyle = TXT; g.font = "600 29px Oxanium, sans-serif"; g.fillText(f, 36, y); g.fillStyle = AM; g.font = "500 29px Oxanium, sans-serif"; g.fillText(k, 400, y); y += dy; }
+  g.fillStyle = DIM; g.font = "500 25px Oxanium, sans-serif"; let line = '', yy = Math.max(y + 16, 880); for (const w of GUIDE_DOCK.split(' ')) { if (g.measureText(line + w).width > W - 80) { g.fillText(line, 36, yy); yy += 32; line = ''; } line += w + ' '; } g.fillText(line, 36, yy);
   guideT.needsUpdate = true; }
 function toggleGuide(v) { guideOn = v ?? !guideOn; const vr = renderer.xr.isPresenting; guidePanel.visible = guideOn && vr; if (guidePanel.visible) drawGuide();
-  let el = $('guide'); if (!el) { el = document.createElement('div'); el.id = 'guide'; el.style.cssText = 'position:fixed;right:14px;top:14px;max-width:min(560px,92vw);max-height:92vh;overflow:auto;background:rgba(6,12,18,.93);border:1px solid #2f6f96;padding:14px 18px;font:14px/1.45 Inter,system-ui,sans-serif;color:#e8edf2;z-index:5;display:none';
+  let el = $('guide'); if (!el) { el = document.createElement('div'); el.id = 'guide'; el.style.cssText = 'position:fixed;right:14px;top:14px;max-width:min(560px,92vw);max-height:92vh;overflow:auto;background:rgba(6,12,18,.93);border:1px solid #2f6f96;padding:14px 18px;font:14px/1.45 Exo2,system-ui,sans-serif;color:#e8edf2;z-index:5;display:none';
     const pad = navigator.getGamepads && [...navigator.getGamepads()].some(g => g && g.mapping === 'standard');
-    el.innerHTML = '<div style="font:700 18px Space Grotesk,sans-serif;color:#6fc8ff;margin-bottom:6px">CONTROLS <span style="font:500 13px Inter,sans-serif;color:#8fa2b4">K closes this card</span></div><table style="border-collapse:collapse;width:100%"><tr style="color:#8fa2b4;text-align:left"><th></th><th>Keyboard</th><th>Gamepad</th></tr>' +
+    el.innerHTML = '<div style="font:700 18px Oxanium,sans-serif;color:#6fc8ff;margin-bottom:6px">CONTROLS <span style="font:500 13px Exo2,sans-serif;color:#8fa2b4">K closes this card</span></div><table style="border-collapse:collapse;width:100%"><tr style="color:#8fa2b4;text-align:left"><th></th><th>Keyboard</th><th>Gamepad</th></tr>' +
       GUIDE.filter(r => r[1] || r[2]).map(r => `<tr><td style="padding:2px 14px 2px 0;font-weight:600">${r[0]}</td><td style="padding:2px 14px 2px 0;color:#ffb347">${r[1]}</td><td style="padding:2px 0;color:#ffb347">${r[2]}</td></tr>`).join('') + `</table><p style="color:#8fa2b4;margin:8px 0 0">${GUIDE_DOCK}</p>`;
     document.body.appendChild(el); }
   el.style.display = guideOn && !vr ? 'block' : 'none'; }
@@ -189,8 +189,8 @@ function updateRadio(dt) { if (radioCur) { radioT -= dt; if (radioT <= 0) { radi
   if (radioQ.length && sound.waiting(radioQ[0].id)) return;     // the first voices may still be decoding
   const n = radioQ.shift(); if (!n) return; radioCur = n; const dur = sound.play(n.id, n.voice); heard.push(n.id + (dur ? ' ' + dur.toFixed(1) + 's' : ' silent')); if (heard.length > 30) heard.shift(); radioT = dur ? dur + 0.2 : 2.2 + n.text.length / 15; sound.cue('squelchOn'); setCaption(n.who, n.text); }
 function setCaption(who, text) { capWho = who; capText = text; const el = $('cap'); el.style.display = text && capsOn && !renderer.xr.isPresenting ? 'block' : 'none'; el.innerHTML = text ? `<b>${who}:</b> ${text}` : '';
-  const g = capC.getContext('2d'); g.clearRect(0, 0, 1024, 160); if (text && capsOn) { g.fillStyle = 'rgba(4,8,12,0.82)'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#9cc8ff'; g.font = "600 30px Inter, sans-serif"; g.fillText(who, 20, 40);
-    g.fillStyle = '#e8edf2'; g.font = "28px Inter, sans-serif"; wrap(g, text, 20, 82, 984, 34); } capT.needsUpdate = true; }
+  const g = capC.getContext('2d'); g.clearRect(0, 0, 1024, 160); if (text && capsOn) { g.fillStyle = 'rgba(4,8,12,0.82)'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#9cc8ff'; g.font = "600 30px Exo2, sans-serif"; g.fillText(who, 20, 40);
+    g.fillStyle = '#e8edf2'; g.font = "28px Exo2, sans-serif"; wrap(g, text, 20, 82, 984, 34); } capT.needsUpdate = true; }
 function wrap(g, t, x, y, w, lh) { const words = t.split(' '); let line = ''; for (const wd of words) { const tst = line ? line + ' ' + wd : wd; if (g.measureText(tst).width > w) { g.fillText(line, x, y); y += lh; line = wd; } else line = tst; } if (line) g.fillText(line, x, y); }
 let msg = '', msgT = 0; function say(t) { msg = t; msgT = 4; }
 // ----- flight -----

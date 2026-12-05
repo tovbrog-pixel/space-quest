@@ -51,8 +51,8 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
   cockpit.add(k.build(false));
   // data plate on the left leg of the bow: brass, stamped in Hebrew and English, rubbed by years of gloves
   { const t = canvasTex(256, 128, (g, W, H) => { g.fillStyle = '#8a744a'; g.fillRect(0, 0, W, H); SEED = 77; for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${rnd() < 0.5 ? '40,30,15' : '200,180,130'},${0.1 + rnd() * 0.2})`; g.beginPath(); const x = rnd() * W, y = rnd() * H; g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 8); g.stroke(); }
-      g.strokeStyle = '#2a2114'; g.lineWidth = 3; g.strokeRect(5, 5, W - 10, H - 10); g.fillStyle = '#1e170c'; g.textAlign = 'center'; g.font = '700 30px "Noto Sans Hebrew", "Space Grotesk", sans-serif'; g.fillText('גדעון 41  GIDON 41', W / 2, 44);
-      g.font = '600 17px "Space Grotesk", sans-serif'; g.fillText('SHILO YARD  מספנת שילה', W / 2, 74); g.fillText('FREE COMPANY REG. 041', W / 2, 100); for (const [x, y] of [[14, 14], [W - 14, 14], [14, H - 14], [W - 14, H - 14]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }); t.colorSpace = THREE.SRGBColorSpace;
+      g.strokeStyle = '#2a2114'; g.lineWidth = 3; g.strokeRect(5, 5, W - 10, H - 10); g.fillStyle = '#1e170c'; g.textAlign = 'center'; g.font = '700 30px "Noto Sans Hebrew", Oxanium, sans-serif'; g.fillText('גדעון 41  GIDON 41', W / 2, 44);
+      g.font = '600 17px Oxanium, sans-serif'; g.fillText('SHILO YARD  מספנת שילה', W / 2, 74); g.fillText('FREE COMPANY REG. 041', W / 2, 100); for (const [x, y] of [[14, 14], [W - 14, 14], [14, H - 14], [W - 14, H - 14]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }); t.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.7 })); m.position.copy(bow(Math.PI / 2 + 1.12, 0.03)); m.lookAt(EYE); cockpit.add(m); }
   // the glass itself, made faintly visible from inside: a touch of tint where you look along it, fine scratches, and a glint that swings round as you turn toward the sun
   { const scr = canvasTex(1024, 512, (g, W, H) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); SEED = 91; g.lineWidth = 1; for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(255,255,255,${0.12 + rnd() * 0.5})`; const x = rnd() * W, y = rnd() * H, r = 20 + rnd() * 260, a0 = rnd() * 7; g.beginPath(); g.arc(x, y, r, a0, a0 + 0.04 + rnd() * 0.22); g.stroke(); } });
@@ -116,7 +116,7 @@ function drawScope(emitters, jam) { const { g, c } = SCR.scope, W = c.width, cx 
     g.globalAlpha = 0.45 + 0.55 * e.blink; g.strokeStyle = e.col; g.beginPath(); g.moveTo(cx + R * 0.97 * Math.cos(t), cy + R * 0.97 * Math.sin(t)); g.lineTo(x + 14 * Math.cos(t), y + 14 * Math.sin(t)); g.stroke();
     glyphG(g, e.kind, x, y, e.col); g.globalAlpha = 1; }
   g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 10); g.lineTo(cx + 8, cy + 7); g.lineTo(cx, cy + 3); g.lineTo(cx - 8, cy + 7); g.fill();
-  g.font = "700 22px 'Space Grotesk', sans-serif"; g.textAlign = 'center'; g.fillStyle = jam ? AM : CY; g.fillText(jam ? 'JAMMED' : 'CLEAR', cx, W - 12);
+  g.font = "700 22px Oxanium, sans-serif"; g.textAlign = 'center'; g.fillStyle = jam ? AM : CY; g.fillText(jam ? 'JAMMED' : 'CLEAR', cx, W - 12);
   SCR.scope.t.needsUpdate = true; }
 
 // local traffic list: projected on the left of the glass, toggled with L (left Y in VR); drawn from squawks and your own sensors

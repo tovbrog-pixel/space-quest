@@ -20,7 +20,10 @@ const L = JSON.parse(fs.readFileSync(path.join(src, 'lines.json'), 'utf8')), adi
 const ids = Object.keys(L.lines), missing = ids.filter(id => !fs.existsSync(path.join(adir, id + '.mp3'))); if (missing.length) throw new Error('missing voices: ' + missing.join(' '));
 const data = v => `const LINES=${JSON.stringify(L.lines)};\nconst AMBIENT=${JSON.stringify(L.ambient)};\nconst VOICE_DATA=${v};`;
 const embed = JSON.stringify(Object.fromEntries(ids.map(id => [id, fs.readFileSync(path.join(adir, id + '.mp3')).toString('base64')])));
-const page = d => fs.readFileSync(path.join(src, 'shell.html'), 'utf8').replace('%%THREE%%', () => three).replace('%%DATA%%', () => d).replace('%%MAIN%%', () => main);
+// Cockpit typefaces ride inside the page so the screens read the same offline, in the headset, and in the test renders. Exo2 regular uses the 500 cut for legibility on small text.
+const face = (fam, w, file) => `@font-face{font-family:${fam};font-weight:${w};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'fonts', file)).toString('base64')}) format('woff2')}`;
+const fonts = [['Oxanium', 500, 'oxanium-latin-500'], ['Oxanium', 600, 'oxanium-latin-600'], ['Oxanium', 700, 'oxanium-latin-700'], ['Exo2', 400, 'exo-2-latin-500'], ['Exo2', 600, 'exo-2-latin-600'], ['Exo2', 700, 'exo-2-latin-700']].map(f => face(f[0], f[1], f[2] + '-normal.woff2')).join('\n');
+const page = d => fs.readFileSync(path.join(src, 'shell.html'), 'utf8').replace('%%FONTS%%', () => fonts).replace('%%THREE%%', () => three).replace('%%DATA%%', () => d).replace('%%MAIN%%', () => main);
 for (const d of ['dist', 'dist/artifact/audio']) fs.mkdirSync(path.join(root, d), { recursive: true });
 const html = page(data(embed)); fs.writeFileSync(path.join(root, 'dist/index.html'), html);
 fs.writeFileSync(path.join(root, 'dist/artifact/index.html'), page(data('{}')));

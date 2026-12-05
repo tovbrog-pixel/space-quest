@@ -2,7 +2,7 @@
 const _hv = new THREE.Vector3(), _hq = new THREE.Quaternion();
 function hudPt(dirCraft) { // where a direction in craft space lands on the glass display, in canvas pixels
   const d = dirCraft.clone(); if (d.z > -0.05) return null; const t = 1.6 / -d.z; return [512 + d.x * t / 1.3 * 1024, 512 - d.y * t / 1.3 * 1024]; }
-function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 3; g.font = "600 30px 'Space Grotesk', sans-serif"; g.textAlign = 'center';
+function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 3; g.font = "600 30px Oxanium, sans-serif"; g.textAlign = 'center';
   // boresight
   g.beginPath(); g.moveTo(492, 512); g.lineTo(504, 512); g.moveTo(520, 512); g.lineTo(532, 512); g.moveTo(512, 492); g.lineTo(512, 504); g.moveTo(512, 520); g.lineTo(512, 532); g.stroke();
   // target off the glass: an arrow on the rim pointing the shortest way round to it
@@ -16,8 +16,8 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   // damage: a red arc on the side the hit came from
   if (clockT - S.hurtT < 0.6 && S.hurtDir) { const k = 1 - (clockT - S.hurtT) / 0.6, a0 = Math.atan2(-S.hurtDir.y, S.hurtDir.x); g.save(); g.strokeStyle = `rgba(255,80,50,${0.85 * k})`; g.lineWidth = 14;
     g.beginPath(); g.arc(512, 512, 170, a0 - 0.45, a0 + 0.45); g.stroke(); g.restore(); }
-  if (S.dead) { g.save(); g.fillStyle = '#ff6b5a'; g.font = "700 46px 'Space Grotesk', sans-serif"; g.fillText('EJECTED', 512, 420); g.restore(); }
-  if (S.match) { g.save(); g.fillStyle = '#9fe0a0'; g.font = "700 26px 'Space Grotesk', sans-serif"; g.fillText('MATCH', 512, 640); g.restore(); }
+  if (S.dead) { g.save(); g.fillStyle = '#ff6b5a'; g.font = "700 46px Oxanium, sans-serif"; g.fillText('EJECTED', 512, 420); g.restore(); }
+  if (S.match) { g.save(); g.fillStyle = '#9fe0a0'; g.font = "700 26px Oxanium, sans-serif"; g.fillText('MATCH', 512, 640); g.restore(); }
   // gun energy arc, lower left of the boresight
   g.save(); g.strokeStyle = 'rgba(127,208,255,0.25)'; g.lineWidth = 6; g.beginPath(); g.arc(512, 512, 92, Math.PI * 0.62, Math.PI * 0.88); g.stroke();
   g.strokeStyle = S.gunE < 0.15 ? '#ff6b5a' : '#7fd0ff'; g.beginPath(); g.arc(512, 512, 92, Math.PI * 0.62, Math.PI * (0.62 + 0.26 * S.gunE)); g.stroke(); g.restore();
@@ -27,24 +27,24 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   // system-plane ladder: a horizon reference so the eye always has a level
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), u = new THREE.Vector3(0, 1, 0).applyQuaternion(S.q), r = new THREE.Vector3(1, 0, 0).applyQuaternion(S.q);
   const pitch = Math.asin(clamp(f.y, -1, 1)), bank = Math.atan2(-r.y, u.y);
-  g.save(); g.translate(512, 512); g.rotate(-bank); g.globalAlpha = 0.55; g.lineWidth = 2; g.font = "500 20px 'Space Grotesk', sans-serif";
+  g.save(); g.translate(512, 512); g.rotate(-bank); g.globalAlpha = 0.55; g.lineWidth = 2; g.font = "500 20px Oxanium, sans-serif";
   for (let p = -90; p <= 90; p += 15) { const y = (pitch / D2R - p) * 9.5; if (Math.abs(y) > 300) continue; const w = p === 0 ? 260 : 90; g.setLineDash(p < 0 ? [10, 8] : []);
     g.beginPath(); g.moveTo(-w, y); g.lineTo(-40, y); g.moveTo(40, y); g.lineTo(w, y); g.stroke(); if (p) { g.fillText(String(p), -w - 26, y + 7); g.fillText(String(p), w + 26, y + 7); } }
   g.setLineDash([]); g.restore(); g.globalAlpha = 1;
   // speed tape (left) and throttle, boost and cruise (right)
-  g.textAlign = 'right'; g.font = "600 34px 'Space Grotesk', sans-serif"; g.fillText(String(Math.round(S.lane ? S.spd : S.vel.length())), 250, 528); g.font = "500 18px 'Space Grotesk', sans-serif"; g.fillText('M/S', 250, 552);
+  g.textAlign = 'right'; g.font = "600 34px Oxanium, sans-serif"; g.fillText(String(Math.round(S.lane ? S.spd : S.vel.length())), 250, 528); g.font = "500 18px Oxanium, sans-serif"; g.fillText('M/S', 250, 552);
   g.strokeRect(262, 380, 6, 270); g.fillRect(262, 650 - 270 * clamp(S.vel.length() / 520, 0, 1), 6, 270 * clamp(S.vel.length() / 520, 0, 1));
   g.textAlign = 'left'; g.strokeRect(756, 380, 10, 270); g.fillRect(756, 650 - 270 * S.thr, 10, 270 * S.thr); g.fillText('THR', 776, 400);
   g.strokeStyle = '#ffb347'; g.fillStyle = '#ffb347'; g.strokeRect(780, 420, 6, 230); g.fillRect(780, 650 - 230 * S.boost, 6, 230 * S.boost); g.fillText('BST', 794, 640);
-  g.fillStyle = '#7fd0ff'; g.strokeStyle = '#7fd0ff'; g.textAlign = 'center'; g.font = "700 30px 'Space Grotesk', sans-serif";
+  g.fillStyle = '#7fd0ff'; g.strokeStyle = '#7fd0ff'; g.textAlign = 'center'; g.font = "700 30px Oxanium, sans-serif";
   const mode = S.lane ? 'TRADE LANE' : S.cruise > 0.999 ? 'CRUISE' : S.cruiseOn ? 'CRUISE SPOOL ' + Math.round(S.cruise * 100) + '%' : S.boosting ? 'BOOST' : '';
   if (mode) g.fillText(mode, 512, 330);
   // target box and readout
   if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv); _hq.copy(S.q).invert();
     const dc = tp.clone().sub(craft.position).applyQuaternion(_hq).normalize(); const p = hudPt(dc);
-    g.font = "600 24px 'Space Grotesk', sans-serif"; g.fillText(known(target).name.toUpperCase() + '   ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' KM' : Math.round(rng) + ' M'), 512, 780);
+    g.font = "600 24px Oxanium, sans-serif"; g.fillText(known(target).name.toUpperCase() + '   ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' KM' : Math.round(rng) + ' M'), 512, 780);
     if (!p || Math.abs(p[0] - 512) > 470 || Math.abs(p[1] - 512) > 470) { const a = Math.atan2(-dc.y, dc.x); g.save(); g.translate(512 + Math.cos(a) * 200, 512 + Math.sin(a) * 200); g.rotate(a); g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-10, 12); g.closePath(); g.fill(); g.restore(); } }
-  if (msgT > 0) { g.font = "600 24px Inter, sans-serif"; g.fillStyle = '#e8f4ff'; g.fillText(msg, 512, 860); }
+  if (msgT > 0) { g.font = "600 24px Exo2, sans-serif"; g.fillStyle = '#e8f4ff'; g.fillText(msg, 512, 860); }
   hudT.needsUpdate = true; }
 function updateBracket() { if (!target || !target.obj.visible) { bracket.visible = false; return; } const tp = worldPos(target.obj, new THREE.Vector3()); const d = tp.sub(craft.position); const dist = d.length();
   _hq.copy(S.q).invert(); const dc = d.applyQuaternion(_hq).normalize(); if (dc.z > -0.2) { bracket.visible = false; return; }
@@ -67,28 +67,28 @@ function drawScreens() {
       const x = cx + p.x / RNG * R, y0 = cy + p.z / RNG * R * TILT, h = clamp(p.y / RNG * R * 0.9, -R * 0.8, R * 0.8), y = y0 - h, col = ct === target ? AM : ct.kind === 'F' ? '#9fe0a0' : CY;
       g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.fillRect(x - 2, y0 - 2, 4, 4);
       if (p.y >= 0) g.fillRect(x - 5, y - 5, 10, 10); else { g.lineWidth = 2; g.strokeRect(x - 5, y - 5, 10, 10); }   // above your wing plane: solid; below: hollow
-      if (ct === target || ct.kind === 'F' || d < RNG * 0.5) { g.fillStyle = ct === target ? AM : DIM; g.font = '15px Inter, sans-serif'; g.fillText(known(ct).short, x + 9, y + 4); } }
-    g.font = "700 20px 'Space Grotesk', sans-serif"; g.fillStyle = S.emcon ? AM : CY; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM', W - 80, 28); t.needsUpdate = true; }
+      if (ct === target || ct.kind === 'F' || d < RNG * 0.5) { g.fillStyle = ct === target ? AM : DIM; g.font = '15px Exo2, sans-serif'; g.fillText(known(ct).short, x + 9, y + 4); } }
+    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? AM : CY; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM', W - 80, 28); t.needsUpdate = true; }
   { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const sc = 0.0011, ox = W * 0.32, oy = H * 0.3;
     const P = v => [ox + v.x * sc, oy + v.z * sc];
-    g.strokeStyle = '#5a7a8a'; g.beginPath(); const pc = P(PC); g.arc(pc[0], pc[1], PR * sc, 0, 7); g.stroke(); g.fillStyle = DIM; g.font = '15px Inter'; g.fillText('Gilad', pc[0] - 18, pc[1]);
+    g.strokeStyle = '#5a7a8a'; g.beginPath(); const pc = P(PC); g.arc(pc[0], pc[1], PR * sc, 0, 7); g.stroke(); g.fillStyle = DIM; g.font = '15px Exo2'; g.fillText('Gilad', pc[0] - 18, pc[1]);
     g.strokeStyle = CY; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(...P(LANE_S)); g.lineTo(...P(LANE_E)); g.stroke(); g.setLineDash([]);
     g.strokeStyle = TXT; const sp = P(new THREE.Vector3()); g.strokeRect(sp[0] - 5, sp[1] - 5, 10, 10); g.fillStyle = TXT; g.fillText('Shilo', sp[0] + 8, sp[1] - 6);
     const me = P(S.pos), f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q); g.fillStyle = AM; g.save(); g.translate(me[0], me[1]); g.rotate(Math.atan2(f.x, -f.z)); g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 6); g.lineTo(-6, 6); g.fill(); g.restore();
-    g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('NAV  LANE 1', 12, 24); t.needsUpdate = true; }
+    g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText('NAV  LANE 1', 12, 24); t.needsUpdate = true; }
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
     const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
-    band(0, 34); g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText(pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);
+    band(0, 34); g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText(pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);
     if (pod.rear) { g.textAlign = 'right'; g.fillStyle = rearCam.mode === 'auto' ? AM : CY; g.fillText(rearCam.mode === 'auto' ? 'AUTO' : 'ON', W - 12, 24); g.textAlign = 'left';
       const c = rearCam.threat; if (c) { band(H - 62, 62); const K = known(c), r = worldPos(c.obj, new THREE.Vector3()).distanceTo(S.pos), hostile = c.ent && c.ent.fac === 'mid';
-        g.fillStyle = hostile ? RD : TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText((hostile ? 'ON YOUR SIX  ' : 'ASTERN  ') + K.name, 12, H - 36);
-        g.font = '16px Inter'; g.fillStyle = CY; g.fillText(r > 2000 ? (r / 1000).toFixed(1) + ' km' : Math.round(r) + ' m', 12, H - 12); g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(K.cls, W - 12, H - 12); g.textAlign = 'left'; } }
+        g.fillStyle = hostile ? RD : TXT; g.font = "700 24px Oxanium"; g.fillText((hostile ? 'ON YOUR SIX  ' : 'ASTERN  ') + K.name, 12, H - 36);
+        g.font = '16px Exo2'; g.fillStyle = CY; g.fillText(r > 2000 ? (r / 1000).toFixed(1) + ' km' : Math.round(r) + ' m', 12, H - 12); g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(K.cls, W - 12, H - 12); g.textAlign = 'left'; } }
     else if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
       const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
       g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
-      band(H - 62, 62); const K = known(target); g.fillStyle = TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText(K.name, 12, H - 36);
+      band(H - 62, 62); const K = known(target); g.fillStyle = TXT; g.font = "700 24px Oxanium"; g.fillText(K.name, 12, H - 36);
       g.font = "600 24px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(K.he, W - 12, H - 36); g.textAlign = 'left';
-      g.font = '16px Inter'; g.fillStyle = CY; { _hq.copy(S.q).invert(); const l = tp.clone().sub(_hv).applyQuaternion(_hq), el = Math.round(Math.atan2(l.y, Math.hypot(l.x, l.z)) / D2R), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
+      g.font = '16px Exo2'; g.fillStyle = CY; { _hq.copy(S.q).invert(); const l = tp.clone().sub(_hv).applyQuaternion(_hq), el = Math.round(Math.atan2(l.y, Math.hypot(l.x, l.z)) / D2R), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
         const e = target.ent || target.obj.userData.ent, rv = e && e.vel ? e.vel.clone().sub(S.vel) : S.vel.clone().negate(), clo = -Math.round(rv.dot(l.clone().normalize()));
         g.fillText((rng > 2000 ? (rng / 1000).toFixed(1) + ' km' : Math.round(rng) + ' m') + '  brg ' + String(brg).padStart(3, '0') + '  el ' + (el >= 0 ? '+' : '') + el + '\u00b0  ' + (clo >= 0 ? 'clo ' : 'opn ') + Math.abs(clo), 12, H - 12); }
       g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(K.cls, W - 12, H - 12); g.textAlign = 'left';
@@ -96,13 +96,13 @@ function drawScreens() {
         g.fillStyle = '#13202a'; g.fillRect(12, 44, sw, 10); g.fillRect(24 + sw, 44, sw, 10); g.fillStyle = CY; g.fillRect(12, 44, sw * clamp(e.sh / e.shMax, 0, 1), 10); g.fillStyle = e.hl < e.hlMax * 0.3 ? RD : '#c8d2dc'; g.fillRect(24 + sw, 44, sw * clamp(e.hl / e.hlMax, 0, 1), 10); } }
       if (pod.state === 'track') { g.strokeStyle = 'rgba(160,230,255,0.85)'; g.lineWidth = 2; const cx = W / 2, cy = H / 2 - 14, a = 46, b = 16;      // track gate
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(cx + sx * a, cy + sy * (a - b)); g.lineTo(cx + sx * a, cy + sy * a); g.lineTo(cx + sx * (a - b), cy + sy * a); g.stroke(); } } }
-    else { band(H / 2 - 40, 80); g.fillStyle = DIM; g.font = '19px Inter'; g.fillText('No target. Press T, click a ship,', 12, H / 2 - 6); g.fillText('or look and pull the trigger in VR.', 12, H / 2 + 22); }
+    else { band(H / 2 - 40, 80); g.fillStyle = DIM; g.font = '19px Exo2'; g.fillText('No target. Press T, click a ship,', 12, H / 2 - 6); g.fillText('or look and pull the trigger in VR.', 12, H / 2 + 22); }
     t.needsUpdate = true; }
-  { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('SHOFAR 41  STATUS', 14, 28);
+  { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px Oxanium"; g.fillStyle = DIM; g.fillText('SHOFAR 41  STATUS', 14, 28);
     const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Guns', S.gunE, '#7fd4ff'], ['Boost', S.boost, AM]];
-    bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Inter'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
-    g.fillStyle = TXT; g.font = "700 20px 'Space Grotesk'"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Inter'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
-    g.font = "700 18px 'Space Grotesk'"; [['EMCON', S.emcon ? 'PASSIVE' : 'ACTIVE'], ['JAMMER', S.jam ? 'NOISE' : 'OFF'], ['DECOYS', String(S.decoys)]].forEach(([a, b], i) => { const x = 340, y = 64 + i * 80; g.strokeStyle = '#3a4a58'; g.strokeRect(x, y - 24, 156, 60); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = CY; g.fillText(b, x + 10, y + 26); });
+    bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Exo2'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
+    g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
+    g.font = "700 18px Oxanium"; [['EMCON', S.emcon ? 'PASSIVE' : 'ACTIVE'], ['JAMMER', S.jam ? 'NOISE' : 'OFF'], ['DECOYS', String(S.decoys)]].forEach(([a, b], i) => { const x = 340, y = 64 + i * 80; g.strokeStyle = '#3a4a58'; g.strokeRect(x, y - 24, 156, 60); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = CY; g.fillText(b, x + 10, y + 26); });
     t.needsUpdate = true; }
 }
 
@@ -165,9 +165,9 @@ function intentOf(c) { const F = c.F; if (c.hostileShip) return 'Hostile, closin
   if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
 function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
-  const radar = !S.emcon; g.font = "700 36px 'Space Grotesk'"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 46);
-  g.textAlign = 'right'; g.font = "700 26px 'Space Grotesk'"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', W - 20, 44); g.textAlign = 'left';
-  g.font = '21px Inter'; g.fillStyle = DIM; g.fillText('RDR radar  \u00b7  SQK reported  \u00b7  BRG bearing only  \u00b7  VIS eyes', 20, 80);
+  const radar = !S.emcon; g.font = "700 36px Oxanium"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 46);
+  g.textAlign = 'right'; g.font = "700 26px Oxanium"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', W - 20, 44); g.textAlign = 'left';
+  g.font = '21px Exo2'; g.fillStyle = DIM; g.fillText('RDR radar  \u00b7  SQK reported  \u00b7  BRG bearing only  \u00b7  VIS eyes', 20, 80);
   _lq.copy(S.q).invert(); const rows = [];
   for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
     const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
@@ -183,21 +183,21 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
   let y = 104; for (const r of rows.slice(0, 8)) { const tgt = r.c === target, col = r.mismatch ? RD : r.silent ? AM : CY;
     if (tgt) { g.fillStyle = 'rgba(111,200,255,0.12)'; g.fillRect(8, y - 4, W - 16, 110); g.fillStyle = CY; g.fillRect(8, y - 4, 6, 110); }
     g.font = "700 29px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 30);
-    g.font = "700 30px 'Space Grotesk'"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 122, y + 30);
-    g.textAlign = 'right'; g.font = '23px Inter'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type : (r.src === 'VIS' ? 'Unknown, ~' + Math.round(r.c.r * 2) + ' m' : 'Emitter'), W - 20, y + 30); g.textAlign = 'left';
-    g.font = "700 21px 'Space Grotesk'"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 64);
-    g.font = '25px Inter'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
+    g.font = "700 30px Oxanium"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 122, y + 30);
+    g.textAlign = 'right'; g.font = '23px Exo2'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type : (r.src === 'VIS' ? 'Unknown, ~' + Math.round(r.c.r * 2) + ' m' : 'Emitter'), W - 20, y + 30); g.textAlign = 'left';
+    g.font = "700 21px Oxanium"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 64);
+    g.font = '25px Exo2'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
     g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '\u00b0' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'clo ' : 'opn ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 122, y + 64);
-    g.font = '22px Inter'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar disagrees with squawk' : r.id ? (r.id.vox ? 'Identified by voice, not squawking' : intentOf(r.c)) : 'Not squawking', 122, y + 94);
+    g.font = '22px Exo2'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar disagrees with squawk' : r.id ? (r.id.vox ? 'Identified by voice, not squawking' : intentOf(r.c)) : 'Not squawking', 122, y + 94);
     y += 114; }
-  if (!rows.length) { g.font = '20px Inter'; g.fillStyle = DIM; g.fillText('Nothing in range.', 22, 150); }
+  if (!rows.length) { g.font = '20px Exo2'; g.fillStyle = DIM; g.fillText('Nothing in range.', 22, 150); }
   listT.needsUpdate = true; }
 
 function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.8)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.45)'; g.lineWidth = 3; g.strokeRect(2, 2, W - 4, H - 4);
-  g.font = "700 30px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('COMM', 22, 44); g.fillStyle = TXT; g.fillText(o.who, 120, 44);
+  g.font = "700 30px Oxanium"; g.fillStyle = DIM; g.fillText('COMM', 22, 44); g.fillStyle = TXT; g.fillText(o.who, 120, 44);
   o.list.forEach((x, i) => { const y = 100 + i * 66, on = i === comm.sel;
     if (on) { g.fillStyle = 'rgba(111,200,255,0.16)'; g.fillRect(12, y - 40, W - 24, 58); g.fillStyle = CY; g.fillRect(12, y - 40, 6, 58); }
-    g.font = "700 30px 'Courier New', monospace"; g.fillStyle = CY; g.fillText(String(i + 1), 34, y); g.font = "600 32px Inter"; g.fillStyle = on ? TXT : DIM; g.fillText(x.label, 80, y); });
-  g.font = '20px Inter'; g.fillStyle = DIM; g.fillText(renderer.xr.isPresenting ? 'B next  \u00b7  trigger sends  \u00b7  hold B 2 s restarts' : 'Number key sends  \u00b7  B closes', 22, H - 18);
+    g.font = "700 30px 'Courier New', monospace"; g.fillStyle = CY; g.fillText(String(i + 1), 34, y); g.font = "600 32px Exo2"; g.fillStyle = on ? TXT : DIM; g.fillText(x.label, 80, y); });
+  g.font = '20px Exo2'; g.fillStyle = DIM; g.fillText(renderer.xr.isPresenting ? 'B next  \u00b7  trigger sends  \u00b7  hold B 2 s restarts' : 'Number key sends  \u00b7  B closes', 22, H - 18);
   commT.needsUpdate = true; }

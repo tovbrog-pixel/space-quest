@@ -1,6 +1,8 @@
 // Shofar: Look Test. By Tov Binyamin Brog. Build 1.
 // THREE comes from the build: three.js sits in the same script, wrapped in its own scope, so no blob or module import is needed.
 const $ = id => document.getElementById(id);
+// cockpit typefaces must be ready before any screen or label is drawn to a canvas
+await Promise.all(['500 16px Oxanium', '600 16px Oxanium', '700 16px Oxanium', '16px Exo2', '600 16px Exo2', '700 16px Exo2'].map(f => document.fonts.load(f))).catch(() => {});
 const Q = new URLSearchParams(location.search);
 const SHOT = Q.get('shot');            // still-render mode for concept renders
 const LOG = [];
