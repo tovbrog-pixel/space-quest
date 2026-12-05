@@ -16,11 +16,12 @@ $('vrbtn').onclick = () => enterVR();
   const tb = document.createElement('label'); tb.innerHTML = '<input type="checkbox" id="tutbox"> Guided first flight (check ride with Shofar Lead)'; lb.parentNode.appendChild(tb); let done = false; try { done = localStorage.getItem('shofarTut') === 'done'; } catch (e) {} $('tutbox').checked = !done && !SHOT && !Q.has('debug'); }
 $('copylog').onclick = () => { navigator.clipboard?.writeText(LOG.join('\n')).catch(() => {}); };
 if (PREV_LOG) { const d = document.createElement('details'); d.innerHTML = '<summary>Log of the previous run</summary><pre id="prevlog"></pre>'; $('copylog').parentNode.after(d); $('prevlog').textContent = PREV_LOG; }
-let xrOK = null, vrPending = false, vrStart = 0;
+let xrOK = null, vrPending = false, vrStart = 0, xrErr = false, xrBlocked = false;
 function setStatus(t) { $('vrstatus').textContent = t; }
 async function pollXR() { if (!navigator.xr) { setStatus('This browser has no WebXR. Use Edge or Chrome with Meta Horizon Link running.'); return; }
   try { const ok = await navigator.xr.isSessionSupported('immersive-vr'); if (ok !== xrOK) { xrOK = ok; log('headset check: ' + (ok ? 'found' : 'not found')); }
-    if (!renderer.xr.isPresenting && !vrPending) setStatus(ok ? 'Headset found. Press Enter VR (or V). Opening the session can take about a minute.' : 'No headset yet. Checking again every 3 s; start Link and the page will find it.'); } catch (e) { log('check failed: ' + e.message); } }
+    if (!renderer.xr.isPresenting && !vrPending) setStatus(ok ? 'Headset found. Press Enter VR (or V). Opening the session can take about a minute.' : 'No headset yet. Checking again every 3 s; start Link and the page will find it.'); } catch (e) { if (!xrErr) log('check failed: ' + e.message);   // logged once: this check repeats every 3 s and used to fill the log
+    if (/permissions policy/i.test(e.message)) { xrBlocked = true; if (!xrErr) log('this page is inside a preview frame that blocks VR; open the downloaded file directly in Chrome or Edge'); setStatus('VR is blocked here: this page is running inside a preview frame. Download the file and open it directly in Chrome or Edge.'); } xrErr = true; } }
 if (navigator.xr) navigator.xr.addEventListener('devicechange', pollXR); if (!SHOT) { setInterval(pollXR, 3000); pollXR(); }
 async function enterVR() { if (renderer.xr.isPresenting || vrPending) return; if (!navigator.xr) { setStatus('No WebXR in this browser.'); return; }
   vrPending = true; vrStart = performance.now(); startAudio(); log('requesting immersive-vr session');
