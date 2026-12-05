@@ -109,7 +109,7 @@ function drawScreens() {
         g.fillStyle = '#13202a'; g.fillRect(12, 44, sw, 10); g.fillRect(24 + sw, 44, sw, 10); g.fillStyle = CY; g.fillRect(12, 44, sw * clamp(e.sh / e.shMax, 0, 1), 10); g.fillStyle = e.hl < e.hlMax * 0.3 ? RD : '#c8d2dc'; g.fillRect(24 + sw, 44, sw * clamp(e.hl / e.hlMax, 0, 1), 10); } }
       if (pod.state === 'track') { g.strokeStyle = 'rgba(160,230,255,0.85)'; g.lineWidth = 2; const cx = W / 2, cy = H / 2 - 14, a = 46, b = 16;      // track gate
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(cx + sx * a, cy + sy * (a - b)); g.lineTo(cx + sx * a, cy + sy * a); g.lineTo(cx + sx * (a - b), cy + sy * a); g.stroke(); } } }
-    else { band(H / 2 - 40, 80); g.fillStyle = DIM; g.font = '19px Exo2'; g.fillText('No target. Press T, click a ship,', 12, H / 2 - 6); g.fillText('or look and pull the trigger in VR.', 12, H / 2 + 22); }
+    else { band(H / 2 - 40, 80); g.fillStyle = DIM; g.font = '19px Exo2'; const vr = renderer.xr.isPresenting; g.fillText(vr ? 'No target. Look at a ship and press A,' : 'No target. Press T,', 12, H / 2 - 6); g.fillText(vr ? 'or touch a row on the traffic list.' : 'or click a ship.', 12, H / 2 + 22); }
     t.needsUpdate = true; }
   { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px Oxanium"; g.fillStyle = DIM; g.fillText('SHOFAR 41  STATUS', 14, 28);
     const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Guns', S.gunE, '#7fd4ff'], ['Boost', S.boost, AM]];
