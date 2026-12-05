@@ -35,7 +35,45 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
     k.add('gunDark', box(0.1, 0.022, 0.06), [s * 0.165, PAN + 0.21, -2.08], [0.2, 0, 0]); }          // kneeboard straps
   k.add('suit', bbox(0.4, 0.2, 0.32, 0.06), [0, PAN + 0.1, -1.72]);                                 // lap and harness buckle
   k.add('gunDark', bbox(0.07, 0.03, 0.07, 0.01), [0, PAN + 0.21, -1.8]);
-  cockpit.add(k.build(false)); }
+  // ----- canopy structure, kept light: one slim bow just ahead of your head, one hoop behind it, nothing along the centreline -----
+  // The glass is the half-ellipsoid built in 06_fighters.js: centre (0, 0.86, -2.2), radii 0.98 x 0.62 x 2.1. The frames follow its inside face.
+  MATS.frame ||= new THREE.MeshStandardMaterial({ color: 0x2b3037, roughness: 0.48, metalness: 0.65, envMapIntensity: 1.2 });   // painted canopy frame, plain so no hull plating shows on it
+  const arch = (z, rad, mat = 'frame') => { const f = Math.sqrt(1 - ((z + 2.2) / 2.1) ** 2) * 0.985, pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * Math.PI; pts.push(new THREE.Vector3(0.98 * f * Math.cos(t), 0.86 + 0.62 * f * Math.sin(t), z)); }
+    k.add(mat, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, rad, 8)); return (t, in_ = 0) => new THREE.Vector3((0.98 * f - in_) * Math.cos(t), 0.86 + (0.62 * f - in_) * Math.sin(t), z); };
+  const bow = arch(-2.32, 0.012), hoop = arch(-1.52, 0.015);                // the bow is a third of a metre from your eyes, so 2.4 cm of tube reads as a slim bar
+  for (const s of [-1, 1]) { k.add('gunDark', bbox(0.05, 0.035, 0.09, 0.008), bow(Math.PI / 2 - s * 1.42, 0.01).toArray()); k.add('gunDark', bbox(0.06, 0.04, 0.1, 0.008), hoop(Math.PI / 2 - s * 1.42, 0.012).toArray());   // foot fittings on the sill
+    // rear-view mirrors hung under the bow, each turned to the pilot's eye
+    MATS.mirror ||= new THREE.MeshStandardMaterial({ color: 0x8f9aa6, roughness: 0.06, metalness: 1, envMapIntensity: 1.1 });
+    const mp = bow(Math.PI / 2 - s * 0.36, 0.04), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(EYE, mp, new THREE.Vector3(0, 1, 0))), e = new THREE.Euler().setFromQuaternion(q), rot = [e.x, e.y, e.z];
+    k.add('black', bbox(0.09, 0.045, 0.01, 0.003), mp.toArray(), rot); k.add('mirror', box(0.08, 0.036, 0.002), mp.clone().add(new THREE.Vector3(0, 0, 0.008).applyQuaternion(q)).toArray(), rot); k.add('black', cylZ(0.004, 0.004, 0.03, 6), mp.clone().add(new THREE.Vector3(0, 0.03, 0)).toArray(), [Math.PI / 2, 0, 0]);
+    // canopy latch levers on the rear hoop, striped
+    k.add('hazard', new THREE.BoxGeometry(0.03, 0.11, 0.03), hoop(Math.PI / 2 - s * 1.0, 0.035).toArray(), [0, 0, s * 0.9]); }
+  { const top = bow(Math.PI / 2, 0.034);                                     // standby compass under the middle of the bow
+    k.add('black', box(0.008, 0.03, 0.008), [top.x, top.y + 0.018, top.z]); k.add('black', new THREE.SphereGeometry(0.02, 14, 10), top.toArray()); k.add('glass', new THREE.SphereGeometry(0.023, 14, 10), top.toArray()); k.add('steel', new THREE.TorusGeometry(0.021, 0.003, 6, 20), top.toArray());
+    const hp = bow(Math.PI / 2 - 0.95, 0.03), hpts = [[-0.05, 0], [-0.035, -0.045], [0.035, -0.045], [0.05, 0]].map(([a, b]) => new THREE.Vector3(hp.x + a * 0.6, hp.y + b + a * 0.8, hp.z));   // grab handle, right of centre
+    k.add('steel', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hpts), 16, 0.007, 6)); }
+  cockpit.add(k.build(false));
+  // data plate on the left leg of the bow: brass, stamped in Hebrew and English, rubbed by years of gloves
+  { const t = canvasTex(256, 128, (g, W, H) => { g.fillStyle = '#8a744a'; g.fillRect(0, 0, W, H); SEED = 77; for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${rnd() < 0.5 ? '40,30,15' : '200,180,130'},${0.1 + rnd() * 0.2})`; g.beginPath(); const x = rnd() * W, y = rnd() * H; g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 8); g.stroke(); }
+      g.strokeStyle = '#2a2114'; g.lineWidth = 3; g.strokeRect(5, 5, W - 10, H - 10); g.fillStyle = '#1e170c'; g.textAlign = 'center'; g.font = '700 30px "Noto Sans Hebrew", "Space Grotesk", sans-serif'; g.fillText('גדעון 41  GIDON 41', W / 2, 44);
+      g.font = '600 17px "Space Grotesk", sans-serif'; g.fillText('SHILO YARD  מספנת שילה', W / 2, 74); g.fillText('FREE COMPANY REG. 041', W / 2, 100); for (const [x, y] of [[14, 14], [W - 14, 14], [14, H - 14], [W - 14, H - 14]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.7 })); m.position.copy(bow(Math.PI / 2 + 1.12, 0.03)); m.lookAt(EYE); cockpit.add(m); }
+  // the glass itself, made faintly visible from inside: a touch of tint where you look along it, fine scratches, and a glint that swings round as you turn toward the sun
+  { const scr = canvasTex(1024, 512, (g, W, H) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); SEED = 91; g.lineWidth = 1; for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(255,255,255,${0.12 + rnd() * 0.5})`; const x = rnd() * W, y = rnd() * H, r = 20 + rnd() * 260, a0 = rnd() * 7; g.beginPath(); g.arc(x, y, r, a0, a0 + 0.04 + rnd() * 0.22); g.stroke(); } });
+    scr.wrapS = scr.wrapT = THREE.RepeatWrapping;
+    const geo = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2); geo.scale(0.965, 0.61, 2.07);
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uScr: { value: scr }, uSun: { value: SUN } },
+      vertexShader: LOGV + `varying vec3 vW; varying vec3 vN; varying vec2 vU; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w;
+        #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader: LOGF + `uniform sampler2D uScr; uniform vec3 uSun; varying vec3 vW; varying vec3 vN; varying vec2 vU; void main(){
+        #include <logdepthbuf_fragment>
+        vec3 V = normalize(vW - cameraPosition); float edge = 1.0 - abs(dot(normalize(vN), V)), d = max(dot(V, uSun), 0.0), s = texture2D(uScr, vU * vec2(3.0, 1.5)).r;
+        vec3 c = vec3(0.5, 0.7, 0.86) * (0.05 * edge * edge) + vec3(1.0, 0.95, 0.86) * (0.2 * pow(d, 28.0) + s * (0.55 * pow(d, 7.0) + 0.012));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+        }` });
+    const shell = new THREE.Mesh(geo, mat); shell.position.set(0, 0.86, -2.2); shell.renderOrder = 4; cockpit.add(shell); } }
 const stick = new THREE.Group(); stick.position.set(0.6, 0.82, -2.25); cockpit.add(stick);
 { const s1 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.2, 10), M.pit); s1.position.y = 0.07; s1.scale.y = 0.7; stick.add(s1);
   const s2 = new THREE.Mesh(bbox(0.045, 0.1, 0.045, 0.014), blackMat); s2.position.y = 0.17; stick.add(s2); }
