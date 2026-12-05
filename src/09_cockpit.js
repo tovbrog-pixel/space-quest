@@ -129,7 +129,7 @@ function drawScope(emitters, jam) { const { g, c } = SCR.scope, W = c.width, cx 
 const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;
 const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
 // about half the earlier area
-listPanel.position.set(-0.38, 1.36, -2.5); listPanel.rotation.set(-0.05, 0.62, 0); /* 0.63 m from your eye: inside a seated arm's reach, so a fingertip can press its rows */ listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
+listPanel.position.set(-0.38, 1.235, -2.5); listPanel.rotation.set(-0.15, 0.62, 0); listPanel.scale.setScalar(0.8); /* 0.63 m from your eye, inside a seated arm's reach, and wholly under the canopy glass: the glass is 1.40 m high here and the panel tops out at 1.39 */ listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
 // target camera: a stabilised gimbal in the nose renders the target into a small texture; the target screen shows it as grainy monochrome
 const podRT = new THREE.WebGLRenderTarget(320, 256, { depthBuffer: true });
 const podCam = new THREE.PerspectiveCamera(5, 320 / 256, 0.5, 3e6); scene.add(podCam);

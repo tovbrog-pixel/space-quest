@@ -41,7 +41,7 @@ const _tu1 = new THREE.Vector3(), _tu2 = new THREE.Vector3();
 // task card: a small panel up and to the left of the gunsight in the headset, a box at the top left of the flat screen
 const tutC = document.createElement('canvas'); tutC.width = 1024; tutC.height = 288; const tutG = tutC.getContext('2d'), tutT = new THREE.CanvasTexture(tutC); tutT.colorSpace = THREE.SRGBColorSpace;
 const tutPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.14), new THREE.MeshBasicMaterial({ map: tutT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
-tutPanel.position.set(-0.3, EYE.y + 0.2, EYE.z - 0.8); tutPanel.lookAt(EYE); tutPanel.renderOrder = 29; tutPanel.visible = false; cockpit.add(tutPanel);
+tutPanel.position.set(-0.3, EYE.y + 0.02, EYE.z - 0.75);   /* under the glass, which is 1.42 m high here */ tutPanel.lookAt(EYE); tutPanel.renderOrder = 29; tutPanel.visible = false; cockpit.add(tutPanel);
 const tutEl = document.createElement('div'); tutEl.style.cssText = 'position:fixed;left:14px;top:14px;max-width:min(520px,80vw);background:rgba(6,12,18,.88);border:1px solid #2f6f96;padding:10px 14px;font:15px/1.4 Exo2,system-ui,sans-serif;color:#e8edf2;z-index:4;display:none'; document.body.appendChild(tutEl);
 function tutDraw() { const s = TUT_STEPS[TUT.i]; if (!s) return; const [task, ctl] = s.task(), vr = renderer.xr.isPresenting, key = TUT.i + task + ctl + vr; if (key === TUT.shown) return; TUT.shown = key;
   const head = 'CHECK RIDE   ' + (TUT.i + 1) + ' / ' + TUT_STEPS.length, skip = vr ? 'Skip: point here, pull the trigger' : 'Skip this step: O';
