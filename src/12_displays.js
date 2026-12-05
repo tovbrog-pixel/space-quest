@@ -78,8 +78,12 @@ function drawScreens() {
     g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('NAV  LANE 1', 12, 24); t.needsUpdate = true; }
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
     const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
-    band(0, 34); g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('TARGET CAM', 12, 24);
-    if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
+    band(0, 34); g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText(pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);
+    if (pod.rear) { g.textAlign = 'right'; g.fillStyle = rearCam.mode === 'auto' ? AM : CY; g.fillText(rearCam.mode === 'auto' ? 'AUTO' : 'ON', W - 12, 24); g.textAlign = 'left';
+      const c = rearCam.threat; if (c) { band(H - 62, 62); const K = known(c), r = worldPos(c.obj, new THREE.Vector3()).distanceTo(S.pos), hostile = c.ent && c.ent.fac === 'mid';
+        g.fillStyle = hostile ? RD : TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText((hostile ? 'ON YOUR SIX  ' : 'ASTERN  ') + K.name, 12, H - 36);
+        g.font = '16px Inter'; g.fillStyle = CY; g.fillText(r > 2000 ? (r / 1000).toFixed(1) + ' km' : Math.round(r) + ' m', 12, H - 12); g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(K.cls, W - 12, H - 12); g.textAlign = 'left'; } }
+    else if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
       const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
       g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
       band(H - 62, 62); const K = known(target); g.fillStyle = TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText(K.name, 12, H - 36);
@@ -107,7 +111,19 @@ function drawScreens() {
 // and the target leaves the picture: the track breaks, the feed tears, and the gimbal keeps slewing until it can reacquire.
 const pod = { loc: new THREE.Vector3(0, 0, -1), fov: 6, state: 'lost', t: 0, lost: 1, last: null, frame: 0 };
 const POD_SLEW = 1.0, POD_LIMIT = 115 * D2R, _pp = new THREE.Vector3(), _pd = new THREE.Vector3(), _pq = new THREE.Quaternion();
+// Rear camera: a wide view from the tail, shown on the target screen. In AUTO it cuts in when your target, or any hostile inside 5 km, is in your rear quadrant,
+// and hands the screen back two seconds after the last one leaves. Z (gamepad left bumper) steps AUTO, ON, OFF. It uses the target camera's render, so it costs nothing extra.
+const rearCam = { mode: 'auto', threat: null, hold: 0 }, _rf = new THREE.Vector3(), _rd = new THREE.Vector3();
+function rearThreat() { _rf.set(0, 0, -1).applyQuaternion(S.q); let best = null, bd = 5000;
+  const astern = o => { const d = _rd.copy(o.position).sub(S.pos), r = d.length(); return r > 30 && d.dot(_rf) / r < -0.6 ? r : -1; };
+  for (const c of CONTACTS) { const e = c.ent; if (!e || e.dead || e.gone || e.fac !== 'mid' || !c.obj.visible) continue; const r = astern(c.obj); if (r > 0 && r < bd) { bd = r; best = c; } }
+  if (!best && target && target.obj.visible && astern(target.obj) > 0) best = target; return best; }
+function stepRearCam() { rearCam.mode = { auto: 'on', on: 'off', off: 'auto' }[rearCam.mode]; say('Rear camera: ' + rearCam.mode.toUpperCase()); }
 function updatePod(dt) {
+  { const th = rearCam.mode === 'off' ? null : rearThreat(); if (th) { rearCam.threat = th; rearCam.hold = 2; } else if ((rearCam.hold -= dt) < 0) rearCam.threat = null;
+    pod.rear = rearCam.mode === 'on' || (rearCam.mode === 'auto' && !!rearCam.threat);
+    if (pod.rear) { podMat.uniforms.uOn.value = 1; podMat.uniforms.uLost.value = 0.04; podMat.uniforms.uTime.value = performance.now() / 1000; pod.state = 'lost'; pod.lost = 1; pod.last = null;
+      podCam.position.set(0, 1.3, 7.6).applyQuaternion(S.q).add(S.pos); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_rd.set(0, 0, 60).applyQuaternion(S.q).add(podCam.position)); podCam.fov = 78; podCam.updateProjectionMatrix(); return; } }
   if (!target || !target.obj.visible) { pod.state = 'lost'; pod.lost = 1; podMat.uniforms.uOn.value = 0; pod.last = null; return; }
   podMat.uniforms.uOn.value = 1;
   if (pod.last !== target) { pod.last = target; pod.state = 'lost'; pod.t = 0; }                  // a new target starts as a fresh acquisition
@@ -132,7 +148,7 @@ function updatePod(dt) {
   _pd.copy(pod.loc).add(new THREE.Vector3((Math.random() - 0.5) * j, (Math.random() - 0.5) * j, 0)).normalize().applyQuaternion(S.q);
   podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
-  if (!target || !target.obj.visible || (pod.frame++ % every)) return;
+  if ((!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
   const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible];
   hud.visible = bracket.visible = listPanel.visible = capPanel.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(podRT); renderer.render(scene, podCam); renderer.setRenderTarget(prev);

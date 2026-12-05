@@ -46,7 +46,7 @@ pre{white-space:pre-wrap;max-height:160px;overflow:auto;background:#000;padding:
 <div id="vrstatus">Checking for a headset...</div>
 <table>
 <tr><td>Screen, mouse</td><td>The ship turns toward the mouse pointer (mouse flight). Hold the right button to look round instead. Click a ship to target it.</td></tr>
-<tr><td>Screen, keys</td><td>W and S set throttle; A and D roll; arrow keys pitch and yaw; Space fires the guns; Q or Enter fires a missile once it has locked your target; X matches speed with your target; Tab boosts; C engages cruise; T targets what is nearest the center; F swaps to the outside view; M turns mouse flight off and on; E turns your radar on or off; J turns the jammer on or off; K shows the control guide during play; L shows the local traffic list; B opens comms to your target (or Shilo Control) and a number key sends the call; G shows or hides radio captions; H hides the help line; R restarts; Esc pauses.</td></tr>
+<tr><td>Screen, keys</td><td>W and S set throttle; A and D roll; arrow keys pitch and yaw; Space fires the guns; Q or Enter fires a missile once it has locked your target; X matches speed with your target; Tab boosts; C engages cruise; T targets what is nearest the center; F swaps to the outside view; M turns mouse flight off and on; E turns your radar on or off; J turns the jammer on or off; K shows the control guide during play; Z steps the rear camera through automatic, on and off; L shows the local traffic list; B opens comms to your target (or Shilo Control) and a number key sends the call; G shows or hides radio captions; H hides the help line; R restarts; Esc pauses.</td></tr>
 <tr><td>VR right hand</td><td>Grip and move your hand like a stick (8 cm full travel), or fly on the thumbstick: pitch and roll, gentle near the centre. Trigger fires the lasers. A targets whatever you are looking at; hold A to recentre your seat. Click the thumbstick to fire a missile when you have a lock (a tone and "Missile lock" tell you); with no lock the click matches speed with your target. B opens comms; B again moves down the list and the trigger sends. Hold B for 2 seconds to restart.</td></tr>
 <tr><td>VR left hand</td><td>Grip and slide your hand forward or back to set throttle, or use the thumbstick: forward and back for throttle, left and right for yaw. Trigger boosts. Click the thumbstick for cruise. The left hand is the EW hand: tap X to turn your radar on or off, tap Y for the jammer. Hold X for 1 second to show the control guide; hold Y for half a second to show the local traffic list. Radio captions are set with the checkbox on this menu.</td></tr>
 <tr><td>Gamepad</td><td>Right stick flies, left stick sets throttle and roll, right trigger fires, right bumper fires a missile, left trigger boosts, A targets, B engages cruise, Y matches speed with your target. X opens comms and steps down the list, and A sends. D-pad: left radar, right jammer, up traffic list, down captions. Back shows the control guide.</td></tr>
@@ -1073,10 +1073,6 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
     k.add(mat, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, rad, 8)); return (t, in_ = 0) => new THREE.Vector3((0.98 * f - in_) * Math.cos(t), 0.86 + (0.62 * f - in_) * Math.sin(t), z); };
   const bow = arch(-2.32, 0.012), hoop = arch(-1.52, 0.015);                // the bow is a third of a metre from your eyes, so 2.4 cm of tube reads as a slim bar
   for (const s of [-1, 1]) { k.add('gunDark', bbox(0.05, 0.035, 0.09, 0.008), bow(Math.PI / 2 - s * 1.42, 0.01).toArray()); k.add('gunDark', bbox(0.06, 0.04, 0.1, 0.008), hoop(Math.PI / 2 - s * 1.42, 0.012).toArray());   // foot fittings on the sill
-    // rear-view mirrors hung under the bow, each turned to the pilot's eye
-    MATS.mirror ||= new THREE.MeshStandardMaterial({ color: 0x8f9aa6, roughness: 0.06, metalness: 1, envMapIntensity: 1.1 });
-    const mp = bow(Math.PI / 2 - s * 0.36, 0.04), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(EYE, mp, new THREE.Vector3(0, 1, 0))), e = new THREE.Euler().setFromQuaternion(q), rot = [e.x, e.y, e.z];
-    k.add('black', bbox(0.09, 0.045, 0.01, 0.003), mp.toArray(), rot); k.add('mirror', box(0.08, 0.036, 0.002), mp.clone().add(new THREE.Vector3(0, 0, 0.008).applyQuaternion(q)).toArray(), rot); k.add('black', cylZ(0.004, 0.004, 0.03, 6), mp.clone().add(new THREE.Vector3(0, 0.03, 0)).toArray(), [Math.PI / 2, 0, 0]);
     // canopy latch levers on the rear hoop, striped
     k.add('hazard', new THREE.BoxGeometry(0.03, 0.11, 0.03), hoop(Math.PI / 2 - s * 1.0, 0.035).toArray(), [0, 0, s * 0.9]); }
   { const top = bow(Math.PI / 2, 0.034);                                     // standby compass under the middle of the bow
@@ -1464,7 +1460,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyB') openComm(!comm.open);
   if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
   if (e.code === 'KeyX') toggleMatch();
-  if (e.code === 'KeyL') toggleList();
+  if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyZ') stepRearCam();
   if (e.code === 'KeyG') toggleCaps();
   if (e.code === 'KeyJ') toggleJam(); });
 // one function per switch, so keyboard, gamepad and headset all do exactly the same thing
@@ -1478,7 +1474,7 @@ const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', '
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
   ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick when locked'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A'], ['Match target speed', 'X', 'Y', 'Click R stick, no lock'], ['Cruise engine', 'C', 'B', 'Click L stick'],
   ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B steps, R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
-  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'],
+  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['Rear camera', 'Z', 'Left bumper', 'Automatic'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false;
@@ -1508,7 +1504,7 @@ function readPad() { const gp = navigator.getGamepads ? [...navigator.getGamepad
   const o = { pitch: dz(gp.axes[3]), roll: dz(gp.axes[2]), yaw: dz(gp.axes[0]), thrD: -dz(gp.axes[1]), boost: (gp.buttons[6]?.value || 0) > 0.5, fire: (gp.buttons[7]?.value || 0) > 0.5 };
   const edge = i => { const p = b(i), was = readPad['b' + i]; readPad['b' + i] = p; return p && !was; };
   if (edge(0)) { if (comm.open) commSend(comm.sel); else pickTarget(null); } if (edge(1)) toggleCruise(); if (edge(3)) toggleMatch();
-  if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide(); if (edge(5)) fireMissile();
+  if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide(); if (edge(5)) fireMissile(); if (edge(4)) stepRearCam();
   if (edge(12)) toggleList(); if (edge(13)) toggleCaps(); if (edge(14)) toggleEmcon(); if (edge(15)) toggleJam(); return o; }
 // VR: grip-and-move stick and throttle as in the SPAD
 const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [];
@@ -2027,8 +2023,12 @@ function drawScreens() {
     g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('NAV  LANE 1', 12, 24); t.needsUpdate = true; }
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
     const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
-    band(0, 34); g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('TARGET CAM', 12, 24);
-    if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
+    band(0, 34); g.font = "700 18px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText(pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);
+    if (pod.rear) { g.textAlign = 'right'; g.fillStyle = rearCam.mode === 'auto' ? AM : CY; g.fillText(rearCam.mode === 'auto' ? 'AUTO' : 'ON', W - 12, 24); g.textAlign = 'left';
+      const c = rearCam.threat; if (c) { band(H - 62, 62); const K = known(c), r = worldPos(c.obj, new THREE.Vector3()).distanceTo(S.pos), hostile = c.ent && c.ent.fac === 'mid';
+        g.fillStyle = hostile ? RD : TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText((hostile ? 'ON YOUR SIX  ' : 'ASTERN  ') + K.name, 12, H - 36);
+        g.font = '16px Inter'; g.fillStyle = CY; g.fillText(r > 2000 ? (r / 1000).toFixed(1) + ' km' : Math.round(r) + ' m', 12, H - 12); g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(K.cls, W - 12, H - 12); g.textAlign = 'left'; } }
+    else if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
       const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
       g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
       band(H - 62, 62); const K = known(target); g.fillStyle = TXT; g.font = "700 24px 'Space Grotesk'"; g.fillText(K.name, 12, H - 36);
@@ -2056,7 +2056,19 @@ function drawScreens() {
 // and the target leaves the picture: the track breaks, the feed tears, and the gimbal keeps slewing until it can reacquire.
 const pod = { loc: new THREE.Vector3(0, 0, -1), fov: 6, state: 'lost', t: 0, lost: 1, last: null, frame: 0 };
 const POD_SLEW = 1.0, POD_LIMIT = 115 * D2R, _pp = new THREE.Vector3(), _pd = new THREE.Vector3(), _pq = new THREE.Quaternion();
+// Rear camera: a wide view from the tail, shown on the target screen. In AUTO it cuts in when your target, or any hostile inside 5 km, is in your rear quadrant,
+// and hands the screen back two seconds after the last one leaves. Z (gamepad left bumper) steps AUTO, ON, OFF. It uses the target camera's render, so it costs nothing extra.
+const rearCam = { mode: 'auto', threat: null, hold: 0 }, _rf = new THREE.Vector3(), _rd = new THREE.Vector3();
+function rearThreat() { _rf.set(0, 0, -1).applyQuaternion(S.q); let best = null, bd = 5000;
+  const astern = o => { const d = _rd.copy(o.position).sub(S.pos), r = d.length(); return r > 30 && d.dot(_rf) / r < -0.6 ? r : -1; };
+  for (const c of CONTACTS) { const e = c.ent; if (!e || e.dead || e.gone || e.fac !== 'mid' || !c.obj.visible) continue; const r = astern(c.obj); if (r > 0 && r < bd) { bd = r; best = c; } }
+  if (!best && target && target.obj.visible && astern(target.obj) > 0) best = target; return best; }
+function stepRearCam() { rearCam.mode = { auto: 'on', on: 'off', off: 'auto' }[rearCam.mode]; say('Rear camera: ' + rearCam.mode.toUpperCase()); }
 function updatePod(dt) {
+  { const th = rearCam.mode === 'off' ? null : rearThreat(); if (th) { rearCam.threat = th; rearCam.hold = 2; } else if ((rearCam.hold -= dt) < 0) rearCam.threat = null;
+    pod.rear = rearCam.mode === 'on' || (rearCam.mode === 'auto' && !!rearCam.threat);
+    if (pod.rear) { podMat.uniforms.uOn.value = 1; podMat.uniforms.uLost.value = 0.04; podMat.uniforms.uTime.value = performance.now() / 1000; pod.state = 'lost'; pod.lost = 1; pod.last = null;
+      podCam.position.set(0, 1.3, 7.6).applyQuaternion(S.q).add(S.pos); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_rd.set(0, 0, 60).applyQuaternion(S.q).add(podCam.position)); podCam.fov = 78; podCam.updateProjectionMatrix(); return; } }
   if (!target || !target.obj.visible) { pod.state = 'lost'; pod.lost = 1; podMat.uniforms.uOn.value = 0; pod.last = null; return; }
   podMat.uniforms.uOn.value = 1;
   if (pod.last !== target) { pod.last = target; pod.state = 'lost'; pod.t = 0; }                  // a new target starts as a fresh acquisition
@@ -2081,7 +2093,7 @@ function updatePod(dt) {
   _pd.copy(pod.loc).add(new THREE.Vector3((Math.random() - 0.5) * j, (Math.random() - 0.5) * j, 0)).normalize().applyQuaternion(S.q);
   podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
-  if (!target || !target.obj.visible || (pod.frame++ % every)) return;
+  if ((!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
   const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible];
   hud.visible = bracket.visible = listPanel.visible = capPanel.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(podRT); renderer.render(scene, podCam); renderer.setRenderTarget(prev);
@@ -2322,7 +2334,7 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
   updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
   for (let i = 0; i < 120; i++) updatePod(0.05); renderPod(1); if (name === 'cockpit') { listOn = true; listPanel.visible = true; drawList(); drawScreens(); }
   for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
-if (Q.has('debug')) window.__dbg = { gfx: () => ({ draws: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), ff: sec => { for (let t = 0; t < sec; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); } }, zevach: () => spawnZevach(), zev: () => ({ active: ZEV.active, sh: Math.round(ZEV.ent.sh), hl: Math.round(ZEV.ent.hl), d: Math.round(ZEV.obj.position.distanceTo(ZEV.hold)), homers: homers.length, bolts: bolts.length, msl: S.msl, lock: S.lock, money: S.money }), fireMissile, pick: n => { target = CONTACTS.find(c => c.name === n) || null; return !!target; }, life: () => LIFE.craft.map(c => [c.contact.name, c.pad, c.note, Math.round(c.spd), c.pos.toArray().map(Math.round).join(',')]), run: i => RUNS[i].go(), tp: (p, look) => { S.pos.set(...p); if (look) S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...look), new THREE.Vector3(0, 1, 0))); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; S.w.set(0, 0, 0); }, dockClear, dockDepart, BAY, flights: () => FLIGHTS.map(f => [f.contact.name, f.contact.ent && f.contact.ent.st, f.g.position.toArray().map(Math.round).join(',')]), look: (y, p, fov) => { lookYaw = y; lookPitch = p; if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };
+if (Q.has('debug')) window.__dbg = { gfx: () => ({ draws: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), ff: sec => { for (let t = 0; t < sec; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); } }, zevach: () => spawnZevach(), rear: m => { if (m) rearCam.mode = m; return [rearCam.mode, pod.rear, rearCam.threat && rearCam.threat.name]; }, zev: () => ({ active: ZEV.active, sh: Math.round(ZEV.ent.sh), hl: Math.round(ZEV.ent.hl), d: Math.round(ZEV.obj.position.distanceTo(ZEV.hold)), homers: homers.length, bolts: bolts.length, msl: S.msl, lock: S.lock, money: S.money }), fireMissile, pick: n => { target = CONTACTS.find(c => c.name === n) || null; return !!target; }, life: () => LIFE.craft.map(c => [c.contact.name, c.pad, c.note, Math.round(c.spd), c.pos.toArray().map(Math.round).join(',')]), run: i => RUNS[i].go(), tp: (p, look) => { S.pos.set(...p); if (look) S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...look), new THREE.Vector3(0, 1, 0))); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; S.w.set(0, 0, 0); }, dockClear, dockDepart, BAY, flights: () => FLIGHTS.map(f => [f.contact.name, f.contact.ent && f.contact.ent.st, f.g.position.toArray().map(Math.round).join(',')]), look: (y, p, fov) => { lookYaw = y; lookPitch = p; if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };
 if (SHOT) { $('loading').style.display = 'none'; $('hud').style.display = 'none'; clockT = 37; shot(SHOT); window.__ready = true; }
 else { progress(0.98, 'Compiling shaders...'); try { await warmShaders(); } catch (e) { log('shader warm-up failed: ' + e.message); }
   $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }

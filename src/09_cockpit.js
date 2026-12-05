@@ -42,10 +42,6 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
     k.add(mat, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, rad, 8)); return (t, in_ = 0) => new THREE.Vector3((0.98 * f - in_) * Math.cos(t), 0.86 + (0.62 * f - in_) * Math.sin(t), z); };
   const bow = arch(-2.32, 0.012), hoop = arch(-1.52, 0.015);                // the bow is a third of a metre from your eyes, so 2.4 cm of tube reads as a slim bar
   for (const s of [-1, 1]) { k.add('gunDark', bbox(0.05, 0.035, 0.09, 0.008), bow(Math.PI / 2 - s * 1.42, 0.01).toArray()); k.add('gunDark', bbox(0.06, 0.04, 0.1, 0.008), hoop(Math.PI / 2 - s * 1.42, 0.012).toArray());   // foot fittings on the sill
-    // rear-view mirrors hung under the bow, each turned to the pilot's eye
-    MATS.mirror ||= new THREE.MeshStandardMaterial({ color: 0x8f9aa6, roughness: 0.06, metalness: 1, envMapIntensity: 1.1 });
-    const mp = bow(Math.PI / 2 - s * 0.36, 0.04), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(EYE, mp, new THREE.Vector3(0, 1, 0))), e = new THREE.Euler().setFromQuaternion(q), rot = [e.x, e.y, e.z];
-    k.add('black', bbox(0.09, 0.045, 0.01, 0.003), mp.toArray(), rot); k.add('mirror', box(0.08, 0.036, 0.002), mp.clone().add(new THREE.Vector3(0, 0, 0.008).applyQuaternion(q)).toArray(), rot); k.add('black', cylZ(0.004, 0.004, 0.03, 6), mp.clone().add(new THREE.Vector3(0, 0.03, 0)).toArray(), [Math.PI / 2, 0, 0]);
     // canopy latch levers on the rear hoop, striped
     k.add('hazard', new THREE.BoxGeometry(0.03, 0.11, 0.03), hoop(Math.PI / 2 - s * 1.0, 0.035).toArray(), [0, 0, s * 0.9]); }
   { const top = bow(Math.PI / 2, 0.034);                                     // standby compass under the middle of the bow
