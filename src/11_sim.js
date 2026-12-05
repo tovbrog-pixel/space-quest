@@ -21,7 +21,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyB') openComm(!comm.open);
   if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
   if (e.code === 'KeyX') toggleMatch();
-  if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
+  if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyO') tutSkip(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
   if (e.code === 'KeyG') toggleCaps();
   if (e.code === 'KeyJ') toggleJam(); });
 // one function per switch, so keyboard, gamepad and headset all do exactly the same thing
@@ -35,7 +35,7 @@ const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', '
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
   ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick when locked'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A'], ['Match speed; follow a friendly fighter', 'X', 'Y', 'Click R stick, no lock'], ['Next friendly fighter', 'Y', 'Start', 'Look at it, press A'], ['Cruise engine', 'C', 'B', 'Click L stick'],
   ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B steps, R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Radar range', 'N', 'Click right stick', 'Automatic'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
-  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['Rear camera', 'Z', 'Left bumper', 'Automatic'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'],
+  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['Rear camera', 'Z', 'Left bumper', 'Automatic'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'], ['Skip a check-ride step', 'O', '', 'Look at the task card, press A'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false;
@@ -134,7 +134,7 @@ function commSend(i) { const o = comm.opts.list[i]; if (!o) return; openComm(fal
   radioQ.length = 0; radioId(o.p); radioId(typeof o.r === 'function' ? o.r() : o.r);       // the reply follows after the usual radio pause
   if (o.p === 'p_ident' && target) target.vox = true; }                                // a voice reply identifies a dark ship on the traffic list
 function updateComm(dt) { if (comm.open && (comm.idle += dt) > 9) openComm(false); }
-function pickTarget(mode) { let best = null, bestA = mode === 'gaze' ? 7 * D2R : mode ? 4 * D2R : 16 * D2R; const ray = new THREE.Raycaster();
+function pickTarget(mode) { if (mode === 'gaze' && tutGazed()) { tutSkip(); return; } let best = null, bestA = mode === 'gaze' ? 7 * D2R : mode ? 4 * D2R : 16 * D2R; const ray = new THREE.Raycaster();
   let dir = new THREE.Vector3(); if (mode && mode !== 'gaze') { ray.setFromCamera(new THREE.Vector2(mode.x, mode.y), camera); dir.copy(ray.ray.direction); } else camera.getWorldDirection(dir);
   camera.getWorldPosition(_cv);
   // the traffic list: click a row, or look at it and press A in VR
@@ -198,7 +198,7 @@ const radioQ = [], heard = []; let radioCur = null, radioT = 0, radioGap = 0, ca
 function radioId(id) { const L = LINES[id]; if (L && radioQ.length < 12) radioQ.push({ id, voice: L.v, who: L.who, text: L.t }); }
 // ambient exchanges keep the place alive: one every half minute or so, never the same one twice in a short while
 let ambT = 20, ambLast = []; const callT = {};
-function updateAmbient(dt) { ambT -= dt; if (ambT > 0 || radioQ.length || radioCur) return; ambT = 28 + Math.random() * 30;
+function updateAmbient(dt) { if (TUT.on) return; ambT -= dt; if (ambT > 0 || radioQ.length || radioCur) return; ambT = 28 + Math.random() * 30;
   const pool = AMBIENT.filter(x => !ambLast.includes(x[0])); const pick = pool[(Math.random() * pool.length) | 0]; if (!pick) return;
   if (RUN_IDS.includes(pick[0])) { if (clockT - (LIFE.last[pick[0]] || -999) < 150 || !lifeRadio(pick[0])) return; LIFE.last[pick[0]] = clockT; }   // a call about shuttles goes out only with the shuttles it describes
   ambLast.push(pick[0]); if (ambLast.length > 12) ambLast.shift(); pick.forEach(radioId); }

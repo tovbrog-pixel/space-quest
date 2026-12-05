@@ -50,7 +50,7 @@ const _fgm = new THREE.Vector3(), _fgt = new THREE.Vector3(), _fgl = new THREE.V
 const GUNNERY = [benayahu, yoav, yehoshua].map(ship => ({ ship, ent: CONTACTS.find(c => c.obj === ship).ent, mounts: (ship.userData.guns || []).map(g => ({ ...g, t: 2 + Math.random() * 4, left: g.kind === 'torp' ? g.n : g.kind === 'smsl' ? 8 : 0, b: 0 })) }));
 const ARC = { heavy: 0.5, twin: 1.0, pd: 2.4, torp: 1.3, smsl: 3.2 }, RANGE = { heavy: 11500, twin: 4500, pd: 1500, torp: 9500, smsl: 9500 };
 function muzzle(G, m, lx, ly, lz) { _fgm.set(lx, ly, lz).applyAxisAngle(_fgy, m.yaw || 0).add(_fgl.set(...m.p)); return G.ship.localToWorld(_fgm).sub(world.position); }
-function fleetFire(dt) { const foes = ENTS.filter(e => e.fac === 'mid' && !e.dead && !e.gone && e.obj.visible); if (!foes.length) return;
+function fleetFire(dt) { const foes = ENTS.filter(e => e.fac === 'mid' && !e.dead && !e.gone && !e.drone && e.obj.visible); if (!foes.length) return;
   for (const G of GUNNERY) { _fgq.copy(G.ship.quaternion).invert();
     for (const m of G.mounts) { if ((m.t -= dt) > 0) continue; const big = m.kind === 'heavy' || m.kind === 'torp' || m.kind === 'smsl';
       // heavy guns, torpedoes and battery missiles are for ships; twin turrets and point defence take anything
@@ -84,7 +84,7 @@ function spawnZevach() { if (ZEV.active) return; const o = ZEV.obj, e = ZEV.ent;
   e.dead = false; e.sh = e.shMax; e.hl = e.hlMax; e.byPlayer = 0; ZEV.active = true; ZEV.called = false; ZEV.spd = 75;
   radioQ.length = 0; radioId('w_zev'); say('Midianite frigate inbound from the east. Stay clear of the gun line.'); }
 function updateZevach(dt) { if (paused || SHOT) return;
-  if (!ZEV.active) { if ((ZEV.next -= dt) < 0 && !raid.active) spawnZevach(); return; }
+  if (!ZEV.active) { if (!TUT.on && (ZEV.next -= dt) < 0 && !raid.active) spawnZevach(); return; }
   const e = ZEV.ent, o = ZEV.obj, d = _fgt.copy(ZEV.hold).sub(o.position), dist = d.length(); ZEV.spd += clamp((dist > 900 ? 75 : dist * 0.08) - ZEV.spd, -6 * dt, 6 * dt);
   e.vel.copy(d.normalize()).multiplyScalar(ZEV.spd); o.position.addScaledVector(e.vel, dt); for (const g of o.userData.glows) g.material.opacity = 0.3 + 0.5 * ZEV.spd / 75;
   // its own guns: tracer bursts at the nearest fighter, shuttle, freighter or you, inside 3.2 km

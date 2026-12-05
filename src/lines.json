@@ -614,6 +614,151 @@
    "v": "ctlA",
    "who": "Shilo Control",
    "t": "All stations, Shilo Control. The Midianite frigate is destroyed. Resume normal traffic."
+  },
+  "t_intro": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Shofar four-one, this is Shofar Lead. Welcome to your check ride. I will walk you through the ship one step at a time. Each step waits for you. Your task shows on the card at the upper left.",
+   "say": "Show-far four-one, this is Show-far Lead. Welcome to your check ride. I will walk you through the ship one step at a time. Each step waits for you. Your task shows on the card at the upper left."
+  },
+  "t_look": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "First, look around. Five screens sit in front of you. Radar on the left, then navigation, the threat scope in the centre, the target camera, and ship status on the right."
+  },
+  "t_thr": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Now the throttle. Push it past half power and feel her move."
+  },
+  "t_steer": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Now steer. Pitch, roll and yaw. Swing the nose around until you are comfortable."
+  },
+  "t_boost": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Boost gives you a short burst of extra speed. Hold it for a second, then let go. It recharges."
+  },
+  "t_target": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Next, targeting. Look at Shilo Station and select it. The target camera will show what you picked.",
+   "say": "Next, targeting. Look at Shee-lo Station and select it. The target camera will show what you picked."
+  },
+  "t_list": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Open the traffic list. It names every contact in range, nearest first. You can pick a target straight from it."
+  },
+  "t_friend": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Now pick one of our own fighters. Nevel and Tof fly cover for the warships, and Shilo keeps a patrol up.",
+   "say": "Now pick one of our own fighters. Neh-vel and Tofe fly cover for the warships, and Shee-lo keeps a patrol up."
+  },
+  "t_follow": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Match speed on that fighter. The autopilot will take you into trail behind it. Keep your hand off the throttle and watch."
+  },
+  "t_break": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "That is formation flying. Nudge the throttle to break off and take her back."
+  },
+  "t_radar": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Your left hand runs electronic warfare. Switch the radar to active. You see twice as far, and everyone sees you."
+  },
+  "t_passive": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Now go passive again. Quiet is how a fighter stays alive."
+  },
+  "t_jam": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "The jammer scrambles enemy radar. It also tells everyone that a jammer is running. Switch it on, then off."
+  },
+  "t_range": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "The radar plot on your left sets its own range. It zooms in on your target so the picture stays clean. If a threat gets behind you, the target camera switches to a rear view."
+  },
+  "t_drone": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Time to shoot. A target drone is flying a circle ahead of you. Select it and close inside one kilometre."
+  },
+  "t_guns": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Put the gunsight on the drone and squeeze the trigger. Short bursts. Watch the gun energy on your status screen."
+  },
+  "t_msl": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Now a missile. Hold the drone in front of you until you have a lock, then launch."
+  },
+  "t_kill": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Good shooting. That is your weapons check."
+  },
+  "t_comms": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Last, bring her home. Select Shilo Station, open comms, and request docking.",
+   "say": "Last, bring her home. Select Shee-lo Station, open comms, and request docking."
+  },
+  "t_dock": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Follow the green lights into the fighter bay. Stay under one hundred metres per second, and slow right down over pad two."
+  },
+  "t_depart": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Down and locked. Dock here any time to rearm. When you are ready, open comms and request departure."
+  },
+  "t_done": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "That is the check ride, four-one. The sector is live now, and raiders will come. Good hunting. Shofar Lead, out.",
+   "say": "That is the check ride, four-one. The sector is live now, and raiders will come. Good hunting. Show-far Lead, out."
+  },
+  "t_ok1": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Good."
+  },
+  "t_ok2": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "That's it. Good."
+  },
+  "t_ok3": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Nicely done."
+  },
+  "t_ok4": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Just like that."
+  },
+  "t_skip": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Skipping ahead."
+  },
+  "t_nudge": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Take your time. The card at the upper left shows the control."
   }
  },
  "ambient": [

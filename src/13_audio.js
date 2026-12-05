@@ -57,7 +57,7 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   let live = null;
   sound.play = (id, v) => { const b = bufs[id]; if (!b) return 0; const s = C.createBufferSource(); s.buffer = b; const g = C.createGain(); g.gain.value = 1.6;
     const pn = C.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0; pn.refDistance = 1;     // direction only; every voice arrives at radio level
-    s.connect(g); if (v === 'pilot') { g.connect(rbus); live = null; s.start(C.currentTime + 0.12); return b.duration + 0.12; }   // your own voice sits in the middle of your head
+    s.connect(g); if (v === 'pilot' || v === 'tutor') { g.connect(rbus); live = null; s.start(C.currentTime + 0.12); return b.duration + 0.12; }   // your own voice sits in the middle of your head
     g.connect(pn); pn.connect(rbus); live = { pn, v }; const p = speaker(v); if (p) setP(pn, p); s.onended = () => { if (live && live.pn === pn) live = null; };
     s.start(C.currentTime + 0.12); return b.duration + 0.12; };
   sound.listen = () => { const L = C.listener; camera.getWorldPosition(_sp); camera.getWorldQuaternion(_sq); _sf.set(0, 0, -1).applyQuaternion(_sq); _su.set(0, 1, 0).applyQuaternion(_sq);

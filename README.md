@@ -74,3 +74,7 @@ npm run render     # concept stills into renders/
 
 - **Biblical sources:** Gidon, Orev, Ze'ev and the shofar come from Judges 6 to 8. Sisra is the Canaanite commander in Judges 4. Golyat and Ashdod are Philistine. Benayahu and Yoav served David. Yehoshua led Israel after Moses. The Tabernacle stood at Shilo. Genesis 49:13 calls Zevulun a haven for ships. The horns on the Menashe roundel follow Deuteronomy 33:17.
 - **Invented for the game:** every ship design, size and class assignment; the Kinor callsign; the planet Gilad; the station layout; the radio phrasing; the Hebrew pronunciations given to the speech model (hand-written phonemes); and using everyday Hebrew words (kibalti, ken, b'hatzlacha, todah) as brevity words. These are not documented IAF usage.
+
+## Check ride (guided first flight)
+
+Tick "Guided first flight" on the menu. Shofar Lead talks the pilot through 22 steps, from throttle to docking; each step waits until the pilot does it, and a task card shows the control for the current input device. O skips a step; in the headset, look at the card and press A. Raids, the Zevach and background radio hold off until the ride ends. Code in `src/11_tutor.js`, lines `t_*` in `src/lines.json`. The instructor's voice comes from Chatterbox; raw takes sit in `tools/tutor_raw/`, and `TUTOR=1 python3 tools/voices.py <ids>` makes Kokoro stand-ins for testing.

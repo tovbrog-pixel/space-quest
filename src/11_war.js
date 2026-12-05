@@ -87,18 +87,18 @@ function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; r
     CONTACTS.push(c); const e = makeFighter(o, 'mid', { contact: c, spd: 240, st: 'hunt' }); c.ent = e; raid.list.push(e); } }
 function raidCalls() { radioQ.length = 0; radioId('w_raid'); setTimeout(() => radioId('w_kinor'), 200); }
 function updateRaid(dt) { if (paused || SHOT) return;
-  if (!raid.active) { raid.next -= dt; if (raid.next <= 0) spawnRaid(); return; }
+  if (!raid.active) { if (!TUT.on) raid.next -= dt; if (raid.next <= 0) spawnRaid(); return; }
   if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; radioId('w_clear');
     raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (ENTS[i].fac === 'mid') ENTS.splice(i, 1); } }
 // ----- AI brain -----
 const _ap = new THREE.Vector3(), _ad = new THREE.Vector3();
 function enemiesOf(e) { const out = [];
   if (e.fac === 'mid') { for (const x of ENTS) if (!x.dead && x.fac === 'isr' && (x.kind === 'fighter' || x.kind === 'freighter') && x.obj.visible) out.push(x); if (!S.dead) out.push(PLAYER); }
-  else { for (const x of ENTS) if (!x.dead && !x.gone && x.fac === 'mid') out.push(x); if (S.rogue && !S.dead) out.push(PLAYER); }
+  else { for (const x of ENTS) if (!x.dead && !x.gone && !x.drone && x.fac === 'mid') out.push(x); if (S.rogue && !S.dead) out.push(PLAYER); }
   return out; }
 const PLAYER = { isPlayer: true, get obj() { return { position: S.pos, visible: true }; }, get vel() { return S.vel; }, r: 8, fac: 'player' };
 function aiFighter(e, dt) {
-  if (e.gone) return;   // a raider that ran for deep space is out of the fight; without this its departure call repeated every frame
+  if (e.gone || e.drone) return;   // the check-ride drone is flown by the tutorial; a raider that ran for deep space is out of the fight; without this its departure call repeated every frame
   if (e.dead) { if (e.respawn && clockT > e.respawn) { e.dead = false; e.respawn = 0; e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = true; e.obj.position.copy((e.loop || LOOP)[0]); e.st = 'patrol'; } return; }
   e.t -= dt; e.fireT -= dt; e.sh = Math.min(e.shMax, e.sh + dt * (clockT - e.lastHit > 6 ? e.shMax * 0.05 : 0));
   const P = e.obj.position; let want = null, spd = FIGHTER.cruise;
