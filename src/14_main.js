@@ -56,7 +56,7 @@ let listT0 = 0;
 function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
-  if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); }
+  if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); }
   if (msgT > 0) msgT -= dt;
   placeWorld(); updatePlanet(clockT); laneDiscMat.uniforms.uT.value = clockT;
   for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;
@@ -68,7 +68,7 @@ function frameBody() {
   stick.rotation.set(-input.pitch * 0.3, 0, -input.roll * 0.3); throttle.rotation.x = 0.5 - S.thr * 1.0;
   if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreens(); } if (listOn) { listT0 -= dt; if (listT0 < 0) { listT0 = 0.4; drawList(); } } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; drawHud(); } updateBracket(); }
   sound.update(dt); sound.listen();
-  if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + target.name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; F outside view &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
+  if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; F outside view &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
   updatePod(dt); renderPod(vr ? 3 : 2);
   renderer.render(scene, camera);
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
@@ -90,6 +90,9 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
     case 'gidon': hero(showGidon, new THREE.Vector3(500, 200, 3000), 19, 0.45, [-0.7, -0.4, -0.1]); break;
     case 'gidon_rear': hero(showGidon, new THREE.Vector3(400, 300, 3200), 21, -0.55, [-0.4, -0.3, -0.5]); break;
     case 'orev': hero(showOrev, new THREE.Vector3(-3000, -2500, -1000), 17, 0.4, [0.5, -0.35, -0.5]); break;
+    case 'emblem': { const P = new THREE.Vector3(500, 200, 3000); hero(showGidon, P, 19, 0.45, [-0.7, -0.4, -0.1]); const q = showGidon.quaternion, L = v => P.clone().add(new THREE.Vector3(...v).applyQuaternion(q));
+      shotSet(L([3.3, 3.6, 5.8]), L([3.7, -0.4, 4.3]), P, 20); break; }
+    case 'names': set(at(benayahu, [95, 8, 84]), at(benayahu, [0, 4, 84]), benayahu.position, 160); break;
     case 'frigate': set(benayahu.position.clone().add(new THREE.Vector3(-170, 70, 300)), benayahu.position.clone().add(new THREE.Vector3(10, 10, 0)), benayahu.position, 160); break;
     case 'cruiser': set(yoav.position.clone().add(new THREE.Vector3(820, -260, 760)), yoav.position.clone().add(new THREE.Vector3(120, 30, 0)), yoav.position, 520); break;
     case 'battleship': set(yehoshua.position.clone().add(new THREE.Vector3(1500, -520, 1300)), yehoshua.position.clone().add(new THREE.Vector3(250, 80, 0)), yehoshua.position, 1000); break;
@@ -105,7 +108,7 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
   updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
   for (let i = 0; i < 120; i++) updatePod(0.05); renderPod(1); if (name === 'cockpit') { listOn = true; listPanel.visible = true; drawList(); drawScreens(); }
   for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
-if (Q.has('debug')) window.__dbg = { S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, setTarget: i => { target = CONTACTS[i]; }, get msg() { return msgT > 0 ? msg : ''; } };
+if (Q.has('debug')) window.__dbg = { S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };
 if (SHOT) { $('loading').style.display = 'none'; $('hud').style.display = 'none'; clockT = 37; shot(SHOT); window.__ready = true; }
 else { progress(0.98, 'Compiling shaders...'); try { await warmShaders(); } catch (e) { log('shader warm-up failed: ' + e.message); }
   $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }

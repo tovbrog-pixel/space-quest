@@ -19,7 +19,7 @@ const freighters = [0, 1, 2].map(i => { const f = buildFreighter(i); world.add(f
     voice: ['zev71', 'zev72', 'zev73'][i], berthNo: [2, 4, 6][i], state: i === 0 ? 'docked' : i === 1 ? 'away' : 'toLane', t: [10, 25, 0][i], pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), spd: 0, acc: 0, ang: 0 }; });
 freighters.forEach((F, i) => { if (F.state === 'toLane') F.pos.copy(F.out); else F.pos.copy(F.berth); F.q.setFromUnitVectors(new THREE.Vector3(0, 0, -1), F.out.clone().sub(F.berth).normalize()); F.obj.position.copy(F.pos); F.obj.quaternion.copy(F.q); F.obj.visible = F.state !== 'away'; });
 // Kinor patrol: two Gidons on the outer loop
-const patrol = [0, 1].map(i => { const p = buildGidon({ name: 'גדעון', num: String(43 + i), kills: false }); world.add(p); return p; });
+const patrol = [0, 1].map(i => { const p = buildGidon({ name: 'גדעון', num: String(43 + i), kills: false, emblem: 'navy' }); world.add(p); return p; });
 // everything a pilot can target or see on the scope. sq is the transponder squawk: what the ship says about itself.
 // sq.mode: 'on' (default) tells the truth; 'silent' sends nothing (the Kinor patrol flies dark); 'false' sends sq.fake and a
 // reported position offset by sq.fake.off, for raiders posing as traders later. Your radar is the only check on a squawk.

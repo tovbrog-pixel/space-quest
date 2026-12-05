@@ -18,9 +18,18 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const burst = (len, g0) => { const s = C.createBufferSource(); s.buffer = nb; const g = C.createGain(); const t = C.currentTime; g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(g); g.connect(rbus); s.start(t, Math.random()); s.stop(t + len + 0.05); };
   const tone = (f0, f1, len, g0, type = 'sine', bus = master) => { const o = C.createOscillator(); o.type = type; const g = C.createGain(); const t = C.currentTime; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); };
-  sound.cue = n => { if (n === 'squelchOn') { burst(0.12, 0.25); tone(1200, 1200, 0.06, 0.05, 'square', rbus); } else if (n === 'squelchOff') burst(0.18, 0.3);
+  // a filtered noise thump for gunfire, hits and explosions
+  const thump = (len, g0, f) => { const s = C.createBufferSource(); s.buffer = nb; const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f; const g = C.createGain(); const t = C.currentTime;
+    g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(lp); lp.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + len + 0.05); };
+  sound.cue = (n, pos) => { const vol = pos ? clamp(1 - pos.distanceTo(S.pos) / 3000, 0, 1) : 1; if (pos && vol <= 0) return; if (n === 'squelchOn') { burst(0.12, 0.25); tone(1200, 1200, 0.06, 0.05, 'square', rbus); } else if (n === 'squelchOff') burst(0.18, 0.3);
     else if (n === 'lock') { tone(880, 880, 0.08, 0.12); setTimeout(() => tone(1320, 1320, 0.12, 0.12), 90); } else if (n === 'bump') tone(90, 40, 0.4, 0.5, 'triangle');
     else if (n === 'spool') tone(200, 900, 2.8, 0.06, 'sawtooth'); else if (n === 'thunk') tone(140, 60, 0.3, 0.2, 'triangle');
+    else if (n === 'laser') tone(1900 * (0.9 + Math.random() * 0.2), 240, 0.13, 0.05 * vol, 'sawtooth');
+    else if (n === 'tracer') { thump(0.07, 0.25 * vol, 900); }
+    else if (n === 'hitOut') tone(2600, 1800, 0.05, 0.05, 'square');
+    else if (n === 'shieldHit') { tone(700, 1400, 0.25, 0.12, 'sine'); thump(0.08, 0.2, 2400); }
+    else if (n === 'hitIn') { thump(0.25, 0.6, 500); tone(120, 50, 0.3, 0.3, 'triangle'); }
+    else if (n === 'boom') { thump(1.6, 0.9 * vol, 260); tone(70, 30, 1.2, 0.4 * vol, 'triangle'); }
     else if (n === 'laneIn') tone(120, 1600, 1.6, 0.12, 'sawtooth'); else if (n === 'laneOut') tone(1400, 100, 1.4, 0.12, 'sawtooth'); };
   sound.chirp = (kind, str) => { const f = kind === 'S' ? 2300 : kind === 'W' ? 1900 : 2900; tone(f, f * 1.08, 0.07, 0.015 + 0.05 * str); };
   sound.update = (dt) => { const t = C.currentTime, sp = Math.min(1, (S.lane ? 520 : S.vel.length()) / 520);

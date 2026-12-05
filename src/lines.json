@@ -549,6 +549,41 @@
    "v": "kinor",
    "who": "Kinor",
    "t": "Shofar four-one, Kinor flight. Two Gidons on patrol, running dark. Keep it off the air."
+  },
+  "w_raid": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "All stations, Shilo Control. Midianite raiders near gate three. Zevulun traffic, hold at the ring."
+  },
+  "w_kinor": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Kinor flight, engaging the raiders near gate three."
+  },
+  "w_clear": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "All stations, Shilo Control. Raiders destroyed or driven off. Resume normal traffic."
+  },
+  "w_check": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo Control. Check fire, check fire. You are hitting friendly traffic."
+  },
+  "w_rogue": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "All stations, Shilo Control. Shofar four-one has turned hostile. Kinor, engage."
+  },
+  "w_eject": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo Control. We have your beacon. Recovery is on the way."
+  },
+  "w_flee": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Shilo, Kinor. One raider is running for deep space. Letting him go."
   }
  },
  "ambient": [
