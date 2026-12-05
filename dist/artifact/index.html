@@ -223,18 +223,18 @@ function hullMat(o = {}) {
 // palette: Israelite gunmetal with tekhelet; Midianite rust; civilian freight colours
 const TEKHELET = 0x3a6fb4;
 const M = {
-  gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.62, rough: 0.72, env: 1.15 }),                                  // fighter gunmetal
-  gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.72, rough: 0.66, grime: 0.5, env: 1.15 }),
+  gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.5, rough: 0.7, env: 1.2 }),                                  // fighter gunmetal
+  gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.6, rough: 0.64, grime: 0.5, env: 1.2 }),
   pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.004, env: 0.5 }),
   tek: hullMat({ paint: TEKHELET, scale: 5.5, grime: 0.5, chip: 1.0, metal: 0.45, rough: 0.7 }),
   orev: hullMat({ paint: 0x5b5048, scale: 4.5, grime: 1.7, chip: 1.6, grimeCol: 0x5a2810, bare: 0x8a8a86, }),
   orevDark: hullMat({ paint: 0x463a31, scale: 4.5, grime: 1.2, chip: 1.2, grimeCol: 0x22140a }),
   // hulls are bare and painted steel: metalness well up and grime down, so plates catch the sun and the sky
-  capHull: hullMat({ paint: 0x7b838b, scale: 42, big: true, macro: 0.05, grime: 0.32, chip: 0.3, bump: 0.014, metal: 0.58, rough: 0.68, env: 1.3 }),
-  capDark: hullMat({ paint: 0x4a5056, scale: 42, big: true, macro: 0.05, grime: 0.4, metal: 0.7, rough: 0.6, bump: 0.014, env: 1.3 }),
+  capHull: hullMat({ paint: 0x7b838b, scale: 42, big: true, macro: 0.05, grime: 0.32, chip: 0.3, bump: 0.014, metal: 0.5, rough: 0.66, env: 1.3 }),
+  capDark: hullMat({ paint: 0x4a5056, scale: 42, big: true, macro: 0.05, grime: 0.4, metal: 0.62, rough: 0.6, bump: 0.014, env: 1.3 }),
   capTek: hullMat({ paint: TEKHELET, scale: 42, big: true, grime: 0.4, chip: 0.6, metal: 0.45, rough: 0.66 }),
-  stn: hullMat({ paint: 0x959ba1, scale: 70, big: true, macro: 0.045, grime: 0.42, chip: 0.35, bump: 0.016, metal: 0.6, rough: 0.7, env: 1.2 }),
-  stnDark: hullMat({ paint: 0x4a5056, chip: 0.3, scale: 70, big: true, macro: 0.045, grime: 0.5, metal: 0.78, rough: 0.62, bump: 0.016, env: 1.2 }),
+  stn: hullMat({ paint: 0x959ba1, scale: 70, big: true, macro: 0.045, grime: 0.42, chip: 0.35, bump: 0.016, metal: 0.5, rough: 0.7, env: 1.2 }),
+  stnDark: hullMat({ paint: 0x4a5056, chip: 0.3, scale: 70, big: true, macro: 0.045, grime: 0.5, metal: 0.65, rough: 0.62, bump: 0.016, env: 1.2 }),
   stnRust: hullMat({ paint: 0x8e7656, scale: 70, big: true, macro: 0.05, grime: 0.8, chip: 0.6, grimeCol: 0x2a1a0e, metal: 0.4, rough: 0.8 }),
   hangar: hullMat({ paint: 0x5d646a, scale: 12, grime: 0.9, chip: 0.4, metal: 0.2, bump: 0.008, env: 0.6 }),        // hangar decks and liners, lit from inside
   frt: hullMat({ paint: 0x857f74, scale: 8, big: true, grime: 0.9, chip: 1.2, grimeCol: 0x261a10, metal: 0.5, rough: 0.76 }),
@@ -250,6 +250,7 @@ const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0
 const steelMat = new THREE.MeshStandardMaterial({ color: 0x5b6067, roughness: 0.34, metalness: 0.95, envMapIntensity: 1.4 });
 const coilMat = new THREE.MeshStandardMaterial({ color: 0xa8643a, roughness: 0.38, metalness: 1, envMapIntensity: 1.3 });
 const suitMat = new THREE.MeshStandardMaterial({ color: 0x4d5645, roughness: 0.92, metalness: 0 });   // pilot's flight suit
+const warnRed = new THREE.MeshStandardMaterial({ color: 0xb3261a, roughness: 0.6, metalness: 0.3 }), ordWhite = new THREE.MeshStandardMaterial({ color: 0xd6d8da, roughness: 0.5, metalness: 0.5 });   // ordnance bands and bodies
 const boreMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
 const lensBlue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7fd0ff).multiplyScalar(2.6), toneMapped: false }), lensAmber = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb060).multiplyScalar(2.2), toneMapped: false });
 const hazardTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c99a1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#16140f';
@@ -297,7 +298,7 @@ const cubeCam = new THREE.CubeCamera(1, 1000, cubeRT); skyScene.add(cubeCam);
 function bakeSky() { cubeCam.update(renderer, skyScene); scene.background = cubeRT.texture;
   const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromCubemap(cubeRT.texture).texture; }
 bakeSky();
-scene.environmentIntensity = 0.9;
+scene.environmentIntensity = 1.7;
 // the star itself: a hot disc with a soft corona that tracks the sun direction at infinity
 const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
   gr.addColorStop(0, 'rgba(255,255,250,1)'); gr.addColorStop(0.06, 'rgba(255,246,220,1)'); gr.addColorStop(0.12, 'rgba(255,200,140,0.45)'); gr.addColorStop(0.4, 'rgba(255,170,110,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -417,7 +418,7 @@ class Kit { // collects parts by material key, then builds one mesh per material
       mesh.castShadow = shadows && !mat.transparent; mesh.receiveShadow = shadows; grp.add(mesh); }
     return grp; }
 }
-const MATS = { glass, black: blackMat, nozzle: nozzleMat, hazard: hazardMat, steel: steelMat, suit: suitMat, coil: coilMat, bore: boreMat, lensB: lensBlue, lensA: lensAmber };
+const MATS = { glass, black: blackMat, nozzle: nozzleMat, hazard: hazardMat, steel: steelMat, suit: suitMat, red: warnRed, ord: ordWhite, coil: coilMat, bore: boreMat, lensB: lensBlue, lensA: lensAmber };
 function bbox(w, h, d, b = Math.min(w, h, d) * 0.08) { // bevelled box centred on the origin, depth along z
   b = Math.min(b, w / 2.2, h / 2.2, d / 2.2); const s = new THREE.Shape(); const x = w / 2 - b, y = h / 2 - b;
   s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.lineTo(-x, -y);
@@ -562,8 +563,22 @@ function buildGidon(o = {}) {
     k.add('tek', profile([[7.25, 2.3], [6.0, 2.3], [6.12, 2.44], [7.3, 2.44]], 0.16, 0.0), [nx + s * 0.2, 0, 0], [0, 0, -s * 0.32]);
     k.add('gunDark', profile([[6.8, -0.5], [4.8, -0.5], [6.2, -1.25], [7.0, -1.25]], 0.1, 0.02), [nx, 0, 0], [0, 0, s * 0.35]);
     // missiles under the wings
-    for (const mx of [3.0, 4.1]) { k.add('gunDark', bbox(0.1, 0.12, 2.2, 0.02), [s * mx, -0.62, 3.0]); k.add('gun', cylZ(0.11, 0.11, 2.0, 8), [s * mx, -0.8, 2.9]);
-      k.add('gunDark', new THREE.ConeGeometry(0.11, 0.36, 8).rotateX(-Math.PI / 2), [s * mx, -0.8, 1.72]); }
+    // wing pylons, two a side, with whatever this ship is carrying. o.stores picks the load:
+    //   'cap' four missiles; 'ew' two missiles inboard, a jammer pod to port and a sensor pod to starboard; 'strike' two torpedoes inboard, two missiles outboard
+    const load = o.stores || 'cap', inb = load === 'strike' ? 'torp' : 'msl', outb = load === 'ew' ? (s < 0 ? 'jam' : 'eye') : 'msl';
+    for (const [mx, st] of [[2.9, inb], [4.15, outb]]) { const x = s * mx, y = -0.62 - 0.07 * (mx - 1), put = (m, g, p, r) => k.add(m, g, [x + p[0], y + p[1], 2.6 + p[2]], r);
+      put('gunDark', profile([[-1.1, 0.12], [1.0, 0.12], [0.7, -0.22], [-0.9, -0.22]], 0.09, 0.02), [0, 0, 0]);                                      // pylon blade
+      put('steel', box(0.07, 0.05, 1.5), [0, -0.25, 0]);                                                                                             // rail
+      if (st === 'msl') { put('ord', cylZ(0.105, 0.105, 2.5, 10), [0, -0.4, 0]); put('glass', new THREE.SphereGeometry(0.105, 10, 8), [0, -0.4, -1.25]); put('red', cylZ(0.11, 0.11, 0.12, 10), [0, -0.4, -0.8]);
+        put('nozzle', cylZ(0.085, 0.105, 0.14, 10), [0, -0.4, 1.3]); for (const a of [0, 1, 2, 3]) put('gunDark', box(0.5, 0.02, 0.34), [0, -0.4, 1.0], [0, 0, a * Math.PI / 2 + Math.PI / 4]);
+        for (const a of [0, 1]) put('gunDark', box(0.34, 0.02, 0.2), [0, -0.4, -0.5], [0, 0, a * Math.PI / 2 + Math.PI / 4]); }
+      else if (st === 'torp') { put('ord', cylZ(0.19, 0.19, 3.3, 12), [0, -0.5, 0.1]); put('red', new THREE.SphereGeometry(0.19, 12, 8), [0, -0.5, -1.55]); put('red', cylZ(0.195, 0.195, 0.16, 12), [0, -0.5, 0.6]);
+        put('nozzle', cylZ(0.13, 0.19, 0.3, 12), [0, -0.5, 1.9]); for (const a of [0, 1, 2, 3]) put('gunDark', box(0.62, 0.025, 0.4), [0, -0.5, 1.5], [0, 0, a * Math.PI / 2]); }
+      else if (st === 'jam') { put('gunDark', cylZ(0.2, 0.2, 2.2, 12), [0, -0.5, 0]); put('gunDark', new THREE.SphereGeometry(0.2, 12, 8), [0, -0.5, -1.1]); put('gunDark', new THREE.SphereGeometry(0.2, 12, 8), [0, -0.5, 1.1]);
+        put('lensA', cylZ(0.205, 0.205, 0.1, 12), [0, -0.5, -0.55]); put('lensA', cylZ(0.205, 0.205, 0.1, 12), [0, -0.5, 0.55]);                    // emitter bands
+        for (const z of [-0.8, 0, 0.8]) put('steel', box(0.02, 0.34, 0.22), [0, -0.82, z]); }                                                       // blade aerials
+      else { put('gun', cylZ(0.19, 0.19, 1.9, 12), [0, -0.48, 0.15]); put('gunDark', new THREE.SphereGeometry(0.19, 12, 8), [0, -0.48, 1.1]);
+        put('black', new THREE.SphereGeometry(0.2, 14, 10), [0, -0.5, -0.86]); put('glass', new THREE.SphereGeometry(0.215, 14, 10), [0, -0.5, -0.86]); put('lensB', cylZ(0.07, 0.07, 0.03, 10), [0, -0.5, -1.07]); } }   // sensor ball with a lit optic
   }
   // ventral jammer pod (EW), armour plates and vents
   k.add('gunDark', facetLoft([{ z: 0.2, w: 0.2, top: 0.2, bot: 0.2, y: -0.98, c: 0.08 }, { z: 0.9, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 3.4, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 4.1, w: 0.18, top: 0.18, bot: 0.18, y: -0.98, c: 0.07 }]));
@@ -649,6 +664,22 @@ function casemate(k, base, s) { // broadside weapon station set into the armour 
     ...[[0.35, -0.5], [-0.35, 0.5]].flatMap(([y, z]) => [['steel', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, y * s, z * s], [0, -Math.PI / 2, 0])],
       ...[1.5, 2.0, 2.5].map(x => ['coil', cylZ(0.2 * s, 0.2 * s, 0.14 * s, 10), mtx([x * s, y * s, z * s], [0, -Math.PI / 2, 0])]),
       ['capDark', cylZ(0.2 * s, 0.16 * s, 0.3 * s, 10), mtx([3.1 * s, y * s, z * s], [0, -Math.PI / 2, 0])], ['lensA', cylZ(0.12 * s, 0.12 * s, 0.05 * s, 10), mtx([3.26 * s, y * s, z * s], [0, -Math.PI / 2, 0])]])]); }
+function torpedoBank(k, base, s, fz, n = 4) { // flank launcher: n tubes in an armoured box, angled out and forward. fz is -1 when forward is -z in the bank's frame.
+  const L = [['capDark', bbox(2.2 * s, 2.0 * s, (n * 1.3 + 0.8) * s, 0.2 * s), mtx([0.6 * s, 0, 0])], ['capHull', bbox(0.5 * s, 2.3 * s, (n * 1.3 + 1.2) * s, 0.12 * s), mtx([-0.1 * s, 0, 0])]];
+  const ang = fz < 0 ? Math.PI - 0.72 : 0.72, dx = Math.sin(0.72), dz = fz * Math.cos(0.72);
+  for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * 1.3 * s, at = (m, g, d) => L.push([m, g, mtx([(1.2 + dx * d) * s, 0, z + dz * d * s], [0, ang, 0])]);
+    at('steel', cylZ(0.5 * s, 0.5 * s, 3.4 * s, 16), 1.2); at('capDark', cylZ(0.6 * s, 0.6 * s, 0.4 * s, 16), 2.75); at('bore', cylZ(0.4 * s, 0.4 * s, 0.06 * s, 16), 2.94);
+    at('red', cylZ(0.52 * s, 0.52 * s, 0.25 * s, 16), 1.9); if (i % 2 === 0) at('ord', new THREE.SphereGeometry(0.36 * s, 12, 8), 2.86); }   // a warhead shows in every other tube: loaded
+  partsTo(k, base, L); }
+function missileBattery(k, base, s) { // trainable box launcher: eight canisters on a pedestal, raised 30 degrees; every other cell shows a missile nose
+  const L = [['capDark', cylZ(1.3 * s, 1.5 * s, 0.7 * s, 16), mtx([0, 0.35 * s, 0], [Math.PI / 2, 0, 0])], ['capDark', bbox(1.0 * s, 1.6 * s, 1.2 * s, 0.1 * s), mtx([0, 1.4 * s, 0.3 * s])]];
+  const tilt = 0.52, cy = 2.5 * s, c = Math.cos(tilt), sn = Math.sin(tilt), at = (m, g, x, y, z) => L.push([m, g, mtx([x * s, cy + (y * c - z * sn) * s, (y * sn + z * c) * s], [tilt, 0, 0])]);
+  at('capHull', bbox(4.6 * s, 2.4 * s, 4.4 * s, 0.12 * s), 0, 0, 0); at('capDark', bbox(4.8 * s, 0.3 * s, 4.6 * s, 0.06 * s), 0, 0, 0);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = (i - 1.5) * 1.08, y = (j - 0.5) * 1.08; at('bore', bbox(0.9 * s, 0.9 * s, 0.1 * s, 0.02 * s), x, y, -2.21);
+    if ((i + j) % 2 === 0) { at('ord', cylZ(0.36 * s, 0.36 * s, 0.5 * s, 12), x, y, -2.1); at('red', new THREE.SphereGeometry(0.36 * s, 12, 8), x, y, -2.36); }
+    else at('capDark', bbox(0.96 * s, 0.96 * s, 0.12 * s, 0.03 * s), x, y, -2.26); }                                        // a closed blast door
+  at('steel', box(0.2 * s, 0.2 * s, 4.8 * s), -2.45, 0, 0); at('steel', box(0.2 * s, 0.2 * s, 4.8 * s), 2.45, 0, 0);
+  partsTo(k, base, L); }
 function vlsBlock(k, base, w, d, cell) { // missile cells: armoured plate with a grid of hatches
   partsTo(k, base, [['capDark', bbox(w, cell * 0.5, d, cell * 0.1), mtx([0, cell * 0.25, 0])]]);
   for (let x = -w / 2 + cell * 0.7; x < w / 2 - cell * 0.5; x += cell * 1.15) for (let z = -d / 2 + cell * 0.7; z < d / 2 - cell * 0.5; z += cell * 1.15) partsTo(k, base, [['capHull', box(cell * 0.9, cell * 0.12, cell * 0.9), mtx([x, cell * 0.55, z])]]); }
@@ -694,6 +725,8 @@ function buildCapital(type, L, name, num) {
   for (const s of [-1, 1]) P.twin.forEach((u, i) => twinTurret(k, mtx([s * (wF(u) - L * 0.012), topF(u) + H * 0.1, zOf(u)], [0, s * (i % 2 ? -0.9 : -0.4), 0]), ts));
   for (let i = 0; i < P.pd; i++) { const s = i % 2 ? 1 : -1, u = 0.12 + 0.62 * Math.floor(i / 2) / Math.max(1, P.pd / 2 - 1); pdMount(k, mtx([s * wF(u) * 0.78, topF(u), zOf(u)]), ts * 0.7); }
   for (const s of [-1, 1]) P.cas.forEach(u => casemate(k, mtx([s * (wF(u) + L * 0.006), -H * 0.04, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), L / (type === 'frigate' ? 90 : 230)));
+  if (type !== 'frigate') for (const s of [-1, 1]) for (const u of type === 'battle' ? [0.7, 0.62] : [0.72]) torpedoBank(k, mtx([s * (wF(u) + L * 0.004), -H * 0.22, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), 2.6, s > 0 ? -1 : 1);   // torpedo tubes on the bow quarters
+  for (const s of [-1, 1]) P.vls.forEach(([u]) => missileBattery(k, mtx([s * wF(u - 0.06) * 0.42, topF(u - 0.06), zOf(u - 0.06)], [0, s * -0.55, 0]), L / (type === 'frigate' ? 110 : 190)));   // missile batteries ahead of the cell blocks
   P.vls.forEach(([u, f]) => vlsBlock(k, mtx([0, topF(u), zOf(u)]), wF(u) * f * 2 * 0.5, L * 0.035, L * (type === 'frigate' ? 0.006 : 0.004)));
   // armoured engine block, nozzles, swept radiator fins
   const ew = wF(0.04) * 1.12; k.add('capDark', facetLoft([{ z: L * 0.56, w: ew * 0.9, top: H * 0.48, bot: H * 0.48, c: H * 0.15 }, { z: L * 0.5, w: ew, top: H * 0.56, bot: H * 0.56, c: H * 0.18 }, { z: L * 0.44, w: ew * 0.98, top: H * 0.54, bot: H * 0.54, c: H * 0.18 }]));
@@ -802,7 +835,9 @@ function buildBattleship(L, name, num) {
   for (let i = 0; i < 20; i++) { const s = i % 2 ? 1 : -1, j = Math.floor(i / 2), u = 0.12 + 0.6 * j / 9;
     const p = j % 2 ? [s * (XI + hw(u) * 0.25), top(u), zOf(u)] : [s * (xo(u) - hw(u) * 0.2), -bot(u), zOf(u)];
     pdMount(k, j % 2 ? mtx(p) : mtx(p, [Math.PI, 0, 0]), ts * 0.7); zone('pd' + (i + 1), 'turret', p, ts); }
+  for (const s of [-1, 1]) for (const u of [0.74, 0.66, 0.1]) torpedoBank(k, mtx([s * (xo(u) + L * 0.004), -H * 0.24, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), 3.2, s > 0 ? -1 : 1, 6);   // torpedo tubes: two banks on each bow quarter, one aft
   for (const s of [-1, 1]) [0.16, 0.22, 0.28, 0.34, 0.4, 0.46, 0.52, 0.58].forEach(u => casemate(k, mtx([s * (xo(u) + L * 0.006), -H * 0.04, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), L / 230));
+  for (const s of [-1, 1]) for (const u of [0.38, 0.6]) missileBattery(k, mtx([s * xc(u), top(u), zOf(u)], [0, s * -0.55, 0]), L / 260);   // missile batteries on both hulls
   for (const s of [-1, 1]) for (const u of [0.34, 0.42]) vlsBlock(k, mtx([s * xc(u), top(u), zOf(u)]), hw(u) * 0.8, L * 0.035, L * 0.004);
   // ----- armour belt and tekhelet band on the outer flanks -----
   const step = 0.045;
@@ -975,7 +1010,9 @@ function buildGate() {
 progress(0.78, 'Wiring the cockpit...');
 await nextFrame();
 const craft = new THREE.Group(); scene.add(craft);
-const gidon = buildGidon({ pit: true }); craft.add(gidon);
+const gidon = buildGidon({ pit: true, stores: 'ew' }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
+// muzzle flashes at the wingtip cannons and the chin guns
+const MUZZLES = [[5.25, -0.66, -2.55], [-5.25, -0.66, -2.55], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]].map(p => glow(0x9fd8ff, 2.4, p, gidon, 0));
 const head = new THREE.Group(); craft.add(head); head.add(camera);
 const EYE = new THREE.Vector3(0, 1.32, -2.0); head.position.copy(EYE);
 const cockpit = new THREE.Group(); craft.add(cockpit);
@@ -988,7 +1025,7 @@ const footLight = new THREE.PointLight(0xa8c0dc, 0.7, 2.2, 1.5); footLight.posit
   k.add('pit', box(1.5, 0.04, 2.9), [0, FLOOR - 0.02, -2.3]);                                       // tub floor, top at FLOOR
   for (let z = -3.4; z <= -1.2; z += 0.22) k.add('gunDark', box(1.1, 0.012, 0.03), [0, FLOOR + 0.006, z]);   // tread strips
   for (const s of [-1, 1]) { k.add('pit', bbox(0.22, CON - FLOOR, 1.9, 0.03), [s * 0.62, (CON + FLOOR) / 2, -2.05]);   // side consoles, floor to elbow height
-    k.add('pit', box(0.03, 0.5, 2.3), [s * 0.74, CON + 0.2, -2.2]);                                 // cockpit sill
+    k.add('pit', box(0.03, 0.14, 2.3), [s * 0.74, CON + 0.07, -2.2]);                               // cockpit sill, kept low so you can see your wings and the outboard guns
     for (let i = 0; i < 8; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.62 + (i % 2 ? 0.04 : -0.04), CON + 0.008, -2.75 + i * 0.12]);   // switch rows
     k.add('gunDark', bbox(0.16, 0.05, 0.3, 0.015), [s * 0.34, FLOOR + 0.04, -3.05], [0.35, 0, 0]); }   // footrests
   k.add('pit', bbox(0.62, 1.3, 0.16, 0.05), [0, 1.16, -1.42]); k.add('pit', bbox(0.34, 0.26, 0.16, 0.05), [0, 1.86, -1.44]);   // seat back and headrest
@@ -1214,7 +1251,7 @@ BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
   for (let i = 0; i < 16; i++) LIFE.leadIn.push(glow(0xff3020, 13, [c.x, c.y, BAY.mouth + 40 + i * 62], station, 0.5));
   BAY.rim = [0, 1, 2, 3].map(i => glow(0xff3020, 20, [c.x + (i % 2 ? 1 : -1) * (hx + 5), c.y + (i < 2 ? 1 : -1) * (hy + 4), BAY.mouth - 6], station, 0.9));
   // two Gidons of the station flight stand on the outer pads
-  BAY.parked = [0, 2].map((pi, i) => { const g = buildGidon({ name: 'גדעון', num: String(45 + i), kills: false, emblem: 'navy' }); g.position.copy(BAY.pads[pi]).add(new THREE.Vector3(0, 2.2, 0)); g.rotation.y = Math.PI; station.add(g); return g; }); }
+  BAY.parked = [0, 2].map((pi, i) => { const g = buildGidon({ name: 'גדעון', num: String(45 + i), kills: false, emblem: 'navy', stores: i ? 'strike' : 'cap' }); g.position.copy(BAY.pads[pi]).add(new THREE.Vector3(0, 2.2, 0)); g.rotation.y = Math.PI; station.add(g); return g; }); }
 // the bay is hollow: inside it the nearest solid is a wall, the deck or the roof; outside it is the box
 function sdBay(p) { const { c, hx, hy, hz, wall: w } = BAY, dx = Math.abs(p.x - c.x), dy = p.y - c.y, dz = p.z - c.z;
   if (dx < hx - w && Math.abs(dy) < hy - w && dz > -hz + w && dz < hz + 40) return Math.min(hx - w - dx, hy - w - Math.abs(dy), dz + hz - w) + (dz > hz ? dz - hz : 0);
@@ -1638,12 +1675,16 @@ const LOOP = [...Array(8)].map((_, k) => { const a = k * Math.PI / 4; return new
 patrol.forEach((p, i) => { const e = makeFighter(p, 'isr', { contact: CONTACTS.find(c => c.obj === p), wp: i * 4, spd: 190 }); p.position.copy(LOOP[e.wp]).add(new THREE.Vector3(i * 40, i * 30, 0)); p.lookAt(LOOP[(e.wp + 1) % 8]); p.rotateY(Math.PI); });
 // player state for combat
 Object.assign(S, { gunE: 1, gunT: 0, gunSide: 0, ff: 0, ffT: -99, rogue: false, dead: 0, money: 0, kills: 0, hitT: -99, hurtT: -99 });
-function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22);
-  if (!trigger || S.gunT > 0 || S.gunE < 0.05 || S.dead || S.lane) return; S.gunT = 0.11; S.gunE -= 0.05;
-  const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], m = mounts[S.gunSide = (S.gunSide + 1) % 4];
-  const p = new THREE.Vector3(...m).applyQuaternion(S.q).add(S.pos), f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
-  // the guns converge 700 m ahead
-  const aim = S.pos.clone().addScaledVector(f, 700).sub(p).normalize(); shoot('laser', p, aim, S.vel, 'player'); sound.cue('laser'); }
+// The trigger fires the guns in pairs: both wingtip cannons together, then both chin guns, and round again. Each pair flashes at its muzzles.
+// (Before, one gun fired at a time in rotation, so the outboard cannons were easy to miss.) Rate and energy per bolt are unchanged.
+function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
+  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1;
+  const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
+  for (const i of [pair, pair + 1]) { const p = new THREE.Vector3(...mounts[i]).applyQuaternion(S.q).add(S.pos);
+    // the guns converge 700 m ahead
+    const aim = S.pos.clone().addScaledVector(f, 700).sub(p).normalize(); shoot('laser', p, aim, S.vel, 'player'); MUZZLES[i].material.opacity = 1; }
+  sound.cue('laser'); }
 function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
 // ----- damage -----
 function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; }
@@ -2074,7 +2115,7 @@ function frameBody() {
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
-const showGidon = buildGidon(), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
+const showGidon = buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
 function hero(obj, P, dist, front, bias) { // camera on the sunlit side; ship turned three-quarters toward or away from it
   const c = SUN.clone().add(new THREE.Vector3(...bias)).normalize(); const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), c).normalize();
   const f = side.clone().multiplyScalar(1 - Math.abs(front)).addScaledVector(c, front).normalize(); obj.visible = true; obj.position.copy(P); yaw(obj, f); obj.updateMatrixWorld(true);
@@ -2093,6 +2134,16 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
     case 'emblem': { const P = new THREE.Vector3(500, 200, 3000); hero(showGidon, P, 19, 0.45, [-0.7, -0.4, -0.1]); const q = showGidon.quaternion, L = v => P.clone().add(new THREE.Vector3(...v).applyQuaternion(q));
       shotSet(L([3.3, 3.6, 5.8]), L([3.7, -0.4, 4.3]), P, 20); break; }
     case 'names': set(at(benayahu, [95, 8, 84]), at(benayahu, [0, 4, 84]), benayahu.position, 160); break;
+    // weapon close-ups, all from the sunlit starboard side
+    case 'guns_main': camera.fov = 40; camera.updateProjectionMatrix(); set(at(benayahu, [34, 40, -168]), at(benayahu, [0, 27, -112]), benayahu.position, 160); break;
+    case 'guns_muzzle': camera.fov = 30; camera.updateProjectionMatrix(); set(at(benayahu, [16, 33, -160]), at(benayahu, [0, 28.5, -137]), benayahu.position, 160); break;
+    case 'guns_energy': camera.fov = 36; camera.updateProjectionMatrix(); set(at(benayahu, [52, 40, -22]), at(benayahu, [13, 24, 4]), benayahu.position, 160); break;
+    case 'guns_broadside': camera.fov = 36; camera.updateProjectionMatrix(); set(at(benayahu, [58, 8, -2]), at(benayahu, [20, -2, 22]), benayahu.position, 160); break;
+    case 'guns_pd': camera.fov = 32; camera.updateProjectionMatrix(); set(at(benayahu, [30, 30, 104]), at(benayahu, [12, 21, 91]), benayahu.position, 160); break;
+    case 'torpedoes': camera.fov = 34; camera.updateProjectionMatrix(); set(at(yoav, [150, 6, -260]), at(yoav, [60, -26, -198]), yoav.position, 520); break;
+    case 'pylons': hero(showGidon, new THREE.Vector3(500, 200, 3000), 12, 0.7, [-0.5, -0.42, 0.1]); break;
+    case 'missiles': camera.fov = 34; camera.updateProjectionMatrix(); set(at(benayahu, [44, 46, -64]), at(benayahu, [5, 23, -24]), benayahu.position, 160); break;
+    case 'guns_cruiser': camera.fov = 42; camera.updateProjectionMatrix(); set(at(yoav, [120, 130, -520]), at(yoav, [0, 75, -360]), yoav.position, 520); break;
     case 'frigate': set(benayahu.position.clone().add(new THREE.Vector3(-170, 70, 300)), benayahu.position.clone().add(new THREE.Vector3(10, 10, 0)), benayahu.position, 160); break;
     case 'cruiser': set(yoav.position.clone().add(new THREE.Vector3(820, -260, 760)), yoav.position.clone().add(new THREE.Vector3(120, 30, 0)), yoav.position, 520); break;
     case 'battleship': set(yehoshua.position.clone().add(new THREE.Vector3(1500, -520, 1300)), yehoshua.position.clone().add(new THREE.Vector3(250, 80, 0)), yehoshua.position, 1000); break;

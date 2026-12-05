@@ -65,8 +65,22 @@ function buildGidon(o = {}) {
     k.add('tek', profile([[7.25, 2.3], [6.0, 2.3], [6.12, 2.44], [7.3, 2.44]], 0.16, 0.0), [nx + s * 0.2, 0, 0], [0, 0, -s * 0.32]);
     k.add('gunDark', profile([[6.8, -0.5], [4.8, -0.5], [6.2, -1.25], [7.0, -1.25]], 0.1, 0.02), [nx, 0, 0], [0, 0, s * 0.35]);
     // missiles under the wings
-    for (const mx of [3.0, 4.1]) { k.add('gunDark', bbox(0.1, 0.12, 2.2, 0.02), [s * mx, -0.62, 3.0]); k.add('gun', cylZ(0.11, 0.11, 2.0, 8), [s * mx, -0.8, 2.9]);
-      k.add('gunDark', new THREE.ConeGeometry(0.11, 0.36, 8).rotateX(-Math.PI / 2), [s * mx, -0.8, 1.72]); }
+    // wing pylons, two a side, with whatever this ship is carrying. o.stores picks the load:
+    //   'cap' four missiles; 'ew' two missiles inboard, a jammer pod to port and a sensor pod to starboard; 'strike' two torpedoes inboard, two missiles outboard
+    const load = o.stores || 'cap', inb = load === 'strike' ? 'torp' : 'msl', outb = load === 'ew' ? (s < 0 ? 'jam' : 'eye') : 'msl';
+    for (const [mx, st] of [[2.9, inb], [4.15, outb]]) { const x = s * mx, y = -0.62 - 0.07 * (mx - 1), put = (m, g, p, r) => k.add(m, g, [x + p[0], y + p[1], 2.6 + p[2]], r);
+      put('gunDark', profile([[-1.1, 0.12], [1.0, 0.12], [0.7, -0.22], [-0.9, -0.22]], 0.09, 0.02), [0, 0, 0]);                                      // pylon blade
+      put('steel', box(0.07, 0.05, 1.5), [0, -0.25, 0]);                                                                                             // rail
+      if (st === 'msl') { put('ord', cylZ(0.105, 0.105, 2.5, 10), [0, -0.4, 0]); put('glass', new THREE.SphereGeometry(0.105, 10, 8), [0, -0.4, -1.25]); put('red', cylZ(0.11, 0.11, 0.12, 10), [0, -0.4, -0.8]);
+        put('nozzle', cylZ(0.085, 0.105, 0.14, 10), [0, -0.4, 1.3]); for (const a of [0, 1, 2, 3]) put('gunDark', box(0.5, 0.02, 0.34), [0, -0.4, 1.0], [0, 0, a * Math.PI / 2 + Math.PI / 4]);
+        for (const a of [0, 1]) put('gunDark', box(0.34, 0.02, 0.2), [0, -0.4, -0.5], [0, 0, a * Math.PI / 2 + Math.PI / 4]); }
+      else if (st === 'torp') { put('ord', cylZ(0.19, 0.19, 3.3, 12), [0, -0.5, 0.1]); put('red', new THREE.SphereGeometry(0.19, 12, 8), [0, -0.5, -1.55]); put('red', cylZ(0.195, 0.195, 0.16, 12), [0, -0.5, 0.6]);
+        put('nozzle', cylZ(0.13, 0.19, 0.3, 12), [0, -0.5, 1.9]); for (const a of [0, 1, 2, 3]) put('gunDark', box(0.62, 0.025, 0.4), [0, -0.5, 1.5], [0, 0, a * Math.PI / 2]); }
+      else if (st === 'jam') { put('gunDark', cylZ(0.2, 0.2, 2.2, 12), [0, -0.5, 0]); put('gunDark', new THREE.SphereGeometry(0.2, 12, 8), [0, -0.5, -1.1]); put('gunDark', new THREE.SphereGeometry(0.2, 12, 8), [0, -0.5, 1.1]);
+        put('lensA', cylZ(0.205, 0.205, 0.1, 12), [0, -0.5, -0.55]); put('lensA', cylZ(0.205, 0.205, 0.1, 12), [0, -0.5, 0.55]);                    // emitter bands
+        for (const z of [-0.8, 0, 0.8]) put('steel', box(0.02, 0.34, 0.22), [0, -0.82, z]); }                                                       // blade aerials
+      else { put('gun', cylZ(0.19, 0.19, 1.9, 12), [0, -0.48, 0.15]); put('gunDark', new THREE.SphereGeometry(0.19, 12, 8), [0, -0.48, 1.1]);
+        put('black', new THREE.SphereGeometry(0.2, 14, 10), [0, -0.5, -0.86]); put('glass', new THREE.SphereGeometry(0.215, 14, 10), [0, -0.5, -0.86]); put('lensB', cylZ(0.07, 0.07, 0.03, 10), [0, -0.5, -1.07]); } }   // sensor ball with a lit optic
   }
   // ventral jammer pod (EW), armour plates and vents
   k.add('gunDark', facetLoft([{ z: 0.2, w: 0.2, top: 0.2, bot: 0.2, y: -0.98, c: 0.08 }, { z: 0.9, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 3.4, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 4.1, w: 0.18, top: 0.18, bot: 0.18, y: -0.98, c: 0.07 }]));

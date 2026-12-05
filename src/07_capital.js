@@ -39,6 +39,22 @@ function casemate(k, base, s) { // broadside weapon station set into the armour 
     ...[[0.35, -0.5], [-0.35, 0.5]].flatMap(([y, z]) => [['steel', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, y * s, z * s], [0, -Math.PI / 2, 0])],
       ...[1.5, 2.0, 2.5].map(x => ['coil', cylZ(0.2 * s, 0.2 * s, 0.14 * s, 10), mtx([x * s, y * s, z * s], [0, -Math.PI / 2, 0])]),
       ['capDark', cylZ(0.2 * s, 0.16 * s, 0.3 * s, 10), mtx([3.1 * s, y * s, z * s], [0, -Math.PI / 2, 0])], ['lensA', cylZ(0.12 * s, 0.12 * s, 0.05 * s, 10), mtx([3.26 * s, y * s, z * s], [0, -Math.PI / 2, 0])]])]); }
+function torpedoBank(k, base, s, fz, n = 4) { // flank launcher: n tubes in an armoured box, angled out and forward. fz is -1 when forward is -z in the bank's frame.
+  const L = [['capDark', bbox(2.2 * s, 2.0 * s, (n * 1.3 + 0.8) * s, 0.2 * s), mtx([0.6 * s, 0, 0])], ['capHull', bbox(0.5 * s, 2.3 * s, (n * 1.3 + 1.2) * s, 0.12 * s), mtx([-0.1 * s, 0, 0])]];
+  const ang = fz < 0 ? Math.PI - 0.72 : 0.72, dx = Math.sin(0.72), dz = fz * Math.cos(0.72);
+  for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * 1.3 * s, at = (m, g, d) => L.push([m, g, mtx([(1.2 + dx * d) * s, 0, z + dz * d * s], [0, ang, 0])]);
+    at('steel', cylZ(0.5 * s, 0.5 * s, 3.4 * s, 16), 1.2); at('capDark', cylZ(0.6 * s, 0.6 * s, 0.4 * s, 16), 2.75); at('bore', cylZ(0.4 * s, 0.4 * s, 0.06 * s, 16), 2.94);
+    at('red', cylZ(0.52 * s, 0.52 * s, 0.25 * s, 16), 1.9); if (i % 2 === 0) at('ord', new THREE.SphereGeometry(0.36 * s, 12, 8), 2.86); }   // a warhead shows in every other tube: loaded
+  partsTo(k, base, L); }
+function missileBattery(k, base, s) { // trainable box launcher: eight canisters on a pedestal, raised 30 degrees; every other cell shows a missile nose
+  const L = [['capDark', cylZ(1.3 * s, 1.5 * s, 0.7 * s, 16), mtx([0, 0.35 * s, 0], [Math.PI / 2, 0, 0])], ['capDark', bbox(1.0 * s, 1.6 * s, 1.2 * s, 0.1 * s), mtx([0, 1.4 * s, 0.3 * s])]];
+  const tilt = 0.52, cy = 2.5 * s, c = Math.cos(tilt), sn = Math.sin(tilt), at = (m, g, x, y, z) => L.push([m, g, mtx([x * s, cy + (y * c - z * sn) * s, (y * sn + z * c) * s], [tilt, 0, 0])]);
+  at('capHull', bbox(4.6 * s, 2.4 * s, 4.4 * s, 0.12 * s), 0, 0, 0); at('capDark', bbox(4.8 * s, 0.3 * s, 4.6 * s, 0.06 * s), 0, 0, 0);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = (i - 1.5) * 1.08, y = (j - 0.5) * 1.08; at('bore', bbox(0.9 * s, 0.9 * s, 0.1 * s, 0.02 * s), x, y, -2.21);
+    if ((i + j) % 2 === 0) { at('ord', cylZ(0.36 * s, 0.36 * s, 0.5 * s, 12), x, y, -2.1); at('red', new THREE.SphereGeometry(0.36 * s, 12, 8), x, y, -2.36); }
+    else at('capDark', bbox(0.96 * s, 0.96 * s, 0.12 * s, 0.03 * s), x, y, -2.26); }                                        // a closed blast door
+  at('steel', box(0.2 * s, 0.2 * s, 4.8 * s), -2.45, 0, 0); at('steel', box(0.2 * s, 0.2 * s, 4.8 * s), 2.45, 0, 0);
+  partsTo(k, base, L); }
 function vlsBlock(k, base, w, d, cell) { // missile cells: armoured plate with a grid of hatches
   partsTo(k, base, [['capDark', bbox(w, cell * 0.5, d, cell * 0.1), mtx([0, cell * 0.25, 0])]]);
   for (let x = -w / 2 + cell * 0.7; x < w / 2 - cell * 0.5; x += cell * 1.15) for (let z = -d / 2 + cell * 0.7; z < d / 2 - cell * 0.5; z += cell * 1.15) partsTo(k, base, [['capHull', box(cell * 0.9, cell * 0.12, cell * 0.9), mtx([x, cell * 0.55, z])]]); }
@@ -84,6 +100,8 @@ function buildCapital(type, L, name, num) {
   for (const s of [-1, 1]) P.twin.forEach((u, i) => twinTurret(k, mtx([s * (wF(u) - L * 0.012), topF(u) + H * 0.1, zOf(u)], [0, s * (i % 2 ? -0.9 : -0.4), 0]), ts));
   for (let i = 0; i < P.pd; i++) { const s = i % 2 ? 1 : -1, u = 0.12 + 0.62 * Math.floor(i / 2) / Math.max(1, P.pd / 2 - 1); pdMount(k, mtx([s * wF(u) * 0.78, topF(u), zOf(u)]), ts * 0.7); }
   for (const s of [-1, 1]) P.cas.forEach(u => casemate(k, mtx([s * (wF(u) + L * 0.006), -H * 0.04, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), L / (type === 'frigate' ? 90 : 230)));
+  if (type !== 'frigate') for (const s of [-1, 1]) for (const u of type === 'battle' ? [0.7, 0.62] : [0.72]) torpedoBank(k, mtx([s * (wF(u) + L * 0.004), -H * 0.22, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), 2.6, s > 0 ? -1 : 1);   // torpedo tubes on the bow quarters
+  for (const s of [-1, 1]) P.vls.forEach(([u]) => missileBattery(k, mtx([s * wF(u - 0.06) * 0.42, topF(u - 0.06), zOf(u - 0.06)], [0, s * -0.55, 0]), L / (type === 'frigate' ? 110 : 190)));   // missile batteries ahead of the cell blocks
   P.vls.forEach(([u, f]) => vlsBlock(k, mtx([0, topF(u), zOf(u)]), wF(u) * f * 2 * 0.5, L * 0.035, L * (type === 'frigate' ? 0.006 : 0.004)));
   // armoured engine block, nozzles, swept radiator fins
   const ew = wF(0.04) * 1.12; k.add('capDark', facetLoft([{ z: L * 0.56, w: ew * 0.9, top: H * 0.48, bot: H * 0.48, c: H * 0.15 }, { z: L * 0.5, w: ew, top: H * 0.56, bot: H * 0.56, c: H * 0.18 }, { z: L * 0.44, w: ew * 0.98, top: H * 0.54, bot: H * 0.54, c: H * 0.18 }]));

@@ -37,7 +37,7 @@ const cubeCam = new THREE.CubeCamera(1, 1000, cubeRT); skyScene.add(cubeCam);
 function bakeSky() { cubeCam.update(renderer, skyScene); scene.background = cubeRT.texture;
   const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromCubemap(cubeRT.texture).texture; }
 bakeSky();
-scene.environmentIntensity = 0.9;
+scene.environmentIntensity = 1.7;
 // the star itself: a hot disc with a soft corona that tracks the sun direction at infinity
 const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
   gr.addColorStop(0, 'rgba(255,255,250,1)'); gr.addColorStop(0.06, 'rgba(255,246,220,1)'); gr.addColorStop(0.12, 'rgba(255,200,140,0.45)'); gr.addColorStop(0.4, 'rgba(255,170,110,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)');

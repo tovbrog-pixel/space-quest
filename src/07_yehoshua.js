@@ -59,7 +59,9 @@ function buildBattleship(L, name, num) {
   for (let i = 0; i < 20; i++) { const s = i % 2 ? 1 : -1, j = Math.floor(i / 2), u = 0.12 + 0.6 * j / 9;
     const p = j % 2 ? [s * (XI + hw(u) * 0.25), top(u), zOf(u)] : [s * (xo(u) - hw(u) * 0.2), -bot(u), zOf(u)];
     pdMount(k, j % 2 ? mtx(p) : mtx(p, [Math.PI, 0, 0]), ts * 0.7); zone('pd' + (i + 1), 'turret', p, ts); }
+  for (const s of [-1, 1]) for (const u of [0.74, 0.66, 0.1]) torpedoBank(k, mtx([s * (xo(u) + L * 0.004), -H * 0.24, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), 3.2, s > 0 ? -1 : 1, 6);   // torpedo tubes: two banks on each bow quarter, one aft
   for (const s of [-1, 1]) [0.16, 0.22, 0.28, 0.34, 0.4, 0.46, 0.52, 0.58].forEach(u => casemate(k, mtx([s * (xo(u) + L * 0.006), -H * 0.04, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), L / 230));
+  for (const s of [-1, 1]) for (const u of [0.38, 0.6]) missileBattery(k, mtx([s * xc(u), top(u), zOf(u)], [0, s * -0.55, 0]), L / 260);   // missile batteries on both hulls
   for (const s of [-1, 1]) for (const u of [0.34, 0.42]) vlsBlock(k, mtx([s * xc(u), top(u), zOf(u)]), hw(u) * 0.8, L * 0.035, L * 0.004);
   // ----- armour belt and tekhelet band on the outer flanks -----
   const step = 0.045;

@@ -75,7 +75,7 @@ function frameBody() {
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
-const showGidon = buildGidon(), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
+const showGidon = buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
 function hero(obj, P, dist, front, bias) { // camera on the sunlit side; ship turned three-quarters toward or away from it
   const c = SUN.clone().add(new THREE.Vector3(...bias)).normalize(); const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), c).normalize();
   const f = side.clone().multiplyScalar(1 - Math.abs(front)).addScaledVector(c, front).normalize(); obj.visible = true; obj.position.copy(P); yaw(obj, f); obj.updateMatrixWorld(true);
@@ -94,6 +94,16 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
     case 'emblem': { const P = new THREE.Vector3(500, 200, 3000); hero(showGidon, P, 19, 0.45, [-0.7, -0.4, -0.1]); const q = showGidon.quaternion, L = v => P.clone().add(new THREE.Vector3(...v).applyQuaternion(q));
       shotSet(L([3.3, 3.6, 5.8]), L([3.7, -0.4, 4.3]), P, 20); break; }
     case 'names': set(at(benayahu, [95, 8, 84]), at(benayahu, [0, 4, 84]), benayahu.position, 160); break;
+    // weapon close-ups, all from the sunlit starboard side
+    case 'guns_main': camera.fov = 40; camera.updateProjectionMatrix(); set(at(benayahu, [34, 40, -168]), at(benayahu, [0, 27, -112]), benayahu.position, 160); break;
+    case 'guns_muzzle': camera.fov = 30; camera.updateProjectionMatrix(); set(at(benayahu, [16, 33, -160]), at(benayahu, [0, 28.5, -137]), benayahu.position, 160); break;
+    case 'guns_energy': camera.fov = 36; camera.updateProjectionMatrix(); set(at(benayahu, [52, 40, -22]), at(benayahu, [13, 24, 4]), benayahu.position, 160); break;
+    case 'guns_broadside': camera.fov = 36; camera.updateProjectionMatrix(); set(at(benayahu, [58, 8, -2]), at(benayahu, [20, -2, 22]), benayahu.position, 160); break;
+    case 'guns_pd': camera.fov = 32; camera.updateProjectionMatrix(); set(at(benayahu, [30, 30, 104]), at(benayahu, [12, 21, 91]), benayahu.position, 160); break;
+    case 'torpedoes': camera.fov = 34; camera.updateProjectionMatrix(); set(at(yoav, [150, 6, -260]), at(yoav, [60, -26, -198]), yoav.position, 520); break;
+    case 'pylons': hero(showGidon, new THREE.Vector3(500, 200, 3000), 12, 0.7, [-0.5, -0.42, 0.1]); break;
+    case 'missiles': camera.fov = 34; camera.updateProjectionMatrix(); set(at(benayahu, [44, 46, -64]), at(benayahu, [5, 23, -24]), benayahu.position, 160); break;
+    case 'guns_cruiser': camera.fov = 42; camera.updateProjectionMatrix(); set(at(yoav, [120, 130, -520]), at(yoav, [0, 75, -360]), yoav.position, 520); break;
     case 'frigate': set(benayahu.position.clone().add(new THREE.Vector3(-170, 70, 300)), benayahu.position.clone().add(new THREE.Vector3(10, 10, 0)), benayahu.position, 160); break;
     case 'cruiser': set(yoav.position.clone().add(new THREE.Vector3(820, -260, 760)), yoav.position.clone().add(new THREE.Vector3(120, 30, 0)), yoav.position, 520); break;
     case 'battleship': set(yehoshua.position.clone().add(new THREE.Vector3(1500, -520, 1300)), yehoshua.position.clone().add(new THREE.Vector3(250, 80, 0)), yehoshua.position, 1000); break;

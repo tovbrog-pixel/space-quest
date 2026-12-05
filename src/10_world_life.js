@@ -67,7 +67,7 @@ BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
   for (let i = 0; i < 16; i++) LIFE.leadIn.push(glow(0xff3020, 13, [c.x, c.y, BAY.mouth + 40 + i * 62], station, 0.5));
   BAY.rim = [0, 1, 2, 3].map(i => glow(0xff3020, 20, [c.x + (i % 2 ? 1 : -1) * (hx + 5), c.y + (i < 2 ? 1 : -1) * (hy + 4), BAY.mouth - 6], station, 0.9));
   // two Gidons of the station flight stand on the outer pads
-  BAY.parked = [0, 2].map((pi, i) => { const g = buildGidon({ name: 'גדעון', num: String(45 + i), kills: false, emblem: 'navy' }); g.position.copy(BAY.pads[pi]).add(new THREE.Vector3(0, 2.2, 0)); g.rotation.y = Math.PI; station.add(g); return g; }); }
+  BAY.parked = [0, 2].map((pi, i) => { const g = buildGidon({ name: 'גדעון', num: String(45 + i), kills: false, emblem: 'navy', stores: i ? 'strike' : 'cap' }); g.position.copy(BAY.pads[pi]).add(new THREE.Vector3(0, 2.2, 0)); g.rotation.y = Math.PI; station.add(g); return g; }); }
 // the bay is hollow: inside it the nearest solid is a wall, the deck or the roof; outside it is the box
 function sdBay(p) { const { c, hx, hy, hz, wall: w } = BAY, dx = Math.abs(p.x - c.x), dy = p.y - c.y, dz = p.z - c.z;
   if (dx < hx - w && Math.abs(dy) < hy - w && dz > -hz + w && dz < hz + 40) return Math.min(hx - w - dx, hy - w - Math.abs(dy), dz + hz - w) + (dz > hz ? dz - hz : 0);

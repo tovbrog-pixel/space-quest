@@ -18,7 +18,7 @@ class Kit { // collects parts by material key, then builds one mesh per material
       mesh.castShadow = shadows && !mat.transparent; mesh.receiveShadow = shadows; grp.add(mesh); }
     return grp; }
 }
-const MATS = { glass, black: blackMat, nozzle: nozzleMat, hazard: hazardMat, steel: steelMat, suit: suitMat, coil: coilMat, bore: boreMat, lensB: lensBlue, lensA: lensAmber };
+const MATS = { glass, black: blackMat, nozzle: nozzleMat, hazard: hazardMat, steel: steelMat, suit: suitMat, red: warnRed, ord: ordWhite, coil: coilMat, bore: boreMat, lensB: lensBlue, lensA: lensAmber };
 function bbox(w, h, d, b = Math.min(w, h, d) * 0.08) { // bevelled box centred on the origin, depth along z
   b = Math.min(b, w / 2.2, h / 2.2, d / 2.2); const s = new THREE.Shape(); const x = w / 2 - b, y = h / 2 - b;
   s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.lineTo(-x, -y);

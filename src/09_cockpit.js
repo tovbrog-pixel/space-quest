@@ -2,7 +2,9 @@
 progress(0.78, 'Wiring the cockpit...');
 await nextFrame();
 const craft = new THREE.Group(); scene.add(craft);
-const gidon = buildGidon({ pit: true }); craft.add(gidon);
+const gidon = buildGidon({ pit: true, stores: 'ew' }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
+// muzzle flashes at the wingtip cannons and the chin guns
+const MUZZLES = [[5.25, -0.66, -2.55], [-5.25, -0.66, -2.55], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]].map(p => glow(0x9fd8ff, 2.4, p, gidon, 0));
 const head = new THREE.Group(); craft.add(head); head.add(camera);
 const EYE = new THREE.Vector3(0, 1.32, -2.0); head.position.copy(EYE);
 const cockpit = new THREE.Group(); craft.add(cockpit);
@@ -15,7 +17,7 @@ const footLight = new THREE.PointLight(0xa8c0dc, 0.7, 2.2, 1.5); footLight.posit
   k.add('pit', box(1.5, 0.04, 2.9), [0, FLOOR - 0.02, -2.3]);                                       // tub floor, top at FLOOR
   for (let z = -3.4; z <= -1.2; z += 0.22) k.add('gunDark', box(1.1, 0.012, 0.03), [0, FLOOR + 0.006, z]);   // tread strips
   for (const s of [-1, 1]) { k.add('pit', bbox(0.22, CON - FLOOR, 1.9, 0.03), [s * 0.62, (CON + FLOOR) / 2, -2.05]);   // side consoles, floor to elbow height
-    k.add('pit', box(0.03, 0.5, 2.3), [s * 0.74, CON + 0.2, -2.2]);                                 // cockpit sill
+    k.add('pit', box(0.03, 0.14, 2.3), [s * 0.74, CON + 0.07, -2.2]);                               // cockpit sill, kept low so you can see your wings and the outboard guns
     for (let i = 0; i < 8; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.62 + (i % 2 ? 0.04 : -0.04), CON + 0.008, -2.75 + i * 0.12]);   // switch rows
     k.add('gunDark', bbox(0.16, 0.05, 0.3, 0.015), [s * 0.34, FLOOR + 0.04, -3.05], [0.35, 0, 0]); }   // footrests
   k.add('pit', bbox(0.62, 1.3, 0.16, 0.05), [0, 1.16, -1.42]); k.add('pit', bbox(0.34, 0.26, 0.16, 0.05), [0, 1.86, -1.44]);   // seat back and headrest

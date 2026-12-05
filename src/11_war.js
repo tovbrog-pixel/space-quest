@@ -48,12 +48,16 @@ const LOOP = [...Array(8)].map((_, k) => { const a = k * Math.PI / 4; return new
 patrol.forEach((p, i) => { const e = makeFighter(p, 'isr', { contact: CONTACTS.find(c => c.obj === p), wp: i * 4, spd: 190 }); p.position.copy(LOOP[e.wp]).add(new THREE.Vector3(i * 40, i * 30, 0)); p.lookAt(LOOP[(e.wp + 1) % 8]); p.rotateY(Math.PI); });
 // player state for combat
 Object.assign(S, { gunE: 1, gunT: 0, gunSide: 0, ff: 0, ffT: -99, rogue: false, dead: 0, money: 0, kills: 0, hitT: -99, hurtT: -99 });
-function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22);
-  if (!trigger || S.gunT > 0 || S.gunE < 0.05 || S.dead || S.lane) return; S.gunT = 0.11; S.gunE -= 0.05;
-  const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], m = mounts[S.gunSide = (S.gunSide + 1) % 4];
-  const p = new THREE.Vector3(...m).applyQuaternion(S.q).add(S.pos), f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
-  // the guns converge 700 m ahead
-  const aim = S.pos.clone().addScaledVector(f, 700).sub(p).normalize(); shoot('laser', p, aim, S.vel, 'player'); sound.cue('laser'); }
+// The trigger fires the guns in pairs: both wingtip cannons together, then both chin guns, and round again. Each pair flashes at its muzzles.
+// (Before, one gun fired at a time in rotation, so the outboard cannons were easy to miss.) Rate and energy per bolt are unchanged.
+function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
+  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1;
+  const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
+  for (const i of [pair, pair + 1]) { const p = new THREE.Vector3(...mounts[i]).applyQuaternion(S.q).add(S.pos);
+    // the guns converge 700 m ahead
+    const aim = S.pos.clone().addScaledVector(f, 700).sub(p).normalize(); shoot('laser', p, aim, S.vel, 'player'); MUZZLES[i].material.opacity = 1; }
+  sound.cue('laser'); }
 function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
 // ----- damage -----
 function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; }
