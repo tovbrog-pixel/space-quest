@@ -56,9 +56,19 @@ function emitters() { const out = []; camera.getWorldPosition(_cv); _hq.copy(S.q
     const ph = (clockT % c.sweep) / c.sweep; const blink = ph < 0.12 ? 1 : 0.15; if (ph < 0.12 && !c._chirp && d < 30000 && !paused) { sound.chirp(c.kind, str); } c._chirp = ph < 0.12;
     out.push({ kind: c.kind, brg, str, col: c.kind === 'F' ? '#9fe0a0' : '#6fc8ff', blink }); }
   return out; }
+// Radar range: 2, 5, 10, 20 or 40 km across the plot. AUTO picks the tightest step that still holds your target; with no target, the nearest raider; failing that, the four nearest contacts.
+// N (gamepad right stick click) steps AUTO, then each fixed range. Passive radar still reaches 20 km at most.
+const RSTEPS = [2000, 5000, 10000, 20000, 40000], radarZ = { mode: 'auto', i: 3 }, _rz = new THREE.Vector3();
+function stepRadarRange() { if (radarZ.mode === 'auto') { radarZ.mode = 'fixed'; radarZ.i = 0; } else if (++radarZ.i >= RSTEPS.length) { radarZ.mode = 'auto'; radarZ.i = 3; } say('Radar range: ' + (radarZ.mode === 'auto' ? 'AUTO' : RSTEPS[radarZ.i] / 1000 + ' km')); }
+function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode === 'auto') { const dist = c => worldPos(c.obj, _rz).distanceTo(craft.position); let need = 0;
+    if (target && target.obj.visible) need = dist(target) * 1.2;
+    else { let h = 1e9; const ds = []; for (const c of CONTACTS) { if (!c.obj.visible) continue; const d = dist(c); if (d > cap) continue; ds.push(d); if (c.ent && c.ent.fac === 'mid' && !c.ent.dead && !c.ent.gone) h = Math.min(h, d); }
+      ds.sort((a, b) => a - b); need = h < 1e9 ? h * 1.2 : (ds[Math.min(3, ds.length - 1)] || cap) * 1.1; }
+    let j = RSTEPS.findIndex(s => s >= need); if (j < 0) j = RSTEPS.length - 1; if (j === radarZ.i - 1 && need > RSTEPS[j] * 0.85) j = radarZ.i; radarZ.i = j; }
+  return Math.min(RSTEPS[radarZ.i], cap); }
 function drawScreens() {
   drawScope(emitters(), false);
-  { const { g, c, t } = SCR.radar, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.56, R = H * 0.42, RNG = S.emcon ? 20000 : 40000;
+  { const { g, c, t } = SCR.radar, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.56, R = H * 0.42, RNG = radarRange(), labels = [];
     // the radar is a tilted disc in your wing plane; each contact stands on a stalk that rises above it or hangs below it
     const TILT = 0.5; g.strokeStyle = 'rgba(111,200,255,.22)'; for (const f of [0.33, 0.66, 1]) { g.beginPath(); g.ellipse(cx, cy, R * f, R * f * TILT, 0, 0, 7); g.stroke(); }
     g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R * TILT); g.lineTo(cx, cy + R * TILT); g.stroke();
@@ -67,8 +77,11 @@ function drawScreens() {
       const x = cx + p.x / RNG * R, y0 = cy + p.z / RNG * R * TILT, h = clamp(p.y / RNG * R * 0.9, -R * 0.8, R * 0.8), y = y0 - h, col = ct === target ? AM : ct.kind === 'F' ? '#9fe0a0' : CY;
       g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.fillRect(x - 2, y0 - 2, 4, 4);
       if (p.y >= 0) g.fillRect(x - 5, y - 5, 10, 10); else { g.lineWidth = 2; g.strokeRect(x - 5, y - 5, 10, 10); }   // above your wing plane: solid; below: hollow
-      if (ct === target || ct.kind === 'F' || d < RNG * 0.5) { g.fillStyle = ct === target ? AM : DIM; g.font = '15px Exo2, sans-serif'; g.fillText(known(ct).short, x + 9, y + 4); } }
-    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? AM : CY; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM', W - 80, 28); t.needsUpdate = true; }
+      labels.push({ x: x + 9, y: y + 5, s: known(ct).short, col: ct === target ? AM : DIM, pri: (ct === target ? 0 : ct.ent && ct.ent.fac === 'mid' ? 1 : ct.kind === 'F' ? 2 : 3) + d / RNG }); }
+    // names go on in order of importance; a name that would land on one already drawn is left off, so the plot stays readable
+    { g.font = '600 17px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
+      for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 19)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
+    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? AM : CY; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = DIM; g.textAlign = 'right'; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W - 14, 28); g.textAlign = 'left'; t.needsUpdate = true; }
   { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const sc = 0.0011, ox = W * 0.32, oy = H * 0.3;
     const P = v => [ox + v.x * sc, oy + v.z * sc];
     g.strokeStyle = '#5a7a8a'; g.beginPath(); const pc = P(PC); g.arc(pc[0], pc[1], PR * sc, 0, 7); g.stroke(); g.fillStyle = DIM; g.font = '15px Exo2'; g.fillText('Gilad', pc[0] - 18, pc[1]);

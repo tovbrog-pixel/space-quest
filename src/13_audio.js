@@ -1,4 +1,9 @@
 // ---------- sound: engine, boost, cruise, lane, recorded radio voices placed by direction, a light radio filter, scope tones ----------
+// Over Link the headset plays through a Windows sound device of its own. A sound context opened before the headset session can stay tied to the PC speakers,
+// so the page rebuilds its sound two seconds after the headset session starts and whenever Windows reports a change of sound devices. Each step goes in the log.
+function audioCheck(why) { const C = sound.ctx; if (!C) { log('audio ' + why + ': not started'); return; } if (C.state !== 'running') C.resume(); log('audio ' + why + ': ' + C.state + ', ' + C.sampleRate + ' Hz, output ' + (C.sinkId && typeof C.sinkId === 'string' ? C.sinkId : 'system default')); }
+function restartAudio(why) { const old = sound.ctx; if (!old) return; sound.ctx = null; startAudio(); try { old.close(); } catch (e) {} audioCheck('rebuilt, ' + why); }
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) { let t = 0; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(t); t = setTimeout(() => restartAudio('sound devices changed'), 1200); }); }
 const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; } };
 function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const C = new (window.AudioContext || window.webkitAudioContext)(); sound.ctx = C;

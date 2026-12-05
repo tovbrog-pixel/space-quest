@@ -52,7 +52,7 @@ pre{white-space:pre-wrap;max-height:160px;overflow:auto;background:#000;padding:
 <div id="vrstatus">Checking for a headset...</div>
 <table>
 <tr><td>Screen, mouse</td><td>The ship turns toward the mouse pointer (mouse flight). Hold the right button to look round instead. Click a ship to target it.</td></tr>
-<tr><td>Screen, keys</td><td>W and S set throttle; A and D roll; arrow keys pitch and yaw; Space fires the guns; Q or Enter fires a missile once it has locked your target; X matches speed with your target; Tab boosts; C engages cruise; T targets what is nearest the center; F swaps to the outside view; M turns mouse flight off and on; E turns your radar on or off; J turns the jammer on or off; K shows the control guide during play; Z steps the rear camera through automatic, on and off; L shows the local traffic list; B opens comms to your target (or Shilo Control) and a number key sends the call; G shows or hides radio captions; H hides the help line; R restarts; Esc pauses.</td></tr>
+<tr><td>Screen, keys</td><td>W and S set throttle; A and D roll; arrow keys pitch and yaw; Space fires the guns; Q or Enter fires a missile once it has locked your target; X matches speed with your target; Tab boosts; C engages cruise; T targets what is nearest the center; F swaps to the outside view; M turns mouse flight off and on; E turns your radar on or off; J turns the jammer on or off; K shows the control guide during play; Z steps the rear camera through automatic, on and off; N steps the radar range; Y picks the next friendly fighter and X follows it; L shows the local traffic list; B opens comms to your target (or Shilo Control) and a number key sends the call; G shows or hides radio captions; H hides the help line; R restarts; Esc pauses.</td></tr>
 <tr><td>VR right hand</td><td>Grip and move your hand like a stick (8 cm full travel), or fly on the thumbstick: pitch and roll, gentle near the centre. Trigger fires the lasers. A targets whatever you are looking at; hold A to recentre your seat. Click the thumbstick to fire a missile when you have a lock (a tone and "Missile lock" tell you); with no lock the click matches speed with your target. B opens comms; B again moves down the list and the trigger sends. Hold B for 2 seconds to restart.</td></tr>
 <tr><td>VR left hand</td><td>Grip and slide your hand forward or back to set throttle, or use the thumbstick: forward and back for throttle, left and right for yaw. Trigger boosts. Click the thumbstick for cruise. The left hand is the EW hand: tap X to turn your radar on or off, tap Y for the jammer. Hold X for 1 second to show the control guide; hold Y for half a second to show the local traffic list. Radio captions are set with the checkbox on this menu.</td></tr>
 <tr><td>Gamepad</td><td>Right stick flies, left stick sets throttle and roll, right trigger fires, right bumper fires a missile, left trigger boosts, A targets, B engages cruise, Y matches speed with your target. X opens comms and steps down the list, and A sends. D-pad: left radar, right jammer, up traffic list, down captions. Back shows the control guide.</td></tr>
@@ -112,7 +112,7 @@ const sunLight = new THREE.DirectionalLight(0xfff1dc, 4.2); scene.add(sunLight);
 sunLight.castShadow = true; sunLight.shadow.mapSize.set(quality ? 2048 : 1024, quality ? 2048 : 1024);
 const SC = sunLight.shadow.camera; SC.left = -60; SC.right = 60; SC.top = 60; SC.bottom = -60; SC.near = 1; SC.far = 4000;
 sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.04;
-const fill = new THREE.HemisphereLight(0x3a4a66, 0x1a140f, 0.6); scene.add(fill);   // faint planetshine and nebula fill
+const fill = new THREE.HemisphereLight(0x3a4a66, 0x22242a, 0.75); scene.add(fill);   // faint planetshine and nebula fill
 const progress = (f, msg) => { $('loadbar').firstChild.style.width = (f * 100) + '%'; if (msg) $('loadmsg').textContent = msg; };
 const nextFrame = () => new Promise(r => setTimeout(r, 0));
 
@@ -986,7 +986,8 @@ function buildStation() {
   k.add('stn', bbox(260, 320, 300, 12), [-720, 0, 0]); k.add('stnDark', bbox(280, 40, 320, 4), [-720, 120, 0]);       // refinery block
   for (const [x, z] of [[-790, -80], [-700, -80], [-790, 80], [-650, 70]]) { k.add('stnRust', cylZ(26, 30, 220, 20).rotateX(Math.PI / 2), [x, 270, z]); k.add('stnDark', cylZ(32, 32, 14, 20).rotateX(Math.PI / 2), [x, 380, z]); }
   for (const z of [-150, 150]) k.add('stnDark', cylZ(14, 14, 900, 12).rotateY(Math.PI / 2), [-1200, -40, z]);   // pipe runs
-  // radiator panels
+  // radiator panels, each bank carried on three booms that run back to the truss collars
+  for (const s of [-1, 1]) { for (const z of [62, 235, 436]) k.add('stn', bbox(540, 9, 9, 2), [925, 0, s * z]); for (const x of [660, 925, 1190]) k.add('stn', bbox(9, 9, 400, 2), [x, 0, s * 245]); }
   for (let x = 700; x <= 1150; x += 90) for (const s of [-1, 1]) { k.add('stnDark', box(70, 3, 420), [x, 0, s * 230]); for (let z = 40; z < 430; z += 30) k.add('stn', box(72, 5, 3), [x, 0, s * z]); }
   // segmented docking ring with hazard band, berth lights and spokes
   const RR = 430, RX = 1650, NS = 14;
@@ -1059,7 +1060,13 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
     k.add('pit', box(0.03, 0.14, 2.3), [s * 0.74, CON + 0.07, -2.2]);                               // cockpit sill, kept low so you can see your wings and the outboard guns
     for (let i = 0; i < 8; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.62 + (i % 2 ? 0.04 : -0.04), CON + 0.008, -2.75 + i * 0.12]);   // switch rows
     k.add('gunDark', bbox(0.16, 0.05, 0.3, 0.015), [s * 0.34, FLOOR + 0.04, -3.05], [0.35, 0, 0]); }   // footrests
-  k.add('pit', bbox(0.62, 1.3, 0.16, 0.05), [0, 1.16, -1.42]); k.add('pit', bbox(0.34, 0.26, 0.16, 0.05), [0, 1.86, -1.44]);   // seat back and headrest
+  k.add('pit', bbox(0.62, 0.84, 0.16, 0.05), [0, 0.93, -1.42]); k.add('pit', bbox(0.3, 0.22, 0.14, 0.05), [0, 1.33, -1.43]);   // seat back and headrest, both under the glass
+  for (const s of [-1, 1]) k.add('steel', box(0.03, 1.02, 0.04), [s * 0.2, FLOOR + 0.51, -1.32]);   // seat rails, floor to the top of the seat back
+  // rear deck: closes the tub behind the seat and carries the canopy hoop, so nothing behind you hangs in space
+  k.add('pit', box(1.5, CON - FLOOR, 0.05), [0, (CON + FLOOR) / 2, -1.28]);                           // bulkhead behind the seat
+  for (const [z0, z1, w] of [[-1.3, -0.95, 1.52], [-0.95, -0.6, 1.3], [-0.6, -0.3, 0.98], [-0.3, -0.12, 0.6]]) k.add('pit', bbox(w, 0.16, z1 - z0, 0.02), [0, CON + 0.06, (z0 + z1) / 2]);
+  k.add('gunDark', bbox(0.42, 0.14, 0.3, 0.02), [-0.3, CON + 0.2, -1.0]); k.add('gunDark', bbox(0.3, 0.1, 0.26, 0.02), [0.34, CON + 0.18, -0.98]); k.add('steel', cylZ(0.035, 0.035, 0.5, 10), [0.05, CON + 0.17, -0.62]);   // avionics boxes and an oxygen bottle bolted to the deck
+  for (const s of [-1, 1]) k.add('pit', box(0.03, 0.14, 0.3), [s * 0.74, CON + 0.07, -1.18]);         // sill carried back to the rear deck
   k.add('pit', bbox(0.6, 0.12, 0.6, 0.04), [0, PAN - 0.06, -1.78]); k.add('pit', bbox(0.5, PAN - FLOOR - 0.12, 0.4, 0.03), [0, (PAN - 0.12 + FLOOR) / 2, -1.7]);   // seat pan on its pedestal
   k.add('pit', bbox(1.7, 0.2, 0.3, 0.04), [0, 0.86, -3.1], [-0.5, 0, 0]);                           // coaming behind the screens
   k.add('pit', bbox(1.5, 0.55, 0.06, 0.02), [0, 0.56, -3.25]);                                      // forward bulkhead under the coaming
@@ -1190,8 +1197,8 @@ SCR.tgt.m.material = podMat;
 
 // control guide: a card that pops up in front of the pilot (K, gamepad Back, hold left X in VR) and stays up during play
 const guideC = document.createElement('canvas'); guideC.width = 1024; guideC.height = 1024; const guideG = guideC.getContext('2d'); const guideT = new THREE.CanvasTexture(guideC); guideT.colorSpace = THREE.SRGBColorSpace;
-const guidePanel = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), new THREE.MeshBasicMaterial({ map: guideT, transparent: true, depthWrite: false, toneMapped: false }));
-guidePanel.position.set(0.02, 1.4, -2.82); guidePanel.lookAt(EYE); guidePanel.renderOrder = 7; guidePanel.visible = false; cockpit.add(guidePanel);
+const guidePanel = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), new THREE.MeshBasicMaterial({ map: guideT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));   // drawn over the consoles so no part of the card is hidden
+guidePanel.position.set(0.02, 1.4, -2.82); guidePanel.lookAt(EYE); guidePanel.renderOrder = 30; guidePanel.visible = false; cockpit.add(guidePanel);
 // comm menu: a small panel on the glass, low and left of centre, open only while choosing a call
 const commC = document.createElement('canvas'); commC.width = 640; commC.height = 400; const commG = commC.getContext('2d'); const commT = new THREE.CanvasTexture(commC); commT.colorSpace = THREE.SRGBColorSpace;
 const commPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15), new THREE.MeshBasicMaterial({ map: commT, transparent: true, depthWrite: false, toneMapped: false }));
@@ -1284,7 +1291,7 @@ for (const F of freighters) navLights(F.obj, 15.5, 66, 14, -13, 7);
   // cargo pods ride the top chord between the tank farm and the refinery, and between the radiators and the ring
   const podGeo = bbox(26, 18, 18, 2), mats = [M.frtRed, M.frtYel, M.frtBlu, M.stnRust];
   for (const [x0, x1, n] of [[-2280, -900, 5], [600, 1540, 4]]) for (let i = 0; i < n; i++) { const m = new THREE.Mesh(podGeo, mats[(i + (x0 > 0 ? 1 : 0)) % 4]); m.castShadow = true; station.add(m);
-    glow(0xffb040, 9, [0, 12, 0], m, 0.9); LIFE.pods.push({ m, x0, x1, u: i / n, v: (i % 2 ? 1 : -1) * (14 + i * 2) / (x1 - x0), y: 68, z: i % 2 ? 46 : -46 }); } }
+    glow(0xffb040, 9, [0, 12, 0], m, 0.9); LIFE.pods.push({ m, x0, x1, u: i / n, v: (i % 2 ? 1 : -1) * (14 + i * 2) / (x1 - x0), y: 66, z: i % 2 ? 46 : -46 }); } }   /* pods sit on the chord: chord top 57, pod half-height 9 */
 
 // ----- the fighter bay: a fly-in hangar slung under the spine between the radiators and the ring, mouth open to +z -----
 const BAY = { c: new THREE.Vector3(1360, -142, 20), hx: 132, hy: 56, hz: 102, wall: 8, pads: [], cleared: false, phase: null, t: 0 };
@@ -1468,7 +1475,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyB') openComm(!comm.open);
   if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
   if (e.code === 'KeyX') toggleMatch();
-  if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyZ') stepRearCam();
+  if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
   if (e.code === 'KeyG') toggleCaps();
   if (e.code === 'KeyJ') toggleJam(); });
 // one function per switch, so keyboard, gamepad and headset all do exactly the same thing
@@ -1480,8 +1487,8 @@ function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
 const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Left and right arrows', 'Left stick', 'L stick sideways'],
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
-  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick when locked'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A'], ['Match target speed', 'X', 'Y', 'Click R stick, no lock'], ['Cruise engine', 'C', 'B', 'Click L stick'],
-  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B steps, R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
+  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick when locked'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A'], ['Match speed; follow a friendly fighter', 'X', 'Y', 'Click R stick, no lock'], ['Next friendly fighter', 'Y', 'Start', 'Look at it, press A'], ['Cruise engine', 'C', 'B', 'Click L stick'],
+  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B steps, R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Radar range', 'N', 'Click right stick', 'Automatic'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
   ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['Rear camera', 'Z', 'Left bumper', 'Automatic'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
@@ -1492,7 +1499,11 @@ function drawGuide() { const g = guideG, W = 1024, vr = renderer.xr.isPresenting
   for (const [f, k] of rows) { g.fillStyle = TXT; g.font = "600 29px Oxanium, sans-serif"; g.fillText(f, 36, y); g.fillStyle = AM; g.font = "500 29px Oxanium, sans-serif"; g.fillText(k, 400, y); y += dy; }
   g.fillStyle = DIM; g.font = "500 25px Oxanium, sans-serif"; let line = '', yy = Math.max(y + 16, 880); for (const w of GUIDE_DOCK.split(' ')) { if (g.measureText(line + w).width > W - 80) { g.fillText(line, 36, yy); yy += 32; line = ''; } line += w + ' '; } g.fillText(line, 36, yy);
   guideT.needsUpdate = true; }
-function toggleGuide(v) { guideOn = v ?? !guideOn; const vr = renderer.xr.isPresenting; guidePanel.visible = guideOn && vr; if (guidePanel.visible) drawGuide();
+function toggleGuide(v) { guideOn = v ?? !guideOn; const vr = renderer.xr.isPresenting; guidePanel.visible = guideOn && vr;
+  if (guidePanel.visible) { // hang the card at the height of your eyes, 0.6 m ahead of where you are looking, wherever your head is
+    const xc = renderer.xr.getCamera(), hp = new THREE.Vector3().setFromMatrixPosition(xc.matrixWorld), hd = new THREE.Vector3(0, 0, -1).transformDirection(xc.matrixWorld);
+    craft.worldToLocal(hp); hd.applyQuaternion(craft.getWorldQuaternion(new THREE.Quaternion()).invert()); hd.y = 0; if (hd.lengthSq() < 0.01) hd.set(0, 0, -1); hd.normalize();
+    guidePanel.position.copy(hp).addScaledVector(hd, 0.6); guidePanel.position.y = hp.y - 0.02; guidePanel.rotation.set(0, Math.atan2(-hd.x, -hd.z), 0); guidePanel.scale.setScalar(0.78); drawGuide(); }
   let el = $('guide'); if (!el) { el = document.createElement('div'); el.id = 'guide'; el.style.cssText = 'position:fixed;right:14px;top:14px;max-width:min(560px,92vw);max-height:92vh;overflow:auto;background:rgba(6,12,18,.93);border:1px solid #2f6f96;padding:14px 18px;font:14px/1.45 Exo2,system-ui,sans-serif;color:#e8edf2;z-index:5;display:none';
     const pad = navigator.getGamepads && [...navigator.getGamepads()].some(g => g && g.mapping === 'standard');
     el.innerHTML = '<div style="font:700 18px Oxanium,sans-serif;color:#6fc8ff;margin-bottom:6px">CONTROLS <span style="font:500 13px Exo2,sans-serif;color:#8fa2b4">K closes this card</span></div><table style="border-collapse:collapse;width:100%"><tr style="color:#8fa2b4;text-align:left"><th></th><th>Keyboard</th><th>Gamepad</th></tr>' +
@@ -1512,7 +1523,7 @@ function readPad() { const gp = navigator.getGamepads ? [...navigator.getGamepad
   const o = { pitch: dz(gp.axes[3]), roll: dz(gp.axes[2]), yaw: dz(gp.axes[0]), thrD: -dz(gp.axes[1]), boost: (gp.buttons[6]?.value || 0) > 0.5, fire: (gp.buttons[7]?.value || 0) > 0.5 };
   const edge = i => { const p = b(i), was = readPad['b' + i]; readPad['b' + i] = p; return p && !was; };
   if (edge(0)) { if (comm.open) commSend(comm.sel); else pickTarget(null); } if (edge(1)) toggleCruise(); if (edge(3)) toggleMatch();
-  if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide(); if (edge(5)) fireMissile(); if (edge(4)) stepRearCam();
+  if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide(); if (edge(5)) fireMissile(); if (edge(4)) stepRearCam(); if (edge(11)) stepRadarRange(); if (edge(9)) nextFriendly();
   if (edge(12)) toggleList(); if (edge(13)) toggleCaps(); if (edge(14)) toggleEmcon(); if (edge(15)) toggleJam(); return o; }
 // VR: grip-and-move stick and throttle as in the SPAD
 const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [];
@@ -1538,7 +1549,24 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
   const v = camera.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yawA + seatYaw); head.position.copy(EYE).sub(v); }
 function toggleMatch() { if (S.match) { S.match = false; say('Match speed off'); return; } if (!target) { say('Match speed needs a target'); return; }
+  S.follow = target.kind === 'F' && !!target.ent && target.ent.fac === 'isr';
+  if (S.follow) { S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Following ' + known(target).name + '. Move the throttle to break off.'); return; }
   S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Matching speed with ' + known(target).name); }
+// step through the friendly fighters on the scope: the station patrol and the flights from Yehoshua and Yoav
+function nextFriendly() { const L = CONTACTS.filter(c => c.kind === 'F' && c.ent && c.ent.fac === 'isr' && !c.ent.dead && !c.ent.gone && c.obj.visible);
+  if (!L.length) { say('No friendly fighters on the scope'); return; } target = L[(L.indexOf(target) + 1) % L.length]; sound.cue('lock'); say('Target: ' + known(target).name + '. Match speed to follow.'); lockCalls(); }
+// follow: with a friendly fighter matched, the autopilot flies you into trail, 70 m behind it and 25 m to its right, and holds you there
+const _ga = new THREE.Vector3(), _gb = new THREE.Vector3(), _gc = new THREE.Vector3(), _gd = new THREE.Vector3(), _gq = new THREE.Quaternion();
+function followSteer() { const o = target.obj, e = target.ent; if (!e || e.dead || e.gone) return null;
+  const tf = _gc.set(0, 0, -1).applyQuaternion(o.quaternion), to = _gb.copy(_ga.set(25, 6, 70).applyQuaternion(o.quaternion).add(o.position)).sub(S.pos), d = to.length(), along = to.dot(tf), v = e.vel ? e.vel.length() : 0;
+  S.followSpd = clamp(v + clamp(along * 0.35, -70, 160), 0, 420); S.followD = d;
+  const aim = _gd; if (d > 350) aim.copy(to).normalize(); else { aim.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 110); if (aim.length() > 0.7) aim.setLength(0.7); aim.add(tf).normalize(); }
+  aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
+  return { yaw: clamp(back ? Math.sign(aim.x || 1) : aim.x * 3, -1, 1), pitch: clamp(aim.y * 3, -1, 1), roll: 0 }; }
+// trigger feel: a pulse in the right hand for guns, both hands for a missile; a standard gamepad rumbles
+function buzz(strength, ms, both) { try { const ses = renderer.xr.isPresenting && renderer.xr.getSession();
+    if (ses) { for (const src of ses.inputSources) { if (!both && src.handedness !== 'right') continue; const h = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (h && h.pulse) h.pulse(strength, ms); } return; }
+    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.mapping === 'standard') : null, v = gp && gp.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 }); } catch (e) {} }
 function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cruiseOn ? 'Cruise engine spooling' : 'Cruise off'); sound.cue(S.cruiseOn ? 'spool' : 'thunk'); }
 // ----- targeting -----
 let target = null; const _tv = new THREE.Vector3(), _cv = new THREE.Vector3();
@@ -1642,7 +1670,7 @@ function wrap(g, t, x, y, w, lh) { const words = t.split(' '); let line = ''; fo
 let msg = '', msgT = 0; function say(t) { msg = t; msgT = 4; }
 // ----- flight -----
 const _f = new THREE.Vector3(), _u = new THREE.Vector3(), _r = new THREE.Vector3(), _w = new THREE.Vector3(), _sp = new THREE.Vector3();
-const input = { pitch: 0, roll: 0, yaw: 0 };
+const input = { pitch: 0, roll: 0, yaw: 0 }, FOLLOW_SIGN = [1, 1];
 let collideT = 0, laneMsg = 0, zoneT = 0;
 function flight(dt) {
   const vr = renderer.xr.isPresenting; const inp = { pitch: 0, roll: 0, yaw: 0 }; let thrD = 0, thrAbs = null, boost = false;
@@ -1652,11 +1680,12 @@ function flight(dt) {
   const pad = readPad(); if (pad) { inp.pitch += pad.pitch; inp.roll += pad.roll; inp.yaw += pad.yaw; thrD += pad.thrD; boost ||= pad.boost; fire ||= pad.fire; }
   const x = vr ? readXR(dt) : null; if (x) { inp.pitch += x.pitch; inp.roll += x.roll; inp.yaw += x.yaw; thrD += x.thrD; thrAbs = x.thrAbs; boost ||= x.boost; fire ||= x.fire; }
   playerFire(dt, fire && !paused);
+  if (S.match && S.follow && target && target === S.matchT) { const ap = followSteer(); if (ap) { inp.pitch = ap.pitch * FOLLOW_SIGN[0]; inp.yaw = ap.yaw * FOLLOW_SIGN[1]; inp.roll = 0; } else { S.match = false; say('Follow off'); } }
   for (const a of ['pitch', 'roll', 'yaw']) { inp[a] = clamp(inp[a], -1, 1); input[a] += (inp[a] - input[a]) * Math.min(1, dt * 8); }
   S.thr = thrAbs !== null ? thrAbs : clamp(S.thr + thrD * dt * 0.45, 0, 1);
   // match speed: hold the throttle at the target's speed until the pilot moves the throttle, drops the target or goes to cruise
-  if (S.match) { if (thrD !== 0 || thrAbs !== null || !target || target !== S.matchT || S.cruiseOn || S.lane) { S.match = false; say('Match speed off'); }
-    else { const e = target.ent || target.obj.userData.ent, v = e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05) boost = true; } }
+  if (S.match) { if (thrD !== 0 || thrAbs !== null || !target || target !== S.matchT || S.cruiseOn || S.lane) { S.match = false; say(S.follow ? 'Follow off' : 'Match speed off'); }
+    else { const e = target.ent || target.obj.userData.ent, v = S.follow ? S.followSpd : e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05) boost = true; } }
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
   if (S.lane) { // carried along the lane
@@ -1746,7 +1775,7 @@ Object.assign(S, { gunE: 1, gunT: 0, gunSide: 0, ff: 0, ffT: -99, rogue: false, 
 // The trigger fires the guns in pairs: both wingtip cannons together, then both chin guns, and round again. Each pair flashes at its muzzles.
 // (Before, one gun fired at a time in rotation, so the outboard cannons were easy to miss.) Rate and energy per bolt are unchanged.
 function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
-  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1;
+  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; buzz(0.7, 70);
   const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
   for (const i of [pair, pair + 1]) { const p = new THREE.Vector3(...mounts[i]).applyQuaternion(S.q).add(S.pos);
@@ -1895,7 +1924,7 @@ function updateLock(dt) { const e = missileTarget(), was = S.lock >= 1; S.lock =
   if (S.docked && S.msl < RAILS.length) { S.msl = RAILS.length; RAILS.forEach(m => { m.visible = true; }); } }
 function fireMissile() { if (S.dead || S.docked || S.lane) return;
   if (S.msl <= 0) { say('No missiles left. Dock at Shilo to rearm.'); return; } const e = missileTarget(); if (!e || S.lock < 1) { say(e ? 'No lock yet' : 'No lock. Target a hostile ahead of you, inside 9 km.'); return; }
-  const rail = RAILS[S.msl - 1]; S.msl--; if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
+  const rail = RAILS[S.msl - 1]; S.msl--; buzz(1, 240, true); if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
   launch('msl', p, _fhv.set(0, -0.06, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player'); S.lock = 0; sound.cue('spool'); say('Missile away. ' + S.msl + ' left.'); }
 addEventListener('keydown', e => { if (!e.repeat && (e.code === 'KeyQ' || e.code === 'Enter') && !paused) fireMissile(); });
 
@@ -2009,9 +2038,19 @@ function emitters() { const out = []; camera.getWorldPosition(_cv); _hq.copy(S.q
     const ph = (clockT % c.sweep) / c.sweep; const blink = ph < 0.12 ? 1 : 0.15; if (ph < 0.12 && !c._chirp && d < 30000 && !paused) { sound.chirp(c.kind, str); } c._chirp = ph < 0.12;
     out.push({ kind: c.kind, brg, str, col: c.kind === 'F' ? '#9fe0a0' : '#6fc8ff', blink }); }
   return out; }
+// Radar range: 2, 5, 10, 20 or 40 km across the plot. AUTO picks the tightest step that still holds your target; with no target, the nearest raider; failing that, the four nearest contacts.
+// N (gamepad right stick click) steps AUTO, then each fixed range. Passive radar still reaches 20 km at most.
+const RSTEPS = [2000, 5000, 10000, 20000, 40000], radarZ = { mode: 'auto', i: 3 }, _rz = new THREE.Vector3();
+function stepRadarRange() { if (radarZ.mode === 'auto') { radarZ.mode = 'fixed'; radarZ.i = 0; } else if (++radarZ.i >= RSTEPS.length) { radarZ.mode = 'auto'; radarZ.i = 3; } say('Radar range: ' + (radarZ.mode === 'auto' ? 'AUTO' : RSTEPS[radarZ.i] / 1000 + ' km')); }
+function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode === 'auto') { const dist = c => worldPos(c.obj, _rz).distanceTo(craft.position); let need = 0;
+    if (target && target.obj.visible) need = dist(target) * 1.2;
+    else { let h = 1e9; const ds = []; for (const c of CONTACTS) { if (!c.obj.visible) continue; const d = dist(c); if (d > cap) continue; ds.push(d); if (c.ent && c.ent.fac === 'mid' && !c.ent.dead && !c.ent.gone) h = Math.min(h, d); }
+      ds.sort((a, b) => a - b); need = h < 1e9 ? h * 1.2 : (ds[Math.min(3, ds.length - 1)] || cap) * 1.1; }
+    let j = RSTEPS.findIndex(s => s >= need); if (j < 0) j = RSTEPS.length - 1; if (j === radarZ.i - 1 && need > RSTEPS[j] * 0.85) j = radarZ.i; radarZ.i = j; }
+  return Math.min(RSTEPS[radarZ.i], cap); }
 function drawScreens() {
   drawScope(emitters(), false);
-  { const { g, c, t } = SCR.radar, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.56, R = H * 0.42, RNG = S.emcon ? 20000 : 40000;
+  { const { g, c, t } = SCR.radar, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.56, R = H * 0.42, RNG = radarRange(), labels = [];
     // the radar is a tilted disc in your wing plane; each contact stands on a stalk that rises above it or hangs below it
     const TILT = 0.5; g.strokeStyle = 'rgba(111,200,255,.22)'; for (const f of [0.33, 0.66, 1]) { g.beginPath(); g.ellipse(cx, cy, R * f, R * f * TILT, 0, 0, 7); g.stroke(); }
     g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R * TILT); g.lineTo(cx, cy + R * TILT); g.stroke();
@@ -2020,8 +2059,11 @@ function drawScreens() {
       const x = cx + p.x / RNG * R, y0 = cy + p.z / RNG * R * TILT, h = clamp(p.y / RNG * R * 0.9, -R * 0.8, R * 0.8), y = y0 - h, col = ct === target ? AM : ct.kind === 'F' ? '#9fe0a0' : CY;
       g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.fillRect(x - 2, y0 - 2, 4, 4);
       if (p.y >= 0) g.fillRect(x - 5, y - 5, 10, 10); else { g.lineWidth = 2; g.strokeRect(x - 5, y - 5, 10, 10); }   // above your wing plane: solid; below: hollow
-      if (ct === target || ct.kind === 'F' || d < RNG * 0.5) { g.fillStyle = ct === target ? AM : DIM; g.font = '15px Exo2, sans-serif'; g.fillText(known(ct).short, x + 9, y + 4); } }
-    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? AM : CY; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM', W - 80, 28); t.needsUpdate = true; }
+      labels.push({ x: x + 9, y: y + 5, s: known(ct).short, col: ct === target ? AM : DIM, pri: (ct === target ? 0 : ct.ent && ct.ent.fac === 'mid' ? 1 : ct.kind === 'F' ? 2 : 3) + d / RNG }); }
+    // names go on in order of importance; a name that would land on one already drawn is left off, so the plot stays readable
+    { g.font = '600 17px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
+      for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 19)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
+    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? AM : CY; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = DIM; g.textAlign = 'right'; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W - 14, 28); g.textAlign = 'left'; t.needsUpdate = true; }
   { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const sc = 0.0011, ox = W * 0.32, oy = H * 0.3;
     const P = v => [ox + v.x * sc, oy + v.z * sc];
     g.strokeStyle = '#5a7a8a'; g.beginPath(); const pc = P(PC); g.arc(pc[0], pc[1], PR * sc, 0, 7); g.stroke(); g.fillStyle = DIM; g.font = '15px Exo2'; g.fillText('Gilad', pc[0] - 18, pc[1]);
@@ -2157,6 +2199,11 @@ function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearR
 
 // ===== 13_audio.js =====
 // ---------- sound: engine, boost, cruise, lane, recorded radio voices placed by direction, a light radio filter, scope tones ----------
+// Over Link the headset plays through a Windows sound device of its own. A sound context opened before the headset session can stay tied to the PC speakers,
+// so the page rebuilds its sound two seconds after the headset session starts and whenever Windows reports a change of sound devices. Each step goes in the log.
+function audioCheck(why) { const C = sound.ctx; if (!C) { log('audio ' + why + ': not started'); return; } if (C.state !== 'running') C.resume(); log('audio ' + why + ': ' + C.state + ', ' + C.sampleRate + ' Hz, output ' + (C.sinkId && typeof C.sinkId === 'string' ? C.sinkId : 'system default')); }
+function restartAudio(why) { const old = sound.ctx; if (!old) return; sound.ctx = null; startAudio(); try { old.close(); } catch (e) {} audioCheck('rebuilt, ' + why); }
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) { let t = 0; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(t); t = setTimeout(() => restartAudio('sound devices changed'), 1200); }); }
 const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; } };
 function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const C = new (window.AudioContext || window.webkitAudioContext)(); sound.ctx = C;
@@ -2251,7 +2298,7 @@ async function enterVR() { if (renderer.xr.isPresenting || vrPending) return; if
     const sz = renderer.setSize, pr = renderer.setPixelRatio; renderer.setSize = () => {}; renderer.setPixelRatio = () => {};
     try { renderer.xr.setFoveation(1); log('handing the session to three.js'); await renderer.xr.setSession(ses); } finally { renderer.setSize = sz; renderer.setPixelRatio = pr; }
     { const bl = ses.renderState.baseLayer; log('three.js took the session; headset buffer ' + (bl ? bl.framebufferWidth + ' x ' + bl.framebufferHeight : 'unknown') + ', page canvas ' + renderer.domElement.width + ' x ' + renderer.domElement.height); }
-    paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); say('In VR. A recenters your seat.'); }
+    paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); audioCheck('at headset start'); setTimeout(() => { if (renderer.xr.isPresenting) restartAudio('headset session running'); }, 2000); say('In VR. A recenters your seat.'); }
   catch (e) { log('VR failed: ' + e.message); setStatus('The headset did not open (' + e.message + '). Press Enter VR to try again.'); }
   finally { vrPending = false; clearInterval(tick); } }
 // ---------- loop ----------
@@ -2342,7 +2389,7 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
   updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
   for (let i = 0; i < 120; i++) updatePod(0.05); renderPod(1); if (name === 'cockpit') { listOn = true; listPanel.visible = true; drawList(); drawScreens(); }
   for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
-if (Q.has('debug')) window.__dbg = { gfx: () => ({ draws: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), ff: sec => { for (let t = 0; t < sec; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); } }, zevach: () => spawnZevach(), rear: m => { if (m) rearCam.mode = m; return [rearCam.mode, pod.rear, rearCam.threat && rearCam.threat.name, +rearCam.hold.toFixed(2), rearCam.threat && Math.round(rearCam.threat.obj.position.distanceTo(S.pos))]; }, zev: () => ({ active: ZEV.active, sh: Math.round(ZEV.ent.sh), hl: Math.round(ZEV.ent.hl), d: Math.round(ZEV.obj.position.distanceTo(ZEV.hold)), homers: homers.length, bolts: bolts.length, msl: S.msl, lock: S.lock, money: S.money }), fireMissile, pick: n => { target = CONTACTS.find(c => c.name === n) || null; return !!target; }, life: () => LIFE.craft.map(c => [c.contact.name, c.pad, c.note, Math.round(c.spd), c.pos.toArray().map(Math.round).join(',')]), run: i => RUNS[i].go(), tp: (p, look) => { S.pos.set(...p); if (look) S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...look), new THREE.Vector3(0, 1, 0))); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; S.w.set(0, 0, 0); }, dockClear, dockDepart, BAY, flights: () => FLIGHTS.map(f => [f.contact.name, f.contact.ent && f.contact.ent.st, f.g.position.toArray().map(Math.round).join(',')]), look: (y, p, fov) => { lookYaw = y; lookPitch = p; if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };
+if (Q.has('debug')) window.__dbg = { gfx: () => ({ draws: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), ff: sec => { for (let t = 0; t < sec; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); } }, zevach: () => spawnZevach(), nextFriendly, stepRadarRange, toggleMatch, fstat: () => [S.match, !!S.follow, Math.round(S.followD || 0), Math.round(S.vel.length()), target && target.name], radar: () => [radarZ.mode, radarZ.i, radarRange()], sign: (p, y) => { FOLLOW_SIGN[0] = p; FOLLOW_SIGN[1] = y; }, rear: m => { if (m) rearCam.mode = m; return [rearCam.mode, pod.rear, rearCam.threat && rearCam.threat.name, +rearCam.hold.toFixed(2), rearCam.threat && Math.round(rearCam.threat.obj.position.distanceTo(S.pos))]; }, zev: () => ({ active: ZEV.active, sh: Math.round(ZEV.ent.sh), hl: Math.round(ZEV.ent.hl), d: Math.round(ZEV.obj.position.distanceTo(ZEV.hold)), homers: homers.length, bolts: bolts.length, msl: S.msl, lock: S.lock, money: S.money }), fireMissile, pick: n => { target = CONTACTS.find(c => c.name === n) || null; return !!target; }, life: () => LIFE.craft.map(c => [c.contact.name, c.pad, c.note, Math.round(c.spd), c.pos.toArray().map(Math.round).join(',')]), run: i => RUNS[i].go(), tp: (p, look) => { S.pos.set(...p); if (look) S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...look), new THREE.Vector3(0, 1, 0))); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; S.w.set(0, 0, 0); }, dockClear, dockDepart, BAY, flights: () => FLIGHTS.map(f => [f.contact.name, f.contact.ent && f.contact.ent.st, f.g.position.toArray().map(Math.round).join(',')]), look: (y, p, fov) => { lookYaw = y; lookPitch = p; if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };
 if (SHOT) { $('loading').style.display = 'none'; $('hud').style.display = 'none'; clockT = 37; shot(SHOT); window.__ready = true; }
 else { progress(0.98, 'Compiling shaders...'); try { await warmShaders(); } catch (e) { log('shader warm-up failed: ' + e.message); }
   $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }

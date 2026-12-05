@@ -35,7 +35,7 @@ for (const F of freighters) navLights(F.obj, 15.5, 66, 14, -13, 7);
   // cargo pods ride the top chord between the tank farm and the refinery, and between the radiators and the ring
   const podGeo = bbox(26, 18, 18, 2), mats = [M.frtRed, M.frtYel, M.frtBlu, M.stnRust];
   for (const [x0, x1, n] of [[-2280, -900, 5], [600, 1540, 4]]) for (let i = 0; i < n; i++) { const m = new THREE.Mesh(podGeo, mats[(i + (x0 > 0 ? 1 : 0)) % 4]); m.castShadow = true; station.add(m);
-    glow(0xffb040, 9, [0, 12, 0], m, 0.9); LIFE.pods.push({ m, x0, x1, u: i / n, v: (i % 2 ? 1 : -1) * (14 + i * 2) / (x1 - x0), y: 68, z: i % 2 ? 46 : -46 }); } }
+    glow(0xffb040, 9, [0, 12, 0], m, 0.9); LIFE.pods.push({ m, x0, x1, u: i / n, v: (i % 2 ? 1 : -1) * (14 + i * 2) / (x1 - x0), y: 66, z: i % 2 ? 46 : -46 }); } }   /* pods sit on the chord: chord top 57, pod half-height 9 */
 
 // ----- the fighter bay: a fly-in hangar slung under the spine between the radiators and the ring, mouth open to +z -----
 const BAY = { c: new THREE.Vector3(1360, -142, 20), hx: 132, hy: 56, hz: 102, wall: 8, pads: [], cleared: false, phase: null, t: 0 };

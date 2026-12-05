@@ -20,7 +20,13 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
     k.add('pit', box(0.03, 0.14, 2.3), [s * 0.74, CON + 0.07, -2.2]);                               // cockpit sill, kept low so you can see your wings and the outboard guns
     for (let i = 0; i < 8; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.62 + (i % 2 ? 0.04 : -0.04), CON + 0.008, -2.75 + i * 0.12]);   // switch rows
     k.add('gunDark', bbox(0.16, 0.05, 0.3, 0.015), [s * 0.34, FLOOR + 0.04, -3.05], [0.35, 0, 0]); }   // footrests
-  k.add('pit', bbox(0.62, 1.3, 0.16, 0.05), [0, 1.16, -1.42]); k.add('pit', bbox(0.34, 0.26, 0.16, 0.05), [0, 1.86, -1.44]);   // seat back and headrest
+  k.add('pit', bbox(0.62, 0.84, 0.16, 0.05), [0, 0.93, -1.42]); k.add('pit', bbox(0.3, 0.22, 0.14, 0.05), [0, 1.33, -1.43]);   // seat back and headrest, both under the glass
+  for (const s of [-1, 1]) k.add('steel', box(0.03, 1.02, 0.04), [s * 0.2, FLOOR + 0.51, -1.32]);   // seat rails, floor to the top of the seat back
+  // rear deck: closes the tub behind the seat and carries the canopy hoop, so nothing behind you hangs in space
+  k.add('pit', box(1.5, CON - FLOOR, 0.05), [0, (CON + FLOOR) / 2, -1.28]);                           // bulkhead behind the seat
+  for (const [z0, z1, w] of [[-1.3, -0.95, 1.52], [-0.95, -0.6, 1.3], [-0.6, -0.3, 0.98], [-0.3, -0.12, 0.6]]) k.add('pit', bbox(w, 0.16, z1 - z0, 0.02), [0, CON + 0.06, (z0 + z1) / 2]);
+  k.add('gunDark', bbox(0.42, 0.14, 0.3, 0.02), [-0.3, CON + 0.2, -1.0]); k.add('gunDark', bbox(0.3, 0.1, 0.26, 0.02), [0.34, CON + 0.18, -0.98]); k.add('steel', cylZ(0.035, 0.035, 0.5, 10), [0.05, CON + 0.17, -0.62]);   // avionics boxes and an oxygen bottle bolted to the deck
+  for (const s of [-1, 1]) k.add('pit', box(0.03, 0.14, 0.3), [s * 0.74, CON + 0.07, -1.18]);         // sill carried back to the rear deck
   k.add('pit', bbox(0.6, 0.12, 0.6, 0.04), [0, PAN - 0.06, -1.78]); k.add('pit', bbox(0.5, PAN - FLOOR - 0.12, 0.4, 0.03), [0, (PAN - 0.12 + FLOOR) / 2, -1.7]);   // seat pan on its pedestal
   k.add('pit', bbox(1.7, 0.2, 0.3, 0.04), [0, 0.86, -3.1], [-0.5, 0, 0]);                           // coaming behind the screens
   k.add('pit', bbox(1.5, 0.55, 0.06, 0.02), [0, 0.56, -3.25]);                                      // forward bulkhead under the coaming
@@ -151,8 +157,8 @@ SCR.tgt.m.material = podMat;
 
 // control guide: a card that pops up in front of the pilot (K, gamepad Back, hold left X in VR) and stays up during play
 const guideC = document.createElement('canvas'); guideC.width = 1024; guideC.height = 1024; const guideG = guideC.getContext('2d'); const guideT = new THREE.CanvasTexture(guideC); guideT.colorSpace = THREE.SRGBColorSpace;
-const guidePanel = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), new THREE.MeshBasicMaterial({ map: guideT, transparent: true, depthWrite: false, toneMapped: false }));
-guidePanel.position.set(0.02, 1.4, -2.82); guidePanel.lookAt(EYE); guidePanel.renderOrder = 7; guidePanel.visible = false; cockpit.add(guidePanel);
+const guidePanel = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), new THREE.MeshBasicMaterial({ map: guideT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));   // drawn over the consoles so no part of the card is hidden
+guidePanel.position.set(0.02, 1.4, -2.82); guidePanel.lookAt(EYE); guidePanel.renderOrder = 30; guidePanel.visible = false; cockpit.add(guidePanel);
 // comm menu: a small panel on the glass, low and left of centre, open only while choosing a call
 const commC = document.createElement('canvas'); commC.width = 640; commC.height = 400; const commG = commC.getContext('2d'); const commT = new THREE.CanvasTexture(commC); commT.colorSpace = THREE.SRGBColorSpace;
 const commPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15), new THREE.MeshBasicMaterial({ map: commT, transparent: true, depthWrite: false, toneMapped: false }));

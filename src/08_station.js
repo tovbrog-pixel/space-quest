@@ -37,7 +37,8 @@ function buildStation() {
   k.add('stn', bbox(260, 320, 300, 12), [-720, 0, 0]); k.add('stnDark', bbox(280, 40, 320, 4), [-720, 120, 0]);       // refinery block
   for (const [x, z] of [[-790, -80], [-700, -80], [-790, 80], [-650, 70]]) { k.add('stnRust', cylZ(26, 30, 220, 20).rotateX(Math.PI / 2), [x, 270, z]); k.add('stnDark', cylZ(32, 32, 14, 20).rotateX(Math.PI / 2), [x, 380, z]); }
   for (const z of [-150, 150]) k.add('stnDark', cylZ(14, 14, 900, 12).rotateY(Math.PI / 2), [-1200, -40, z]);   // pipe runs
-  // radiator panels
+  // radiator panels, each bank carried on three booms that run back to the truss collars
+  for (const s of [-1, 1]) { for (const z of [62, 235, 436]) k.add('stn', bbox(540, 9, 9, 2), [925, 0, s * z]); for (const x of [660, 925, 1190]) k.add('stn', bbox(9, 9, 400, 2), [x, 0, s * 245]); }
   for (let x = 700; x <= 1150; x += 90) for (const s of [-1, 1]) { k.add('stnDark', box(70, 3, 420), [x, 0, s * 230]); for (let z = 40; z < 430; z += 30) k.add('stn', box(72, 5, 3), [x, 0, s * z]); }
   // segmented docking ring with hazard band, berth lights and spokes
   const RR = 430, RX = 1650, NS = 14;

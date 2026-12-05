@@ -38,6 +38,6 @@ const sunLight = new THREE.DirectionalLight(0xfff1dc, 4.2); scene.add(sunLight);
 sunLight.castShadow = true; sunLight.shadow.mapSize.set(quality ? 2048 : 1024, quality ? 2048 : 1024);
 const SC = sunLight.shadow.camera; SC.left = -60; SC.right = 60; SC.top = 60; SC.bottom = -60; SC.near = 1; SC.far = 4000;
 sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.04;
-const fill = new THREE.HemisphereLight(0x3a4a66, 0x1a140f, 0.6); scene.add(fill);   // faint planetshine and nebula fill
+const fill = new THREE.HemisphereLight(0x3a4a66, 0x22242a, 0.75); scene.add(fill);   // faint planetshine and nebula fill
 const progress = (f, msg) => { $('loadbar').firstChild.style.width = (f * 100) + '%'; if (msg) $('loadmsg').textContent = msg; };
 const nextFrame = () => new Promise(r => setTimeout(r, 0));
