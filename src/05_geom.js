@@ -61,6 +61,17 @@ function windowsInst(positions, normals, size, col, parent) { // lit ports as on
   const up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(0, 0, 1), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
   positions.forEach((p, i) => { q.setFromUnitVectors(z, normals[i]); m.compose(p, q, _s.set(1, 1, 1)); im.setMatrixAt(i, m); const k = 0.55 + Math.random() * 0.6; im.setColorAt(i, c.set(col).multiplyScalar(k * 1.6)); });
   im.frustumCulled = false; parent.add(im); return im; }
+// a lit bridge: one wide window band showing the deck inside (warm light, frames, consoles, a few of the watch standing at them), plus the glow it throws
+let _bridgeTex = null;
+function bridgeBand(parent, w, h, pos) {
+  _bridgeTex ||= canvasTex(1024, 128, (g, W, H) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#fff0c8'); gr.addColorStop(0.55, '#f2c477'); gr.addColorStop(1, '#6a4a22'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    SEED = 41; g.fillStyle = 'rgba(40,26,10,0.55)'; g.fillRect(0, H * 0.72, W, H * 0.28);                                           // console line
+    for (let i = 0; i < 46; i++) { g.fillStyle = ['#8fe0ff', '#ff8a5a', '#a8ffb0', '#ffe08a'][i % 4]; g.fillRect(rnd() * W, H * (0.76 + rnd() * 0.16), 5 + rnd() * 9, 4); }   // console lamps
+    g.fillStyle = 'rgba(18,14,10,0.9)'; for (let i = 0; i < 9; i++) { const x = 40 + rnd() * (W - 80), s = 0.8 + rnd() * 0.3; g.beginPath(); g.arc(x, H * 0.42, 9 * s, 0, 7); g.fill(); g.fillRect(x - 14 * s, H * 0.5, 28 * s, H * 0.5); }   // the watch
+    g.fillStyle = '#0b0d10'; for (let x = 0; x <= W; x += 64) g.fillRect(x - 3, 0, 6, H); g.fillRect(0, 0, W, 7); g.fillRect(0, H - 7, W, 7); });   // frames
+  const mat = new THREE.MeshBasicMaterial({ map: _bridgeTex, toneMapped: false }); mat.color.setScalar(1.7);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(...pos); m.rotation.y = Math.PI; parent.add(m);
+  glow(0xffd9a0, h * 7, [pos[0], pos[1], pos[2] - h * 0.6], parent, 0.5); return m; }
 function loft(secs, n = 3.2, seg = 40) { // smooth hull through super-ellipse sections {z, w, top, bot, y}
   const pos = [], idx = []; const ring = s => { const pts = []; for (let i = 0; i < seg; i++) { const t = i / seg * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t);
     const x = s.w * Math.sign(c) * Math.pow(Math.abs(c), 2 / n), yy = (sn > 0 ? s.top : s.bot) * Math.sign(sn) * Math.pow(Math.abs(sn), 2 / n); pts.push([x, (s.y || 0) + yy, s.z]); } return pts; };

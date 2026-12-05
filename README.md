@@ -26,6 +26,17 @@ Free flight with no combat. It includes:
 
 Open `dist/index.html` in Edge or Chrome. For VR, start Meta Horizon Link first, then press Enter VR.
 
+## Build 2, life pass (5 December 2026)
+
+- **Fighter bay and docking:** a fly-in bay under the spine between the radiators and the ring. Target Shilo, send "Request docking" on comms, fly the green lights in under 100 m/s, slow below 10 m/s over pad two. Docking restores shields, armor and guns. "Request departure" releases you.
+- **Shuttles and tugs:** ten small craft on real routes between the drum, the ring, the tank farm, the bay and the warships. The radio exchanges about shuttles go out only together with the craft they describe. Tugs ride out to freighters that are berthing or leaving.
+- **Ship flights:** Nevel (two Gidons) flies close patrol on Yehoshua and Tof (two Gidons) on Yoav. They fight only inside their ship's sector.
+- **Lights:** red and green running lights, white stern lights and strobes on the warships and freighters; lit bridge windows; work lamps, welding parties and cargo pods on Shilo.
+- **Ships:** hulls are metallic; main guns are projectile weapons with muzzle brakes, secondary and broadside guns are energy weapons with coils and lit lenses.
+- **Cockpit:** floor, seat and consoles at true heights under the eye; the pilot's legs and boots; five screens on an arc facing the eye with no overlap.
+- **Controls:** K (gamepad Back, hold left X in VR) shows a control guide during play. In VR the left hand is the EW hand: tap X for radar, tap Y for jammer, hold Y for the traffic list. Gamepad gains comms on X and the D-pad switches.
+- **Fix:** a raider that fled no longer repeats Kinor's departure call.
+
 ## Headset route (Quest 3S over Link)
 
 `tools/build.js` patches the bundled three.js r170 so a headset session always uses the classic `XRWebGLLayer`. On 4 December 2026, on Edge and Chrome over Meta Horizon Link, r170's projection-layer route opened the session and never delivered a frame: the headset showed its loading circle and the page stopped responding. The SPAD sim runs three.js r128, which has only the classic route. The build fails with a clear error if a future three.js release no longer contains the line it patches.

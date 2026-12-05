@@ -113,7 +113,11 @@ const podMat = new THREE.ShaderMaterial({ toneMapped: false,
     }` });
 SCR.tgt.m.material = podMat;
 
+// control guide: a card that pops up in front of the pilot (K, gamepad Back, hold left X in VR) and stays up during play
+const guideC = document.createElement('canvas'); guideC.width = 1024; guideC.height = 1024; const guideG = guideC.getContext('2d'); const guideT = new THREE.CanvasTexture(guideC); guideT.colorSpace = THREE.SRGBColorSpace;
+const guidePanel = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), new THREE.MeshBasicMaterial({ map: guideT, transparent: true, depthWrite: false, toneMapped: false }));
+guidePanel.position.set(0.02, 1.4, -2.82); guidePanel.lookAt(EYE); guidePanel.renderOrder = 7; guidePanel.visible = false; cockpit.add(guidePanel);
 // comm menu: a small panel on the glass, low and left of centre, open only while choosing a call
 const commC = document.createElement('canvas'); commC.width = 640; commC.height = 400; const commG = commC.getContext('2d'); const commT = new THREE.CanvasTexture(commC); commT.colorSpace = THREE.SRGBColorSpace;
 const commPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15), new THREE.MeshBasicMaterial({ map: commT, transparent: true, depthWrite: false, toneMapped: false }));
-commPanel.position.set(-0.19, 1.27, -2.62); commPanel.rotation.set(-0.15, 0.3, 0); commPanel.renderOrder = 6; commPanel.visible = false; cockpit.add(commPanel);
+commPanel.position.set(-0.19, 1.3, -2.7); commPanel.rotation.set(-0.15, 0.3, 0); commPanel.renderOrder = 6; commPanel.visible = false; cockpit.add(commPanel);

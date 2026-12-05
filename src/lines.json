@@ -584,6 +584,21 @@
    "v": "kinor",
    "who": "Kinor",
    "t": "Shilo, Kinor. One raider is running for deep space. Letting him go."
+  },
+  "r_dockOK": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo Control. Kibalti. Cleared to the fighter bay, pad two. Follow the green lights, and keep it under one hundred."
+  },
+  "r_docked": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo. Pad two has you. Welcome aboard."
+  },
+  "r_depart": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo Control. Cleared to depart the bay. Lane one is open. B'hatzlacha."
   }
  },
  "ambient": [

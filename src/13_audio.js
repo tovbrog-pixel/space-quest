@@ -22,6 +22,7 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const thump = (len, g0, f) => { const s = C.createBufferSource(); s.buffer = nb; const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f; const g = C.createGain(); const t = C.currentTime;
     g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(lp); lp.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + len + 0.05); };
   sound.cue = (n, pos) => { const vol = pos ? clamp(1 - pos.distanceTo(S.pos) / 3000, 0, 1) : 1; if (pos && vol <= 0) return; if (n === 'squelchOn') { burst(0.12, 0.25); tone(1200, 1200, 0.06, 0.05, 'square', rbus); } else if (n === 'squelchOff') burst(0.18, 0.3);
+    else if (n === 'radar') tone(660, 990, 0.1, 0.12); else if (n === 'jam') tone(240, 180, 0.14, 0.14, 'square');
     else if (n === 'lock') { tone(880, 880, 0.08, 0.12); setTimeout(() => tone(1320, 1320, 0.12, 0.12), 90); } else if (n === 'bump') tone(90, 40, 0.4, 0.5, 'triangle');
     else if (n === 'spool') tone(200, 900, 2.8, 0.06, 'sawtooth'); else if (n === 'thunk') tone(140, 60, 0.3, 0.2, 'triangle');
     else if (n === 'laser') tone(1900 * (0.9 + Math.random() * 0.2), 240, 0.13, 0.05 * vol, 'sawtooth');

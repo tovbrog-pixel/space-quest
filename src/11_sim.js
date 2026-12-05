@@ -17,13 +17,41 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.repeat) return;
   if (e.code === 'KeyC') toggleCruise(); if (e.code === 'KeyT') pickTarget(null); if (e.code === 'KeyF') extView = !extView; if (e.code === 'KeyM') { mouseFlight = !mouseFlight; say('Mouse flight ' + (mouseFlight ? 'on' : 'off')); }
   if (e.code === 'KeyH') helpOn = !helpOn; if (e.code === 'KeyR') reset(); if (e.code === 'KeyV') enterVR(); if (e.code === 'Escape') { paused = true; showMenu(true); }
-  if (e.code === 'KeyE') { S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); lockCalls(); }
+  if (e.code === 'KeyE') toggleEmcon(); if (e.code === 'KeyK') toggleGuide();
   if (e.code === 'KeyB') openComm(!comm.open);
   if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
   if (e.code === 'KeyX') toggleMatch();
-  if (e.code === 'KeyL') { listOn = !listOn; listPanel.visible = listOn; if (listOn) drawList(); }
-  if (e.code === 'KeyG') { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); }
-  if (e.code === 'KeyJ') { S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); } });
+  if (e.code === 'KeyL') toggleList();
+  if (e.code === 'KeyG') toggleCaps();
+  if (e.code === 'KeyJ') toggleJam(); });
+// one function per switch, so keyboard, gamepad and headset all do exactly the same thing
+function toggleEmcon() { S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); sound.cue('radar'); lockCalls(); }
+function toggleJam() { S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); sound.cue('jam'); }
+function toggleList() { listOn = !listOn; listPanel.visible = listOn; if (listOn) drawList(); }
+function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); const cb = $('capsbox'); if (cb) cb.checked = capsOn; }
+// ----- control guide -----
+// [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
+const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Left and right arrows', 'Left stick', 'L stick sideways'],
+  ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
+  ['Target', 'T, or click the ship', 'A', 'Look at it, press A'], ['Match target speed', 'X', 'Y', 'Click R stick'], ['Cruise engine', 'C', 'B', 'Click L stick'],
+  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B steps, R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
+  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'],
+  ['Look round', 'Hold right mouse button', '', 'Your head'], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
+const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
+let guideOn = false;
+function drawGuide() { const g = guideG, W = 1024, vr = renderer.xr.isPresenting; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.93)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
+  g.fillStyle = CY; g.font = "700 44px 'Space Grotesk', sans-serif"; g.textAlign = 'left'; g.fillText('CONTROLS', 36, 62); g.font = "500 26px 'Space Grotesk', sans-serif"; g.fillStyle = DIM; g.fillText(vr ? 'Headset   R right hand, L left hand' : 'Keyboard and mouse', 300, 60);
+  const rows = GUIDE.map(r => [r[0], vr ? r[3] : r[1]]).filter(r => r[1]); let y = 112; const dy = Math.min(44, 720 / rows.length);
+  for (const [f, k] of rows) { g.fillStyle = TXT; g.font = "600 29px 'Space Grotesk', sans-serif"; g.fillText(f, 36, y); g.fillStyle = AM; g.font = "500 29px 'Space Grotesk', sans-serif"; g.fillText(k, 400, y); y += dy; }
+  g.fillStyle = DIM; g.font = "500 25px 'Space Grotesk', sans-serif"; let line = '', yy = Math.max(y + 16, 880); for (const w of GUIDE_DOCK.split(' ')) { if (g.measureText(line + w).width > W - 80) { g.fillText(line, 36, yy); yy += 32; line = ''; } line += w + ' '; } g.fillText(line, 36, yy);
+  guideT.needsUpdate = true; }
+function toggleGuide(v) { guideOn = v ?? !guideOn; const vr = renderer.xr.isPresenting; guidePanel.visible = guideOn && vr; if (guidePanel.visible) drawGuide();
+  let el = $('guide'); if (!el) { el = document.createElement('div'); el.id = 'guide'; el.style.cssText = 'position:fixed;right:14px;top:14px;max-width:min(560px,92vw);max-height:92vh;overflow:auto;background:rgba(6,12,18,.93);border:1px solid #2f6f96;padding:14px 18px;font:14px/1.45 Inter,system-ui,sans-serif;color:#e8edf2;z-index:5;display:none';
+    const pad = navigator.getGamepads && [...navigator.getGamepads()].some(g => g && g.mapping === 'standard');
+    el.innerHTML = '<div style="font:700 18px Space Grotesk,sans-serif;color:#6fc8ff;margin-bottom:6px">CONTROLS <span style="font:500 13px Inter,sans-serif;color:#8fa2b4">K closes this card</span></div><table style="border-collapse:collapse;width:100%"><tr style="color:#8fa2b4;text-align:left"><th></th><th>Keyboard</th><th>Gamepad</th></tr>' +
+      GUIDE.filter(r => r[1] || r[2]).map(r => `<tr><td style="padding:2px 14px 2px 0;font-weight:600">${r[0]}</td><td style="padding:2px 14px 2px 0;color:#ffb347">${r[1]}</td><td style="padding:2px 0;color:#ffb347">${r[2]}</td></tr>`).join('') + `</table><p style="color:#8fa2b4;margin:8px 0 0">${GUIDE_DOCK}</p>`;
+    document.body.appendChild(el); }
+  el.style.display = guideOn && !vr ? 'block' : 'none'; }
 addEventListener('keyup', e => { keys[e.code] = false; });
 renderer.domElement.addEventListener('mousemove', e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; mouse.in = true;
   if (freeLook) { lookYaw -= e.movementX * 0.004; lookPitch = clamp(lookPitch - e.movementY * 0.004, -1.4, 1.4); } });
@@ -35,7 +63,10 @@ renderer.domElement.addEventListener('dblclick', () => { lookYaw = 0; lookPitch 
 function readPad() { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.mapping === 'standard') : null; if (!gp) return null;
   const dz = v => Math.abs(v) < 0.1 ? 0 : v, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
   const o = { pitch: dz(gp.axes[3]), roll: dz(gp.axes[2]), yaw: dz(gp.axes[0]), thrD: -dz(gp.axes[1]), boost: (gp.buttons[6]?.value || 0) > 0.5, fire: (gp.buttons[7]?.value || 0) > 0.5 };
-  if (b(0) && !readPad.a) pickTarget(null); if (b(1) && !readPad.b) toggleCruise(); if (b(3) && !readPad.y) toggleMatch(); readPad.a = b(0); readPad.b = b(1); readPad.y = b(3); return o; }
+  const edge = i => { const p = b(i), was = readPad['b' + i]; readPad['b' + i] = p; return p && !was; };
+  if (edge(0)) { if (comm.open) commSend(comm.sel); else pickTarget(null); } if (edge(1)) toggleCruise(); if (edge(3)) toggleMatch();
+  if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide();
+  if (edge(12)) toggleList(); if (edge(13)) toggleCaps(); if (edge(14)) toggleEmcon(); if (edge(15)) toggleJam(); return o; }
 // VR: grip-and-move stick and throttle as in the SPAD
 const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [];
 function handInCraft(grip) { return grip.position.clone().applyMatrix4(head.matrix); }
@@ -52,8 +83,10 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
       else if (bHold.t0 != null) { if (!bHold.fired) { if (comm.open) commNext(); else openComm(true); } bHold.t0 = null; } }
     if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
-      if (edge(3)) toggleCruise(); if (edge(4)) { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); }
-      if (edge(5)) { listOn = !listOn; listPanel.visible = listOn; if (listOn) drawList(); } } }
+      if (edge(3)) toggleCruise();
+      // the left hand is the EW hand: X taps the radar, Y taps the jammer; holding X shows the control guide, holding Y the traffic list
+      const hold = (k, H, ms, tap, held) => { if (pressed(k)) { if (H.t0 == null) { H.t0 = performance.now(); H.fired = false; } else if (!H.fired && performance.now() - H.t0 > ms) { H.fired = true; held(); } } else if (H.t0 != null) { if (!H.fired) tap(); H.t0 = null; } };
+      hold(4, xHold, 1000, toggleEmcon, () => toggleGuide()); hold(5, yHold, 500, toggleJam, toggleList); } }
   return out; }
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
   const v = camera.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yawA + seatYaw); head.position.copy(EYE).sub(v); }
@@ -64,7 +97,7 @@ function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cr
 let target = null; const _tv = new THREE.Vector3(), _cv = new THREE.Vector3();
 function worldPos(o, out) { return o.getWorldPosition(out); }
 // ----- comms: canned calls to the targeted ship, chosen by who it is and what it is doing -----
-const bHold = { t0: null, fired: false }, aHold = { t0: null, fired: false }; let trigLock = false;
+const bHold = { t0: null, fired: false }, aHold = { t0: null, fired: false }, xHold = { t0: null, fired: false }, yHold = { t0: null, fired: false }; let trigLock = false;
 const comm = { open: false, sel: 0, idle: 0, opts: [] };
 function commOptions() { const c = target, X = (label, p, r) => ({ label, p, r });
   if (c && c.F) { const n = c.F.num, st = c.F.state;
@@ -73,7 +106,7 @@ function commOptions() { const c = target, X = (label, p, r) => ({ label, p, r }
   if (c && c.sq && c.sq.mode === 'silent') return { who: 'UNKNOWN SHIP', list: [X('Identify yourself', 'p_ident', 'r_ident')] };
   if (c && c.kind === 'W') { const k = c.obj === benayahu ? 'ben' : c.obj === yoav ? 'yoav' : 'yeh';
     return { who: c.name.toUpperCase(), list: [X('Request escort', 'p_esc_' + k, 'r_esc_' + k), X('Contact report', 'p_con_' + k, 'r_con_' + k)] }; }
-  return { who: 'SHILO CONTROL', list: [X('Radio check', 'p_radio', 'r_radio'), X('Request lane clearance', 'p_lane', 'r_lane'), X('Request approach', 'p_appr', 'r_appr'), X('Request docking', 'p_dock', 'r_dock')] }; }
+  return { who: 'SHILO CONTROL', list: [X('Radio check', 'p_radio', 'r_radio'), X('Request lane clearance', 'p_lane', 'r_lane'), X('Request approach', 'p_appr', 'r_appr'), S.docked ? X('Request departure', 'p_lane', dockDepart) : X('Request docking', 'p_dock', dockClear)] }; }
 function openComm(v) { comm.open = v; comm.sel = 0; comm.idle = 0; commPanel.visible = v; if (v) { comm.opts = commOptions(); drawComm(); sound.cue('lock'); } }
 function commNext() { comm.sel = (comm.sel + 1) % comm.opts.list.length; comm.idle = 0; drawComm(); }
 function commSend(i) { const o = comm.opts.list[i]; if (!o) return; openComm(false);
@@ -146,6 +179,7 @@ function radioId(id) { const L = LINES[id]; if (L && radioQ.length < 12) radioQ.
 let ambT = 20, ambLast = []; const callT = {};
 function updateAmbient(dt) { ambT -= dt; if (ambT > 0 || radioQ.length || radioCur) return; ambT = 28 + Math.random() * 30;
   const pool = AMBIENT.filter(x => !ambLast.includes(x[0])); const pick = pool[(Math.random() * pool.length) | 0]; if (!pick) return;
+  if (RUN_IDS.includes(pick[0])) { if (clockT - (LIFE.last[pick[0]] || -999) < 150 || !lifeRadio(pick[0])) return; LIFE.last[pick[0]] = clockT; }   // a call about shuttles goes out only with the shuttles it describes
   ambLast.push(pick[0]); if (ambLast.length > 12) ambLast.shift(); pick.forEach(radioId); }
 // paint a capital ship with your radar and it answers
 function lockCalls() { if (S.emcon || !target) return; const id = target.obj === yehoshua ? 'tYeh' : target.obj === benayahu ? 'tBen' : null;
@@ -199,7 +233,7 @@ function flight(dt) {
   if (Math.abs(ax) < 60 && radial < 140 && S.vel.dot(LANE_D) > S.vel.length() * 0.6 && S.vel.length() > 20) { S.lane = { t: 0 }; S.cruiseOn = false; say('Lane engaged. Hands off; the lane flies you.'); sound.cue('laneIn');
     radioId('laneIn'); }
   // collisions
-  collideT -= dt; for (const so of SOLIDS) { if (!so.o.visible) continue; const lp = so.o.worldToLocal(S.pos.clone().add(world.position)); const d = so.sd(lp);
+  collideT -= dt; for (const so of SOLIDS) { if (!so.o.visible) continue; if (so.o === station && (S.docked || BAY.phase)) continue; /* on the pad the bay has you */ const lp = so.o.worldToLocal(S.pos.clone().add(world.position)); const d = so.sd(lp);
     if (d < 12) { const e = 2; const g = new THREE.Vector3(so.sd(lp.clone().add(new THREE.Vector3(e, 0, 0))) - so.sd(lp.clone().add(new THREE.Vector3(-e, 0, 0))),
         so.sd(lp.clone().add(new THREE.Vector3(0, e, 0))) - so.sd(lp.clone().add(new THREE.Vector3(0, -e, 0))), so.sd(lp.clone().add(new THREE.Vector3(0, 0, e))) - so.sd(lp.clone().add(new THREE.Vector3(0, 0, -e)))).normalize();
       g.transformDirection(so.o.matrixWorld); S.pos.addScaledVector(g, 12 - d); const vn = S.vel.dot(g); if (vn < 0) S.vel.addScaledVector(g, -vn * 1.4); S.spd *= 0.5;

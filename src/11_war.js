@@ -93,16 +93,16 @@ function enemiesOf(e) { const out = [];
 const PLAYER = { isPlayer: true, get obj() { return { position: S.pos, visible: true }; }, get vel() { return S.vel; }, r: 8, fac: 'player' };
 function aiFighter(e, dt) {
   if (e.gone) return;   // a raider that ran for deep space is out of the fight; without this its departure call repeated every frame
-  if (e.dead) { if (e.respawn && clockT > e.respawn) { e.dead = false; e.respawn = 0; e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = true; e.obj.position.copy(LOOP[0]); e.st = 'patrol'; } return; }
+  if (e.dead) { if (e.respawn && clockT > e.respawn) { e.dead = false; e.respawn = 0; e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = true; e.obj.position.copy((e.loop || LOOP)[0]); e.st = 'patrol'; } return; }
   e.t -= dt; e.fireT -= dt; e.sh = Math.min(e.shMax, e.sh + dt * (clockT - e.lastHit > 6 ? e.shMax * 0.05 : 0));
   const P = e.obj.position; let want = null, spd = FIGHTER.cruise;
   // choose a target: raiders prefer freighters unless the player is close or has shot them; the patrol hunts raiders (and you, if you turn)
-  if (!e.tgt || e.tgt.dead || (e.tgt.isPlayer && S.dead) || e.t < -8) { const list = enemiesOf(e); let best = null, bd = e.fac === 'mid' ? 12000 : raid.active ? 25000 : 9000;     // Shilo vectors the patrol onto a reported raid
+  if (!e.tgt || e.tgt.dead || (e.tgt.isPlayer && S.dead) || e.t < -8) { const list = enemiesOf(e); let best = null, bd = e.fac === 'mid' ? 12000 : e.leash ? (e.obj.position.distanceTo(e.home.position) < e.leash ? 5000 : 0) : raid.active ? 25000 : 9000;   // a ship's own flight stays in its sector     // Shilo vectors the patrol onto a reported raid
     for (const x of list) { let d = x.obj.position.distanceTo(P); if (x.isPlayer && e.fac === 'mid') d *= (clockT - (e.aggro || -99) < 20) ? 0.3 : 1.3; if (x.kind === 'freighter') d *= 0.8; if (d < bd) { bd = d; best = x; } }
     e.tgt = best; e.t = 0; if (best && e.st === 'patrol') e.st = 'attack'; if (!best && e.fac === 'isr') e.st = 'patrol'; }
   if (e.fac === 'mid' && e.hl < e.hlMax * 0.25 && e.st !== 'flee') { e.st = 'flee'; e.fleeDir = P.clone().sub(station.position).normalize(); }
   if (e.st === 'flee') { want = e.fleeDir; spd = FIGHTER.max; if (P.distanceTo(S.pos) > 14000) { e.gone = true; e.obj.visible = false; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; radioId('w_flee'); } }
-  else if (e.st === 'patrol' || !e.tgt) { e.wp = e.wp || 0; if (P.distanceTo(LOOP[e.wp]) < 400) e.wp = (e.wp + 1) % 8; want = _ad.copy(LOOP[e.wp]).sub(P).normalize().clone(); spd = 190; }
+  else if (e.st === 'patrol' || !e.tgt) { const LP = e.loop || LOOP; e.wp = e.wp || 0; if (P.distanceTo(LP[e.wp]) < 400) e.wp = (e.wp + 1) % 8; want = _ad.copy(LP[e.wp]).sub(P).normalize().clone(); spd = 190; }
   else if (e.st === 'break') { want = e.breakDir; spd = FIGHTER.max; if (e.t < -2.6) { e.st = 'attack'; e.t = 0; } }
   else { // attack: lead the target, fire in bursts when the nose is on
     const T = e.tgt, tp = T.obj.position, d = tp.distanceTo(P), B = BOLT[e.fac === 'mid' ? 'tracer' : 'laser'], tof = d / B.speed;

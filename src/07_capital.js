@@ -99,13 +99,14 @@ function buildCapital(type, L, name, num) {
   // slit windows: few, narrow, on the tower and a single row along each flank
   const P1 = [], N1 = []; for (let x = -tw * 0.5; x <= tw * 0.5; x += L * 0.0022) { P1.push(new THREE.Vector3(x, H * 1.32, zt + L * 0.008 - L * 0.0326)); N1.push(new THREE.Vector3(0, 0, -1)); }
   windowsInst(P1, N1, [L * 0.0015, H * 0.035], 0xcfe6ff, grp);
+  const BR = [0, H * 1.2, zt + L * 0.008 - L * 0.0331]; bridgeBand(grp, tw * 0.92, H * 0.11, BR);   // the bridge, lit, one deck below the slit row
   const P2 = [], N2 = []; for (let u = 0.08; u < 0.66; u += 1 / (type === 'frigate' ? 60 : 140)) { if (rnd() < 0.35) continue; for (const s of [-1, 1]) { P2.push(new THREE.Vector3(s * (wF(u) + L * 0.0062), H * 0.3, zOf(u))); N2.push(new THREE.Vector3(s, 0, 0)); } }
   windowsInst(P2, N2, [L * 0.0035, H * 0.02], 0xffd9a0, grp);
   // Hebrew name and hull number on the flank, above the belt aft
   const nt = hullTex(name, { 'בניהו': 'BENAYAHU', 'יואב': 'YOAV' }[name] || '', num, { wear: 0.3 });
   for (const s of [-1, 1]) { const u = 0.15; decal(nt, L * 0.12, L * 0.01875, [s * (wF(u) + L * 0.0075), H * 0.02, zOf(u)], [0, s * Math.PI / 2, 0], grp); }
   glow(0xff4a3a, L * 0.006, [-(wF(0.5) + L * 0.01), H * 0.25, zOf(0.5)], grp); glow(0x4aff8a, L * 0.006, [wF(0.5) + L * 0.01, H * 0.25, zOf(0.5)], grp);
-  grp.userData = { glows, L, H, radius: L * 0.55 };
+  grp.userData = { glows, L, H, radius: L * 0.55, hw: wF(0.4), bridge: BR, bay: type !== 'frigate' ? [wF(0.44) + L * 0.012, -H * 0.05, zOf(0.44)] : null };
   return grp;
 }
 function buildFreighter(seed) {

@@ -116,6 +116,7 @@ function buildBattleship(L, name, num) {
   // slit windows: tower and a row along each outer flank
   const P1 = [], N1 = []; for (let x = -tw * 0.5; x <= tw * 0.5; x += L * 0.0022) { P1.push(new THREE.Vector3(x, CT + H * 0.82, zt + L * 0.008 - L * 0.0326)); N1.push(new THREE.Vector3(0, 0, -1)); }
   windowsInst(P1, N1, [L * 0.0015, H * 0.035], 0xcfe6ff, grp);
+  const BR = [0, CT + H * 0.7, zt + L * 0.008 - L * 0.0331]; bridgeBand(grp, tw * 1.05, H * 0.11, BR);   // the flag bridge, lit
   const P2 = [], N2 = []; for (let u = 0.08; u < 0.66; u += 1 / 140) { if (rnd() < 0.35) continue; for (const s of [-1, 1]) { P2.push(new THREE.Vector3(s * (xo(u) + L * 0.0062), H * 0.3, zOf(u))); N2.push(new THREE.Vector3(s, 0, 0)); } }
   windowsInst(P2, N2, [L * 0.0035, H * 0.02], 0xffd9a0, grp);
   // Hebrew name and hull number on each outer flank, aft
@@ -132,6 +133,6 @@ function buildBattleship(L, name, num) {
       bx(p, 0, 0, zc, XI + L * 0.01, H * 0.5, hc), bx(p, 0, CT + H * 0.5, zt, tw * 0.75, H * 0.75, L * 0.05), bx(p, 0, ROOF1 + H * 0.08, zOf(0.355), XI, H * 0.08, L * 0.15));
     for (const y of DECK) d = Math.min(d, bx(p, 0, y, zd, XI, DT / 2, hd));
     return d; };
-  grp.userData = { glows, L, H, radius: L * 0.55, zones, sd };
+  grp.userData = { glows, L, H, radius: L * 0.55, zones, sd, hw: RW, bridge: BR, deck: [0, 0, -L * 0.05] };
   return grp;
 }

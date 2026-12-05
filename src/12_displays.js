@@ -143,7 +143,7 @@ function known(c) { if (!c || !c.sq || c.sq.mode !== 'silent' || c.vox) return {
   if (seen) c.seen = true; return c.seen ? { name: c.cls.split(',')[0] + ' (visual)', he: c.he, cls: c.cls, short: c.sq.type } : { name: 'Unknown contact', he: '', cls: 'No squawk', short: 'UNK' }; }
 // ---------- local traffic list: squawk data checked against your own sensors ----------
 const _lq = new THREE.Quaternion(); let LIST_ROWS = [];
-function intentOf(c) { const F = c.F;
+function intentOf(c) { const F = c.F; if (c.life) return c.life.note; if (c.flight) return 'Close patrol, ' + CONTACTS.find(x => x.obj === c.flight).name;
   if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
     laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
   if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
@@ -162,7 +162,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
     const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
     const mismatch = src === 'RDR' && mode === 'false' && rp.distanceTo(p) > 300;
     rows.push({ c, id, src, rng, brg, clos: c._cl, mismatch, silent: mode === 'silent' }); }
-  rows.sort((a, b) => a.rng - b.rng);
+  rows.sort((a, b) => a.rng - b.rng); { let small = 0; for (let i = rows.length - 1, n = rows.filter(r => r.c.minor).length; i >= 0; i--) if (rows[i].c.minor && n - small > 2) { rows.splice(i, 1); small++; } }   // at most the two nearest shuttles or tugs, so they never crowd out the ships
   LIST_ROWS = rows.slice(0, 8).map(r => r.c);
   let y = 104; for (const r of rows.slice(0, 8)) { const tgt = r.c === target, col = r.mismatch ? RD : r.silent ? AM : CY;
     if (tgt) { g.fillStyle = 'rgba(111,200,255,0.12)'; g.fillRect(8, y - 4, W - 16, 110); g.fillStyle = CY; g.fillRect(8, y - 4, 6, 110); }
