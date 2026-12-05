@@ -1,6 +1,6 @@
 // ---------- point and trigger: in the headset, aim either hand at a panel and pull that hand's trigger ----------
 // Traffic list: pick the row. Comms menu: send the option. Radar plot: step the range. Target camera: step the rear camera.
-// Status screen: the EMCON and JAMMER tiles switch. Control guide: close it. Check-ride card: skip the step.
+// Status screen: the RADAR, RANGE and JAMMER tiles are buttons. Control guide: close it. Check-ride card: skip the step.
 // While a hand points at a panel, its trigger does not fire the guns or the boost.
 // Each glove also has an index finger, 10 cm long. Push the fingertip into any of the same panels and it acts as a press, no trigger needed.
 const FINGER = 0.1;
@@ -18,7 +18,7 @@ function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === tutPanel) return { key: 'tut', act: () => tutSkip() };
   if (m === SCR.radar.m) return { key: 'radar', act: stepRadarRange };
   if (m === SCR.tgt.m) return { key: 'tgt', act: stepRearCam };
-  if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 40) / 80); return x > 330 && x < 506 && (i === 0 || i === 1) && (y - 40) % 80 < 64 ? { key: 'stat' + i, act: i ? toggleJam : toggleEmcon } : null; }
+  if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 40) / 80); return x > 330 && x < 506 && i >= 0 && i <= 2 && (y - 40) % 80 < 64 ? { key: 'stat' + i, act: [toggleEmcon, stepRadarRange, toggleJam][i] } : null; }
   return null; }
 // called once per hand per frame from the headset input loop; returns true while that hand is on a panel
 function ptTouch(ctrl, h) { ctrl.localToWorld(PT.tip.set(0, 0, -FINGER)); let best = null;
