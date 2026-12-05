@@ -15,7 +15,7 @@ const TUT_STEPS = [
   { id: 't_list', enter: () => { if (listOn) toggleList(); }, task: () => ['Open the traffic list', tutCtl('Traffic list')], done: () => listOn },
   { id: 't_touch', enter: () => { TUT.tgt0 = target; if (!listOn) toggleList(); }, task: () => ['Pick a ship from the list', renderer.xr.isPresenting ? 'Touch its row with your fingertip' : 'Click its row'], done: () => !!target && target !== TUT.tgt0 },
   { id: 't_friend', enter: () => { if (!listOn) toggleList(); }, task: () => ['Select a friendly fighter', tutCtl('Next friendly fighter')], done: tutFriend },
-  { id: 't_follow', enter: () => { if (listOn) toggleList(); }, task: () => ['Follow it: match speed, hands off the throttle', tutCtl('Match speed')], done: () => S.match && S.follow && S.followD < 220, holdT: 4 },
+  { id: 't_follow', enter: () => { if (listOn) toggleList(); }, task: () => ['Intercept it, hands off the throttle', tutCtl('Intercept')], done: () => S.match && S.follow && S.followD < 220, holdT: 4 },
   { id: 't_break', task: () => ['Move the throttle to break off', tutCtl('Throttle')], done: () => !S.match },
   { id: 't_radar', task: () => ['Switch the radar to active', tutCtl('Radar on or off')], done: () => !S.emcon },
   { id: 't_passive', task: () => ['Switch the radar back to passive', tutCtl('Radar on or off')], done: () => S.emcon },

@@ -33,7 +33,7 @@ function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
 const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Left and right arrows', 'Left stick', 'L stick sideways'],
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
-  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A; or touch a list row'], ['Match speed; follow a friendly fighter', 'X', 'Y', 'Hold Y'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
+  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A; or touch a list row'], ['Intercept: reach the target, fall in behind', 'X', 'Y', 'Hold Y'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
   ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B opens; point at an option, trigger'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
   ['Traffic list', 'L', 'D-pad up', 'X'], ['Rear camera', 'Z', 'Left bumper', 'Point at the target camera, trigger'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'], ['Skip a check-ride step', 'O', '', 'Point at the task card, trigger'], ['Finger touch, or point and trigger', '', '', 'List rows, comms, target cam, status tiles: radar, range, jammer'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
@@ -89,24 +89,36 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
     if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise();
-      // left hand: X taps the traffic list, Y taps the jammer; holding X shows the control guide, holding Y matches speed (and follows a friendly fighter). Radar is on the status screen tiles.
+      // left hand: X taps the traffic list, Y taps the jammer; holding X shows the control guide, holding Y intercepts the target. Radar is on the status screen tiles.
       const hold = (k, H, ms, tap, held) => { if (pressed(k)) { if (H.t0 == null) { H.t0 = performance.now(); H.fired = false; } else if (!H.fired && performance.now() - H.t0 > ms) { H.fired = true; held(); } } else if (H.t0 != null) { if (!H.fired) tap(); H.t0 = null; } };
       hold(4, xHold, 1000, toggleList, () => toggleGuide()); hold(5, yHold, 600, toggleJam, toggleMatch); } }
   return out; }
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
   const v = camera.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yawA + seatYaw); head.position.copy(EYE).sub(v); }
-function toggleMatch() { if (S.match) { S.match = false; say('Match speed off'); return; } if (!target) { say('Match speed needs a target'); return; }
-  S.follow = target.kind === 'F' && !!target.ent && target.ent.fac === 'isr';
-  if (S.follow) { S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Following ' + known(target).name + '. Move the throttle to break off.'); return; }
-  S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Matching speed with ' + known(target).name); }
+// Intercept: the autopilot turns you onto your target, speeds up to reach it, then falls in behind it and holds you there.
+// It works on anything you can target. Move the throttle, drop the target or press the control again to break off.
+function toggleMatch() { if (S.match) { S.match = false; say('Intercept off'); return; } if (!target) { say('Intercept needs a target'); return; }
+  S.follow = true; S.fT = null; S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Intercepting ' + known(target).name + '. Move the throttle to break off.'); }
 // step through the friendly fighters on the scope: the station patrol and the flights from Yehoshua and Yoav
 function nextFriendly() { const L = CONTACTS.filter(c => c.kind === 'F' && c.ent && c.ent.fac === 'isr' && !c.ent.dead && !c.ent.gone && c.obj.visible);
-  if (!L.length) { say('No friendly fighters on the scope'); return; } target = L[(L.indexOf(target) + 1) % L.length]; sound.cue('lock'); say('Target: ' + known(target).name + '. Match speed to follow.'); lockCalls(); }
+  if (!L.length) { say('No friendly fighters on the scope'); return; } target = L[(L.indexOf(target) + 1) % L.length]; sound.cue('lock'); say('Target: ' + known(target).name + '. Intercept to follow.'); lockCalls(); }
 // follow: with a friendly fighter matched, the autopilot flies you into trail, 70 m behind it and 25 m to its right, and holds you there
 const _ga = new THREE.Vector3(), _gb = new THREE.Vector3(), _gc = new THREE.Vector3(), _gd = new THREE.Vector3(), _gq = new THREE.Quaternion();
-function followSteer() { const o = target.obj, e = target.ent; if (!e || e.dead || e.gone) return null;
-  const tf = _gc.set(0, 0, -1).applyQuaternion(o.quaternion), fl = e.flt, three = fl && fl.lead === e && fl.wing && wingUp(fl.wing), to = _gb.copy((three ? _ga.set(-170, 6, 100) : _ga.set(25, 6, 70)).applyQuaternion(o.quaternion).add(o.position)).sub(S.pos) /* behind a lead with a wingman you fly number three, on the other side */, d = to.length(), along = to.dot(tf), v = e.vel ? e.vel.length() : 0;
-  S.followSpd = clamp(v + clamp(along * 0.35, -70, 160), 0, 420); S.followD = d;
+const _gt = new THREE.Vector3(), _gv = new THREE.Vector3(), _gq2 = new THREE.Quaternion(), _gup = new THREE.Vector3(0, 1, 0);
+function followSteer(dt) { const o = target.obj, e = target.ent || o.userData.ent; if (!o.visible) return null;
+  const tp = world.worldToLocal(worldPos(o, _gt));                                             // where the target is, in the same frame as your own position
+  // its velocity, measured from how it moves: works for every kind of craft, and for things that do not move at all
+  if (S.fT !== target) { S.fT = target; S.fP = tp.clone(); S.fV = (e && e.vel ? e.vel.clone() : new THREE.Vector3()); }
+  else if (dt > 0) { _gv.copy(tp).sub(S.fP).divideScalar(dt); if (_gv.length() < 3000) S.fV.lerp(_gv, Math.min(1, dt * 3)); S.fP.copy(tp); }
+  const v = S.fV.length(), moving = v > 4, r = (e && e.r) || target.r || 30, fl = e && e.flt, fighter = !!e && e.kind === 'fighter', three = fl && fl.lead === e && fl.wing && wingUp(fl.wing);
+  let tf, slot;
+  if (!moving) { tf = _gc.copy(tp).sub(S.pos).normalize(); const to0 = _gb.copy(tp).addScaledVector(tf, -(r + 250)).sub(S.pos), d0 = to0.length(), ahead = to0.dot(tf) > 0;   // a still target: fly to a point 250 m short of it and stop there, facing it
+    S.followSpd = ahead ? clamp(d0 * 0.2, 0, 330) : 0; S.followD = ahead ? d0 : 0; const am = _gd.copy(ahead && d0 > 40 ? to0.normalize() : tf).applyQuaternion(_gq.copy(S.q).invert());
+    return { yaw: clamp(am.z > 0 ? Math.sign(am.x || 1) : am.x * 3, -1, 1), pitch: clamp(am.y * 3, -1, 1), roll: 0 }; }
+  else if (fighter) { o.getWorldQuaternion(_gq2); tf = _gc.set(0, 0, -1).applyQuaternion(_gq2); slot = _gb.copy(three ? _ga.set(-170, 6, 100) : _ga.set(25, 6, 70)).applyQuaternion(_gq2).add(tp); }   // behind a lead with a wingman you fly number three
+  else { tf = _gc.copy(S.fV).normalize(); slot = _gb.copy(tp).addScaledVector(tf, -(r * 2.5 + 80)).addScaledVector(_gup, r * 0.4 + 6); }  // any other craft: astern and a little above
+  const to = slot.sub(S.pos), d = to.length(), along = to.dot(tf);
+  S.followSpd = moving ? clamp(v + clamp(along * 0.35, -70, d > 3000 ? 260 : 160), 0, 430) : clamp(along * 0.2, 0, 330); S.followD = d;
   const aim = _gd; if (d > 350) aim.copy(to).normalize(); else { aim.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 110); if (aim.length() > 0.7) aim.setLength(0.7); aim.add(tf).normalize(); }
   aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
   return { yaw: clamp(back ? Math.sign(aim.x || 1) : aim.x * 3, -1, 1), pitch: clamp(aim.y * 3, -1, 1), roll: 0 }; }
@@ -232,11 +244,11 @@ function flight(dt) {
   const pad = readPad(); if (pad) { inp.pitch += pad.pitch; inp.roll += pad.roll; inp.yaw += pad.yaw; thrD += pad.thrD; boost ||= pad.boost; fire ||= pad.fire; }
   const x = vr ? readXR(dt) : null; if (x) { inp.pitch += x.pitch; inp.roll += x.roll; inp.yaw += x.yaw; thrD += x.thrD; thrAbs = x.thrAbs; boost ||= x.boost; fire ||= x.fire; }
   playerFire(dt, fire && !paused);
-  if (S.match && S.follow && target && target === S.matchT) { const ap = followSteer(); if (ap) { inp.pitch = ap.pitch * FOLLOW_SIGN[0]; inp.yaw = ap.yaw * FOLLOW_SIGN[1]; inp.roll = 0; } else { S.match = false; say('Follow off'); } }
+  if (S.match && S.follow && target && target === S.matchT) { const ap = followSteer(dt); if (ap) { inp.pitch = ap.pitch * FOLLOW_SIGN[0]; inp.yaw = ap.yaw * FOLLOW_SIGN[1]; inp.roll = 0; } else { S.match = false; say('Intercept off: target lost'); } }
   for (const a of ['pitch', 'roll', 'yaw']) { inp[a] = clamp(inp[a], -1, 1); input[a] += (inp[a] - input[a]) * Math.min(1, dt * 8); }
   S.thr = thrAbs !== null ? thrAbs : clamp(S.thr + thrD * dt * 0.45, 0, 1);
   // match speed: hold the throttle at the target's speed until the pilot moves the throttle, drops the target or goes to cruise
-  if (S.match) { if (thrD !== 0 || thrAbs !== null || !target || target !== S.matchT || S.cruiseOn || S.lane) { S.match = false; say(S.follow ? 'Follow off' : 'Match speed off'); }
+  if (S.match) { if (thrD !== 0 || thrAbs !== null || !target || target !== S.matchT || S.cruiseOn || S.lane) { S.match = false; say('Intercept off'); }
     else { const e = target.ent || target.obj.userData.ent, v = S.follow ? S.followSpd : e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05) boost = true; } }
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
