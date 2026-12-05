@@ -91,3 +91,9 @@ Tick "Guided first flight" on the menu. Shofar Lead talks the pilot through 22 s
 
 `src/12_point.js`. Each glove has an index finger whose tip presses panels; pointing a hand and pulling its trigger does the same. Buttons: tap X traffic list, hold X control guide, tap Y jammer, hold Y match speed and follow, right stick click missile. Radar on or off and radar range are tiles on the status screen.
 
+## Fleet data link, Intercept, single ships
+
+- Fleet data link (`fleetSees()` in `src/12_displays.js`): Shilo (60 km), Yehoshua (45 km) and Yoav (35 km) pass their radar tracks to friendly ships. A contact inside one of those radars shows on the traffic list with its true position, tagged LNK, even when it is silent and your own radar is off. A false squawk shows as a mismatch through the link. Firing on the fleet cuts the link.
+- Intercept (`followSteer()` and `avoidHulls()` in `src/11_sim.js`): turns onto any target, catches it and falls in behind; looks ahead along its course and steers along a hull that lies in the way.
+- Single ships (`singleErrand()` in `src/11_wing.js`): Dror 7 and Dror 9 launch at random intervals on a random errand, either a training racetrack somewhere in the sector or a ferry run to another deck.
+

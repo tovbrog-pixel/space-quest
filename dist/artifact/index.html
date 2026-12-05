@@ -1559,6 +1559,19 @@ function nextFriendly() { const L = CONTACTS.filter(c => c.kind === 'F' && c.ent
   if (!L.length) { say('No friendly fighters on the scope'); return; } target = L[(L.indexOf(target) + 1) % L.length]; sound.cue('lock'); say('Target: ' + known(target).name + '. Intercept to follow.'); lockCalls(); }
 // follow: with a friendly fighter matched, the autopilot flies you into trail, 70 m behind it and 25 m to its right, and holds you there
 const _ga = new THREE.Vector3(), _gb = new THREE.Vector3(), _gc = new THREE.Vector3(), _gd = new THREE.Vector3(), _gq = new THREE.Quaternion();
+// The intercept autopilot looks ahead along its course. Where a hull lies in the way it turns along the surface and slows down, so it flies round
+// stations and ships to reach a target on the far side. aim is the wanted direction (world frame) and is changed in place; dGoal is the distance left to run.
+const _ah = new THREE.Vector3(), _ag = new THREE.Vector3(), _al = new THREE.Vector3();
+function avoidHulls(aim, dGoal) { const look = clamp(S.vel.length() * 5, 250, 1600), keep = Math.min(140, dGoal * 0.5); let worst = 1e9, wso = null, wk = 0;
+  for (const so of SOLIDS) { if (!so.o.visible) continue; if (so.o === station && (S.docked || BAY.phase)) continue;
+    for (let k = 1; k <= 4; k++) { const L = look * k / 4; if (L > dGoal) break; _ah.copy(S.pos).addScaledVector(aim, L); const sd = so.sd(so.o.worldToLocal(_al.copy(_ah).add(world.position))) - L * 0.12; if (sd < worst) { worst = sd; wso = so; wk = L; } } }
+  if (!wso || worst > keep) { S.followClr = worst; return; }
+  // the outward direction of that hull at the trouble spot, by sampling its distance field
+  _ah.copy(S.pos).addScaledVector(aim, wk); const e = 6, f = (x, y, z) => wso.sd(wso.o.worldToLocal(_al.set(_ah.x + x, _ah.y + y, _ah.z + z).add(world.position)));
+  _ag.set(f(e, 0, 0) - f(-e, 0, 0), f(0, e, 0) - f(0, -e, 0), f(0, 0, e) - f(0, 0, -e)); if (_ag.lengthSq() < 1e-9) return; _ag.normalize();
+  const into = aim.dot(_ag); if (into < 0) aim.addScaledVector(_ag, -into);                 // take out the part of the course that runs into the hull
+  aim.addScaledVector(_ag, clamp((keep - worst) / keep, 0, 1) * 0.9); if (aim.lengthSq() < 1e-6) aim.copy(_ag); aim.normalize();
+  S.followClr = worst; S.followSpd = Math.min(S.followSpd, Math.max(70, 70 + worst * 1.2 + wk * 0.15)); }
 const _gt = new THREE.Vector3(), _gv = new THREE.Vector3(), _gq2 = new THREE.Quaternion(), _gup = new THREE.Vector3(0, 1, 0);
 function followSteer(dt) { const o = target.obj, e = target.ent || o.userData.ent; if (!o.visible) return null;
   const tp = world.worldToLocal(worldPos(o, _gt));                                             // where the target is, in the same frame as your own position
@@ -1568,14 +1581,14 @@ function followSteer(dt) { const o = target.obj, e = target.ent || o.userData.en
   const v = S.fV.length(), moving = v > 4, r = (e && e.r) || target.r || 30, fl = e && e.flt, fighter = !!e && e.kind === 'fighter', three = fl && fl.lead === e && fl.wing && wingUp(fl.wing);
   let tf, slot;
   if (!moving) { tf = _gc.copy(tp).sub(S.pos).normalize(); const to0 = _gb.copy(tp).addScaledVector(tf, -(r + 250)).sub(S.pos), d0 = to0.length(), ahead = to0.dot(tf) > 0;   // a still target: fly to a point 250 m short of it and stop there, facing it
-    S.followSpd = ahead ? clamp(d0 * 0.2, 0, 330) : 0; S.followD = ahead ? d0 : 0; const am = _gd.copy(ahead && d0 > 40 ? to0.normalize() : tf).applyQuaternion(_gq.copy(S.q).invert());
+    S.followSpd = ahead ? clamp(d0 * 0.2, 0, 330) : 0; S.followD = ahead ? d0 : 0; const am = _gd.copy(ahead && d0 > 40 ? to0.normalize() : tf); if (ahead && d0 > 40) avoidHulls(am, d0); am.applyQuaternion(_gq.copy(S.q).invert());
     return { yaw: clamp(am.z > 0 ? Math.sign(am.x || 1) : am.x * 3, -1, 1), pitch: clamp(am.y * 3, -1, 1), roll: 0 }; }
   else if (fighter) { o.getWorldQuaternion(_gq2); tf = _gc.set(0, 0, -1).applyQuaternion(_gq2); slot = _gb.copy(three ? _ga.set(-170, 6, 100) : _ga.set(25, 6, 70)).applyQuaternion(_gq2).add(tp); }   // behind a lead with a wingman you fly number three
   else { tf = _gc.copy(S.fV).normalize(); slot = _gb.copy(tp).addScaledVector(tf, -(r * 2.5 + 80)).addScaledVector(_gup, r * 0.4 + 6); }  // any other craft: astern and a little above
   const to = slot.sub(S.pos), d = to.length(), along = to.dot(tf);
   S.followSpd = moving ? clamp(v + clamp(along * 0.35, -70, d > 3000 ? 260 : 160), 0, 430) : clamp(along * 0.2, 0, 330); S.followD = d;
   const aim = _gd; if (d > 350) aim.copy(to).normalize(); else { aim.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 110); if (aim.length() > 0.7) aim.setLength(0.7); aim.add(tf).normalize(); }
-  aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
+  avoidHulls(aim, d); aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
   return { yaw: clamp(back ? Math.sign(aim.x || 1) : aim.x * 3, -1, 1), pitch: clamp(aim.y * 3, -1, 1), roll: 0 }; }
 // trigger feel: a pulse in the right hand for guns, both hands for a missile; a standard gamepad rumbles
 function buzz(strength, ms, both) { try { const ses = renderer.xr.isPresenting && renderer.xr.getSession();
@@ -2088,7 +2101,7 @@ function updateFleet(dt) { updateLock(dt); updateHomers(dt); fleetFire(dt); upda
 //   Magen 1-2 sit on alert in Shilo's fighter bay and scramble when a raid is called.
 //   Nevel 1-2 (Yehoshua) and Tof 1-2 (Yoav) patrol near their ships, recover, rest and launch again.
 //   Dror 7 is a single ship on a training run: it does not look for a fight and turns for home when raiders come near.
-const WING = { list: [], ready: false, R: 1800, LEG: 40000, CAP: 190, OUT: 210 };
+const WING = { list: [], homes: [], ready: false, R: 1800, LEG: 40000, CAP: 190, OUT: 210 };
 const _wga = new THREE.Vector3(), _wgb = new THREE.Vector3(), _wgc = new THREE.Vector3(), _wgd = new THREE.Vector3(), _wgq = new THREE.Quaternion(), _wUp = new THREE.Vector3(0, 1, 0);
 // racetrack geometry: centre c, axis a (unit, level), side b. s is distance along the track, 0 at the start of the outbound leg.
 function trackAt(F, s, out, tan) { const L = F.leg, R = WING.R, arc = Math.PI * R, P = 2 * L + 2 * arc; s = ((s % P) + P) % P; const a = F.a, b = F.b, c = F.c;
@@ -2109,17 +2122,24 @@ function wingGidon(call, he, n, num, code) { const g = buildGidon({ name: 'גד�
 function flightOnStation(F, frac, vulLeft) { const P = 2 * F.leg + 2 * Math.PI * WING.R; F.phase = 'cap'; F.vulT = vulLeft; const L = F.lead; L.s = P * frac; trackAt(F, L.s, L.obj.position, _wga);
   L.obj.lookAt(_wgb.copy(L.obj.position).sub(_wga)); L.vel.copy(_wga).multiplyScalar(WING.CAP); L.spd = WING.CAP; L.down = false; L.obj.visible = true; L.st = 'patrol'; L.tgt = null;
   if (F.wing) { const W = F.wing; W.obj.quaternion.copy(L.obj.quaternion); W.obj.position.copy(_wgb.set(170, 0, 100).applyQuaternion(L.obj.quaternion).add(L.obj.position)); W.vel.copy(L.vel); W.spd = WING.CAP; W.down = false; W.obj.visible = true; W.st = 'patrol'; W.tgt = null; } }
-function flightDown(F, rest) { F.phase = 'down'; F.t = rest; F.go = false; for (const e of F.members) if (!e.dead) wingPark(F, e); }
+function flightDown(F, rest) { F.phase = 'down'; F.t = F.single && WING.ready2 ? 40 + Math.random() * 520 : rest; F.go = false; F.ferry = null; for (const e of F.members) if (!e.dead) wingPark(F, e); }
 function wingPark(F, e) { e.down = true; e.tgt = null; e.st = 'patrol'; e.vel.set(0, 0, 0); e.spd = 0; e.w.set(0, 0, 0); e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = !!F.alert;
   if (F.alert) { const i = F.members.indexOf(e); e.obj.position.copy(BAY.pads[i ? 2 : 0]).add(_wga.set(0, 2.2, 0)); e.obj.rotation.set(0, Math.PI, 0); } }
-function flightLaunch(F) { const door = F.home.door(_wga).clone(), out = F.home.out(_wgb).clone().sub(door).normalize(); F.phase = 'out'; F.go = false; let k = 0;
+// a single ship picks its own errand each time it goes out: a training racetrack somewhere in the sector, or a ferry run to another deck
+function singleErrand(F) { const others = WING.homes.filter(h => h !== F.home);
+  if (Math.random() < 0.45) { F.ferry = others[Math.floor(Math.random() * others.length)]; F.note = 'Ferry flight to ' + F.ferry.name + ', single ship'; return; }
+  const a = Math.random() * Math.PI * 2, r = 7000 + Math.random() * 16000, door = F.home.door(_wga); F.ferry = null; F.note = 'Training flight, single ship';
+  F.c = new THREE.Vector3(door.x + Math.cos(a) * r, door.y + (Math.random() - 0.3) * 4000, door.z + Math.sin(a) * r); const ax = Math.random() * Math.PI; F.a.set(Math.cos(ax), 0, Math.sin(ax)); F.b.crossVectors(_wUp, F.a).normalize();
+  F.leg = 8000 + Math.random() * 14000; F.vul = 240 + Math.random() * 480; }
+function flightLaunch(F) { if (F.single) singleErrand(F); const door = F.home.door(_wga).clone(), out = F.home.out(_wgb).clone().sub(door).normalize(); F.phase = 'out'; F.go = false; let k = 0;
   for (const e of F.members) { if (e.dead) continue; e.down = false; e.obj.visible = true; e.st = 'patrol'; e.tgt = null; e.s = 0;
     if (!F.alert) { e.obj.position.copy(door).addScaledVector(out, -70 * k); e.obj.lookAt(_wgc.copy(e.obj.position).sub(out)); }
     e.spd = F.alert ? 20 : 120; e.vel.copy(out).multiplyScalar(e.spd); e.launchT = clockT + k * 2.5; k++; }
-  log(F.name + ' flight launched'); if (F.onLaunch) F.onLaunch(); }
+  log(F.name + ' ' + (F.single ? F.lead.contact.name.split(' ')[1] + ': ' + F.note : 'flight') + ' launched'); if (F.onLaunch) F.onLaunch(); }
 function wingInit() { WING.ready = true; const gate = gates[2].position, toGate = gate.clone().sub(station.position).setY(0).normalize(), across = new THREE.Vector3().crossVectors(_wUp, toGate).normalize();
-  const bayHome = { door: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 60), out: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 1800) };
-  const shipHome = (ship, side) => ({ door: v => v.set(side * 160, -90, 0).applyQuaternion(ship.quaternion).add(ship.position), out: v => v.set(side * 1700, -200, 0).applyQuaternion(ship.quaternion).add(ship.position) });
+  const bayHome = { name: 'Shilo', door: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 60), out: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 1800) };
+  const shipHome = (ship, side) => ({ name: CONTACTS.find(c => c.obj === ship).name, door: v => v.set(side * 160, -90, 0).applyQuaternion(ship.quaternion).add(ship.position), out: v => v.set(side * 1700, -200, 0).applyQuaternion(ship.quaternion).add(ship.position) });
+  WING.homes.push(bayHome);
   const ent = o => { const c = CONTACTS.find(x => x.obj === o); return (c.ent = o.userData.ent); };
   // Shilo's gate patrol: two pairs sharing one station 6 km short of gate three, flying across the raiders' way in
   const capC = gate.clone().addScaledVector(toGate, -6000).setY(gate.y + 400), k1 = ent(patrol[0]), k2 = ent(patrol[1]);
@@ -2134,10 +2154,12 @@ function wingInit() { WING.ready = true; const gate = gates[2].position, toGate 
     const M = makeFlight({ name: 'Magen', lead: m[0], wing: m[1], c: capC, axis: across, home: bayHome, alert: true, note: 'Alert pair', onLaunch: () => radioId('f_scramble') }); flightDown(M, 0); WING.alert = M; }
   // the warships' own flights: a racetrack 4 km off the ship, then recover, rest and launch again
   for (const [ship, call, frac, vul] of [[yehoshua, 'Nevel', 0.1, 560], [yoav, 'Tof', 0.6, 820]]) { const f = FLIGHTS.filter(x => x.ship === ship).map(x => x.contact.ent), ax = new THREE.Vector3(1, 0, 0).applyQuaternion(ship.quaternion);
-    const F = makeFlight({ name: call, lead: f[0], wing: f[1], c: ship.position.clone().add(new THREE.Vector3(0, 900, 0)).addScaledVector(new THREE.Vector3().crossVectors(_wUp, ax), 4000), axis: ax, home: shipHome(ship, ship === yoav ? 1 : -1), vul: 960, rest: 200, note: 'Patrol, ' + CONTACTS.find(c => c.obj === ship).name });
+    const sh = shipHome(ship, ship === yoav ? 1 : -1); WING.homes.push(sh);
+    const F = makeFlight({ name: call, lead: f[0], wing: f[1], c: ship.position.clone().add(new THREE.Vector3(0, 900, 0)).addScaledVector(new THREE.Vector3().crossVectors(_wUp, ax), 4000), axis: ax, home: sh, vul: 960, rest: 200, note: 'Patrol, ' + CONTACTS.find(c => c.obj === ship).name });
     flightOnStation(F, frac, vul); }
-  // a single ship out training: a short racetrack 9 km from Shilo, away from the gate
-  { const d = wingGidon('Dror', 'דרור', 7, 52, 2057), S1 = makeFlight({ name: 'Dror', lead: d, c: station.position.clone().addScaledVector(toGate, -9000).add(new THREE.Vector3(0, 1500, 0)), axis: across, leg: 12000, home: bayHome, single: true, vul: 600, rest: 300, note: 'Training flight, single ship' }); flightDown(S1, 45); } }
+  // two single ships: each goes out at a time of its own choosing, on an errand picked at random (see singleErrand)
+  for (const [n, num, code, first] of [[7, 52, 2057, 30 + Math.random() * 90], [9, 53, 2059, 150 + Math.random() * 300]]) { const d = wingGidon('Dror', 'דרור', n, num, code), S1 = makeFlight({ name: 'Dror', lead: d, c: station.position.clone(), axis: across, leg: 12000, home: bayHome, single: true, note: 'Single ship' }); flightDown(S1, first); }
+  WING.ready2 = true; }
 function wingNote(c) { const F = c.wing, e = c.ent, own = F.lead === e ? 'lead' : 'wingman'; if (!e || e.dead) return '';
   const ph = e.st !== 'patrol' && e.tgt ? 'Engaged' : F.phase === 'out' ? 'Outbound to station' : F.phase === 'cap' ? (F.alert ? 'Scrambled' : 'On station') : F.phase === 'rtb' ? 'Returning to base' : 'On alert in the bay';
   return F.note + (F.single ? '' : ', ' + own) + '. ' + ph; }
@@ -2156,6 +2178,7 @@ function flightSteer(e, dt) { const F = e.flt, P = e.obj.position, L = F.lead; e
     return { want, spd: clamp(L.spd + clamp(along * 0.4, -60, 110), 60, FIGHTER.max), calm: !fight }; }
   if (F.phase === 'out') { if (F.alert && raid.active) { const r = raid.list.find(x => !x.dead && !x.gone); if (r) return { want: _wga.copy(r.obj.position).sub(P).normalize().clone(), spd: FIGHTER.max, calm: true }; }
     if (clockT < (e.launchT || 0) + 14) { e.noAvoid = true; return { want: F.home.out(_wga).clone().sub(P).normalize(), spd: 150, calm: true }; }   // straight out of the door first
+    if (F.ferry) { F.home = F.ferry; F.ferry = null; F.phase = 'rtb'; return { want: F.home.out(_wga).clone().sub(P).normalize(), spd: WING.OUT, calm: true }; }   // a ferry run: straight to the other deck
     const entry = trackAt(F, 0, _wga); if (P.distanceTo(entry) < 1500) { F.phase = 'cap'; F.vulT = F.vul; e.s = 0; if (F.partner && F.partner.phase === 'cap' && F.onRelief) F.onRelief(); }
     return { want: entry.clone().sub(P).normalize(), spd: WING.OUT, calm: true }; }
   if (F.phase === 'cap') { if (e.s == null || trackAt(F, e.s, _wga).distanceTo(P) > 2500) e.s = trackNearest(F, P); e.s += WING.CAP * dt; return { want: trackAt(F, e.s + 900, _wga).clone().sub(P).normalize(), spd: WING.CAP, calm: true }; }
@@ -2362,20 +2385,26 @@ function intentOf(c) { const F = c.F; if (c.hostileShip) return 'Hostile, closin
   if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
     laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
   if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
+// Fleet data link: Shilo, Yehoshua and Yoav pass their radar tracks to friendly ships. A contact inside one of their radars shows on your list
+// with its true position, tagged LNK, even when it is not squawking and your own radar is off. Turn on the fleet and the link is cut.
+const LINK_SRC = [[station, 60000], [yehoshua, 45000], [yoav, 35000]], _lk = new THREE.Vector3(), _lk2 = new THREE.Vector3();
+function fleetLink() { return !S.rogue; }
+function fleetSees(o) { o.getWorldPosition(_lk); for (const [src, rng] of LINK_SRC) if (src.visible && src.getWorldPosition(_lk2).distanceTo(_lk) < rng) return true; return false; }
 function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
   const radar = !S.emcon; g.font = "700 36px Oxanium"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 46);
   g.textAlign = 'right'; g.font = "700 26px Oxanium"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', W - 20, 44); g.textAlign = 'left';
-  g.font = '21px Exo2'; g.fillStyle = DIM; g.fillText('RDR radar  \u00b7  SQK reported  \u00b7  BRG bearing only  \u00b7  VIS eyes', 20, 80);
+  const link = fleetLink(); g.font = '21px Exo2'; g.fillStyle = DIM; g.fillText('RDR radar \u00b7 LNK fleet link \u00b7 SQK reported \u00b7 BRG bearing \u00b7 VIS eyes', 20, 80); g.textAlign = 'right'; g.fillStyle = link ? '#9fe0a0' : RD; g.font = '700 21px Oxanium'; g.fillText(link ? 'LINK UP' : 'LINK LOST', W - 20, 80); g.textAlign = 'left';
   _lq.copy(S.q).invert(); const rows = [];
   for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
     const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
     let src = null, rp = p, id = sq;
-    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = c.vox ? { code: '', call: sq.call, type: sq.type, fac: sq.fac, vox: true } : null; }   // a dark ship shows only what your sensors find
-    else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : 'SQK'; }
-    const use = src === 'RDR' || src === 'VIS' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
+    const lnk = link && fleetSees(c.obj);   // the fleet's radars hold this contact and pass it to you
+    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : lnk ? 'LNK' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = c.vox ? { code: '', call: sq.call, type: sq.type, fac: sq.fac, vox: true } : null; }   // a dark ship shows only what your sensors find
+    else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : lnk ? 'LNK' : 'SQK'; }
+    const use = src === 'RDR' || src === 'VIS' || src === 'LNK' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
     const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
-    const mismatch = src === 'RDR' && mode === 'false' && rp.distanceTo(p) > 300;
+    const mismatch = (src === 'RDR' || src === 'LNK') && mode === 'false' && rp.distanceTo(p) > 300;
     rows.push({ c, id, src, rng, brg, clos: c._cl, mismatch, silent: mode === 'silent' }); }
   rows.sort((a, b) => a.rng - b.rng); { let small = 0; for (let i = rows.length - 1, n = rows.filter(r => r.c.minor).length; i >= 0; i--) if (rows[i].c.minor && n - small > 2) { rows.splice(i, 1); small++; } }   // at most the two nearest shuttles or tugs, so they never crowd out the ships
   LIST_ROWS = rows.slice(0, 8).map(r => r.c);
@@ -2385,7 +2414,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
     g.font = "700 29px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 30);
     g.font = "700 30px Oxanium"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 122, y + 30);
     g.textAlign = 'right'; g.font = '23px Exo2'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type : (r.src === 'VIS' ? 'Unknown, ~' + Math.round(r.c.r * 2) + ' m' : 'Emitter'), W - 20, y + 30); g.textAlign = 'left';
-    g.font = "700 21px Oxanium"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 64);
+    g.font = "700 21px Oxanium"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'LNK' ? '#9fe0a0' : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 64);
     g.font = '25px Exo2'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
     g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '\u00b0' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'clo ' : 'opn ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 122, y + 64);
     g.font = '22px Exo2'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar disagrees with squawk' : r.id ? (r.id.vox ? 'Identified by voice, not squawking' : intentOf(r.c)) : 'Not squawking', 122, y + 94);

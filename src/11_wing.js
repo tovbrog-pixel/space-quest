@@ -6,7 +6,7 @@
 //   Magen 1-2 sit on alert in Shilo's fighter bay and scramble when a raid is called.
 //   Nevel 1-2 (Yehoshua) and Tof 1-2 (Yoav) patrol near their ships, recover, rest and launch again.
 //   Dror 7 is a single ship on a training run: it does not look for a fight and turns for home when raiders come near.
-const WING = { list: [], ready: false, R: 1800, LEG: 40000, CAP: 190, OUT: 210 };
+const WING = { list: [], homes: [], ready: false, R: 1800, LEG: 40000, CAP: 190, OUT: 210 };
 const _wga = new THREE.Vector3(), _wgb = new THREE.Vector3(), _wgc = new THREE.Vector3(), _wgd = new THREE.Vector3(), _wgq = new THREE.Quaternion(), _wUp = new THREE.Vector3(0, 1, 0);
 // racetrack geometry: centre c, axis a (unit, level), side b. s is distance along the track, 0 at the start of the outbound leg.
 function trackAt(F, s, out, tan) { const L = F.leg, R = WING.R, arc = Math.PI * R, P = 2 * L + 2 * arc; s = ((s % P) + P) % P; const a = F.a, b = F.b, c = F.c;
@@ -27,17 +27,24 @@ function wingGidon(call, he, n, num, code) { const g = buildGidon({ name: 'גד�
 function flightOnStation(F, frac, vulLeft) { const P = 2 * F.leg + 2 * Math.PI * WING.R; F.phase = 'cap'; F.vulT = vulLeft; const L = F.lead; L.s = P * frac; trackAt(F, L.s, L.obj.position, _wga);
   L.obj.lookAt(_wgb.copy(L.obj.position).sub(_wga)); L.vel.copy(_wga).multiplyScalar(WING.CAP); L.spd = WING.CAP; L.down = false; L.obj.visible = true; L.st = 'patrol'; L.tgt = null;
   if (F.wing) { const W = F.wing; W.obj.quaternion.copy(L.obj.quaternion); W.obj.position.copy(_wgb.set(170, 0, 100).applyQuaternion(L.obj.quaternion).add(L.obj.position)); W.vel.copy(L.vel); W.spd = WING.CAP; W.down = false; W.obj.visible = true; W.st = 'patrol'; W.tgt = null; } }
-function flightDown(F, rest) { F.phase = 'down'; F.t = rest; F.go = false; for (const e of F.members) if (!e.dead) wingPark(F, e); }
+function flightDown(F, rest) { F.phase = 'down'; F.t = F.single && WING.ready2 ? 40 + Math.random() * 520 : rest; F.go = false; F.ferry = null; for (const e of F.members) if (!e.dead) wingPark(F, e); }
 function wingPark(F, e) { e.down = true; e.tgt = null; e.st = 'patrol'; e.vel.set(0, 0, 0); e.spd = 0; e.w.set(0, 0, 0); e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = !!F.alert;
   if (F.alert) { const i = F.members.indexOf(e); e.obj.position.copy(BAY.pads[i ? 2 : 0]).add(_wga.set(0, 2.2, 0)); e.obj.rotation.set(0, Math.PI, 0); } }
-function flightLaunch(F) { const door = F.home.door(_wga).clone(), out = F.home.out(_wgb).clone().sub(door).normalize(); F.phase = 'out'; F.go = false; let k = 0;
+// a single ship picks its own errand each time it goes out: a training racetrack somewhere in the sector, or a ferry run to another deck
+function singleErrand(F) { const others = WING.homes.filter(h => h !== F.home);
+  if (Math.random() < 0.45) { F.ferry = others[Math.floor(Math.random() * others.length)]; F.note = 'Ferry flight to ' + F.ferry.name + ', single ship'; return; }
+  const a = Math.random() * Math.PI * 2, r = 7000 + Math.random() * 16000, door = F.home.door(_wga); F.ferry = null; F.note = 'Training flight, single ship';
+  F.c = new THREE.Vector3(door.x + Math.cos(a) * r, door.y + (Math.random() - 0.3) * 4000, door.z + Math.sin(a) * r); const ax = Math.random() * Math.PI; F.a.set(Math.cos(ax), 0, Math.sin(ax)); F.b.crossVectors(_wUp, F.a).normalize();
+  F.leg = 8000 + Math.random() * 14000; F.vul = 240 + Math.random() * 480; }
+function flightLaunch(F) { if (F.single) singleErrand(F); const door = F.home.door(_wga).clone(), out = F.home.out(_wgb).clone().sub(door).normalize(); F.phase = 'out'; F.go = false; let k = 0;
   for (const e of F.members) { if (e.dead) continue; e.down = false; e.obj.visible = true; e.st = 'patrol'; e.tgt = null; e.s = 0;
     if (!F.alert) { e.obj.position.copy(door).addScaledVector(out, -70 * k); e.obj.lookAt(_wgc.copy(e.obj.position).sub(out)); }
     e.spd = F.alert ? 20 : 120; e.vel.copy(out).multiplyScalar(e.spd); e.launchT = clockT + k * 2.5; k++; }
-  log(F.name + ' flight launched'); if (F.onLaunch) F.onLaunch(); }
+  log(F.name + ' ' + (F.single ? F.lead.contact.name.split(' ')[1] + ': ' + F.note : 'flight') + ' launched'); if (F.onLaunch) F.onLaunch(); }
 function wingInit() { WING.ready = true; const gate = gates[2].position, toGate = gate.clone().sub(station.position).setY(0).normalize(), across = new THREE.Vector3().crossVectors(_wUp, toGate).normalize();
-  const bayHome = { door: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 60), out: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 1800) };
-  const shipHome = (ship, side) => ({ door: v => v.set(side * 160, -90, 0).applyQuaternion(ship.quaternion).add(ship.position), out: v => v.set(side * 1700, -200, 0).applyQuaternion(ship.quaternion).add(ship.position) });
+  const bayHome = { name: 'Shilo', door: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 60), out: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 1800) };
+  const shipHome = (ship, side) => ({ name: CONTACTS.find(c => c.obj === ship).name, door: v => v.set(side * 160, -90, 0).applyQuaternion(ship.quaternion).add(ship.position), out: v => v.set(side * 1700, -200, 0).applyQuaternion(ship.quaternion).add(ship.position) });
+  WING.homes.push(bayHome);
   const ent = o => { const c = CONTACTS.find(x => x.obj === o); return (c.ent = o.userData.ent); };
   // Shilo's gate patrol: two pairs sharing one station 6 km short of gate three, flying across the raiders' way in
   const capC = gate.clone().addScaledVector(toGate, -6000).setY(gate.y + 400), k1 = ent(patrol[0]), k2 = ent(patrol[1]);
@@ -52,10 +59,12 @@ function wingInit() { WING.ready = true; const gate = gates[2].position, toGate 
     const M = makeFlight({ name: 'Magen', lead: m[0], wing: m[1], c: capC, axis: across, home: bayHome, alert: true, note: 'Alert pair', onLaunch: () => radioId('f_scramble') }); flightDown(M, 0); WING.alert = M; }
   // the warships' own flights: a racetrack 4 km off the ship, then recover, rest and launch again
   for (const [ship, call, frac, vul] of [[yehoshua, 'Nevel', 0.1, 560], [yoav, 'Tof', 0.6, 820]]) { const f = FLIGHTS.filter(x => x.ship === ship).map(x => x.contact.ent), ax = new THREE.Vector3(1, 0, 0).applyQuaternion(ship.quaternion);
-    const F = makeFlight({ name: call, lead: f[0], wing: f[1], c: ship.position.clone().add(new THREE.Vector3(0, 900, 0)).addScaledVector(new THREE.Vector3().crossVectors(_wUp, ax), 4000), axis: ax, home: shipHome(ship, ship === yoav ? 1 : -1), vul: 960, rest: 200, note: 'Patrol, ' + CONTACTS.find(c => c.obj === ship).name });
+    const sh = shipHome(ship, ship === yoav ? 1 : -1); WING.homes.push(sh);
+    const F = makeFlight({ name: call, lead: f[0], wing: f[1], c: ship.position.clone().add(new THREE.Vector3(0, 900, 0)).addScaledVector(new THREE.Vector3().crossVectors(_wUp, ax), 4000), axis: ax, home: sh, vul: 960, rest: 200, note: 'Patrol, ' + CONTACTS.find(c => c.obj === ship).name });
     flightOnStation(F, frac, vul); }
-  // a single ship out training: a short racetrack 9 km from Shilo, away from the gate
-  { const d = wingGidon('Dror', 'דרור', 7, 52, 2057), S1 = makeFlight({ name: 'Dror', lead: d, c: station.position.clone().addScaledVector(toGate, -9000).add(new THREE.Vector3(0, 1500, 0)), axis: across, leg: 12000, home: bayHome, single: true, vul: 600, rest: 300, note: 'Training flight, single ship' }); flightDown(S1, 45); } }
+  // two single ships: each goes out at a time of its own choosing, on an errand picked at random (see singleErrand)
+  for (const [n, num, code, first] of [[7, 52, 2057, 30 + Math.random() * 90], [9, 53, 2059, 150 + Math.random() * 300]]) { const d = wingGidon('Dror', 'דרור', n, num, code), S1 = makeFlight({ name: 'Dror', lead: d, c: station.position.clone(), axis: across, leg: 12000, home: bayHome, single: true, note: 'Single ship' }); flightDown(S1, first); }
+  WING.ready2 = true; }
 function wingNote(c) { const F = c.wing, e = c.ent, own = F.lead === e ? 'lead' : 'wingman'; if (!e || e.dead) return '';
   const ph = e.st !== 'patrol' && e.tgt ? 'Engaged' : F.phase === 'out' ? 'Outbound to station' : F.phase === 'cap' ? (F.alert ? 'Scrambled' : 'On station') : F.phase === 'rtb' ? 'Returning to base' : 'On alert in the bay';
   return F.note + (F.single ? '' : ', ' + own) + '. ' + ph; }
@@ -74,6 +83,7 @@ function flightSteer(e, dt) { const F = e.flt, P = e.obj.position, L = F.lead; e
     return { want, spd: clamp(L.spd + clamp(along * 0.4, -60, 110), 60, FIGHTER.max), calm: !fight }; }
   if (F.phase === 'out') { if (F.alert && raid.active) { const r = raid.list.find(x => !x.dead && !x.gone); if (r) return { want: _wga.copy(r.obj.position).sub(P).normalize().clone(), spd: FIGHTER.max, calm: true }; }
     if (clockT < (e.launchT || 0) + 14) { e.noAvoid = true; return { want: F.home.out(_wga).clone().sub(P).normalize(), spd: 150, calm: true }; }   // straight out of the door first
+    if (F.ferry) { F.home = F.ferry; F.ferry = null; F.phase = 'rtb'; return { want: F.home.out(_wga).clone().sub(P).normalize(), spd: WING.OUT, calm: true }; }   // a ferry run: straight to the other deck
     const entry = trackAt(F, 0, _wga); if (P.distanceTo(entry) < 1500) { F.phase = 'cap'; F.vulT = F.vul; e.s = 0; if (F.partner && F.partner.phase === 'cap' && F.onRelief) F.onRelief(); }
     return { want: entry.clone().sub(P).normalize(), spd: WING.OUT, calm: true }; }
   if (F.phase === 'cap') { if (e.s == null || trackAt(F, e.s, _wga).distanceTo(P) > 2500) e.s = trackNearest(F, P); e.s += WING.CAP * dt; return { want: trackAt(F, e.s + 900, _wga).clone().sub(P).normalize(), spd: WING.CAP, calm: true }; }

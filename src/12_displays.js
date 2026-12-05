@@ -178,20 +178,26 @@ function intentOf(c) { const F = c.F; if (c.hostileShip) return 'Hostile, closin
   if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
     laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
   if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
+// Fleet data link: Shilo, Yehoshua and Yoav pass their radar tracks to friendly ships. A contact inside one of their radars shows on your list
+// with its true position, tagged LNK, even when it is not squawking and your own radar is off. Turn on the fleet and the link is cut.
+const LINK_SRC = [[station, 60000], [yehoshua, 45000], [yoav, 35000]], _lk = new THREE.Vector3(), _lk2 = new THREE.Vector3();
+function fleetLink() { return !S.rogue; }
+function fleetSees(o) { o.getWorldPosition(_lk); for (const [src, rng] of LINK_SRC) if (src.visible && src.getWorldPosition(_lk2).distanceTo(_lk) < rng) return true; return false; }
 function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
   const radar = !S.emcon; g.font = "700 36px Oxanium"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 46);
   g.textAlign = 'right'; g.font = "700 26px Oxanium"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', W - 20, 44); g.textAlign = 'left';
-  g.font = '21px Exo2'; g.fillStyle = DIM; g.fillText('RDR radar  \u00b7  SQK reported  \u00b7  BRG bearing only  \u00b7  VIS eyes', 20, 80);
+  const link = fleetLink(); g.font = '21px Exo2'; g.fillStyle = DIM; g.fillText('RDR radar \u00b7 LNK fleet link \u00b7 SQK reported \u00b7 BRG bearing \u00b7 VIS eyes', 20, 80); g.textAlign = 'right'; g.fillStyle = link ? '#9fe0a0' : RD; g.font = '700 21px Oxanium'; g.fillText(link ? 'LINK UP' : 'LINK LOST', W - 20, 80); g.textAlign = 'left';
   _lq.copy(S.q).invert(); const rows = [];
   for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
     const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
     let src = null, rp = p, id = sq;
-    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = c.vox ? { code: '', call: sq.call, type: sq.type, fac: sq.fac, vox: true } : null; }   // a dark ship shows only what your sensors find
-    else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : 'SQK'; }
-    const use = src === 'RDR' || src === 'VIS' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
+    const lnk = link && fleetSees(c.obj);   // the fleet's radars hold this contact and pass it to you
+    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : lnk ? 'LNK' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = c.vox ? { code: '', call: sq.call, type: sq.type, fac: sq.fac, vox: true } : null; }   // a dark ship shows only what your sensors find
+    else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : lnk ? 'LNK' : 'SQK'; }
+    const use = src === 'RDR' || src === 'VIS' || src === 'LNK' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
     const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
-    const mismatch = src === 'RDR' && mode === 'false' && rp.distanceTo(p) > 300;
+    const mismatch = (src === 'RDR' || src === 'LNK') && mode === 'false' && rp.distanceTo(p) > 300;
     rows.push({ c, id, src, rng, brg, clos: c._cl, mismatch, silent: mode === 'silent' }); }
   rows.sort((a, b) => a.rng - b.rng); { let small = 0; for (let i = rows.length - 1, n = rows.filter(r => r.c.minor).length; i >= 0; i--) if (rows[i].c.minor && n - small > 2) { rows.splice(i, 1); small++; } }   // at most the two nearest shuttles or tugs, so they never crowd out the ships
   LIST_ROWS = rows.slice(0, 8).map(r => r.c);
@@ -201,7 +207,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
     g.font = "700 29px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 30);
     g.font = "700 30px Oxanium"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 122, y + 30);
     g.textAlign = 'right'; g.font = '23px Exo2'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type : (r.src === 'VIS' ? 'Unknown, ~' + Math.round(r.c.r * 2) + ' m' : 'Emitter'), W - 20, y + 30); g.textAlign = 'left';
-    g.font = "700 21px Oxanium"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 64);
+    g.font = "700 21px Oxanium"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'LNK' ? '#9fe0a0' : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 22, y + 64);
     g.font = '25px Exo2'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
     g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '\u00b0' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'clo ' : 'opn ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 122, y + 64);
     g.font = '22px Exo2'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar disagrees with squawk' : r.id ? (r.id.vox ? 'Identified by voice, not squawking' : intentOf(r.c)) : 'Not squawking', 122, y + 94);

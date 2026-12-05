@@ -104,6 +104,19 @@ function nextFriendly() { const L = CONTACTS.filter(c => c.kind === 'F' && c.ent
   if (!L.length) { say('No friendly fighters on the scope'); return; } target = L[(L.indexOf(target) + 1) % L.length]; sound.cue('lock'); say('Target: ' + known(target).name + '. Intercept to follow.'); lockCalls(); }
 // follow: with a friendly fighter matched, the autopilot flies you into trail, 70 m behind it and 25 m to its right, and holds you there
 const _ga = new THREE.Vector3(), _gb = new THREE.Vector3(), _gc = new THREE.Vector3(), _gd = new THREE.Vector3(), _gq = new THREE.Quaternion();
+// The intercept autopilot looks ahead along its course. Where a hull lies in the way it turns along the surface and slows down, so it flies round
+// stations and ships to reach a target on the far side. aim is the wanted direction (world frame) and is changed in place; dGoal is the distance left to run.
+const _ah = new THREE.Vector3(), _ag = new THREE.Vector3(), _al = new THREE.Vector3();
+function avoidHulls(aim, dGoal) { const look = clamp(S.vel.length() * 5, 250, 1600), keep = Math.min(140, dGoal * 0.5); let worst = 1e9, wso = null, wk = 0;
+  for (const so of SOLIDS) { if (!so.o.visible) continue; if (so.o === station && (S.docked || BAY.phase)) continue;
+    for (let k = 1; k <= 4; k++) { const L = look * k / 4; if (L > dGoal) break; _ah.copy(S.pos).addScaledVector(aim, L); const sd = so.sd(so.o.worldToLocal(_al.copy(_ah).add(world.position))) - L * 0.12; if (sd < worst) { worst = sd; wso = so; wk = L; } } }
+  if (!wso || worst > keep) { S.followClr = worst; return; }
+  // the outward direction of that hull at the trouble spot, by sampling its distance field
+  _ah.copy(S.pos).addScaledVector(aim, wk); const e = 6, f = (x, y, z) => wso.sd(wso.o.worldToLocal(_al.set(_ah.x + x, _ah.y + y, _ah.z + z).add(world.position)));
+  _ag.set(f(e, 0, 0) - f(-e, 0, 0), f(0, e, 0) - f(0, -e, 0), f(0, 0, e) - f(0, 0, -e)); if (_ag.lengthSq() < 1e-9) return; _ag.normalize();
+  const into = aim.dot(_ag); if (into < 0) aim.addScaledVector(_ag, -into);                 // take out the part of the course that runs into the hull
+  aim.addScaledVector(_ag, clamp((keep - worst) / keep, 0, 1) * 0.9); if (aim.lengthSq() < 1e-6) aim.copy(_ag); aim.normalize();
+  S.followClr = worst; S.followSpd = Math.min(S.followSpd, Math.max(70, 70 + worst * 1.2 + wk * 0.15)); }
 const _gt = new THREE.Vector3(), _gv = new THREE.Vector3(), _gq2 = new THREE.Quaternion(), _gup = new THREE.Vector3(0, 1, 0);
 function followSteer(dt) { const o = target.obj, e = target.ent || o.userData.ent; if (!o.visible) return null;
   const tp = world.worldToLocal(worldPos(o, _gt));                                             // where the target is, in the same frame as your own position
@@ -113,14 +126,14 @@ function followSteer(dt) { const o = target.obj, e = target.ent || o.userData.en
   const v = S.fV.length(), moving = v > 4, r = (e && e.r) || target.r || 30, fl = e && e.flt, fighter = !!e && e.kind === 'fighter', three = fl && fl.lead === e && fl.wing && wingUp(fl.wing);
   let tf, slot;
   if (!moving) { tf = _gc.copy(tp).sub(S.pos).normalize(); const to0 = _gb.copy(tp).addScaledVector(tf, -(r + 250)).sub(S.pos), d0 = to0.length(), ahead = to0.dot(tf) > 0;   // a still target: fly to a point 250 m short of it and stop there, facing it
-    S.followSpd = ahead ? clamp(d0 * 0.2, 0, 330) : 0; S.followD = ahead ? d0 : 0; const am = _gd.copy(ahead && d0 > 40 ? to0.normalize() : tf).applyQuaternion(_gq.copy(S.q).invert());
+    S.followSpd = ahead ? clamp(d0 * 0.2, 0, 330) : 0; S.followD = ahead ? d0 : 0; const am = _gd.copy(ahead && d0 > 40 ? to0.normalize() : tf); if (ahead && d0 > 40) avoidHulls(am, d0); am.applyQuaternion(_gq.copy(S.q).invert());
     return { yaw: clamp(am.z > 0 ? Math.sign(am.x || 1) : am.x * 3, -1, 1), pitch: clamp(am.y * 3, -1, 1), roll: 0 }; }
   else if (fighter) { o.getWorldQuaternion(_gq2); tf = _gc.set(0, 0, -1).applyQuaternion(_gq2); slot = _gb.copy(three ? _ga.set(-170, 6, 100) : _ga.set(25, 6, 70)).applyQuaternion(_gq2).add(tp); }   // behind a lead with a wingman you fly number three
   else { tf = _gc.copy(S.fV).normalize(); slot = _gb.copy(tp).addScaledVector(tf, -(r * 2.5 + 80)).addScaledVector(_gup, r * 0.4 + 6); }  // any other craft: astern and a little above
   const to = slot.sub(S.pos), d = to.length(), along = to.dot(tf);
   S.followSpd = moving ? clamp(v + clamp(along * 0.35, -70, d > 3000 ? 260 : 160), 0, 430) : clamp(along * 0.2, 0, 330); S.followD = d;
   const aim = _gd; if (d > 350) aim.copy(to).normalize(); else { aim.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 110); if (aim.length() > 0.7) aim.setLength(0.7); aim.add(tf).normalize(); }
-  aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
+  avoidHulls(aim, d); aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
   return { yaw: clamp(back ? Math.sign(aim.x || 1) : aim.x * 3, -1, 1), pitch: clamp(aim.y * 3, -1, 1), roll: 0 }; }
 // trigger feel: a pulse in the right hand for guns, both hands for a missile; a standard gamepad rumbles
 function buzz(strength, ms, both) { try { const ses = renderer.xr.isPresenting && renderer.xr.getSession();
