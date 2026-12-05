@@ -78,3 +78,16 @@ npm run render     # concept stills into renders/
 ## Check ride (guided first flight)
 
 Tick "Guided first flight" on the menu. Shofar Lead talks the pilot through 22 steps, from throttle to docking; each step waits until the pilot does it, and a task card shows the control for the current input device. O skips a step; in the headset, look at the card and press A. Raids, the Zevach and background radio hold off until the ride ends. Code in `src/11_tutor.js`, lines `t_*` in `src/lines.json`. The instructor's voice comes from Chatterbox; raw takes sit in `tools/tutor_raw/`, and `TUTOR=1 python3 tools/voices.py <ids>` makes Kokoro stand-ins for testing.
+
+## Fighter doctrine
+
+`src/11_wing.js`. Fighters fly as flights of two: a lead and a wingman. A flight launches from its home, transits to a station, flies a racetrack (40 km legs, 1.8 km turns) and comes home when its time is up. Flying is rate-limited and smooth unless the flight is fighting. The wingman holds 200 m out and 30 degrees aft, and in a fight drops to a supporting position and takes whoever attacks his lead. Kinor 1-2 and 3-4 relieve each other at the gate-three station; Magen 1-2 sit on alert in Shilo's bay and scramble on a raid call; Nevel and Tof patrol near their ships; Dror 7 is a single on a training run that avoids a fight. Not yet built: lead and wingman swapping roles when the lead goes defensive.
+
+## Collision damage
+
+`crash()` in `src/11_sim.js`. Hitting a structure or another craft costs shield and then armour by closing speed: about 14% of the shield at 15 m/s, most of it at 40 m/s, armour damage at 80 m/s, and the ship at 160 m/s. The other craft is damaged too. Fleet fighters do not yet take collision damage from each other or from hulls.
+
+## Touch controls and headset buttons
+
+`src/12_point.js`. Each glove has an index finger whose tip presses panels; pointing a hand and pulling its trigger does the same. Buttons: tap X traffic list, hold X control guide, tap Y jammer, hold Y match speed and follow, right stick click missile. Radar on or off and radar range are tiles on the status screen.
+

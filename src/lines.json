@@ -650,13 +650,13 @@
   "t_list": {
    "v": "tutor",
    "who": "Shofar Lead",
-   "t": "Open the traffic list. It names every contact in range, nearest first. You can pick a target straight from it."
+   "t": "Open the traffic list. It names every contact in range, nearest first."
   },
   "t_friend": {
    "v": "tutor",
    "who": "Shofar Lead",
-   "t": "Now pick one of our own fighters. Nevel and Tof fly cover for the warships, and Shilo keeps a patrol up.",
-   "say": "Now pick one of our own fighters. Neh-vel and Tofe fly cover for the warships, and Shee-lo keeps a patrol up."
+   "t": "Now pick one of our own fighters from the list. They fly in pairs, a lead and a wingman. Nevel and Tof cover the warships, and Kinor holds the gate.",
+   "say": "Now pick one of our own fighters from the list. They fly in pairs, a lead and a wingman. Neh-vel and Tofe cover the warships, and Kee-nor holds the gate."
   },
   "t_follow": {
    "v": "tutor",
@@ -671,7 +671,7 @@
   "t_radar": {
    "v": "tutor",
    "who": "Shofar Lead",
-   "t": "Your left hand runs electronic warfare. Switch the radar to active. You see twice as far, and everyone sees you."
+   "t": "Now electronic warfare. Find the radar tile on your status screen, to your right, and switch the radar to active. You see twice as far, and everyone sees you."
   },
   "t_passive": {
    "v": "tutor",
@@ -686,7 +686,7 @@
   "t_range": {
    "v": "tutor",
    "who": "Shofar Lead",
-   "t": "The radar plot on your left sets its own range. It zooms in on your target so the picture stays clean. If a threat gets behind you, the target camera switches to a rear view."
+   "t": "The radar plot on your left sets its own range and zooms in on your target. The range tile on your status screen sets it by hand. If a threat gets behind you, the target camera switches to a rear view."
   },
   "t_drone": {
    "v": "tutor",
@@ -759,6 +759,21 @@
    "v": "tutor",
    "who": "Shofar Lead",
    "t": "Take your time. The card at the upper left shows the control."
+  },
+  "f_scramble": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Magen flight, Shilo Control. Scramble, scramble. Raiders at gate three."
+  },
+  "f_relief": {
+   "v": "kinor",
+   "who": "Kinor",
+   "t": "Shilo, Kinor. Fresh pair on station at gate three. Outgoing pair is relieved."
+  },
+  "t_touch": {
+   "v": "tutor",
+   "who": "Shofar Lead",
+   "t": "Now pick a ship straight off the list. Reach out and touch its row with your fingertip. That ship becomes your target."
   }
  },
  "ambient": [

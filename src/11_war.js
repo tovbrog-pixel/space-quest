@@ -33,12 +33,12 @@ const FIGHTER = { rate: 1.25, angAcc: 3.2, acc: 70, cruise: 210, max: 330 };
 const _fa = new THREE.Vector3(), _ff = new THREE.Vector3(), _fu = new THREE.Vector3(), _fw = new THREE.Vector3(), _fq = new THREE.Quaternion();
 function flyFighter(e, dt, want, spdWant) { const q = e.obj.quaternion; _ff.set(0, 0, -1).applyQuaternion(q); _fu.set(0, 1, 0).applyQuaternion(q);
   _fa.crossVectors(_ff, want); let sn = _fa.length(); const cs = _ff.dot(want); if (sn < 1e-6) { if (cs > 0) _fa.set(0, 0, 0); else { _fa.copy(_fu); sn = 1; } }
-  const ang = Math.atan2(sn, cs); _fw.copy(_fa).normalize().multiplyScalar(Math.min(FIGHTER.rate, Math.sqrt(2 * FIGHTER.angAcc * ang) * 0.9));
+  const ang = Math.atan2(sn, cs); const RATE = e.calm ? e.calmRate || 0.16 : FIGHTER.rate, AACC = e.calm ? 0.6 : FIGHTER.angAcc; /* a flight that is not fighting flies smoothly: 2 g turns, no snap */ _fw.copy(_fa).normalize().multiplyScalar(Math.min(RATE, Math.sqrt(2 * AACC * ang) * 0.9));
   // bank into the turn like an aircraft: roll so the lift vector points into the turn
   const side = _fa.lengthSq() > 1e-8 ? _fa.clone().cross(_ff).normalize() : null;
   const upWant = side && ang > 0.05 ? _fu.clone().lerp(side.negate(), Math.min(1, ang * 1.5)).normalize() : new THREE.Vector3(0, 1, 0).addScaledVector(_ff, -_ff.y).normalize();
   const roll = Math.atan2(new THREE.Vector3().crossVectors(_fu, upWant).dot(_ff), _fu.dot(upWant)); _fw.addScaledVector(_ff, clamp(roll * 2.5, -2.2, 2.2));
-  _fa.copy(_fw).sub(e.w); const st = FIGHTER.angAcc * dt * 1.6; if (_fa.length() > st) _fa.setLength(st); e.w.add(_fa);
+  _fa.copy(_fw).sub(e.w); const st = AACC * dt * 1.6; if (_fa.length() > st) _fa.setLength(st); e.w.add(_fa);
   const wl = e.w.length(); if (wl > 1e-7) { _fq.setFromAxisAngle(_fa.copy(e.w).divideScalar(wl), wl * dt); q.premultiply(_fq).normalize(); }
   e.spd += clamp(spdWant - e.spd, -FIGHTER.acc * dt * 1.5, FIGHTER.acc * dt); _ff.set(0, 0, -1).applyQuaternion(q);
   e.vel.lerp(_ff.clone().multiplyScalar(e.spd), 1 - Math.exp(-dt * 2.5)); e.obj.position.addScaledVector(e.vel, dt); return ang; }
@@ -80,7 +80,7 @@ function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0x
   radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
-function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.list = []; raidCalls();
+function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.list = []; raidCalls(); scrambleAlert();
   for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3000, (Math.random() - 0.5) * 1200, (Math.random() - 0.5) * 3000));
     o.position.copy(p); o.lookAt(station.position); o.rotateY(Math.PI);
     const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
@@ -93,21 +93,23 @@ function updateRaid(dt) { if (paused || SHOT) return;
 // ----- AI brain -----
 const _ap = new THREE.Vector3(), _ad = new THREE.Vector3();
 function enemiesOf(e) { const out = [];
-  if (e.fac === 'mid') { for (const x of ENTS) if (!x.dead && x.fac === 'isr' && (x.kind === 'fighter' || x.kind === 'freighter') && x.obj.visible) out.push(x); if (!S.dead) out.push(PLAYER); }
+  if (e.fac === 'mid') { for (const x of ENTS) if (!x.dead && !x.down && x.fac === 'isr' && (x.kind === 'fighter' || x.kind === 'freighter') && x.obj.visible) out.push(x); if (!S.dead) out.push(PLAYER); }
   else { for (const x of ENTS) if (!x.dead && !x.gone && !x.drone && x.fac === 'mid') out.push(x); if (S.rogue && !S.dead) out.push(PLAYER); }
   return out; }
 const PLAYER = { isPlayer: true, get obj() { return { position: S.pos, visible: true }; }, get vel() { return S.vel; }, r: 8, fac: 'player' };
 function aiFighter(e, dt) {
-  if (e.gone || e.drone) return;   // the check-ride drone is flown by the tutorial; a raider that ran for deep space is out of the fight; without this its departure call repeated every frame
-  if (e.dead) { if (e.respawn && clockT > e.respawn) { e.dead = false; e.respawn = 0; e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = true; e.obj.position.copy((e.loop || LOOP)[0]); e.st = 'patrol'; } return; }
+  if (e.gone || e.drone || e.down) return;   // the check-ride drone is flown by the tutorial; a raider that ran for deep space is out of the fight; without this its departure call repeated every frame
+  if (e.dead) { if (e.respawn && clockT > e.respawn) { e.dead = false; e.respawn = 0; e.hl = e.hlMax; e.sh = e.shMax; if (e.flt) { e.down = true; e.obj.visible = false; } else { e.obj.visible = true; e.obj.position.copy((e.loop || LOOP)[0]); } e.st = 'patrol'; } return; }
   e.t -= dt; e.fireT -= dt; e.sh = Math.min(e.shMax, e.sh + dt * (clockT - e.lastHit > 6 ? e.shMax * 0.05 : 0));
-  const P = e.obj.position; let want = null, spd = FIGHTER.cruise;
+  const P = e.obj.position; let want = null, spd = FIGHTER.cruise; e.calm = false; e.noAvoid = false;
   // choose a target: raiders prefer freighters unless the player is close or has shot them; the patrol hunts raiders (and you, if you turn)
-  if (!e.tgt || e.tgt.dead || (e.tgt.isPlayer && S.dead) || e.t < -8) { const list = enemiesOf(e); let best = null, bd = e.fac === 'mid' ? 12000 : e.leash ? (e.obj.position.distanceTo(e.home.position) < e.leash ? 5000 : 0) : raid.active ? 25000 : 9000;   // a ship's own flight stays in its sector     // Shilo vectors the patrol onto a reported raid
+  if (!e.tgt || e.tgt.dead || e.tgt.gone || (e.tgt.isPlayer && S.dead) || e.t < -8) { const list = enemiesOf(e); let best = null, bd = e.fac === 'mid' ? 12000 : e.flt ? flightReach(e) : e.leash ? (e.obj.position.distanceTo(e.home.position) < e.leash ? 5000 : 0) : raid.active ? 25000 : 9000;   // a ship's own flight stays in its sector     // Shilo vectors the patrol onto a reported raid
     for (const x of list) { let d = x.obj.position.distanceTo(P); if (x.isPlayer && e.fac === 'mid') d *= (clockT - (e.aggro || -99) < 20) ? 0.3 : 1.3; if (x.kind === 'freighter') d *= 0.8; if (d < bd) { bd = d; best = x; } }
+    if (e.flt && e.flt.wing === e && wingUp(e.flt.lead)) best = bd > 0 || e.flt.phase === 'rtb' ? wingTarget(e, list) : null;
     e.tgt = best; e.t = 0; if (best && e.st === 'patrol') e.st = 'attack'; if (!best && e.fac === 'isr') e.st = 'patrol'; }
   if (e.fac === 'mid' && e.hl < e.hlMax * 0.25 && e.st !== 'flee') { e.st = 'flee'; e.fleeDir = P.clone().sub(station.position).normalize(); }
   if (e.st === 'flee') { want = e.fleeDir; spd = FIGHTER.max; if (P.distanceTo(S.pos) > 14000) { e.gone = true; e.obj.visible = false; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; radioId('w_flee'); } }
+  else if ((e.st === 'patrol' || !e.tgt) && e.flt) { const fs = flightSteer(e, dt); if (!fs) return; want = fs.want; spd = fs.spd; e.calm = fs.calm; }
   else if (e.st === 'patrol' || !e.tgt) { const LP = e.loop || LOOP; e.wp = e.wp || 0; if (P.distanceTo(LP[e.wp]) < 400) e.wp = (e.wp + 1) % 8; want = _ad.copy(LP[e.wp]).sub(P).normalize().clone(); spd = 190; }
   else if (e.st === 'break') { want = e.breakDir; spd = FIGHTER.max; if (e.t < -2.6) { e.st = 'attack'; e.t = 0; } }
   else { // attack: lead the target, fire in bursts when the nose is on
@@ -115,7 +117,8 @@ function aiFighter(e, dt) {
     _ap.copy(tp).addScaledVector(T.vel || new THREE.Vector3(), tof).sub(e.vel.clone().multiplyScalar(tof)); want = _ad.copy(_ap).sub(P).normalize().clone();
     spd = d > 1800 ? FIGHTER.max : clamp(((T.vel && T.vel.length()) || 0) + 60, 140, FIGHTER.max);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(e.obj.quaternion), off = Math.acos(clamp(f.dot(want), -1, 1));
-    if (d < 1400 && off < 0.07 && e.fireT <= 0) { if (e.burst <= 0) e.burst = 0.9; }
+    if (d < (e.fac === 'isr' ? 1700 : 1400) && off < (e.fac === 'isr' ? 0.1 : 0.07) && e.fireT <= 0)   /* fleet gunnery is a little better than a raider's, so a pair wins its fights in a few minutes */
+    { if (e.burst <= 0) e.burst = 0.9; }
     if (e.burst > 0) { e.burst -= dt; if (e.fireT <= 0) { e.fireT = e.fac === 'mid' ? 0.13 : 0.16; e.gun = 1 - e.gun;
       const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 5.25 : -5.25, -0.73, -2.6];
       const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = e.fac === 'mid' ? 0.016 : 0.01;
@@ -126,13 +129,14 @@ function aiFighter(e, dt) {
       e.breakDir = r.addScaledVector(want, -r.dot(want)).normalize().addScaledVector(want, 0.3).normalize(); } }
   flyFighter(e, dt, want, spd);
   // keep fighters out of the big hulls
-  for (const so of SOLIDS) { const lp = so.o.worldToLocal(P.clone().add(world.position)); const dd = so.sd(lp); if (dd < 60) { const n = P.clone().sub(so.o.position).normalize(); P.addScaledVector(n, (60 - dd) * 0.5); e.vel.addScaledVector(n, 40 * dt); } }
+  if (!e.noAvoid) for (const so of SOLIDS) { const lp = so.o.worldToLocal(P.clone().add(world.position)); const dd = so.sd(lp); if (dd < 60) { const n = P.clone().sub(so.o.position).normalize(); P.addScaledVector(n, (60 - dd) * 0.5); e.vel.addScaledVector(n, 40 * dt); } }
   for (const gl of e.obj.userData.glows || []) gl.material.opacity = 0.5 + 0.5 * clamp(e.spd / FIGHTER.max, 0, 1); }
 // ----- per-frame update -----
 const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3(), _bz = new THREE.Vector3(0, 0, 1), _seg = new THREE.Vector3(), _rel = new THREE.Vector3();
 function segHit(p0, d, len, c, r) { _rel.copy(c).sub(p0); const t = clamp(_rel.dot(d), 0, len); return _rel.addScaledVector(d, -t).lengthSq() < r * r ? t : -1; }
 function updateWar(dt) {
   if (paused && !SHOT) return;
+  updateFlights(dt);
   for (const e of ENTS) if (e.kind === 'fighter') aiFighter(e, dt); else if (e.F) e.vel.copy(e.F.vel);
   updateRaid(dt);
   if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }

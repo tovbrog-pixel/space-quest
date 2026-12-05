@@ -33,9 +33,9 @@ function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
 const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Left and right arrows', 'Left stick', 'L stick sideways'],
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
-  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick when locked'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A; or touch a list row'], ['Match speed; follow a friendly fighter', 'X', 'Y', 'Click R stick, no lock'], ['Next friendly fighter', 'Y', 'Start', 'Look at it, press A'], ['Cruise engine', 'C', 'B', 'Click L stick'],
-  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B opens; point at an option, trigger'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Radar range', 'N', 'Click right stick', 'Point at the radar plot, trigger'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
-  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['Rear camera', 'Z', 'Left bumper', 'Point at the target camera, trigger'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'], ['Skip a check-ride step', 'O', '', 'Point at the task card, trigger'], ['Finger touch, or point and trigger', '', '', 'List rows, comms, target cam, status tiles: radar, range, jammer'],
+  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A; or touch a list row'], ['Match speed; follow a friendly fighter', 'X', 'Y', 'Hold Y'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
+  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B opens; point at an option, trigger'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
+  ['Traffic list', 'L', 'D-pad up', 'X'], ['Rear camera', 'Z', 'Left bumper', 'Point at the target camera, trigger'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'], ['Skip a check-ride step', 'O', '', 'Point at the task card, trigger'], ['Finger touch, or point and trigger', '', '', 'List rows, comms, target cam, status tiles: radar, range, jammer'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false;
@@ -81,7 +81,7 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
     const pt = pointHand(h, renderer.xr.getController(srcs.indexOf(src)), !!pressed(0), gp);   // this hand is aimed at a panel: its trigger selects there
     if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
-      if (edge(3)) { if (S.lock >= 1) fireMissile(); else toggleMatch(); } if (pt) { lastBtn[h + 0] = !!pressed(0); if (pressed(0)) trigLock = true; } else if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock && !pt;
+      if (edge(3)) fireMissile(); if (pt) { lastBtn[h + 0] = !!pressed(0); if (pressed(0)) trigLock = true; } else if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock && !pt;
       if (pressed(4)) { if (aHold.t0 == null) { aHold.t0 = performance.now(); aHold.fired = false; } else if (!aHold.fired && performance.now() - aHold.t0 > 1500) { aHold.fired = true; recenter(); say('Seat recentred'); } }
       else if (aHold.t0 != null) { if (!aHold.fired) pickTarget('gaze'); aHold.t0 = null; }
       if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
@@ -89,9 +89,9 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
     if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise();
-      // the left hand is the EW hand: X taps the radar, Y taps the jammer; holding X shows the control guide, holding Y the traffic list
+      // left hand: X taps the traffic list, Y taps the jammer; holding X shows the control guide, holding Y matches speed (and follows a friendly fighter). Radar is on the status screen tiles.
       const hold = (k, H, ms, tap, held) => { if (pressed(k)) { if (H.t0 == null) { H.t0 = performance.now(); H.fired = false; } else if (!H.fired && performance.now() - H.t0 > ms) { H.fired = true; held(); } } else if (H.t0 != null) { if (!H.fired) tap(); H.t0 = null; } };
-      hold(4, xHold, 1000, toggleEmcon, () => toggleGuide()); hold(5, yHold, 500, toggleJam, toggleList); } }
+      hold(4, xHold, 1000, toggleList, () => toggleGuide()); hold(5, yHold, 600, toggleJam, toggleMatch); } }
   return out; }
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
   const v = camera.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yawA + seatYaw); head.position.copy(EYE).sub(v); }
@@ -105,7 +105,7 @@ function nextFriendly() { const L = CONTACTS.filter(c => c.kind === 'F' && c.ent
 // follow: with a friendly fighter matched, the autopilot flies you into trail, 70 m behind it and 25 m to its right, and holds you there
 const _ga = new THREE.Vector3(), _gb = new THREE.Vector3(), _gc = new THREE.Vector3(), _gd = new THREE.Vector3(), _gq = new THREE.Quaternion();
 function followSteer() { const o = target.obj, e = target.ent; if (!e || e.dead || e.gone) return null;
-  const tf = _gc.set(0, 0, -1).applyQuaternion(o.quaternion), to = _gb.copy(_ga.set(25, 6, 70).applyQuaternion(o.quaternion).add(o.position)).sub(S.pos), d = to.length(), along = to.dot(tf), v = e.vel ? e.vel.length() : 0;
+  const tf = _gc.set(0, 0, -1).applyQuaternion(o.quaternion), fl = e.flt, three = fl && fl.lead === e && fl.wing && wingUp(fl.wing), to = _gb.copy((three ? _ga.set(-170, 6, 100) : _ga.set(25, 6, 70)).applyQuaternion(o.quaternion).add(o.position)).sub(S.pos) /* behind a lead with a wingman you fly number three, on the other side */, d = to.length(), along = to.dot(tf), v = e.vel ? e.vel.length() : 0;
   S.followSpd = clamp(v + clamp(along * 0.35, -70, 160), 0, 420); S.followD = d;
   const aim = _gd; if (d > 350) aim.copy(to).normalize(); else { aim.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 110); if (aim.length() > 0.7) aim.setLength(0.7); aim.add(tf).normalize(); }
   aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
@@ -114,6 +114,11 @@ function followSteer() { const o = target.obj, e = target.ent; if (!e || e.dead 
 function buzz(strength, ms, both) { try { const ses = renderer.xr.isPresenting && renderer.xr.getSession();
     if (ses) { for (const src of ses.inputSources) { if (!both && src.handedness !== 'right') continue; const h = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (h && h.pulse) h.pulse(strength, ms); } return; }
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.mapping === 'standard') : null, v = gp && gp.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 }); } catch (e) {} }
+// Collision damage. Below 3 m/s you only bump. Above that, damage rises with the speed you hit at: about 150 at 20 m/s (a quarter of your shield),
+// 650 at 60 m/s (shield gone, armour scratched) and 1,450 at 125 m/s, which is the whole ship. share scales it for what you hit.
+const crashDmg = v => Math.max(0, v - 6) * (10 + v * 0.02);
+function crash(v, at, share, what) { const dmg = crashDmg(v) * share; if (dmg <= 0) return; playerHurt(dmg, at); buzz(clamp(v / 60, 0.3, 1), 180, true);
+  if (!S.dead) say('Collision' + (what ? ' with ' + what : '') + ' at ' + Math.round(v) + ' m/s. ' + (S.shield > 0.02 ? 'Shield ' + Math.round(S.shield * 100) + '%' : 'Shield down, armour ' + Math.round(S.armor * 100) + '%')); }
 function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cruiseOn ? 'Cruise engine spooling' : 'Cruise off'); sound.cue(S.cruiseOn ? 'spool' : 'thunk'); }
 // ----- targeting -----
 let target = null; const _tv = new THREE.Vector3(), _cv = new THREE.Vector3();
@@ -260,7 +265,13 @@ function flight(dt) {
     if (d < 12) { const e = 2; const g = new THREE.Vector3(so.sd(lp.clone().add(new THREE.Vector3(e, 0, 0))) - so.sd(lp.clone().add(new THREE.Vector3(-e, 0, 0))),
         so.sd(lp.clone().add(new THREE.Vector3(0, e, 0))) - so.sd(lp.clone().add(new THREE.Vector3(0, -e, 0))), so.sd(lp.clone().add(new THREE.Vector3(0, 0, e))) - so.sd(lp.clone().add(new THREE.Vector3(0, 0, -e)))).normalize();
       g.transformDirection(so.o.matrixWorld); S.pos.addScaledVector(g, 12 - d); const vn = S.vel.dot(g); if (vn < 0) S.vel.addScaledVector(g, -vn * 1.4); S.spd *= 0.5;
-      if (collideT < 0) { say('Collision alarm. Shields took the hit.'); sound.cue('bump'); collideT = 2; S.shield = Math.max(0, S.shield - 0.15); if (so.o === station && !(callT.bump > clockT)) { callT.bump = clockT + 60; radioId('bump'); } } } }
+      if (vn < -3) crash(-vn, S.pos.clone().addScaledVector(g, -10), 1);   // damage grows with how hard you hit: see crash()
+      if (collideT < 0) { sound.cue('bump'); collideT = 2; if (so.o === station && !(callT.bump > clockT)) { callT.bump = clockT + 60; radioId('bump'); } } } }
+  // ship to ship: every craft is a ball of its own radius. Both take damage by closing speed; the lighter one takes more of it and is thrown further.
+  if (!S.docked && !S.dead) for (const e of ENTS) { if (e.dead || e.down || e.gone || !e.obj.visible || e.kind === 'station' || e.kind === 'capital') continue; const n = _sp.copy(S.pos).sub(e.obj.position), d = n.length(), R = e.r + 7; if (d >= R || d < 0.01) continue;
+    n.divideScalar(d); const big = e.kind === 'fighter' || e.kind === 'shuttle' ? 0.5 : 1, vr = _w.copy(S.vel).sub(e.vel || _w.set(0, 0, 0)).dot(n); S.pos.addScaledVector(n, (R - d) * big); if (big < 1) e.obj.position.addScaledVector(n, -(R - d) * 0.5);
+    if (vr < 0) { S.vel.addScaledVector(n, -vr * (0.6 + big * 0.8)); if (big < 1 && e.vel) e.vel.addScaledVector(n, vr * 0.7); S.spd = S.vel.length();
+      if (vr < -3) { const at = S.pos.clone().addScaledVector(n, -7); crash(-vr, at, big * 2, known(e.contact || { name: 'a ship' }).name); if (big < 1) hurt(e, crashDmg(-vr), 'collision', at); else if (e.hl) hurt(e, crashDmg(-vr) * 0.3, 'collision', at); sound.cue('bump'); } } }
   const pd = S.pos.distanceTo(PC) - PR; if (pd < 4000) { const n = S.pos.clone().sub(PC).normalize(); S.pos.copy(PC).addScaledVector(n, PR + 4000); const vn = S.vel.dot(n); if (vn < 0) S.vel.addScaledVector(n, -vn); if (collideT < 0) { say('Atmosphere warning. Pull up.'); collideT = 3; } }
   S.shield = Math.min(1, S.shield + dt * 0.02);
   // traffic zone call when you fly in close
