@@ -33,9 +33,9 @@ function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
 const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Left and right arrows', 'Left stick', 'L stick sideways'],
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
-  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick when locked'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A'], ['Match speed; follow a friendly fighter', 'X', 'Y', 'Click R stick, no lock'], ['Next friendly fighter', 'Y', 'Start', 'Look at it, press A'], ['Cruise engine', 'C', 'B', 'Click L stick'],
-  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B steps, R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Radar range', 'N', 'Click right stick', 'Automatic'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
-  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['Rear camera', 'Z', 'Left bumper', 'Automatic'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'], ['Skip a check-ride step', 'O', '', 'Look at the task card, press A'],
+  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick when locked'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A; or touch a list row'], ['Match speed; follow a friendly fighter', 'X', 'Y', 'Click R stick, no lock'], ['Next friendly fighter', 'Y', 'Start', 'Look at it, press A'], ['Cruise engine', 'C', 'B', 'Click L stick'],
+  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B opens; point at an option, trigger'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Radar range', 'N', 'Click right stick', 'Point at the radar plot, trigger'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
+  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['Rear camera', 'Z', 'Left bumper', 'Point at the target camera, trigger'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'], ['Skip a check-ride step', 'O', '', 'Point at the task card, trigger'], ['Finger touch, or point and trigger', '', '', 'List rows, comms, radar, target cam, EMCON, JAMMER'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false;
@@ -78,14 +78,15 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
   const srcs = [...ses.inputSources];
   for (const src of srcs) { const gp = src.gamepad; if (!gp) continue; const grip = grips[srcs.indexOf(src)]; const ax = gp.axes, btn = gp.buttons, h = src.handedness, sx = ax[2] || 0, sy = ax[3] || 0, dz = v => { const a = Math.abs(v); if (a < 0.1) return 0; const t = (a - 0.1) / 0.9; return Math.sign(v) * (0.35 * t + 0.65 * t * t * t); };   // thumbsticks: dead zone plus a curve, fine near centre, full at the stops
     const pressed = k => btn[k] && btn[k].pressed, edge = k => { const id = h + k, p = !!pressed(k), was = lastBtn[id]; lastBtn[id] = p; return p && !was; };
+    const pt = pointHand(h, renderer.xr.getController(srcs.indexOf(src)), !!pressed(0), gp);   // this hand is aimed at a panel: its trigger selects there
     if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
-      if (edge(3)) { if (S.lock >= 1) fireMissile(); else toggleMatch(); } if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock;
+      if (edge(3)) { if (S.lock >= 1) fireMissile(); else toggleMatch(); } if (pt) { lastBtn[h + 0] = !!pressed(0); if (pressed(0)) trigLock = true; } else if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock && !pt;
       if (pressed(4)) { if (aHold.t0 == null) { aHold.t0 = performance.now(); aHold.fired = false; } else if (!aHold.fired && performance.now() - aHold.t0 > 1500) { aHold.fired = true; recenter(); say('Seat recentred'); } }
       else if (aHold.t0 != null) { if (!aHold.fired) pickTarget('gaze'); aHold.t0 = null; }
       if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
       else if (bHold.t0 != null) { if (!bHold.fired) { if (comm.open) commNext(); else openComm(true); } bHold.t0 = null; } }
-    if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0);
+    if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise();
       // the left hand is the EW hand: X taps the radar, Y taps the jammer; holding X shows the control guide, holding Y the traffic list

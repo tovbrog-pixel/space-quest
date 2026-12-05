@@ -44,7 +44,7 @@ const tutPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.14), new THREE.Me
 tutPanel.position.set(-0.3, EYE.y + 0.2, EYE.z - 0.8); tutPanel.lookAt(EYE); tutPanel.renderOrder = 29; tutPanel.visible = false; cockpit.add(tutPanel);
 const tutEl = document.createElement('div'); tutEl.style.cssText = 'position:fixed;left:14px;top:14px;max-width:min(520px,80vw);background:rgba(6,12,18,.88);border:1px solid #2f6f96;padding:10px 14px;font:15px/1.4 Exo2,system-ui,sans-serif;color:#e8edf2;z-index:4;display:none'; document.body.appendChild(tutEl);
 function tutDraw() { const s = TUT_STEPS[TUT.i]; if (!s) return; const [task, ctl] = s.task(), vr = renderer.xr.isPresenting, key = TUT.i + task + ctl + vr; if (key === TUT.shown) return; TUT.shown = key;
-  const head = 'CHECK RIDE   ' + (TUT.i + 1) + ' / ' + TUT_STEPS.length, skip = vr ? 'Skip: look at this card, press A' : 'Skip this step: O';
+  const head = 'CHECK RIDE   ' + (TUT.i + 1) + ' / ' + TUT_STEPS.length, skip = vr ? 'Skip: point here, pull the trigger' : 'Skip this step: O';
   const g = tutG; g.clearRect(0, 0, 1024, 288); g.fillStyle = 'rgba(6,12,18,0.9)'; g.fillRect(0, 0, 1024, 288); g.strokeStyle = '#6fc8ff'; g.lineWidth = 4; g.strokeRect(3, 3, 1018, 282);
   g.textAlign = 'left'; g.fillStyle = '#6fc8ff'; g.font = '700 34px Oxanium, sans-serif'; g.fillText(head, 28, 52); g.fillStyle = '#8fa2b4'; g.font = '500 26px Exo2, sans-serif'; g.textAlign = 'right'; g.fillText(skip, 996, 50); g.textAlign = 'left';
   g.fillStyle = '#e8edf2'; g.font = '600 44px Exo2, sans-serif'; let fs = 44; while (g.measureText(task).width > 968 && fs > 26) { fs -= 2; g.font = '600 ' + fs + 'px Exo2, sans-serif'; } g.fillText(task, 28, 138);

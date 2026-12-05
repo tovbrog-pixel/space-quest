@@ -1169,7 +1169,7 @@ function drawScope(emitters, jam) { const { g, c } = SCR.scope, W = c.width, cx 
 const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;
 const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
 // about half the earlier area
-listPanel.position.set(-0.46, 1.42, -2.6); listPanel.rotation.set(-0.05, 0.62, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
+listPanel.position.set(-0.38, 1.36, -2.5); listPanel.rotation.set(-0.05, 0.62, 0);   // 0.63 m from your eye: inside a seated arm's reach, so a fingertip can press its rows listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
 // target camera: a stabilised gimbal in the nose renders the target into a small texture; the target screen shows it as grainy monochrome
 const podRT = new THREE.WebGLRenderTarget(320, 256, { depthBuffer: true });
 const podCam = new THREE.PerspectiveCamera(5, 320 / 256, 0.5, 3e6); scene.add(podCam);
@@ -1487,9 +1487,9 @@ function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
 const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Left and right arrows', 'Left stick', 'L stick sideways'],
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
-  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick when locked'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A'], ['Match speed; follow a friendly fighter', 'X', 'Y', 'Click R stick, no lock'], ['Next friendly fighter', 'Y', 'Start', 'Look at it, press A'], ['Cruise engine', 'C', 'B', 'Click L stick'],
-  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B steps, R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Radar range', 'N', 'Click right stick', 'Automatic'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
-  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['Rear camera', 'Z', 'Left bumper', 'Automatic'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'], ['Skip a check-ride step', 'O', '', 'Look at the task card, press A'],
+  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick when locked'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A; or touch a list row'], ['Match speed; follow a friendly fighter', 'X', 'Y', 'Click R stick, no lock'], ['Next friendly fighter', 'Y', 'Start', 'Look at it, press A'], ['Cruise engine', 'C', 'B', 'Click L stick'],
+  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B opens; point at an option, trigger'], ['Radar on or off', 'E', 'D-pad left', 'X'], ['Radar range', 'N', 'Click right stick', 'Point at the radar plot, trigger'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
+  ['Traffic list', 'L', 'D-pad up', 'Hold Y'], ['Rear camera', 'Z', 'Left bumper', 'Point at the target camera, trigger'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'], ['Skip a check-ride step', 'O', '', 'Point at the task card, trigger'], ['Finger touch, or point and trigger', '', '', 'List rows, comms, radar, target cam, EMCON, JAMMER'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false;
@@ -1532,14 +1532,15 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
   const srcs = [...ses.inputSources];
   for (const src of srcs) { const gp = src.gamepad; if (!gp) continue; const grip = grips[srcs.indexOf(src)]; const ax = gp.axes, btn = gp.buttons, h = src.handedness, sx = ax[2] || 0, sy = ax[3] || 0, dz = v => { const a = Math.abs(v); if (a < 0.1) return 0; const t = (a - 0.1) / 0.9; return Math.sign(v) * (0.35 * t + 0.65 * t * t * t); };   // thumbsticks: dead zone plus a curve, fine near centre, full at the stops
     const pressed = k => btn[k] && btn[k].pressed, edge = k => { const id = h + k, p = !!pressed(k), was = lastBtn[id]; lastBtn[id] = p; return p && !was; };
+    const pt = pointHand(h, renderer.xr.getController(srcs.indexOf(src)), !!pressed(0), gp);   // this hand is aimed at a panel: its trigger selects there
     if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
-      if (edge(3)) { if (S.lock >= 1) fireMissile(); else toggleMatch(); } if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock;
+      if (edge(3)) { if (S.lock >= 1) fireMissile(); else toggleMatch(); } if (pt) { lastBtn[h + 0] = !!pressed(0); if (pressed(0)) trigLock = true; } else if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock && !pt;
       if (pressed(4)) { if (aHold.t0 == null) { aHold.t0 = performance.now(); aHold.fired = false; } else if (!aHold.fired && performance.now() - aHold.t0 > 1500) { aHold.fired = true; recenter(); say('Seat recentred'); } }
       else if (aHold.t0 != null) { if (!aHold.fired) pickTarget('gaze'); aHold.t0 = null; }
       if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
       else if (bHold.t0 != null) { if (!bHold.fired) { if (comm.open) commNext(); else openComm(true); } bHold.t0 = null; } }
-    if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0);
+    if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise();
       // the left hand is the EW hand: X taps the radar, Y taps the jammer; holding X shows the control guide, holding Y the traffic list
@@ -1767,7 +1768,7 @@ const tutPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.14), new THREE.Me
 tutPanel.position.set(-0.3, EYE.y + 0.2, EYE.z - 0.8); tutPanel.lookAt(EYE); tutPanel.renderOrder = 29; tutPanel.visible = false; cockpit.add(tutPanel);
 const tutEl = document.createElement('div'); tutEl.style.cssText = 'position:fixed;left:14px;top:14px;max-width:min(520px,80vw);background:rgba(6,12,18,.88);border:1px solid #2f6f96;padding:10px 14px;font:15px/1.4 Exo2,system-ui,sans-serif;color:#e8edf2;z-index:4;display:none'; document.body.appendChild(tutEl);
 function tutDraw() { const s = TUT_STEPS[TUT.i]; if (!s) return; const [task, ctl] = s.task(), vr = renderer.xr.isPresenting, key = TUT.i + task + ctl + vr; if (key === TUT.shown) return; TUT.shown = key;
-  const head = 'CHECK RIDE   ' + (TUT.i + 1) + ' / ' + TUT_STEPS.length, skip = vr ? 'Skip: look at this card, press A' : 'Skip this step: O';
+  const head = 'CHECK RIDE   ' + (TUT.i + 1) + ' / ' + TUT_STEPS.length, skip = vr ? 'Skip: point here, pull the trigger' : 'Skip this step: O';
   const g = tutG; g.clearRect(0, 0, 1024, 288); g.fillStyle = 'rgba(6,12,18,0.9)'; g.fillRect(0, 0, 1024, 288); g.strokeStyle = '#6fc8ff'; g.lineWidth = 4; g.strokeRect(3, 3, 1018, 282);
   g.textAlign = 'left'; g.fillStyle = '#6fc8ff'; g.font = '700 34px Oxanium, sans-serif'; g.fillText(head, 28, 52); g.fillStyle = '#8fa2b4'; g.font = '500 26px Exo2, sans-serif'; g.textAlign = 'right'; g.fillText(skip, 996, 50); g.textAlign = 'left';
   g.fillStyle = '#e8edf2'; g.font = '600 44px Exo2, sans-serif'; let fs = 44; while (g.measureText(task).width > 968 && fs > 26) { fs -= 2; g.font = '600 ' + fs + 'px Exo2, sans-serif'; } g.fillText(task, 28, 138);
@@ -2245,6 +2246,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
   LIST_ROWS = rows.slice(0, 8).map(r => r.c);
   let y = 104; for (const r of rows.slice(0, 8)) { const tgt = r.c === target, col = r.mismatch ? RD : r.silent ? AM : CY;
     if (tgt) { g.fillStyle = 'rgba(111,200,255,0.12)'; g.fillRect(8, y - 4, W - 16, 110); g.fillStyle = CY; g.fillRect(8, y - 4, 6, 110); }
+    if (r.c === PT.list) { g.strokeStyle = AM; g.lineWidth = 4; g.strokeRect(8, y - 4, W - 16, 110); }   // the row your hand points at
     g.font = "700 29px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 30);
     g.font = "700 30px Oxanium"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 122, y + 30);
     g.textAlign = 'right'; g.font = '23px Exo2'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type : (r.src === 'VIS' ? 'Unknown, ~' + Math.round(r.c.r * 2) + ' m' : 'Emitter'), W - 20, y + 30); g.textAlign = 'left';
@@ -2262,8 +2264,52 @@ function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearR
   o.list.forEach((x, i) => { const y = 100 + i * 66, on = i === comm.sel;
     if (on) { g.fillStyle = 'rgba(111,200,255,0.16)'; g.fillRect(12, y - 40, W - 24, 58); g.fillStyle = CY; g.fillRect(12, y - 40, 6, 58); }
     g.font = "700 30px 'Courier New', monospace"; g.fillStyle = CY; g.fillText(String(i + 1), 34, y); g.font = "600 32px Exo2"; g.fillStyle = on ? TXT : DIM; g.fillText(x.label, 80, y); });
-  g.font = '20px Exo2'; g.fillStyle = DIM; g.fillText(renderer.xr.isPresenting ? 'B next  \u00b7  trigger sends  \u00b7  hold B 2 s restarts' : 'Number key sends  \u00b7  B closes', 22, H - 18);
+  g.font = '20px Exo2'; g.fillStyle = DIM; g.fillText(renderer.xr.isPresenting ? 'Point and pull the trigger  \u00b7  B next' : 'Number key sends  \u00b7  B closes', 22, H - 18);
   commT.needsUpdate = true; }
+
+// ===== 12_point.js =====
+// ---------- point and trigger: in the headset, aim either hand at a panel and pull that hand's trigger ----------
+// Traffic list: pick the row. Comms menu: send the option. Radar plot: step the range. Target camera: step the rear camera.
+// Status screen: the EMCON and JAMMER tiles switch. Control guide: close it. Check-ride card: skip the step.
+// While a hand points at a panel, its trigger does not fire the guns or the boost.
+// Each glove also has an index finger, 10 cm long. Push the fingertip into any of the same panels and it acts as a press, no trigger needed.
+const FINGER = 0.1;
+const PT = { tip: new THREE.Vector3(), loc: new THREE.Vector3(), touch: {}, ray: new THREE.Raycaster(), o: new THREE.Vector3(), d: new THREE.Vector3(), hover: {}, down: {}, list: null, beam: {} };
+PT.ray.far = 1.6;
+function ptBeam(h) { if (PT.beam[h]) return PT.beam[h]; const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x6fc8ff, transparent: true, opacity: 0.75, depthTest: false })); line.renderOrder = 40; line.frustumCulled = false;
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false })); dot.renderOrder = 41; scene.add(line); scene.add(dot); return (PT.beam[h] = { line, dot }); }
+function ptTargets() { const L = []; if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.radar.m, SCR.tgt.m, SCR.stat.m); return L; }
+// what the hit means: a key that names the thing under the finger, and what the trigger does to it
+function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
+  if (m === listPanel) { const i = Math.floor(((1 - u.y) * 1024 - 100) / 114), c = LIST_ROWS[i]; return c ? { key: 'list' + i, row: c, act: () => { target = c; sound.cue('lock'); say('Target: ' + known(c).name); lockCalls(); drawList(); } } : null; }
+  if (m === commPanel) { const i = Math.floor(((1 - u.y) * 400 - 60) / 66), o = comm.opts; return o && i >= 0 && i < o.list.length ? { key: 'comm' + i, enter: () => { comm.sel = i; comm.idle = 0; drawComm(); }, act: () => commSend(i) } : null; }
+  if (m === guidePanel) return { key: 'guide', act: () => toggleGuide(false) };
+  if (m === tutPanel) return { key: 'tut', act: () => tutSkip() };
+  if (m === SCR.radar.m) return { key: 'radar', act: stepRadarRange };
+  if (m === SCR.tgt.m) return { key: 'tgt', act: stepRearCam };
+  if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 40) / 80); return x > 330 && x < 506 && (i === 0 || i === 1) && (y - 40) % 80 < 64 ? { key: 'stat' + i, act: i ? toggleJam : toggleEmcon } : null; }
+  return null; }
+// called once per hand per frame from the headset input loop; returns true while that hand is on a panel
+function ptTouch(ctrl, h) { ctrl.localToWorld(PT.tip.set(0, 0, -FINGER)); let best = null;
+  for (const m of ptTargets()) { const g = m.geometry.parameters; if (!g || !g.width) continue; const l = m.worldToLocal(PT.loc.copy(PT.tip)), z = l.z * m.scale.x;
+    if (Math.abs(l.x) > g.width / 2 || Math.abs(l.y) > g.height / 2 || z > 0.07 || z < -0.05) continue; if (!best || z < best.z) best = { object: m, uv: { x: l.x / g.width + 0.5, y: l.y / g.height + 0.5 }, z, point: PT.tip.clone() }; }
+  return best; }
+function pointHand(h, ctrl, pressed, gp) { const b = ptBeam(h); let what = null, hit = null; const near = ctrl ? ptTouch(ctrl, h) : null;
+  if (near) { const w = ptWhat(near), touching = near.z < 0.006, was = PT.touch[h]; if (near.z > 0.02) PT.touch[h] = false; b.line.visible = false; b.dot.visible = true; b.dot.position.copy(near.point); b.dot.material.color.set(w ? 0xffb347 : 0xffffff);
+    const key = w ? w.key : ''; if (key !== PT.hover[h]) { PT.hover[h] = key; if (w && w.enter) w.enter(); PT.list = w && w.row ? w.row : null; if (listPanel.visible) drawList(); }
+    if (w && ((touching && !was) || (pressed && !PT.down[h]))) { PT.touch[h] = true; w.act(); const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(0.7, 40); }
+    PT.down[h] = pressed; return true; }
+  PT.touch[h] = false;
+  if (ctrl) { ctrl.getWorldPosition(PT.o); PT.d.set(0, 0, -1).transformDirection(ctrl.matrixWorld); PT.ray.set(PT.o, PT.d); hit = PT.ray.intersectObjects(ptTargets(), false)[0]; if (hit) what = ptWhat(hit); }
+  const on = !!hit; b.line.visible = b.dot.visible = on;
+  if (on) { const p = b.line.geometry.attributes.position; p.setXYZ(0, PT.o.x, PT.o.y, PT.o.z); p.setXYZ(1, hit.point.x, hit.point.y, hit.point.z); p.needsUpdate = true; b.dot.position.copy(hit.point); b.dot.material.color.set(what ? 0xffb347 : 0xffffff); }
+  const key = what ? what.key : '';
+  if (key !== PT.hover[h]) { PT.hover[h] = key; if (what) { if (what.enter) what.enter(); const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(0.25, 20); }
+    const row = what && what.row ? what.row : null; if (row !== PT.list || !what) { PT.list = Object.values(PT.hover).some(k => k && k.startsWith('list')) ? row || PT.list : null; if (listPanel.visible) drawList(); } }
+  if (pressed && !PT.down[h] && what) { what.act(); const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(0.6, 45); }
+  PT.down[h] = pressed; return on; }
+function pointOff() { for (const h in PT.beam) PT.beam[h].line.visible = PT.beam[h].dot.visible = false; }
 
 // ===== 13_audio.js =====
 // ---------- sound: engine, boost, cruise, lane, recorded radio voices placed by direction, a light radio filter, scope tones ----------
@@ -2341,7 +2387,9 @@ progress(0.95, 'Final checks...');
 await nextFrame();
 const gloveGeo = bbox(0.08, 0.04, 0.12, 0.015), gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b2722, roughness: 0.85 });
 grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); head.add(g); g.add(new THREE.Mesh(gloveGeo, gloveMat)); return g; });
-[0, 1].forEach(i => head.add(renderer.xr.getController(i)));
+// an index finger on each glove, along the controller's pointing line; its tip presses panels (12_point.js)
+const fingerGeo = bbox(0.017, 0.017, 0.135, 0.006).translate(0, 0, -0.0325), tipGeo = new THREE.SphereGeometry(0.0095, 12, 8).translate(0, 0, -0.1), tipMat = new THREE.MeshStandardMaterial({ color: 0x8a7f72, roughness: 0.7 });
+[0, 1].forEach(i => { const c = renderer.xr.getController(i); head.add(c); c.add(new THREE.Mesh(fingerGeo, gloveMat)); c.add(new THREE.Mesh(tipGeo, tipMat)); });
 function showMenu(v) { $('menu').style.display = v ? 'flex' : 'none'; $('hud').style.display = v ? 'none' : 'block'; }
 { const sel = $('start'); sel.innerHTML = START.map(p => `<option value="${p.id}">${p.name}</option>`).join(''); sel.value = startId;
   sel.onchange = e => { startId = e.target.value; try { localStorage.setItem('shofarStart', startId); } catch (er) {} reset(); }; }
@@ -2362,7 +2410,7 @@ async function enterVR() { if (renderer.xr.isPresenting || vrPending) return; if
   vrPending = true; vrStart = performance.now(); startAudio(); log('requesting immersive-vr session');
   const tick = setInterval(() => { if (vrPending) setStatus(`Opening the headset session: ${((performance.now() - vrStart) / 1000) | 0} s. Put the headset on.`); }, 1000);
   try { const ses = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); log('session opened after ' + ((performance.now() - vrStart) / 1000).toFixed(1) + ' s');
-    ses.addEventListener('end', () => { log('session ended'); head.position.copy(EYE); head.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); setStatus('VR ended. Press Enter VR to go back in.'); showMenu(true); paused = true; });
+    ses.addEventListener('end', () => { log('session ended'); pointOff(); head.position.copy(EYE); head.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); setStatus('VR ended. Press Enter VR to go back in.'); showMenu(true); paused = true; });
     // three.js r170 resizes the page canvas to the headset buffer when a session starts; r128 (the SPAD) leaves it alone. Keep it as it is.
     const sz = renderer.setSize, pr = renderer.setPixelRatio; renderer.setSize = () => {}; renderer.setPixelRatio = () => {};
     try { renderer.xr.setFoveation(1); log('handing the session to three.js'); await renderer.xr.setSession(ses); } finally { renderer.setSize = sz; renderer.setPixelRatio = pr; }
@@ -2458,7 +2506,10 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
   updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
   for (let i = 0; i < 120; i++) updatePod(0.05); renderPod(1); if (name === 'cockpit') { listOn = true; listPanel.visible = true; drawList(); drawScreens(); }
   for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
-if (Q.has('debug')) window.__dbg = { gfx: () => ({ draws: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), ff: sec => { for (let t = 0; t < sec; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); } }, zevach: () => spawnZevach(), tut: () => [TUT.on, TUT.i, TUT_STEPS[TUT.i] && TUT_STEPS[TUT.i].id, radioQ.length], tutStart, tutSkip, tstate: () => [TUT.msl0, +TUT.hold.toFixed(2), +TUT.t.toFixed(1)], tutGo: i => { TUT.on = true; TUT.i = i - 1; radioQ.length = 0; tutNext(false); }, tutDrone: () => TUT.drone && { d: Math.round(TUT.drone.o.position.distanceTo(S.pos)), p: TUT.drone.o.position.toArray(), e: TUT.drone.e }, S, toggleEmcon, toggleJam, toggleList, dockClear2: dockClear, nextFriendly, stepRadarRange, toggleMatch, fstat: () => [S.match, !!S.follow, Math.round(S.followD || 0), Math.round(S.vel.length()), target && target.name], radar: () => [radarZ.mode, radarZ.i, radarRange()], sign: (p, y) => { FOLLOW_SIGN[0] = p; FOLLOW_SIGN[1] = y; }, rear: m => { if (m) rearCam.mode = m; return [rearCam.mode, pod.rear, rearCam.threat && rearCam.threat.name, +rearCam.hold.toFixed(2), rearCam.threat && Math.round(rearCam.threat.obj.position.distanceTo(S.pos))]; }, zev: () => ({ active: ZEV.active, sh: Math.round(ZEV.ent.sh), hl: Math.round(ZEV.ent.hl), d: Math.round(ZEV.obj.position.distanceTo(ZEV.hold)), homers: homers.length, bolts: bolts.length, msl: S.msl, lock: S.lock, money: S.money }), fireMissile, pick: n => { target = CONTACTS.find(c => c.name === n) || null; return !!target; }, life: () => LIFE.craft.map(c => [c.contact.name, c.pad, c.note, Math.round(c.spd), c.pos.toArray().map(Math.round).join(',')]), run: i => RUNS[i].go(), tp: (p, look) => { S.pos.set(...p); if (look) S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...look), new THREE.Vector3(0, 1, 0))); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; S.w.set(0, 0, 0); }, dockClear, dockDepart, BAY, flights: () => FLIGHTS.map(f => [f.contact.name, f.contact.ent && f.contact.ent.st, f.g.position.toArray().map(Math.round).join(',')]), look: (y, p, fov) => { lookYaw = y; lookPitch = p; if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };
+if (Q.has('debug')) window.__dbg = { gfx: () => ({ draws: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), ff: sec => { for (let t = 0; t < sec; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); } }, zevach: () => spawnZevach(), ptTest: row => { if (!listPanel.visible) toggleList(); drawList(); scene.updateMatrixWorld(true); const o = new THREE.Object3D(); scene.add(o); const out = [LIST_ROWS.map(c => c.name)];
+    const at = (z, back) => { const p = listPanel.localToWorld(new THREE.Vector3(0, (0.5 - (100 + row * 114 + 57) / 1024) * 0.373, z)), n = new THREE.Vector3(0, 0, 1).transformDirection(listPanel.matrixWorld); o.position.copy(p).addScaledVector(n, back); o.lookAt(o.position.clone().add(n)); o.updateMatrixWorld(true); };
+    target = null; at(0.04, 0.1); out.push(['hover', pointHand('right', o, false, null), PT.hover.right, target && target.name]); at(0.0, 0.1); out.push(['touch', pointHand('right', o, false, null), target && target.name]);
+    target = null; at(0.3, 0.1); pointHand('right', o, false, null); out.push(['ray hover', PT.hover.right, target && target.name]); out.push(['ray trigger', pointHand('right', o, true, null), target && target.name]); pointHand('right', null, false, null); scene.remove(o); return out; }, tut: () => [TUT.on, TUT.i, TUT_STEPS[TUT.i] && TUT_STEPS[TUT.i].id, radioQ.length], tutStart, tutSkip, tstate: () => [TUT.msl0, +TUT.hold.toFixed(2), +TUT.t.toFixed(1)], tutGo: i => { TUT.on = true; TUT.i = i - 1; radioQ.length = 0; tutNext(false); }, tutDrone: () => TUT.drone && { d: Math.round(TUT.drone.o.position.distanceTo(S.pos)), p: TUT.drone.o.position.toArray(), e: TUT.drone.e }, S, toggleEmcon, toggleJam, toggleList, dockClear2: dockClear, nextFriendly, stepRadarRange, toggleMatch, fstat: () => [S.match, !!S.follow, Math.round(S.followD || 0), Math.round(S.vel.length()), target && target.name], radar: () => [radarZ.mode, radarZ.i, radarRange()], sign: (p, y) => { FOLLOW_SIGN[0] = p; FOLLOW_SIGN[1] = y; }, rear: m => { if (m) rearCam.mode = m; return [rearCam.mode, pod.rear, rearCam.threat && rearCam.threat.name, +rearCam.hold.toFixed(2), rearCam.threat && Math.round(rearCam.threat.obj.position.distanceTo(S.pos))]; }, zev: () => ({ active: ZEV.active, sh: Math.round(ZEV.ent.sh), hl: Math.round(ZEV.ent.hl), d: Math.round(ZEV.obj.position.distanceTo(ZEV.hold)), homers: homers.length, bolts: bolts.length, msl: S.msl, lock: S.lock, money: S.money }), fireMissile, pick: n => { target = CONTACTS.find(c => c.name === n) || null; return !!target; }, life: () => LIFE.craft.map(c => [c.contact.name, c.pad, c.note, Math.round(c.spd), c.pos.toArray().map(Math.round).join(',')]), run: i => RUNS[i].go(), tp: (p, look) => { S.pos.set(...p); if (look) S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...look), new THREE.Vector3(0, 1, 0))); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; S.w.set(0, 0, 0); }, dockClear, dockDepart, BAY, flights: () => FLIGHTS.map(f => [f.contact.name, f.contact.ent && f.contact.ent.st, f.g.position.toArray().map(Math.round).join(',')]), look: (y, p, fov) => { lookYaw = y; lookPitch = p; if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };
 if (SHOT) { $('loading').style.display = 'none'; $('hud').style.display = 'none'; clockT = 37; shot(SHOT); window.__ready = true; }
 else { progress(0.98, 'Compiling shaders...'); try { await warmShaders(); } catch (e) { log('shader warm-up failed: ' + e.message); }
   $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }

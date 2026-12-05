@@ -195,6 +195,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
   LIST_ROWS = rows.slice(0, 8).map(r => r.c);
   let y = 104; for (const r of rows.slice(0, 8)) { const tgt = r.c === target, col = r.mismatch ? RD : r.silent ? AM : CY;
     if (tgt) { g.fillStyle = 'rgba(111,200,255,0.12)'; g.fillRect(8, y - 4, W - 16, 110); g.fillStyle = CY; g.fillRect(8, y - 4, 6, 110); }
+    if (r.c === PT.list) { g.strokeStyle = AM; g.lineWidth = 4; g.strokeRect(8, y - 4, W - 16, 110); }   // the row your hand points at
     g.font = "700 29px 'Courier New', monospace"; g.fillStyle = col; g.fillText(r.id && r.id.code ? r.id.code : '----', 22, y + 30);
     g.font = "700 30px Oxanium"; g.fillStyle = TXT; g.fillText(r.id ? r.id.call : 'NO SQUAWK', 122, y + 30);
     g.textAlign = 'right'; g.font = '23px Exo2'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type : (r.src === 'VIS' ? 'Unknown, ~' + Math.round(r.c.r * 2) + ' m' : 'Emitter'), W - 20, y + 30); g.textAlign = 'left';
@@ -212,5 +213,5 @@ function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearR
   o.list.forEach((x, i) => { const y = 100 + i * 66, on = i === comm.sel;
     if (on) { g.fillStyle = 'rgba(111,200,255,0.16)'; g.fillRect(12, y - 40, W - 24, 58); g.fillStyle = CY; g.fillRect(12, y - 40, 6, 58); }
     g.font = "700 30px 'Courier New', monospace"; g.fillStyle = CY; g.fillText(String(i + 1), 34, y); g.font = "600 32px Exo2"; g.fillStyle = on ? TXT : DIM; g.fillText(x.label, 80, y); });
-  g.font = '20px Exo2'; g.fillStyle = DIM; g.fillText(renderer.xr.isPresenting ? 'B next  \u00b7  trigger sends  \u00b7  hold B 2 s restarts' : 'Number key sends  \u00b7  B closes', 22, H - 18);
+  g.font = '20px Exo2'; g.fillStyle = DIM; g.fillText(renderer.xr.isPresenting ? 'Point and pull the trigger  \u00b7  B next' : 'Number key sends  \u00b7  B closes', 22, H - 18);
   commT.needsUpdate = true; }
