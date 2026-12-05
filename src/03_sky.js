@@ -32,10 +32,11 @@ skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 64, 32), skyMat));
     fragmentShader: 'varying vec3 vC; void main(){ float d = length(gl_PointCoord-0.5); float a = smoothstep(0.5,0.0,d); gl_FragColor = vec4(vC*a*a, 1.0); }' })));
 }
 const cubeRT = new THREE.WebGLCubeRenderTarget([1024, 2048, 2048][quality], { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-const cubeCam = new THREE.CubeCamera(1, 1000, cubeRT); skyScene.add(cubeCam); cubeCam.update(renderer, skyScene);
-scene.background = cubeRT.texture;
-const pmrem = new THREE.PMREMGenerator(renderer);
-const envRT = pmrem.fromCubemap(cubeRT.texture); scene.environment = envRT.texture;
+const cubeCam = new THREE.CubeCamera(1, 1000, cubeRT); skyScene.add(cubeCam);
+// the bake is a function so it can run again after a graphics context loss, which empties both maps
+function bakeSky() { cubeCam.update(renderer, skyScene); scene.background = cubeRT.texture;
+  const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromCubemap(cubeRT.texture).texture; }
+bakeSky();
 scene.environmentIntensity = 0.9;
 // the star itself: a hot disc with a soft corona that tracks the sun direction at infinity
 const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);

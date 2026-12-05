@@ -7,6 +7,11 @@ const m = three.match(/export\s*\{([^}]*)\}\s*;?\s*$/); if (!m) throw new Error(
 const map = m[1].split(',').map(x => x.trim()).filter(Boolean).map(x => { const p = x.split(/\s+as\s+/); return `${p[1] || p[0]}:${p[0]}`; }).join(',');
 if (/^\s*import[\s{*]/m.test(three.slice(0, 2000))) throw new Error('three.js bundle has imports; use the standalone build');
 three = 'const THREE=(()=>{' + three.slice(0, m.index) + '\nreturn Object.freeze({' + map + '});})();';
+// Headset route: three.js r170 hands the headset a WebXR projection layer whenever the browser offers the Layers interface. On Edge and Chrome over
+// Meta Horizon Link (Quest 3S, Dec 2026) that route never delivers a frame: the session opens, the headset shows its loading circle, and the page hangs.
+// r128, which the SPAD sim uses, has only the classic XRWebGLLayer route, and that one works. Force the classic route in the bundled copy.
+{ const re = /void 0===(\w+)\.renderState\.layers/g, hits = three.match(re) || []; if (hits.length !== 1) throw new Error('headset route patch: expected 1 match in three.js, found ' + hits.length);
+  three = three.replace(re, '!0'); }
 const parts = fs.readdirSync(src).filter(f => /^\d\d_.*\.js$/.test(f)).sort();
 const main = parts.map(f => `// ===== ${f} =====\n` + fs.readFileSync(path.join(src, f), 'utf8')).join('\n');
 for (const [n, s] of [['three', three], ['main', main]]) if (/<\/script/i.test(s)) throw new Error(n + ' contains a closing script tag');

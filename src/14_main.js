@@ -11,6 +11,7 @@ $('quality').value = String(quality); $('quality').onchange = e => { try { local
 $('fly').onclick = () => { startAudio(); paused = false; showMenu(false); radioId('start'); };
 $('vrbtn').onclick = () => enterVR();
 $('copylog').onclick = () => { navigator.clipboard?.writeText(LOG.join('\n')).catch(() => {}); };
+if (PREV_LOG) { const d = document.createElement('details'); d.innerHTML = '<summary>Log of the previous run</summary><pre id="prevlog"></pre>'; $('copylog').parentNode.after(d); $('prevlog').textContent = PREV_LOG; }
 let xrOK = null, vrPending = false, vrStart = 0;
 function setStatus(t) { $('vrstatus').textContent = t; }
 async function pollXR() { if (!navigator.xr) { setStatus('This browser has no WebXR. Use Edge or Chrome with Meta Horizon Link running.'); return; }
@@ -22,10 +23,25 @@ async function enterVR() { if (renderer.xr.isPresenting || vrPending) return; if
   const tick = setInterval(() => { if (vrPending) setStatus(`Opening the headset session: ${((performance.now() - vrStart) / 1000) | 0} s. Put the headset on.`); }, 1000);
   try { const ses = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); log('session opened after ' + ((performance.now() - vrStart) / 1000).toFixed(1) + ' s');
     ses.addEventListener('end', () => { log('session ended'); head.position.copy(EYE); head.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); setStatus('VR ended. Press Enter VR to go back in.'); showMenu(true); paused = true; });
-    renderer.xr.setFoveation(1); await renderer.xr.setSession(ses); paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); say('In VR. A recenters your seat.'); }
+    // three.js r170 resizes the page canvas to the headset buffer when a session starts; r128 (the SPAD) leaves it alone. Keep it as it is.
+    const sz = renderer.setSize, pr = renderer.setPixelRatio; renderer.setSize = () => {}; renderer.setPixelRatio = () => {};
+    try { renderer.xr.setFoveation(1); log('handing the session to three.js'); await renderer.xr.setSession(ses); } finally { renderer.setSize = sz; renderer.setPixelRatio = pr; }
+    { const bl = ses.renderState.baseLayer; log('three.js took the session; headset buffer ' + (bl ? bl.framebufferWidth + ' x ' + bl.framebufferHeight : 'unknown') + ', page canvas ' + renderer.domElement.width + ' x ' + renderer.domElement.height); }
+    paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); say('In VR. A recenters your seat.'); }
   catch (e) { log('VR failed: ' + e.message); setStatus('The headset did not open (' + e.message + '). Press Enter VR to try again.'); }
   finally { vrPending = false; clearInterval(tick); } }
 // ---------- loop ----------
+// compile every shader off the main thread before the first frame; the target camera draws without tone mapping, so it has its own set
+async function warmShaders() { const t0 = performance.now(), rt = renderer.getRenderTarget();
+  await renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(podRT); try { await renderer.compileAsync(scene, podCam); } finally { renderer.setRenderTarget(rt); }
+  log('shaders compiled: ' + renderer.info.programs.length + ' programs in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s'); }
+// a graphics context loss empties the baked sky and every shader: hold the frames, rebuild, then carry on
+renderer.domElement.addEventListener('webglcontextlost', () => { glBusy = true; glLostAt = performance.now(); log('graphics context lost' + (vrPending ? ' while opening the headset session' : '')); });
+renderer.domElement.addEventListener('webglcontextrestored', async () => { log('graphics context restored; rebuilding sky and shaders');
+  try { bakeSky(); await warmShaders(); } catch (e) { log('rebuild failed: ' + e.message); }
+  glBusy = false; clock.getDelta(); log('rebuild done ' + ((performance.now() - glLostAt) / 1000).toFixed(1) + ' s after the loss'); });
+let vrFrames = 0;
 const clock = new THREE.Clock(); let clockT = 0, scrT = 0, hudT0 = 0, perfT = 0, frames = 0, ftSum = 0, lastErr = '';
 reset();
 function placeWorld() {
@@ -33,8 +49,9 @@ function placeWorld() {
   sunSprite.position.copy(SUN).multiplyScalar(1.5e6);
   sunLight.position.copy(SUN).multiplyScalar(2000).add(shadowCenter); sunLight.target.position.copy(shadowCenter); }
 const shadowCenter = new THREE.Vector3();
-function frame() { const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
-  frames++; ftSum += performance.now() - t0; }
+function frame() { if (glBusy) return; const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
+  frames++; ftSum += performance.now() - t0;
+  if (renderer.xr.isPresenting) { if (vrFrames++ < 3) log('VR frame ' + vrFrames + ': ' + (performance.now() - t0).toFixed(0) + ' ms, ' + renderer.info.programs.length + ' programs'); } else vrFrames = 0; }
 let listT0 = 0;
 function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
@@ -90,4 +107,5 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
   for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
 if (Q.has('debug')) window.__dbg = { S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, setTarget: i => { target = CONTACTS[i]; }, get msg() { return msgT > 0 ? msg : ''; } };
 if (SHOT) { $('loading').style.display = 'none'; $('hud').style.display = 'none'; clockT = 37; shot(SHOT); window.__ready = true; }
-else { $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }
+else { progress(0.98, 'Compiling shaders...'); try { await warmShaders(); } catch (e) { log('shader warm-up failed: ' + e.message); }
+  $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }

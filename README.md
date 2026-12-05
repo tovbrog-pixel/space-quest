@@ -26,6 +26,12 @@ Free flight with no combat. It includes:
 
 Open `dist/index.html` in Edge or Chrome. For VR, start Meta Horizon Link first, then press Enter VR.
 
+## Headset route (Quest 3S over Link)
+
+`tools/build.js` patches the bundled three.js r170 so a headset session always uses the classic `XRWebGLLayer`. On 4 December 2026, on Edge and Chrome over Meta Horizon Link, r170's projection-layer route opened the session and never delivered a frame: the headset showed its loading circle and the page stopped responding. The SPAD sim runs three.js r128, which has only the classic route. The build fails with a clear error if a future three.js release no longer contains the line it patches.
+
+The page also asks for a headset-compatible graphics context at load, compiles all shaders before the menu appears, rebuilds the sky and shaders after a graphics context loss, and saves its log on every line. After a freeze, reload: the menu shows "Log of the previous run".
+
 ## Build and test
 
 ```

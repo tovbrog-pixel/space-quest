@@ -4,13 +4,20 @@ const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const SHOT = Q.get('shot');            // still-render mode for concept renders
 const LOG = [];
-function log(m) { const t = (performance.now() / 1000).toFixed(1); LOG.push(t + ' s  ' + m); const el = $('vrlog'); if (el) el.textContent = LOG.slice(-80).join('\n'); }
+// every log line is saved at once, so the log survives a frozen page; the next load shows the previous run under the menu
+let PREV_LOG = ''; try { PREV_LOG = localStorage.getItem('shofarLog') || ''; } catch (e) {}
+function log(m) { const t = (performance.now() / 1000).toFixed(1); LOG.push(t + ' s  ' + m); try { localStorage.setItem('shofarLog', LOG.join('\n')); } catch (e) {} const el = $('vrlog'); if (el) el.textContent = LOG.slice(-80).join('\n'); }
 addEventListener('error', e => log('error: ' + e.message));
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 let quality = +(Q.get('q') ?? (() => { try { return localStorage.getItem('shofarQ') ?? 1; } catch (e) { return 1; } })());
 const TEX = [512, 1024, 2048][quality] || 1024;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!SHOT });
+// ask for a headset-compatible graphics context at page load, so the browser settles on the headset's GPU before anything is built
+const glCanvas = document.createElement('canvas');
+let glCtx = null; try { glCtx = glCanvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: !!SHOT, powerPreference: 'high-performance', xrCompatible: true }); } catch (e) {}
+const renderer = new THREE.WebGLRenderer(Object.assign({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!SHOT }, glCtx ? { canvas: glCanvas, context: glCtx } : {}));
+log('graphics context: ' + (glCtx ? 'headset-compatible requested, got ' + !!(glCtx.getContextAttributes() || {}).xrCompatible : 'default'));
+let glBusy = false, glLostAt = 0;   // true while the scene is rebuilt after the browser replaces the graphics context
 renderer.setPixelRatio(SHOT ? 1 : Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
