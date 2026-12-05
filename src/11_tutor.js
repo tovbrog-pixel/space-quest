@@ -54,6 +54,8 @@ function tutDraw() { const s = TUT_STEPS[TUT.i]; if (!s) return; const [task, ct
 function tutStart() { if (TUT.on) return; TUT.on = true; TUT.i = -1; TUT.okN = 0; radioQ.length = 0; log('check ride started'); tutNext(false); }
 function tutEnd() { TUT.on = false; tutDroneOff(); tutPanel.visible = false; tutEl.style.display = 'none'; TUT.shown = ''; raid.next = Math.max(raid.next, 90); log('check ride ended');
   try { localStorage.setItem('shofarTut', 'done'); } catch (e) {} const b = $('tutbox'); if (b) b.checked = false; }
+// leave the ride part-way: untick the box on the menu and start again
+function tutQuit() { radioQ.length = 0; tutEnd(); say('Check ride ended'); }
 function tutNext(praise) { if (praise) radioId('t_ok' + (1 + TUT.okN++ % 4)); TUT.i++; const s = TUT_STEPS[TUT.i]; if (!s) { tutEnd(); return; }
   TUT.t = 0; TUT.hold = 0; TUT.nudged = false; if (s.enter) s.enter(); radioId(s.id); tutDraw(); }
 function tutSkip() { if (!TUT.on) return; radioQ.length = 0; if (TUT.i < TUT_STEPS.length - 1) radioId('t_skip'); tutNext(false); }

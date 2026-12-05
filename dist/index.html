@@ -1778,6 +1778,8 @@ function tutDraw() { const s = TUT_STEPS[TUT.i]; if (!s) return; const [task, ct
 function tutStart() { if (TUT.on) return; TUT.on = true; TUT.i = -1; TUT.okN = 0; radioQ.length = 0; log('check ride started'); tutNext(false); }
 function tutEnd() { TUT.on = false; tutDroneOff(); tutPanel.visible = false; tutEl.style.display = 'none'; TUT.shown = ''; raid.next = Math.max(raid.next, 90); log('check ride ended');
   try { localStorage.setItem('shofarTut', 'done'); } catch (e) {} const b = $('tutbox'); if (b) b.checked = false; }
+// leave the ride part-way: untick the box on the menu and start again
+function tutQuit() { radioQ.length = 0; tutEnd(); say('Check ride ended'); }
 function tutNext(praise) { if (praise) radioId('t_ok' + (1 + TUT.okN++ % 4)); TUT.i++; const s = TUT_STEPS[TUT.i]; if (!s) { tutEnd(); return; }
   TUT.t = 0; TUT.hold = 0; TUT.nudged = false; if (s.enter) s.enter(); radioId(s.id); tutDraw(); }
 function tutSkip() { if (!TUT.on) return; radioQ.length = 0; if (TUT.i < TUT_STEPS.length - 1) radioId('t_skip'); tutNext(false); }
@@ -2394,10 +2396,10 @@ function showMenu(v) { $('menu').style.display = v ? 'flex' : 'none'; $('hud').s
 { const sel = $('start'); sel.innerHTML = START.map(p => `<option value="${p.id}">${p.name}</option>`).join(''); sel.value = startId;
   sel.onchange = e => { startId = e.target.value; try { localStorage.setItem('shofarStart', startId); } catch (er) {} reset(); }; }
 $('quality').value = String(quality); $('quality').onchange = e => { try { localStorage.setItem('shofarQ', e.target.value); } catch (er) {} location.reload(); };
-$('fly').onclick = () => { startAudio(); paused = false; showMenu(false); if ($('tutbox').checked) tutStart(); else if (!TUT.on) radioId('start'); };
+$('fly').onclick = () => { startAudio(); paused = false; showMenu(false); if ($('tutbox').checked) tutStart(); else { if (TUT.on) tutQuit(); radioId('start'); } };
 $('vrbtn').onclick = () => enterVR();
 { const lb = document.createElement('label'); lb.innerHTML = '<input type="checkbox" id="capsbox"> Radio captions'; $('quality').parentNode.parentNode.appendChild(lb); $('capsbox').onchange = () => toggleCaps();
-  const tb = document.createElement('label'); tb.innerHTML = '<input type="checkbox" id="tutbox"> Guided first flight (check ride with Shofar Lead)'; lb.parentNode.appendChild(tb); let done = false; try { done = localStorage.getItem('shofarTut') === 'done'; } catch (e) {} $('tutbox').checked = !done && !SHOT && !Q.has('debug'); }
+  const tb = document.createElement('label'); tb.innerHTML = '<input type="checkbox" id="tutbox"> Start with the tutorial (check ride with Shofar Lead). Untick to fly without it.'; tb.style.cssText = 'display:block;margin-top:8px;padding:6px 8px;border:1px solid #2f6f96;border-radius:4px'; lb.parentNode.appendChild(tb); let done = false; try { done = localStorage.getItem('shofarTut') === 'done'; } catch (e) {} $('tutbox').checked = !done && !SHOT && !Q.has('debug'); }
 $('copylog').onclick = () => { navigator.clipboard?.writeText(LOG.join('\n')).catch(() => {}); };
 if (PREV_LOG) { const d = document.createElement('details'); d.innerHTML = '<summary>Log of the previous run</summary><pre id="prevlog"></pre>'; $('copylog').parentNode.after(d); $('prevlog').textContent = PREV_LOG; }
 let xrOK = null, vrPending = false, vrStart = 0, xrErr = false, xrBlocked = false;
@@ -2416,7 +2418,7 @@ async function enterVR() { if (renderer.xr.isPresenting || vrPending) return; if
     const sz = renderer.setSize, pr = renderer.setPixelRatio; renderer.setSize = () => {}; renderer.setPixelRatio = () => {};
     try { renderer.xr.setFoveation(1); log('handing the session to three.js'); await renderer.xr.setSession(ses); } finally { renderer.setSize = sz; renderer.setPixelRatio = pr; }
     { const bl = ses.renderState.baseLayer; log('three.js took the session; headset buffer ' + (bl ? bl.framebufferWidth + ' x ' + bl.framebufferHeight : 'unknown') + ', page canvas ' + renderer.domElement.width + ' x ' + renderer.domElement.height); }
-    paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); audioCheck('at headset start'); if ($('tutbox').checked) tutStart(); setTimeout(() => { if (renderer.xr.isPresenting) restartAudio('headset session running'); }, 2000); say('In VR. A recenters your seat.'); }
+    paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); audioCheck('at headset start'); if ($('tutbox').checked) tutStart(); else if (TUT.on) tutQuit(); setTimeout(() => { if (renderer.xr.isPresenting) restartAudio('headset session running'); }, 2000); say('In VR. A recenters your seat.'); }
   catch (e) { log('VR failed: ' + e.message); setStatus('The headset did not open (' + e.message + '). Press Enter VR to try again.'); }
   finally { vrPending = false; clearInterval(tick); } }
 // ---------- loop ----------
