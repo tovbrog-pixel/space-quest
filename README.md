@@ -37,6 +37,15 @@ Open `dist/index.html` in Edge or Chrome. For VR, start Meta Horizon Link first,
 - **Controls:** K (gamepad Back, hold left X in VR) shows a control guide during play. In VR the left hand is the EW hand: tap X for radar, tap Y for jammer, hold Y for the traffic list. Gamepad gains comms on X and the D-pad switches.
 - **Fix:** a raider that fled no longer repeats Kinor's departure call.
 
+## Build 2, weapons pass (5 December 2026)
+
+- **Your missiles:** two on the inboard wing rails. Target a hostile ahead of you inside 9 km, wait about a second for the lock tone, then fire with Q or Enter (gamepad right bumper, right thumbstick click in VR). Docking rearms.
+- **Guns in pairs:** the trigger fires both wingtip cannons, then both chin guns, with muzzle flashes.
+- **Warship gunnery:** twin energy turrets and point defence engage any raider inside their arcs (4.5 km and 1.5 km). Main batteries, torpedo banks and missile batteries engage ships only.
+- **Zevach:** a Midianite raider frigate comes in from the east about four minutes into a flight and every eight to twelve minutes after. Yoav and Yehoshua engage it with main guns, torpedoes and missiles. Hitting it yourself earns an assist bounty.
+- **Models:** torpedo banks, missile batteries, wing pylons with missiles, torpedoes, a jammer pod and a sensor pod.
+- **Cost control:** fixed lights on the station and ships are drawn as one batch per object.
+
 ## Headset route (Quest 3S over Link)
 
 `tools/build.js` patches the bundled three.js r170 so a headset session always uses the classic `XRWebGLLayer`. On 4 December 2026, on Edge and Chrome over Meta Horizon Link, r170's projection-layer route opened the session and never delivered a frame: the headset showed its loading circle and the page stopped responding. The SPAD sim runs three.js r128, which has only the classic route. The build fails with a clear error if a future three.js release no longer contains the line it patches.

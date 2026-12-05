@@ -4,11 +4,12 @@
 const BOLT = { laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a } };
 const bolts = []; const boltMesh = {};
 const boltHalo = {};
-for (const k of ['laser', 'tracer']) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(5), toneMapped: false }), 400);
+function boltKind(k) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(5), toneMapped: false }), 400);
   m.count = 0; m.frustumCulled = false; world.add(m); boltMesh[k] = m;
   // a soft halo round each bolt so it still reads at a few hundred metres
   const h = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.8, 1.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 400);
   h.count = 0; h.frustumCulled = false; world.add(h); boltHalo[k] = h; }
+for (const k of Object.keys(BOLT)) boltKind(k);
 // sparks and debris: one additive point cloud
 const SPARKS = 600, spPos = new Float32Array(SPARKS * 3), spVel = new Float32Array(SPARKS * 3), spLife = new Float32Array(SPARKS), spCol = new Float32Array(SPARKS * 3);
 const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); spGeo.setAttribute('color', new THREE.BufferAttribute(spCol, 3));
@@ -60,7 +61,7 @@ function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + d
   sound.cue('laser'); }
 function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
 // ----- damage -----
-function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; }
+function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; }
   const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5);
   if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
   if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
@@ -69,7 +70,8 @@ function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = 
 function kill(e, by) { e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
   sound.cue('boom', p); e.obj.visible = false; if (e.F) { e.F.state = 'away'; e.F.t = 120; e.hl = e.hlMax; e.sh = e.shMax; e.dead = false; }
   if (e.contact) { const i = CONTACTS.indexOf(e.contact); if (e.fac === 'mid' && i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; }
-  if (by === 'player' && e.fac === 'mid') { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
+  if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter') { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
+  if (e.onKill) e.onKill(by);
   if (e.fac === 'isr' && e.kind === 'fighter') { e.respawn = clockT + 90; } }
 function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, s = Math.min(sh, dmg); S.shield = (sh - s) / 600; dmg -= s;
   S.armor = Math.max(0, S.armor - dmg / 800); spark(at, 8, 25, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.4); sound.cue(dmg > 0 ? 'hitIn' : 'shieldHit');
@@ -135,7 +137,7 @@ function updateWar(dt) {
   updateRaid(dt);
   if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
   // bolts: move, test along the path, draw
-  const counts = { laser: 0, tracer: 0 };
+  const counts = {}; for (const k in BOLT) counts[k] = 0;
   for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.life -= dt; if (b.life <= 0) { bolts.splice(i, 1); continue; }
     const len = b.v.length() * dt; _seg.copy(b.v).normalize(); let hit = false;
     for (const e of ENTS) { if (e.dead || e === b.owner || !e.obj.visible || e.kind === 'station' || e.kind === 'capital') continue; if (b.owner !== 'player' && b.owner.fac === e.fac) continue;
@@ -145,7 +147,7 @@ function updateWar(dt) {
       if (so.sd(lp) < 0) { spark(end, 6, 30, 0xffc080, 0.5); const e = so.o.userData.ent; if (e && b.owner === 'player') hurt(e, b.dmg, 'player', end); hit = true; break; } }
     if (hit) { bolts.splice(i, 1); continue; }
     b.p.addScaledVector(b.v, dt); const B = BOLT[b.kind], m = boltMesh[b.kind];
-    _bq.setFromUnitVectors(_bz, _seg); _bs.set(1, 1, B.len); _bm.compose(b.p, _bq, _bs); boltHalo[b.kind].setMatrixAt(counts[b.kind], _bm); m.setMatrixAt(counts[b.kind]++, _bm); }
+    _bq.setFromUnitVectors(_bz, _seg); _bs.set(B.w || 1, B.w || 1, B.len); _bm.compose(b.p, _bq, _bs); boltHalo[b.kind].setMatrixAt(counts[b.kind], _bm); m.setMatrixAt(counts[b.kind]++, _bm); }
   for (const k in counts) { for (const M of [boltMesh[k], boltHalo[k]]) { M.count = counts[k]; M.instanceMatrix.needsUpdate = true; } }
   for (let j = 0; j < SPARKS; j++) { if (spLife[j] <= 0) continue; spLife[j] -= dt; const f = spLife[j] <= 0 ? 0 : 1;
     spPos[j * 3] += spVel[j * 3] * dt; spPos[j * 3 + 1] += spVel[j * 3 + 1] * dt; spPos[j * 3 + 2] += spVel[j * 3 + 2] * dt; if (!f) { spCol[j * 3] = spCol[j * 3 + 1] = spCol[j * 3 + 2] = 0; } else { spCol[j * 3] *= 0.985; spCol[j * 3 + 1] *= 0.975; spCol[j * 3 + 2] *= 0.97; } }

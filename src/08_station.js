@@ -58,8 +58,8 @@ function buildStation() {
   grp.add(k.build());
   // beacons and running lights
   const lights = [];
-  for (let x = -2400; x <= 2400; x += 120) for (const [y, z] of [[60, 60], [-60, -60]]) glow(0x5f9fff, 10, [x, y, z], grp, 0.9);
-  for (let i = 0; i < NS; i++) { const a = i / NS * Math.PI * 2; lights.push(glow(0x7fb8ff, 16, [RX - 40, Math.cos(a) * (RR - 34), Math.sin(a) * (RR - 34)], grp)); }
+  for (let x = -2400; x <= 2400; x += 120) for (const [y, z] of [[60, 60], [-60, -60]]) glowS(0x5f9fff, 10, [x, y, z], grp, 0.9);
+  for (let i = 0; i < NS; i++) { const a = i / NS * Math.PI * 2; glowS(0x7fb8ff, 16, [RX - 40, Math.cos(a) * (RR - 34), Math.sin(a) * (RR - 34)], grp); }
   const beacons = [glow(0xff3020, 34, [40, 815, 0], grp), glow(0xff3020, 34, [2880, 0, 0], grp), glow(0xff3020, 34, [-2840, 0, 0], grp), glow(0xff3020, 24, [2150, -715, 0], grp)];
   const reactor = glow(0x9fd0ff, 240, [2870, 0, 0], grp, 0.6);
   grp.userData = { beacons, reactor, ringX: RX, ringR: RR, armTip: new THREE.Vector3(2150, -715, 0) };

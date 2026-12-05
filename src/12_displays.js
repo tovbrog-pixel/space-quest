@@ -97,7 +97,7 @@ function drawScreens() {
   { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px 'Space Grotesk'"; g.fillStyle = DIM; g.fillText('SHOFAR 41  STATUS', 14, 28);
     const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Guns', S.gunE, '#7fd4ff'], ['Boost', S.boost, AM]];
     bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Inter'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
-    g.fillStyle = TXT; g.font = "700 20px 'Space Grotesk'"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Inter'; g.fillText('Raiders downed: ' + S.kills + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
+    g.fillStyle = TXT; g.font = "700 20px 'Space Grotesk'"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Inter'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px 'Space Grotesk'"; [['EMCON', S.emcon ? 'PASSIVE' : 'ACTIVE'], ['JAMMER', S.jam ? 'NOISE' : 'OFF'], ['DECOYS', String(S.decoys)]].forEach(([a, b], i) => { const x = 340, y = 64 + i * 80; g.strokeStyle = '#3a4a58'; g.strokeRect(x, y - 24, 156, 60); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = CY; g.fillText(b, x + 10, y + 26); });
     t.needsUpdate = true; }
 }
@@ -143,7 +143,7 @@ function known(c) { if (!c || !c.sq || c.sq.mode !== 'silent' || c.vox) return {
   if (seen) c.seen = true; return c.seen ? { name: c.cls.split(',')[0] + ' (visual)', he: c.he, cls: c.cls, short: c.sq.type } : { name: 'Unknown contact', he: '', cls: 'No squawk', short: 'UNK' }; }
 // ---------- local traffic list: squawk data checked against your own sensors ----------
 const _lq = new THREE.Quaternion(); let LIST_ROWS = [];
-function intentOf(c) { const F = c.F; if (c.life) return c.life.note; if (c.flight) return 'Close patrol, ' + CONTACTS.find(x => x.obj === c.flight).name;
+function intentOf(c) { const F = c.F; if (c.hostileShip) return 'Hostile, closing on Shilo'; if (c.life) return c.life.note; if (c.flight) return 'Close patrol, ' + CONTACTS.find(x => x.obj === c.flight).name;
   if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
     laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
   if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }

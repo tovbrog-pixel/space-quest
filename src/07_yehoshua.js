@@ -4,7 +4,7 @@
 // Hit zones go in userData.zones so a later combat build can damage turrets, tower, engines and hangar.
 function buildBattleship(L, name, num) {
   const k = new Kit(), grp = new THREE.Group(), H = L * 0.12, XI = L * 0.032;           // XI: half the gap between the hulls
-  const zOf = u => -(u - 0.5) * L, HW0 = L * 0.05;
+  const zOf = u => -(u - 0.5) * L, HW0 = L * 0.05, GN = [];
   const hw = u => u < 0.64 ? HW0 : HW0 * Math.pow(Math.max(0, (1 - u) / 0.36), 0.9) + L * 0.003;   // hull half-width; inner face stays straight
   const top = u => H * (u < 0.7 ? 0.5 : lerp(0.5, 0.14, Math.pow((u - 0.7) / 0.3, 1.2)));
   const bot = u => H * (u < 0.62 ? 0.5 : lerp(0.5, 0.22, (u - 0.62) / 0.38));
@@ -51,17 +51,17 @@ function buildBattleship(L, name, num) {
   const heavy = [[-1, 0.78, top(0.78), 0.12], [1, 0.78, top(0.78), -0.12], [0, 0.64, ROOF1 + H * 0.16, 0], [0, 0.55, ROOF1, 0], [0, 0.17, ROOF1, Math.PI]];
   heavy.forEach(([s, u, y, r], i) => { const x = s * xc(u);
     if (i === 2) k.add('capDark', cylZ(1.9 * hs, 2.1 * hs, H * 0.17, 24), [0, ROOF1 + H * 0.08, zOf(u)], [Math.PI / 2, 0, 0]);   // barbette for the superfiring turret
-    heavyTurret(k, mtx([x, y, zOf(u)], [0, r, 0]), hs); zone('heavy' + (i + 1), 'turret', [x, y + hs, zOf(u)], hs * 2.2); });
+    heavyTurret(k, mtx([x, y, zOf(u)], [0, r, 0]), hs); GN.push({ kind: 'heavy', p: [x, y, zOf(u)], yaw: r, s: hs }); zone('heavy' + (i + 1), 'turret', [x, y + hs, zOf(u)], hs * 2.2); });
   const TW = [0.3, 0.38, 0.46, 0.54, 0.6];
   for (const s of [-1, 1]) TW.forEach((u, i) => { const x = s * (xo(u) - L * 0.014);
     k.add('capHull', bbox(L * 0.03, H * 0.14, L * 0.04, L * 0.003), [x, top(u) + H * 0.03, zOf(u)]);
-    twinTurret(k, mtx([x, top(u) + H * 0.1, zOf(u)], [0, s * (i % 2 ? -0.9 : -0.4), 0]), ts); zone('twin' + (s < 0 ? 'P' : 'S') + (i + 1), 'turret', [x, top(u) + H * 0.12, zOf(u)], ts * 1.6); });
+    twinTurret(k, mtx([x, top(u) + H * 0.1, zOf(u)], [0, s * (i % 2 ? -0.9 : -0.4), 0]), ts); GN.push({ kind: 'twin', p: [x, top(u) + H * 0.1, zOf(u)], yaw: s * (i % 2 ? -0.9 : -0.4), s: ts }); zone('twin' + (s < 0 ? 'P' : 'S') + (i + 1), 'turret', [x, top(u) + H * 0.12, zOf(u)], ts * 1.6); });
   for (let i = 0; i < 20; i++) { const s = i % 2 ? 1 : -1, j = Math.floor(i / 2), u = 0.12 + 0.6 * j / 9;
     const p = j % 2 ? [s * (XI + hw(u) * 0.25), top(u), zOf(u)] : [s * (xo(u) - hw(u) * 0.2), -bot(u), zOf(u)];
-    pdMount(k, j % 2 ? mtx(p) : mtx(p, [Math.PI, 0, 0]), ts * 0.7); zone('pd' + (i + 1), 'turret', p, ts); }
-  for (const s of [-1, 1]) for (const u of [0.74, 0.66, 0.1]) torpedoBank(k, mtx([s * (xo(u) + L * 0.004), -H * 0.24, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), 3.2, s > 0 ? -1 : 1, 6);   // torpedo tubes: two banks on each bow quarter, one aft
+    pdMount(k, j % 2 ? mtx(p) : mtx(p, [Math.PI, 0, 0]), ts * 0.7); GN.push({ kind: 'pd', p, yaw: 0, s: ts * 0.7, down: !(j % 2) }); zone('pd' + (i + 1), 'turret', p, ts); }
+  for (const s of [-1, 1]) for (const u of [0.74, 0.66, 0.1]) { torpedoBank(k, mtx([s * (xo(u) + L * 0.004), -H * 0.24, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), 3.2, s > 0 ? -1 : 1, 6); GN.push({ kind: 'torp', p: [s * (xo(u) + L * 0.004), -H * 0.24, zOf(u)], side: s, s: 3.2, n: 6 }); }   // torpedo tubes: two banks on each bow quarter, one aft
   for (const s of [-1, 1]) [0.16, 0.22, 0.28, 0.34, 0.4, 0.46, 0.52, 0.58].forEach(u => casemate(k, mtx([s * (xo(u) + L * 0.006), -H * 0.04, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), L / 230));
-  for (const s of [-1, 1]) for (const u of [0.38, 0.6]) missileBattery(k, mtx([s * xc(u), top(u), zOf(u)], [0, s * -0.55, 0]), L / 260);   // missile batteries on both hulls
+  for (const s of [-1, 1]) for (const u of [0.38, 0.6]) { missileBattery(k, mtx([s * xc(u), top(u), zOf(u)], [0, s * -0.55, 0]), L / 260); GN.push({ kind: 'smsl', p: [s * xc(u), top(u) + L / 260 * 3, zOf(u)], yaw: s * -0.55, s: L / 260 }); }   // missile batteries on both hulls
   for (const s of [-1, 1]) for (const u of [0.34, 0.42]) vlsBlock(k, mtx([s * xc(u), top(u), zOf(u)]), hw(u) * 0.8, L * 0.035, L * 0.004);
   // ----- armour belt and tekhelet band on the outer flanks -----
   const step = 0.045;
@@ -135,6 +135,6 @@ function buildBattleship(L, name, num) {
       bx(p, 0, 0, zc, XI + L * 0.01, H * 0.5, hc), bx(p, 0, CT + H * 0.5, zt, tw * 0.75, H * 0.75, L * 0.05), bx(p, 0, ROOF1 + H * 0.08, zOf(0.355), XI, H * 0.08, L * 0.15));
     for (const y of DECK) d = Math.min(d, bx(p, 0, y, zd, XI, DT / 2, hd));
     return d; };
-  grp.userData = { glows, L, H, radius: L * 0.55, zones, sd, hw: RW, bridge: BR, deck: [0, 0, -L * 0.05] };
+  grp.userData = { glows, L, H, radius: L * 0.55, zones, sd, guns: GN, hw: RW, bridge: BR, deck: [0, 0, -L * 0.05] };
   return grp;
 }

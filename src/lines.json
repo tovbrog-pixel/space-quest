@@ -599,6 +599,21 @@
    "v": "ctlA",
    "who": "Shilo Control",
    "t": "Shofar four-one, Shilo Control. Cleared to depart the bay. Lane one is open. B'hatzlacha."
+  },
+  "w_zev": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "All stations, Shilo Control. Midianite frigate inbound from the east. Yoav, Yehoshua, weapons free. All traffic, hold clear of the gun line."
+  },
+  "w_zevY": {
+   "v": "yoav",
+   "who": "Yoav",
+   "t": "Shilo, Yoav. Main battery engaging. Torpedoes away."
+  },
+  "w_zevD": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "All stations, Shilo Control. The Midianite frigate is destroyed. Resume normal traffic."
   }
  },
  "ambient": [

@@ -2,14 +2,14 @@
 progress(0.78, 'Wiring the cockpit...');
 await nextFrame();
 const craft = new THREE.Group(); scene.add(craft);
-const gidon = buildGidon({ pit: true, stores: 'ew' }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
+const gidon = buildGidon({ pit: true, stores: 'ew', live: true }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
 // muzzle flashes at the wingtip cannons and the chin guns
 const MUZZLES = [[5.25, -0.66, -2.55], [-5.25, -0.66, -2.55], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]].map(p => glow(0x9fd8ff, 2.4, p, gidon, 0));
 const head = new THREE.Group(); craft.add(head); head.add(camera);
 const EYE = new THREE.Vector3(0, 1.32, -2.0); head.position.copy(EYE);
 const cockpit = new THREE.Group(); craft.add(cockpit);
 const pitLight = new THREE.PointLight(0xa8c0dc, 1.2, 3.5, 1.5); pitLight.position.set(0, 1.75, -2.6); cockpit.add(pitLight);
-const footLight = new THREE.PointLight(0xa8c0dc, 0.7, 2.2, 1.5); footLight.position.set(0, 0.95, -2.45); cockpit.add(footLight);   // under-panel lamp, so legs and floor read
+suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light so they read in the foot well, without a second lamp
 { const k = new Kit();
   // A seated pilot's eye is about 0.78 m above the seat pan and 1.05 m above his heels. The first tub put the floor 0.48 m below the eye,
   // which read as waist height in the headset. Floor, seat and consoles now sit at their true heights under EYE (y 1.32).

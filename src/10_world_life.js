@@ -10,16 +10,16 @@ const dirL = (obj, v) => new THREE.Vector3(...v).applyQuaternion(obj.quaternion)
 // ----- running lights: red to port, green to starboard, white astern, and white anti-collision strobes above and below -----
 // Ships point their nose along -z, so port is -x.
 function navLights(obj, hw, hl, top, bot, sz) {
-  glow(0xff2a1e, sz, [-hw, 0, -hl * 0.15], obj); glow(0xff2a1e, sz * 0.7, [-hw * 0.9, 0, hl * 0.6], obj);
-  glow(0x30ff5a, sz, [hw, 0, -hl * 0.15], obj); glow(0x30ff5a, sz * 0.7, [hw * 0.9, 0, hl * 0.6], obj);
-  glow(0xffffff, sz * 0.8, [0, top * 0.5, hl], obj, 0.8);
+  glowS(0xff2a1e, sz, [-hw, 0, -hl * 0.15], obj); glowS(0xff2a1e, sz * 0.7, [-hw * 0.9, 0, hl * 0.6], obj);
+  glowS(0x30ff5a, sz, [hw, 0, -hl * 0.15], obj); glowS(0x30ff5a, sz * 0.7, [hw * 0.9, 0, hl * 0.6], obj);
+  glowS(0xffffff, sz * 0.8, [0, top * 0.5, hl], obj, 0.8);
   LIFE.strobes.push({ s: glow(0xffffff, sz * 1.5, [0, top, -hl * 0.2], obj, 0), ph: Math.random() * 1.6, per: 1.6 }, { s: glow(0xff4030, sz * 1.3, [0, bot, hl * 0.2], obj, 0), ph: Math.random() * 2.2, per: 2.2 }); }
 for (const ship of [benayahu, yoav, yehoshua]) { const u = ship.userData, L = u.L;
   navLights(ship, u.hw + L * 0.012, L * 0.5, u.bridge[1] + u.H * 0.9, -u.H * 0.62, L * 0.045); }
 for (const F of freighters) navLights(F.obj, 15.5, 66, 14, -13, 7);
 
 // ----- Shilo: working lights, welding, cargo pods on the spine, crews outside -----
-{ const flood = (p, sz = 70, col = 0xfff0d0, op = 0.5) => glow(col, sz, p, station, op);
+{ const flood = (p, sz = 70, col = 0xfff0d0, op = 0.5) => glowS(col, sz, p, station, op);
   for (let x = -2250; x <= -950; x += 260) for (const s of [-1, 1]) flood([x, s * 262, 0], 90);                         // tank farm gantry lamps
   for (const p of [[-720, 190, 150], [-720, 190, -150], [-850, 60, 0], [-590, -165, 0]]) flood(p, 80);                   // refinery
   for (const p of [[2150, -420, 50], [2150, -640, 50], [2150, -90, 80]]) flood(p, 70);                                   // docking arm
@@ -30,7 +30,7 @@ for (const F of freighters) navLights(F.obj, 15.5, 66, 14, -13, 7);
   for (const [x, y, z] of [[-1840, 58, 58], [620, -58, 58], [1420, 58, -58], [-320, 292, 40], [2300, 58, 30]]) {
     LIFE.welds.push({ s: glow(0xbfe0ff, 26, [x, y, z], station, 0), t: Math.random() * 4, on: 0 });
     for (const dx of [-3.2, 3.6]) { const up = Math.sign(y) || 1; k.add('eva', bbox(0.9, 1.9, 0.7, 0.2), [x + dx, y + up * 1.3, z + 1.2]); k.add('eva', new THREE.SphereGeometry(0.42, 10, 8), [x + dx, y + up * 2.5, z + 1.2]);
-      glow(0xfff4d8, 3.2, [x + dx * 0.8, y + up * 2.5, z + 0.6], station, 0.9); } }
+      glowS(0xfff4d8, 3.2, [x + dx * 0.8, y + up * 2.5, z + 0.6], station, 0.9); } }
   station.add(k.build(false));
   // cargo pods ride the top chord between the tank farm and the refinery, and between the radiators and the ring
   const podGeo = bbox(26, 18, 18, 2), mats = [M.frtRed, M.frtYel, M.frtBlu, M.stnRust];
@@ -41,9 +41,9 @@ for (const F of freighters) navLights(F.obj, 15.5, 66, 14, -13, 7);
 const BAY = { c: new THREE.Vector3(1360, -142, 20), hx: 132, hy: 56, hz: 102, wall: 8, pads: [], cleared: false, phase: null, t: 0 };
 BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
 { const k = new Kit(), { c, hx, hy, hz, wall: w } = BAY;
-  k.add('stn', bbox(2 * hx, w, 2 * hz, 2), [c.x, c.y + hy - w / 2, c.z]); k.add('hangar', bbox(2 * hx, w, 2 * hz, 2), [c.x, c.y - hy + w / 2, c.z]);          // roof, deck
-  for (const s of [-1, 1]) k.add('stn', bbox(w, 2 * hy, 2 * hz, 2), [c.x + s * (hx - w / 2), c.y, c.z]);                                                      // side walls
-  k.add('stnDark', bbox(2 * hx, 2 * hy, w, 2), [c.x, c.y, c.z - hz + w / 2]);                                                                                  // back wall
+  k.add('hangar', bbox(2 * hx, w, 2 * hz, 2), [c.x, c.y + hy - w / 2, c.z]); k.add('hangar', bbox(2 * hx, w, 2 * hz, 2), [c.x, c.y - hy + w / 2, c.z]);          // roof, deck
+  for (const s of [-1, 1]) k.add('hangar', bbox(w, 2 * hy, 2 * hz, 2), [c.x + s * (hx - w / 2), c.y, c.z]);                                                      // side walls
+  k.add('hangar', bbox(2 * hx, 2 * hy, w, 2), [c.x, c.y, c.z - hz + w / 2]);                                                                                  // back wall
   for (const s of [-1, 1]) { k.add('stnDark', bbox(30, 30, 60, 4), [c.x + s * 80, c.y + hy + 12, c.z]); k.add('stnDark', bbox(14, 2 * hy + 16, 14, 2), [c.x + s * (hx + 5), c.y, BAY.mouth - 8]); }   // hangers to the spine, mouth posts
   k.add('stnDark', bbox(2 * hx + 24, 12, 12, 2), [c.x, c.y + hy + 4, BAY.mouth - 8]); k.add('stnDark', bbox(2 * hx + 24, 10, 16, 2), [c.x, c.y - hy - 3, BAY.mouth - 6]);   // lintel and sill
   { const hz2 = new THREE.BoxGeometry(2 * hx - 2 * w, 0.4, 7); const uv = hz2.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 22); k.add('hazard', hz2, [c.x, BAY.floor + 0.25, BAY.mouth - 10]); }   // threshold stripe
@@ -58,7 +58,7 @@ BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
   station.add(k.build());
   // light inside: roof strips and a warm glow you can see from across the system
   for (let x = -hx + 40; x <= hx - 40; x += 64) { const strip = new THREE.Mesh(new THREE.BoxGeometry(5, 0.8, 2 * hz - 44), emissive(0xfff0d8, 1.5)); strip.position.set(c.x + x, c.y + hy - w - 4.5, c.z); station.add(strip); }
-  const lamp = new THREE.PointLight(0xffe2b8, 2.2, 520, 1.1); lamp.position.set(c.x, c.y + 20, c.z + 10); station.add(lamp);
+  // no real lamp here: a real light makes every lit surface in the scene cost more. The bay is built from the self-lit hangar material instead.
   glow(0xffd9a0, 300, [c.x, c.y, BAY.mouth - 30], station, 0.35);
   const sign = decal(textTex(['FIGHTER BAY  ' + 'מוסך'], 1024, 128, { size: 84, color: '#f1e9d2' }), 150, 18, [c.x, c.y + hy + 5, BAY.mouth - 1.6], [0, 0, 0], station);
   // pad-number plates on the back wall
@@ -69,6 +69,7 @@ BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
   // two Gidons of the station flight stand on the outer pads
   BAY.parked = [0, 2].map((pi, i) => { const g = buildGidon({ name: 'גדעון', num: String(45 + i), kills: false, emblem: 'navy', stores: i ? 'strike' : 'cap' }); g.position.copy(BAY.pads[pi]).add(new THREE.Vector3(0, 2.2, 0)); g.rotation.y = Math.PI; station.add(g); return g; }); }
 // the bay is hollow: inside it the nearest solid is a wall, the deck or the roof; outside it is the box
+flushGlows();
 function sdBay(p) { const { c, hx, hy, hz, wall: w } = BAY, dx = Math.abs(p.x - c.x), dy = p.y - c.y, dz = p.z - c.z;
   if (dx < hx - w && Math.abs(dy) < hy - w && dz > -hz + w && dz < hz + 40) return Math.min(hx - w - dx, hy - w - Math.abs(dy), dz + hz - w) + (dz > hz ? dz - hz : 0);
   return Math.max(dx - hx, Math.abs(dy) - hy, Math.abs(dz) - hz); }
@@ -86,8 +87,8 @@ function buildShuttle(kind) { const k = new Kit(), grp = new THREE.Group(), body
   grp.add(k.build());
   const zN = kind === 'tug' ? 9.8 : 7.8, xN = kind === 'tug' ? 2.6 : 3.0;
   grp.userData.glows = [-1, 1].map(s => glow(0x8fc8ff, 5, [s * xN, kind === 'tug' ? 0 : 0.2, zN], grp, 0.8));
-  glow(0xff2a1e, 2.2, [-(kind === 'tug' ? 3.7 : 2.5), 0.4, 0], grp); glow(0x30ff5a, 2.2, [kind === 'tug' ? 3.7 : 2.5, 0.4, 0], grp);
-  glow(0xfff4d8, kind === 'tug' ? 9 : 6, [0, -0.6, kind === 'tug' ? -5 : -9], grp, 0.85);                                              // work lamp forward
+  glowS(0xff2a1e, 2.2, [-(kind === 'tug' ? 3.7 : 2.5), 0.4, 0], grp); glowS(0x30ff5a, 2.2, [kind === 'tug' ? 3.7 : 2.5, 0.4, 0], grp);
+  glowS(0xfff4d8, kind === 'tug' ? 9 : 6, [0, -0.6, kind === 'tug' ? -5 : -9], grp, 0.85);                                              // work lamp forward
   LIFE.strobes.push({ s: glow(kind === 'med' ? 0xff4030 : 0xffffff, 4.5, [0, kind === 'tug' ? 3.2 : 2.2, 1], grp, 0), ph: Math.random(), per: kind === 'med' ? 0.7 : 1.3 });
   return grp; }
 // pads: where a craft stands (p), and which way it leaves (n). lift is how far it backs out along n before turning.
@@ -115,6 +116,7 @@ const CRAFT = {
   cargo: makeCraft('std', 'Shilo lighter 5', '5205', 'tanks'), shiftA: makeCraft('std', 'Shilo shuttle 6', '5206', 'drumB'), shiftB: makeCraft('std', 'Shilo shuttle 7', '5207', 'bay'),
   tug1: makeCraft('tug', 'Shilo tug 1', '5301', 'ring'), tug2: makeCraft('tug', 'Shilo tug 2', '5302', 'ring', { off: new THREE.Vector3(0, 40, 0) }) };
 for (const c of LIFE.craft) if (c.off) { c.pos.add(c.off); c.obj.position.copy(c.pos); }
+flushGlows();   // the shuttles' own lamps
 function sendCraft(c, to, note) { if (!c || c.path || c.dead || c.pad === to) return false; c.path = route(c.pad, to); if (c.off) c.path.forEach((p, i) => { if (i) p.add(c.off); }); c.i = 0; c.to = to; c.note = note || 'Under way'; return true; }
 // scheduled runs. Each names the radio exchange that goes with it, so a call about shuttles always has shuttles behind it.
 const RUNS = [

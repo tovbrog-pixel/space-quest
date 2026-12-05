@@ -67,7 +67,7 @@ function buildCapital(type, L, name, num) {
   const wF = u => L * (u < 0.62 ? P.W * (0.92 + 0.08 * Math.min(1, u / 0.1)) * (1 - (u - 0.1) * 0.06) : P.W * 0.95 * Math.pow(Math.max(0, (1 - u) / 0.38), 0.85) + 0.0005);
   const topF = u => H * (u < 0.7 ? 0.5 : lerp(0.5, 0.1, Math.pow((u - 0.7) / 0.3, 1.2)));
   const botF = u => H * (u < 0.6 ? 0.5 : lerp(0.5, 0.25, (u - 0.6) / 0.4));
-  const zOf = u => -(u - 0.5) * L;
+  const zOf = u => -(u - 0.5) * L, GN = [];   // GN: weapon mounts, for the gunnery code
   const US = [0, 0.04, 0.12, 0.25, 0.4, 0.55, 0.62, 0.7, 0.78, 0.86, 0.93, 0.98, 1];
   const secs = US.map(u => ({ z: zOf(u), w: Math.max(wF(u), L * 0.002), top: Math.max(topF(u), L * 0.002), bot: Math.max(botF(u), L * 0.002), c: Math.min(wF(u), H * 0.5) * 0.32 }));
   k.add('capHull', facetLoft(secs));
@@ -95,13 +95,13 @@ function buildCapital(type, L, name, num) {
   const hs = L * P.heavyS;
   P.heavy.forEach((u, i) => { const aft = u < 0.3, sup = !aft && i === 1; const y = topF(u) + (sup ? H * 0.18 : 0);
     if (sup) k.add('capDark', cylZ(1.9 * hs, 2.1 * hs, H * 0.2, 24), [0, topF(u) + H * 0.1, zOf(u)], [Math.PI / 2, 0, 0]);
-    heavyTurret(k, mtx([0, y, zOf(u)], [0, aft ? Math.PI : (i === 0 ? 0.0 : 0.35), 0]), hs); });
+    heavyTurret(k, mtx([0, y, zOf(u)], [0, aft ? Math.PI : (i === 0 ? 0.0 : 0.35), 0]), hs); GN.push({ kind: 'heavy', p: [0, y, zOf(u)], yaw: aft ? Math.PI : (i === 0 ? 0.0 : 0.35), s: hs }); });
   const ts = L * P.twinS;
-  for (const s of [-1, 1]) P.twin.forEach((u, i) => twinTurret(k, mtx([s * (wF(u) - L * 0.012), topF(u) + H * 0.1, zOf(u)], [0, s * (i % 2 ? -0.9 : -0.4), 0]), ts));
-  for (let i = 0; i < P.pd; i++) { const s = i % 2 ? 1 : -1, u = 0.12 + 0.62 * Math.floor(i / 2) / Math.max(1, P.pd / 2 - 1); pdMount(k, mtx([s * wF(u) * 0.78, topF(u), zOf(u)]), ts * 0.7); }
+  for (const s of [-1, 1]) P.twin.forEach((u, i) => { twinTurret(k, mtx([s * (wF(u) - L * 0.012), topF(u) + H * 0.1, zOf(u)], [0, s * (i % 2 ? -0.9 : -0.4), 0]), ts); GN.push({ kind: 'twin', p: [s * (wF(u) - L * 0.012), topF(u) + H * 0.1, zOf(u)], yaw: s * (i % 2 ? -0.9 : -0.4), s: ts }); });
+  for (let i = 0; i < P.pd; i++) { const s = i % 2 ? 1 : -1, u = 0.12 + 0.62 * Math.floor(i / 2) / Math.max(1, P.pd / 2 - 1); pdMount(k, mtx([s * wF(u) * 0.78, topF(u), zOf(u)]), ts * 0.7); GN.push({ kind: 'pd', p: [s * wF(u) * 0.78, topF(u), zOf(u)], yaw: 0, s: ts * 0.7 }); }
   for (const s of [-1, 1]) P.cas.forEach(u => casemate(k, mtx([s * (wF(u) + L * 0.006), -H * 0.04, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), L / (type === 'frigate' ? 90 : 230)));
-  if (type !== 'frigate') for (const s of [-1, 1]) for (const u of type === 'battle' ? [0.7, 0.62] : [0.72]) torpedoBank(k, mtx([s * (wF(u) + L * 0.004), -H * 0.22, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), 2.6, s > 0 ? -1 : 1);   // torpedo tubes on the bow quarters
-  for (const s of [-1, 1]) P.vls.forEach(([u]) => missileBattery(k, mtx([s * wF(u - 0.06) * 0.42, topF(u - 0.06), zOf(u - 0.06)], [0, s * -0.55, 0]), L / (type === 'frigate' ? 110 : 190)));   // missile batteries ahead of the cell blocks
+  if (type !== 'frigate') for (const s of [-1, 1]) for (const u of type === 'battle' ? [0.7, 0.62] : [0.72]) { torpedoBank(k, mtx([s * (wF(u) + L * 0.004), -H * 0.22, zOf(u)], [0, s > 0 ? 0 : Math.PI, 0]), 2.6, s > 0 ? -1 : 1); GN.push({ kind: 'torp', p: [s * (wF(u) + L * 0.004), -H * 0.22, zOf(u)], side: s, s: 2.6, n: 4 }); }   // torpedo tubes on the bow quarters
+  for (const s of [-1, 1]) P.vls.forEach(([u]) => { missileBattery(k, mtx([s * wF(u - 0.06) * 0.42, topF(u - 0.06), zOf(u - 0.06)], [0, s * -0.55, 0]), L / (type === 'frigate' ? 110 : 190)); GN.push({ kind: 'smsl', p: [s * wF(u - 0.06) * 0.42, topF(u - 0.06) + L / (type === 'frigate' ? 110 : 190) * 3, zOf(u - 0.06)], yaw: s * -0.55, s: L / (type === 'frigate' ? 110 : 190) }); });   // missile batteries ahead of the cell blocks
   P.vls.forEach(([u, f]) => vlsBlock(k, mtx([0, topF(u), zOf(u)]), wF(u) * f * 2 * 0.5, L * 0.035, L * (type === 'frigate' ? 0.006 : 0.004)));
   // armoured engine block, nozzles, swept radiator fins
   const ew = wF(0.04) * 1.12; k.add('capDark', facetLoft([{ z: L * 0.56, w: ew * 0.9, top: H * 0.48, bot: H * 0.48, c: H * 0.15 }, { z: L * 0.5, w: ew, top: H * 0.56, bot: H * 0.56, c: H * 0.18 }, { z: L * 0.44, w: ew * 0.98, top: H * 0.54, bot: H * 0.54, c: H * 0.18 }]));
@@ -124,7 +124,7 @@ function buildCapital(type, L, name, num) {
   const nt = hullTex(name, { 'בניהו': 'BENAYAHU', 'יואב': 'YOAV' }[name] || '', num, { wear: 0.3 });
   for (const s of [-1, 1]) { const u = 0.15; decal(nt, L * 0.12, L * 0.01875, [s * (wF(u) + L * 0.0075), H * 0.02, zOf(u)], [0, s * Math.PI / 2, 0], grp); }
   glow(0xff4a3a, L * 0.006, [-(wF(0.5) + L * 0.01), H * 0.25, zOf(0.5)], grp); glow(0x4aff8a, L * 0.006, [wF(0.5) + L * 0.01, H * 0.25, zOf(0.5)], grp);
-  grp.userData = { glows, L, H, radius: L * 0.55, hw: wF(0.4), bridge: BR, bay: type !== 'frigate' ? [wF(0.44) + L * 0.012, -H * 0.05, zOf(0.44)] : null };
+  grp.userData = { glows, L, H, radius: L * 0.55, guns: GN, hw: wF(0.4), bridge: BR, bay: type !== 'frigate' ? [wF(0.44) + L * 0.012, -H * 0.05, zOf(0.44)] : null };
   return grp;
 }
 function buildFreighter(seed) {

@@ -39,6 +39,28 @@ function glowTex(col) { return GLOW[col] ||= canvasTex(128, 128, (g, w) => { con
   g.fillStyle = gr; g.fillRect(0, 0, w, w); }); }
 function glow(col, size, pos, parent, opacity = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(col), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity, toneMapped: false }));
   s.scale.setScalar(size); s.position.set(...pos); parent.add(s); return s; }
+// fixed lights in bulk: glowS() queues a light, and flushGlows() turns each parent's queue into one point cloud, so a hundred lamps cost one draw call.
+// Use glow() only for lights that blink, move alone, or grow large on screen.
+const GLOW_Q = new Map(), _vp = new THREE.Vector4();
+const glowPtsMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uH: { value: 800 } },
+  vertexShader: LOGV + `attribute float aSize; attribute vec4 aCol; varying vec4 vCol; uniform float uH;
+    void main(){ vCol = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = min(aSize * projectionMatrix[1][1] * uH * 0.5 / max(0.01, -mv.z), 900.0);
+    #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader: LOGF + `varying vec4 vCol; void main(){
+    #include <logdepthbuf_fragment>
+    float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+    float a = r < 0.18 ? mix(1.0, 0.9, r / 0.18) : r < 0.5 ? mix(0.9, 0.18, (r - 0.18) / 0.32) : mix(0.18, 0.0, (r - 0.5) / 0.5);
+    gl_FragColor = vec4(mix(vec3(1.0), vCol.rgb, smoothstep(0.0, 0.18, r)), a * vCol.a);
+    #include <colorspace_fragment>
+    }` });
+function glowS(col, size, pos, parent, opacity = 1) { let q = GLOW_Q.get(parent); if (!q) GLOW_Q.set(parent, q = []); q.push([col, size, pos, opacity]); }
+function flushGlows() { const c = new THREE.Color();
+  for (const [parent, q] of GLOW_Q) { const n = q.length, P = new Float32Array(n * 3), Sz = new Float32Array(n), C = new Float32Array(n * 4);
+    q.forEach(([col, size, pos, op], i) => { P.set(pos, i * 3); Sz[i] = size; c.set(col); C.set([c.r, c.g, c.b, op], i * 4); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(Sz, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4));
+    const m = new THREE.Points(g, glowPtsMat); m.frustumCulled = false; m.renderOrder = 2; m.onBeforeRender = r => { r.getCurrentViewport(_vp); glowPtsMat.uniforms.uH.value = _vp.w; }; parent.add(m); }
+  GLOW_Q.clear(); }
 function emissive(col, i = 3) { return new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(i), toneMapped: false }); }
 function decal(tex, w, h, pos, rot, parent, opts = {}) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.7, metalness: 0.1,
   polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false, envMapIntensity: 0.6, ...opts })); m.position.set(...pos); m.rotation.set(...rot); m.receiveShadow = true; parent.add(m); return m; }
