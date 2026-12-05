@@ -223,20 +223,21 @@ function hullMat(o = {}) {
 // palette: Israelite gunmetal with tekhelet; Midianite rust; civilian freight colours
 const TEKHELET = 0x3a6fb4;
 const M = {
-  gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.7, chip: 0.7 }),                                  // fighter gunmetal
-  gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.25, grime: 0.6 }),
+  gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.62, rough: 0.72, env: 1.15 }),                                  // fighter gunmetal
+  gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.72, rough: 0.66, grime: 0.5, env: 1.15 }),
   pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.004, env: 0.5 }),
-  tek: hullMat({ paint: TEKHELET, scale: 5.5, grime: 0.6, chip: 1.0 }),
+  tek: hullMat({ paint: TEKHELET, scale: 5.5, grime: 0.5, chip: 1.0, metal: 0.45, rough: 0.7 }),
   orev: hullMat({ paint: 0x5b5048, scale: 4.5, grime: 1.7, chip: 1.6, grimeCol: 0x5a2810, bare: 0x8a8a86, }),
   orevDark: hullMat({ paint: 0x463a31, scale: 4.5, grime: 1.2, chip: 1.2, grimeCol: 0x22140a }),
-  capHull: hullMat({ paint: 0x6f767d, scale: 42, big: true, macro: 0.09, grime: 0.6, chip: 0.3, bump: 0.02 }),
-  capDark: hullMat({ paint: 0x4a5056, scale: 42, big: true, macro: 0.09, grime: 0.8, metal: 0.2, bump: 0.02 }),
-  capTek: hullMat({ paint: TEKHELET, scale: 42, big: true, grime: 0.5, chip: 0.6 }),
-  stn: hullMat({ paint: 0x959ba1, scale: 70, big: true, macro: 0.07, grime: 0.9, chip: 0.35, bump: 0.025 }),
-  stnDark: hullMat({ paint: 0x4a5056, chip: 0.3, scale: 70, big: true, macro: 0.07, grime: 1.0, metal: 0.3, bump: 0.025 }),
-  stnRust: hullMat({ paint: 0x8e7656, scale: 70, big: true, macro: 0.07, grime: 1.1, chip: 0.6, grimeCol: 0x2a1a0e }),
+  // hulls are bare and painted steel: metalness well up and grime down, so plates catch the sun and the sky
+  capHull: hullMat({ paint: 0x7b838b, scale: 42, big: true, macro: 0.05, grime: 0.32, chip: 0.3, bump: 0.014, metal: 0.66, rough: 0.68, env: 1.25 }),
+  capDark: hullMat({ paint: 0x4a5056, scale: 42, big: true, macro: 0.05, grime: 0.4, metal: 0.78, rough: 0.6, bump: 0.014, env: 1.25 }),
+  capTek: hullMat({ paint: TEKHELET, scale: 42, big: true, grime: 0.4, chip: 0.6, metal: 0.45, rough: 0.66 }),
+  stn: hullMat({ paint: 0x959ba1, scale: 70, big: true, macro: 0.045, grime: 0.42, chip: 0.35, bump: 0.016, metal: 0.6, rough: 0.7, env: 1.2 }),
+  stnDark: hullMat({ paint: 0x4a5056, chip: 0.3, scale: 70, big: true, macro: 0.045, grime: 0.5, metal: 0.78, rough: 0.62, bump: 0.016, env: 1.2 }),
+  stnRust: hullMat({ paint: 0x8e7656, scale: 70, big: true, macro: 0.05, grime: 0.8, chip: 0.6, grimeCol: 0x2a1a0e, metal: 0.4, rough: 0.8 }),
   hangar: hullMat({ paint: 0x5d646a, scale: 12, grime: 0.9, chip: 0.4, metal: 0.2, bump: 0.008, env: 0.6 }),        // hangar decks and liners, lit from inside
-  frt: hullMat({ paint: 0x857f74, scale: 8, big: true, grime: 1.2, chip: 1.2, grimeCol: 0x261a10 }),
+  frt: hullMat({ paint: 0x857f74, scale: 8, big: true, grime: 0.9, chip: 1.2, grimeCol: 0x261a10, metal: 0.5, rough: 0.76 }),
   frtRed: hullMat({ paint: 0x8e4636, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
   frtYel: hullMat({ paint: 0xa8853a, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
   frtBlu: hullMat({ paint: 0x4a6a88, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
@@ -245,6 +246,12 @@ M.hangar.emissive.set(0x1e1c18);   // the decks carry their own light, so they r
 const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fb6c8, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.16, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
 const blackMat = new THREE.MeshStandardMaterial({ color: 0x0a0c0f, roughness: 0.6, metalness: 0.4 });
 const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.45, metalness: 0.9 });
+// weapons: blued gun steel for barrels, copper for energy-weapon coils, a black bore, and lit emitter lenses
+const steelMat = new THREE.MeshStandardMaterial({ color: 0x5b6067, roughness: 0.34, metalness: 0.95, envMapIntensity: 1.4 });
+const coilMat = new THREE.MeshStandardMaterial({ color: 0xa8643a, roughness: 0.38, metalness: 1, envMapIntensity: 1.3 });
+const suitMat = new THREE.MeshStandardMaterial({ color: 0x4d5645, roughness: 0.92, metalness: 0 });   // pilot's flight suit
+const boreMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const lensBlue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7fd0ff).multiplyScalar(2.6), toneMapped: false }), lensAmber = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb060).multiplyScalar(2.2), toneMapped: false });
 const hazardTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c99a1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#16140f';
   for (let x = -h; x < w + h; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 24, 0); g.lineTo(x + 24 + h, h); g.lineTo(x + h, h); g.fill(); } wornAlpha(g, w, h, 0.3); });
 hazardTex.wrapS = hazardTex.wrapT = THREE.RepeatWrapping;
@@ -410,7 +417,7 @@ class Kit { // collects parts by material key, then builds one mesh per material
       mesh.castShadow = shadows && !mat.transparent; mesh.receiveShadow = shadows; grp.add(mesh); }
     return grp; }
 }
-const MATS = { glass, black: blackMat, nozzle: nozzleMat, hazard: hazardMat };
+const MATS = { glass, black: blackMat, nozzle: nozzleMat, hazard: hazardMat, steel: steelMat, suit: suitMat, coil: coilMat, bore: boreMat, lensB: lensBlue, lensA: lensAmber };
 function bbox(w, h, d, b = Math.min(w, h, d) * 0.08) { // bevelled box centred on the origin, depth along z
   b = Math.min(b, w / 2.2, h / 2.2, d / 2.2); const s = new THREE.Shape(); const x = w / 2 - b, y = h / 2 - b;
   s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.lineTo(-x, -y);
@@ -551,6 +558,7 @@ function buildGidon(o = {}) {
   k.add('gunDark', facetLoft([{ z: 0.2, w: 0.2, top: 0.2, bot: 0.2, y: -0.98, c: 0.08 }, { z: 0.9, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 3.4, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 4.1, w: 0.18, top: 0.18, bot: 0.18, y: -0.98, c: 0.07 }]));
   SEED = 77; for (let i = 0; i < 34; i++) { const z = -4.5 + rnd() * 10.5, s = rnd() < 0.5 ? -1 : 1, w = rnd() < 0.5;
     if (w && z > -1.5 && z < -0.2) continue;
+    if (o.pit && z > -3.8 && z < -0.9) continue;   // the player's own ship: no deck plates inside the cockpit tub
     k.add(rnd() < 0.55 ? 'gunDark' : 'gun', box(0.18 + rnd() * 0.4, 0.05, 0.25 + rnd() * 0.7), [s * (0.15 + rnd() * 0.55), 0.86 + (z > 0 ? 0.05 : -0.08) + 0.03, z]); }
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.add('black', box(0.03, 0.08, 0.32), [s * 1.29, 0.36, 1.2 + i * 0.42]);   // side vents
   // canopy: same shape and seat as before
@@ -600,21 +608,36 @@ function heavyTurret(k, base, s, mat = 'capHull') { // three long guns in a face
     [mat, plan([[-1.05 * s, -1.9 * s], [1.05 * s, -1.9 * s], [1.75 * s, 0.4 * s], [1.6 * s, 1.7 * s], [-1.6 * s, 1.7 * s], [-1.75 * s, 0.4 * s]], 1.15 * s, 0.12 * s), mtx([0, 1.45 * s, 0])],
     [mat, plan([[-0.8 * s, -1.2 * s], [0.8 * s, -1.2 * s], [1.1 * s, 1.3 * s], [-1.1 * s, 1.3 * s]], 0.35 * s, 0.08 * s), mtx([0, 2.15 * s, 0.2 * s])],      // sloped roof plate
     ['capDark', bbox(2.3 * s, 0.75 * s, 0.6 * s, 0.1 * s), mtx([0, 1.35 * s, -1.95 * s])]];                                                        // mantlet
-  for (const x of [-0.62, 0, 0.62]) { L.push(['capDark', cylZ(0.15 * s, 0.2 * s, 6.2 * s, 12), mtx([x * s, 1.35 * s, -5.1 * s])]); L.push(['capDark', cylZ(0.24 * s, 0.24 * s, 0.6 * s, 12), mtx([x * s, 1.35 * s, -8.1 * s])]); }
+  // projectile guns: stepped steel tube, recoil sleeve at the mantlet, fume extractor, slotted muzzle brake and an open bore
+  for (const x of [-0.62, 0, 0.62]) { const at = (g, z, m = 'steel') => L.push([m, g, mtx([x * s, 1.35 * s, z * s])]);
+    at(cylZ(0.3 * s, 0.34 * s, 1.5 * s, 14), -2.6, 'capDark');                         // recoil sleeve
+    at(cylZ(0.2 * s, 0.25 * s, 2.6 * s, 14), -4.4); at(cylZ(0.16 * s, 0.2 * s, 2.6 * s, 14), -6.9);   // reinforce and chase
+    at(cylZ(0.27 * s, 0.27 * s, 0.7 * s, 14), -5.5, 'capDark');                        // fume extractor
+    at(bbox(0.62 * s, 0.34 * s, 0.75 * s, 0.05 * s), -8.45, 'capDark'); at(box(0.66 * s, 0.1 * s, 0.14 * s), -8.3, 'bore'); at(box(0.66 * s, 0.1 * s, 0.14 * s), -8.6, 'bore');   // muzzle brake with two gas ports
+    at(cylZ(0.105 * s, 0.105 * s, 0.06 * s, 12), -8.83, 'bore'); }
   L.push(['capDark', box(0.12 * s, 0.7 * s, 0.12 * s), mtx([0.9 * s, 2.5 * s, 1.0 * s])]);                                                     // rangefinder post
   partsTo(k, base, L); }
 function twinTurret(k, base, s, mat = 'capHull') {
   const L = [['capDark', cylZ(1.0 * s, 1.1 * s, 0.6 * s, 18), mtx([0, 0.3 * s, 0], [Math.PI / 2, 0, 0])],
     [mat, plan([[-0.7 * s, -1.1 * s], [0.7 * s, -1.1 * s], [1.05 * s, 0.9 * s], [-1.05 * s, 0.9 * s]], 0.85 * s, 0.1 * s), mtx([0, 1.0 * s, 0])]];
-  for (const x of [-0.32, 0.32]) L.push(['capDark', cylZ(0.1 * s, 0.13 * s, 3.4 * s, 10), mtx([x * s, 1.0 * s, -2.7 * s])]);
+  // energy guns: a short emitter tube wound with copper coils, cooling fins behind, and a lit lens at the mouth
+  for (const x of [-0.32, 0.32]) { const at = (g, z, m = 'steel') => L.push([m, g, mtx([x * s, 1.0 * s, z * s])]);
+    at(cylZ(0.13 * s, 0.16 * s, 3.2 * s, 12), -2.6); for (const z of [-1.7, -2.3, -2.9, -3.5]) at(cylZ(0.2 * s, 0.2 * s, 0.16 * s, 12), z, 'coil');
+    at(bbox(0.5 * s, 0.5 * s, 0.7 * s, 0.05 * s), -1.25, 'capDark'); for (const z of [-1.05, -1.25, -1.45]) at(box(0.58 * s, 0.58 * s, 0.05 * s), z, 'capDark');
+    at(cylZ(0.21 * s, 0.17 * s, 0.4 * s, 12), -4.3, 'capDark'); at(cylZ(0.13 * s, 0.13 * s, 0.05 * s, 12), -4.5, 'lensB'); }
   partsTo(k, base, L); }
 function pdMount(k, base, s) { // point defence: small faceted ball with four fine barrels
   const L = [['capDark', cylZ(0.5 * s, 0.6 * s, 0.4 * s, 12), mtx([0, 0.2 * s, 0], [Math.PI / 2, 0, 0])], ['capHull', new THREE.IcosahedronGeometry(0.5 * s, 0), mtx([0, 0.75 * s, 0])]];
-  for (const [x, y] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) L.push(['capDark', cylZ(0.04 * s, 0.05 * s, 1.5 * s, 6), mtx([x * s, 0.75 * s + y * s, -1.0 * s])]);
+  // rotary cannon: four steel barrels in clamps, with a flash ring and open bores
+  for (const [x, y] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) { L.push(['steel', cylZ(0.04 * s, 0.05 * s, 1.5 * s, 8), mtx([x * s, 0.75 * s + y * s, -1.0 * s])]); L.push(['bore', cylZ(0.026 * s, 0.026 * s, 0.03 * s, 8), mtx([x * s, 0.75 * s + y * s, -1.76 * s])]); }
+  for (const z of [-0.9, -1.5]) L.push(['capDark', cylZ(0.24 * s, 0.24 * s, 0.1 * s, 12), mtx([0, 0.75 * s, z * s])]);
   partsTo(k, base, L); }
 function casemate(k, base, s) { // broadside weapon station set into the armour belt, guns pointing outboard (+x)
   partsTo(k, base, [['capDark', bbox(1.0 * s, 1.6 * s, 3.0 * s, 0.15 * s), mtx([0.3 * s, 0, 0])],
-    ['capDark', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, 0.35 * s, -0.5 * s], [0, -Math.PI / 2, 0])], ['capDark', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, -0.35 * s, 0.5 * s], [0, -Math.PI / 2, 0])]]); }
+    // broadside lances, energy: steel tube, copper coils, amber lens
+    ...[[0.35, -0.5], [-0.35, 0.5]].flatMap(([y, z]) => [['steel', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, y * s, z * s], [0, -Math.PI / 2, 0])],
+      ...[1.5, 2.0, 2.5].map(x => ['coil', cylZ(0.2 * s, 0.2 * s, 0.14 * s, 10), mtx([x * s, y * s, z * s], [0, -Math.PI / 2, 0])]),
+      ['capDark', cylZ(0.2 * s, 0.16 * s, 0.3 * s, 10), mtx([3.1 * s, y * s, z * s], [0, -Math.PI / 2, 0])], ['lensA', cylZ(0.12 * s, 0.12 * s, 0.05 * s, 10), mtx([3.26 * s, y * s, z * s], [0, -Math.PI / 2, 0])]])]); }
 function vlsBlock(k, base, w, d, cell) { // missile cells: armoured plate with a grid of hatches
   partsTo(k, base, [['capDark', bbox(w, cell * 0.5, d, cell * 0.1), mtx([0, cell * 0.25, 0])]]);
   for (let x = -w / 2 + cell * 0.7; x < w / 2 - cell * 0.5; x += cell * 1.15) for (let z = -d / 2 + cell * 0.7; z < d / 2 - cell * 0.5; z += cell * 1.15) partsTo(k, base, [['capHull', box(cell * 0.9, cell * 0.12, cell * 0.9), mtx([x, cell * 0.55, z])]]); }
@@ -939,23 +962,42 @@ function buildGate() {
 progress(0.78, 'Wiring the cockpit...');
 await nextFrame();
 const craft = new THREE.Group(); scene.add(craft);
-const gidon = buildGidon(); craft.add(gidon);
+const gidon = buildGidon({ pit: true }); craft.add(gidon);
 const head = new THREE.Group(); craft.add(head); head.add(camera);
 const EYE = new THREE.Vector3(0, 1.32, -2.0); head.position.copy(EYE);
 const cockpit = new THREE.Group(); craft.add(cockpit);
 const pitLight = new THREE.PointLight(0xa8c0dc, 1.2, 3.5, 1.5); pitLight.position.set(0, 1.75, -2.6); cockpit.add(pitLight);
+const footLight = new THREE.PointLight(0xa8c0dc, 0.7, 2.2, 1.5); footLight.position.set(0, 0.95, -2.45); cockpit.add(footLight);   // under-panel lamp, so legs and floor read
 { const k = new Kit();
-  k.add('pit', box(1.2, 0.04, 2.6), [0, 0.84, -2.25]);                                             // tub floor
-  for (const s of [-1, 1]) { k.add('pit', bbox(0.2, 0.14, 1.3, 0.03), [s * 0.6, 0.93, -1.8]); k.add('pit', box(0.03, 0.1, 1.3), [s * 0.71, 0.94, -1.8]); for (let i = 0; i < 6; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.6 + (i % 2 ? 0.04 : -0.04), 1.005, -2.5 + i * 0.12]); }
-  k.add('pit', bbox(0.62, 0.9, 0.16, 0.05), [0, 1.36, -1.42]); k.add('pit', bbox(0.34, 0.26, 0.16, 0.05), [0, 1.86, -1.44]);   // seat back and headrest
-  k.add('pit', bbox(0.6, 0.12, 0.55, 0.04), [0, 1.0, -1.72]);                                        // seat pan
-  k.add('pit', bbox(1.6, 0.22, 0.42, 0.04), [0, 0.74, -3.02], [-0.7, 0, 0]);                         // low dash under the wide glass, set down behind the screens
-  k.add('pit', cylZ(0.04, 0.04, 0.05, 12), [0.58, 1.0, -2.2], [Math.PI / 2, 0, 0]);                   // side-stick base on the right console
+  // A seated pilot's eye is about 0.78 m above the seat pan and 1.05 m above his heels. The first tub put the floor 0.48 m below the eye,
+  // which read as waist height in the headset. Floor, seat and consoles now sit at their true heights under EYE (y 1.32).
+  const FLOOR = 0.27, PAN = 0.54, CON = 0.82;
+  k.add('pit', box(1.5, 0.04, 2.9), [0, FLOOR - 0.02, -2.3]);                                       // tub floor, top at FLOOR
+  for (let z = -3.4; z <= -1.2; z += 0.22) k.add('gunDark', box(1.1, 0.012, 0.03), [0, FLOOR + 0.006, z]);   // tread strips
+  for (const s of [-1, 1]) { k.add('pit', bbox(0.22, CON - FLOOR, 1.9, 0.03), [s * 0.62, (CON + FLOOR) / 2, -2.05]);   // side consoles, floor to elbow height
+    k.add('pit', box(0.03, 0.5, 2.3), [s * 0.74, CON + 0.2, -2.2]);                                 // cockpit sill
+    for (let i = 0; i < 8; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.62 + (i % 2 ? 0.04 : -0.04), CON + 0.008, -2.75 + i * 0.12]);   // switch rows
+    k.add('gunDark', bbox(0.16, 0.05, 0.3, 0.015), [s * 0.34, FLOOR + 0.04, -3.05], [0.35, 0, 0]); }   // footrests
+  k.add('pit', bbox(0.62, 1.3, 0.16, 0.05), [0, 1.16, -1.42]); k.add('pit', bbox(0.34, 0.26, 0.16, 0.05), [0, 1.86, -1.44]);   // seat back and headrest
+  k.add('pit', bbox(0.6, 0.12, 0.6, 0.04), [0, PAN - 0.06, -1.78]); k.add('pit', bbox(0.5, PAN - FLOOR - 0.12, 0.4, 0.03), [0, (PAN - 0.12 + FLOOR) / 2, -1.7]);   // seat pan on its pedestal
+  k.add('pit', bbox(1.7, 0.2, 0.3, 0.04), [0, 0.86, -3.1], [-0.5, 0, 0]);                           // coaming behind the screens
+  k.add('pit', bbox(1.5, 0.55, 0.06, 0.02), [0, 0.56, -3.25]);                                      // forward bulkhead under the coaming
+  k.add('pit', cylZ(0.04, 0.04, 0.05, 12), [0.6, CON, -2.25], [Math.PI / 2, 0, 0]);                 // side-stick base on the right console
+  // the pilot: flight-suit legs and boots, so looking down shows a body sitting in the seat with his feet on the rests
+  for (const s of [-1, 1]) { const hip = [s * 0.13, PAN + 0.09, -1.82], knee = [s * 0.2, PAN + 0.2, -2.32], ankle = [s * 0.3, FLOOR + 0.12, -2.92];
+    const limb = (a, b, r1, r2, mat) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), len = A.distanceTo(B), g = new THREE.CylinderGeometry(r2, r1, len, 12);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()), e = new THREE.Euler().setFromQuaternion(q);
+      k.add(mat, g, A.clone().lerp(B, 0.5).toArray(), [e.x, e.y, e.z]); };
+    limb(hip, knee, 0.095, 0.075, 'suit'); limb(knee, ankle, 0.07, 0.055, 'suit'); k.add('suit', new THREE.SphereGeometry(0.08, 12, 8), knee);
+    k.add('black', bbox(0.11, 0.1, 0.29, 0.03), [s * 0.31, FLOOR + 0.09, -3.02], [0.3, 0, 0]);       // boots on the rests
+    k.add('gunDark', box(0.1, 0.022, 0.06), [s * 0.165, PAN + 0.21, -2.08], [0.2, 0, 0]); }          // kneeboard straps
+  k.add('suit', bbox(0.4, 0.2, 0.32, 0.06), [0, PAN + 0.1, -1.72]);                                 // lap and harness buckle
+  k.add('gunDark', bbox(0.07, 0.03, 0.07, 0.01), [0, PAN + 0.21, -1.8]);
   cockpit.add(k.build(false)); }
-const stick = new THREE.Group(); stick.position.set(0.58, 1.0, -2.2); cockpit.add(stick);
+const stick = new THREE.Group(); stick.position.set(0.6, 0.82, -2.25); cockpit.add(stick);
 { const s1 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.2, 10), M.pit); s1.position.y = 0.07; s1.scale.y = 0.7; stick.add(s1);
   const s2 = new THREE.Mesh(bbox(0.045, 0.1, 0.045, 0.014), blackMat); s2.position.y = 0.17; stick.add(s2); }
-const throttle = new THREE.Group(); throttle.position.set(-0.6, 1.0, -2.1); cockpit.add(throttle);
+const throttle = new THREE.Group(); throttle.position.set(-0.62, 0.82, -2.15); cockpit.add(throttle);
 { const t1 = new THREE.Mesh(bbox(0.03, 0.14, 0.03, 0.008), M.pit); t1.position.y = 0.07; throttle.add(t1); const t2 = new THREE.Mesh(bbox(0.07, 0.05, 0.09, 0.015), blackMat); t2.position.y = 0.15; throttle.add(t2); }
 // screens: canvas textures drawn a few times a second
 function screen(w, h, cw, ch, pos, rot) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -964,8 +1006,14 @@ function screen(w, h, cw, ch, pos, rot) { const c = document.createElement('canv
   return { c, g: c.getContext('2d'), t, m }; }
 const tilt = [-0.7, 0, 0];
 // screens 20% larger than the first cut, brought in front of the dash edge and curved round the pilot
-const SCR = { radar: screen(0.408, 0.324, 512, 410, [-0.66, 1.05, -2.6], [-0.62, 0.55, 0]), nav: screen(0.324, 0.264, 400, 330, [-0.345, 1.02, -2.65], [-0.66, 0.16, 0]),
-  scope: screen(0.36, 0.36, 512, 512, [0, 1.03, -2.68], tilt), tgt: screen(0.324, 0.264, 400, 330, [0.345, 1.02, -2.65], [-0.66, -0.16, 0]), stat: screen(0.408, 0.324, 512, 410, [0.66, 1.05, -2.6], [-0.62, -0.55, 0]) };
+// Layout: the five screens sit on an arc centred on the pilot's eye, each turned square to it, with a gap between neighbours.
+// The first layout overlapped: the nav and target screens covered the inner edges of the radar and status screens.
+const ARC_R = 0.84, ARC_DOWN = 0.36;   // metres from the eye; radians below the horizon to the screen centres
+function arcScreen(w, h, cw, ch, yawDeg) { const a = yawDeg * D2R, hd = ARC_R * Math.cos(ARC_DOWN);
+  const s = screen(w, h, cw, ch, [EYE.x + Math.sin(a) * hd, EYE.y - ARC_R * Math.sin(ARC_DOWN), EYE.z - Math.cos(a) * hd], [0, 0, 0]);
+  s.m.lookAt(EYE); cockpit.children[cockpit.children.length - 1].quaternion.copy(s.m.quaternion); cockpit.children[cockpit.children.length - 1].position.copy(s.m.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(s.m.quaternion), 0.012); return s; }
+const SCR = { radar: arcScreen(0.408, 0.324, 512, 410, -53.5), nav: arcScreen(0.324, 0.264, 400, 330, -25.5),
+  scope: arcScreen(0.36, 0.36, 512, 512, 0), tgt: arcScreen(0.324, 0.264, 400, 330, 25.5), stat: arcScreen(0.408, 0.324, 512, 410, 53.5) };
 // projected display on the glass: drawn on a transparent plane that sits ahead of the eye
 const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 1024; const hudG = hudC.getContext('2d'); const hudT = new THREE.CanvasTexture(hudC);
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -974,7 +1022,7 @@ const brTex = canvasTex(128, 128, (g, w) => { g.strokeStyle = '#8fd0ff'; g.lineW
 const bracket = new THREE.Sprite(new THREE.SpriteMaterial({ map: brTex, depthTest: false, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending })); bracket.renderOrder = 6; bracket.visible = false; craft.add(bracket);
 const capC = document.createElement('canvas'); capC.width = 1024; capC.height = 160; const capT = new THREE.CanvasTexture(capC);
 const capPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.097), new THREE.MeshBasicMaterial({ map: capT, transparent: true, toneMapped: false, depthWrite: false }));
-capPanel.position.set(0, 1.19, -2.74); capPanel.rotation.x = -0.5; capPanel.renderOrder = 6; cockpit.add(capPanel);
+capPanel.position.set(0, 1.245, -2.86); capPanel.rotation.x = -0.2; capPanel.renderOrder = 6; cockpit.add(capPanel);
 
 const CY = '#6fc8ff', AM = '#ffb347', RD = '#ff6b5a', TXT = '#e8edf2', DIM = '#8fa2b4';
 function glyphG(g, kind, x, y, col, s = 1) { s *= 11; g.strokeStyle = col; g.lineWidth = 2.4; g.beginPath();
@@ -999,7 +1047,7 @@ function drawScope(emitters, jam) { const { g, c } = SCR.scope, W = c.width, cx 
 const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;
 const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
 // about half the earlier area
-listPanel.position.set(-0.4, 1.38, -2.56); listPanel.rotation.set(-0.05, 0.62, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
+listPanel.position.set(-0.46, 1.42, -2.6); listPanel.rotation.set(-0.05, 0.62, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
 // target camera: a stabilised gimbal in the nose renders the target into a small texture; the target screen shows it as grainy monochrome
 const podRT = new THREE.WebGLRenderTarget(320, 256, { depthBuffer: true });
 const podCam = new THREE.PerspectiveCamera(5, 320 / 256, 0.5, 3e6); scene.add(podCam);
@@ -1811,7 +1859,7 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
   updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
   for (let i = 0; i < 120; i++) updatePod(0.05); renderPod(1); if (name === 'cockpit') { listOn = true; listPanel.visible = true; drawList(); drawScreens(); }
   for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
-if (Q.has('debug')) window.__dbg = { S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };
+if (Q.has('debug')) window.__dbg = { look: (y, p, fov) => { lookYaw = y; lookPitch = p; if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };
 if (SHOT) { $('loading').style.display = 'none'; $('hud').style.display = 'none'; clockT = 37; shot(SHOT); window.__ready = true; }
 else { progress(0.98, 'Compiling shaders...'); try { await warmShaders(); } catch (e) { log('shader warm-up failed: ' + e.message); }
   $('loading').style.display = 'none'; showMenu(true); renderer.setAnimationLoop(frame); log('ready: ' + renderer.info.programs.length + ' shader programs'); }

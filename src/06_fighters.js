@@ -72,6 +72,7 @@ function buildGidon(o = {}) {
   k.add('gunDark', facetLoft([{ z: 0.2, w: 0.2, top: 0.2, bot: 0.2, y: -0.98, c: 0.08 }, { z: 0.9, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 3.4, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 4.1, w: 0.18, top: 0.18, bot: 0.18, y: -0.98, c: 0.07 }]));
   SEED = 77; for (let i = 0; i < 34; i++) { const z = -4.5 + rnd() * 10.5, s = rnd() < 0.5 ? -1 : 1, w = rnd() < 0.5;
     if (w && z > -1.5 && z < -0.2) continue;
+    if (o.pit && z > -3.8 && z < -0.9) continue;   // the player's own ship: no deck plates inside the cockpit tub
     k.add(rnd() < 0.55 ? 'gunDark' : 'gun', box(0.18 + rnd() * 0.4, 0.05, 0.25 + rnd() * 0.7), [s * (0.15 + rnd() * 0.55), 0.86 + (z > 0 ? 0.05 : -0.08) + 0.03, z]); }
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.add('black', box(0.03, 0.08, 0.32), [s * 1.29, 0.36, 1.2 + i * 0.42]);   // side vents
   // canopy: same shape and seat as before

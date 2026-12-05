@@ -47,20 +47,21 @@ function hullMat(o = {}) {
 // palette: Israelite gunmetal with tekhelet; Midianite rust; civilian freight colours
 const TEKHELET = 0x3a6fb4;
 const M = {
-  gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.7, chip: 0.7 }),                                  // fighter gunmetal
-  gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.25, grime: 0.6 }),
+  gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.62, rough: 0.72, env: 1.15 }),                                  // fighter gunmetal
+  gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.72, rough: 0.66, grime: 0.5, env: 1.15 }),
   pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.004, env: 0.5 }),
-  tek: hullMat({ paint: TEKHELET, scale: 5.5, grime: 0.6, chip: 1.0 }),
+  tek: hullMat({ paint: TEKHELET, scale: 5.5, grime: 0.5, chip: 1.0, metal: 0.45, rough: 0.7 }),
   orev: hullMat({ paint: 0x5b5048, scale: 4.5, grime: 1.7, chip: 1.6, grimeCol: 0x5a2810, bare: 0x8a8a86, }),
   orevDark: hullMat({ paint: 0x463a31, scale: 4.5, grime: 1.2, chip: 1.2, grimeCol: 0x22140a }),
-  capHull: hullMat({ paint: 0x6f767d, scale: 42, big: true, macro: 0.09, grime: 0.6, chip: 0.3, bump: 0.02 }),
-  capDark: hullMat({ paint: 0x4a5056, scale: 42, big: true, macro: 0.09, grime: 0.8, metal: 0.2, bump: 0.02 }),
-  capTek: hullMat({ paint: TEKHELET, scale: 42, big: true, grime: 0.5, chip: 0.6 }),
-  stn: hullMat({ paint: 0x959ba1, scale: 70, big: true, macro: 0.07, grime: 0.9, chip: 0.35, bump: 0.025 }),
-  stnDark: hullMat({ paint: 0x4a5056, chip: 0.3, scale: 70, big: true, macro: 0.07, grime: 1.0, metal: 0.3, bump: 0.025 }),
-  stnRust: hullMat({ paint: 0x8e7656, scale: 70, big: true, macro: 0.07, grime: 1.1, chip: 0.6, grimeCol: 0x2a1a0e }),
+  // hulls are bare and painted steel: metalness well up and grime down, so plates catch the sun and the sky
+  capHull: hullMat({ paint: 0x7b838b, scale: 42, big: true, macro: 0.05, grime: 0.32, chip: 0.3, bump: 0.014, metal: 0.66, rough: 0.68, env: 1.25 }),
+  capDark: hullMat({ paint: 0x4a5056, scale: 42, big: true, macro: 0.05, grime: 0.4, metal: 0.78, rough: 0.6, bump: 0.014, env: 1.25 }),
+  capTek: hullMat({ paint: TEKHELET, scale: 42, big: true, grime: 0.4, chip: 0.6, metal: 0.45, rough: 0.66 }),
+  stn: hullMat({ paint: 0x959ba1, scale: 70, big: true, macro: 0.045, grime: 0.42, chip: 0.35, bump: 0.016, metal: 0.6, rough: 0.7, env: 1.2 }),
+  stnDark: hullMat({ paint: 0x4a5056, chip: 0.3, scale: 70, big: true, macro: 0.045, grime: 0.5, metal: 0.78, rough: 0.62, bump: 0.016, env: 1.2 }),
+  stnRust: hullMat({ paint: 0x8e7656, scale: 70, big: true, macro: 0.05, grime: 0.8, chip: 0.6, grimeCol: 0x2a1a0e, metal: 0.4, rough: 0.8 }),
   hangar: hullMat({ paint: 0x5d646a, scale: 12, grime: 0.9, chip: 0.4, metal: 0.2, bump: 0.008, env: 0.6 }),        // hangar decks and liners, lit from inside
-  frt: hullMat({ paint: 0x857f74, scale: 8, big: true, grime: 1.2, chip: 1.2, grimeCol: 0x261a10 }),
+  frt: hullMat({ paint: 0x857f74, scale: 8, big: true, grime: 0.9, chip: 1.2, grimeCol: 0x261a10, metal: 0.5, rough: 0.76 }),
   frtRed: hullMat({ paint: 0x8e4636, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
   frtYel: hullMat({ paint: 0xa8853a, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
   frtBlu: hullMat({ paint: 0x4a6a88, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
@@ -69,6 +70,12 @@ M.hangar.emissive.set(0x1e1c18);   // the decks carry their own light, so they r
 const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fb6c8, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.16, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
 const blackMat = new THREE.MeshStandardMaterial({ color: 0x0a0c0f, roughness: 0.6, metalness: 0.4 });
 const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.45, metalness: 0.9 });
+// weapons: blued gun steel for barrels, copper for energy-weapon coils, a black bore, and lit emitter lenses
+const steelMat = new THREE.MeshStandardMaterial({ color: 0x5b6067, roughness: 0.34, metalness: 0.95, envMapIntensity: 1.4 });
+const coilMat = new THREE.MeshStandardMaterial({ color: 0xa8643a, roughness: 0.38, metalness: 1, envMapIntensity: 1.3 });
+const suitMat = new THREE.MeshStandardMaterial({ color: 0x4d5645, roughness: 0.92, metalness: 0 });   // pilot's flight suit
+const boreMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const lensBlue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7fd0ff).multiplyScalar(2.6), toneMapped: false }), lensAmber = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb060).multiplyScalar(2.2), toneMapped: false });
 const hazardTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c99a1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#16140f';
   for (let x = -h; x < w + h; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 24, 0); g.lineTo(x + 24 + h, h); g.lineTo(x + h, h); g.fill(); } wornAlpha(g, w, h, 0.3); });
 hazardTex.wrapS = hazardTex.wrapT = THREE.RepeatWrapping;

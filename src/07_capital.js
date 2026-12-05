@@ -9,21 +9,36 @@ function heavyTurret(k, base, s, mat = 'capHull') { // three long guns in a face
     [mat, plan([[-1.05 * s, -1.9 * s], [1.05 * s, -1.9 * s], [1.75 * s, 0.4 * s], [1.6 * s, 1.7 * s], [-1.6 * s, 1.7 * s], [-1.75 * s, 0.4 * s]], 1.15 * s, 0.12 * s), mtx([0, 1.45 * s, 0])],
     [mat, plan([[-0.8 * s, -1.2 * s], [0.8 * s, -1.2 * s], [1.1 * s, 1.3 * s], [-1.1 * s, 1.3 * s]], 0.35 * s, 0.08 * s), mtx([0, 2.15 * s, 0.2 * s])],      // sloped roof plate
     ['capDark', bbox(2.3 * s, 0.75 * s, 0.6 * s, 0.1 * s), mtx([0, 1.35 * s, -1.95 * s])]];                                                        // mantlet
-  for (const x of [-0.62, 0, 0.62]) { L.push(['capDark', cylZ(0.15 * s, 0.2 * s, 6.2 * s, 12), mtx([x * s, 1.35 * s, -5.1 * s])]); L.push(['capDark', cylZ(0.24 * s, 0.24 * s, 0.6 * s, 12), mtx([x * s, 1.35 * s, -8.1 * s])]); }
+  // projectile guns: stepped steel tube, recoil sleeve at the mantlet, fume extractor, slotted muzzle brake and an open bore
+  for (const x of [-0.62, 0, 0.62]) { const at = (g, z, m = 'steel') => L.push([m, g, mtx([x * s, 1.35 * s, z * s])]);
+    at(cylZ(0.3 * s, 0.34 * s, 1.5 * s, 14), -2.6, 'capDark');                         // recoil sleeve
+    at(cylZ(0.2 * s, 0.25 * s, 2.6 * s, 14), -4.4); at(cylZ(0.16 * s, 0.2 * s, 2.6 * s, 14), -6.9);   // reinforce and chase
+    at(cylZ(0.27 * s, 0.27 * s, 0.7 * s, 14), -5.5, 'capDark');                        // fume extractor
+    at(bbox(0.62 * s, 0.34 * s, 0.75 * s, 0.05 * s), -8.45, 'capDark'); at(box(0.66 * s, 0.1 * s, 0.14 * s), -8.3, 'bore'); at(box(0.66 * s, 0.1 * s, 0.14 * s), -8.6, 'bore');   // muzzle brake with two gas ports
+    at(cylZ(0.105 * s, 0.105 * s, 0.06 * s, 12), -8.83, 'bore'); }
   L.push(['capDark', box(0.12 * s, 0.7 * s, 0.12 * s), mtx([0.9 * s, 2.5 * s, 1.0 * s])]);                                                     // rangefinder post
   partsTo(k, base, L); }
 function twinTurret(k, base, s, mat = 'capHull') {
   const L = [['capDark', cylZ(1.0 * s, 1.1 * s, 0.6 * s, 18), mtx([0, 0.3 * s, 0], [Math.PI / 2, 0, 0])],
     [mat, plan([[-0.7 * s, -1.1 * s], [0.7 * s, -1.1 * s], [1.05 * s, 0.9 * s], [-1.05 * s, 0.9 * s]], 0.85 * s, 0.1 * s), mtx([0, 1.0 * s, 0])]];
-  for (const x of [-0.32, 0.32]) L.push(['capDark', cylZ(0.1 * s, 0.13 * s, 3.4 * s, 10), mtx([x * s, 1.0 * s, -2.7 * s])]);
+  // energy guns: a short emitter tube wound with copper coils, cooling fins behind, and a lit lens at the mouth
+  for (const x of [-0.32, 0.32]) { const at = (g, z, m = 'steel') => L.push([m, g, mtx([x * s, 1.0 * s, z * s])]);
+    at(cylZ(0.13 * s, 0.16 * s, 3.2 * s, 12), -2.6); for (const z of [-1.7, -2.3, -2.9, -3.5]) at(cylZ(0.2 * s, 0.2 * s, 0.16 * s, 12), z, 'coil');
+    at(bbox(0.5 * s, 0.5 * s, 0.7 * s, 0.05 * s), -1.25, 'capDark'); for (const z of [-1.05, -1.25, -1.45]) at(box(0.58 * s, 0.58 * s, 0.05 * s), z, 'capDark');
+    at(cylZ(0.21 * s, 0.17 * s, 0.4 * s, 12), -4.3, 'capDark'); at(cylZ(0.13 * s, 0.13 * s, 0.05 * s, 12), -4.5, 'lensB'); }
   partsTo(k, base, L); }
 function pdMount(k, base, s) { // point defence: small faceted ball with four fine barrels
   const L = [['capDark', cylZ(0.5 * s, 0.6 * s, 0.4 * s, 12), mtx([0, 0.2 * s, 0], [Math.PI / 2, 0, 0])], ['capHull', new THREE.IcosahedronGeometry(0.5 * s, 0), mtx([0, 0.75 * s, 0])]];
-  for (const [x, y] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) L.push(['capDark', cylZ(0.04 * s, 0.05 * s, 1.5 * s, 6), mtx([x * s, 0.75 * s + y * s, -1.0 * s])]);
+  // rotary cannon: four steel barrels in clamps, with a flash ring and open bores
+  for (const [x, y] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) { L.push(['steel', cylZ(0.04 * s, 0.05 * s, 1.5 * s, 8), mtx([x * s, 0.75 * s + y * s, -1.0 * s])]); L.push(['bore', cylZ(0.026 * s, 0.026 * s, 0.03 * s, 8), mtx([x * s, 0.75 * s + y * s, -1.76 * s])]); }
+  for (const z of [-0.9, -1.5]) L.push(['capDark', cylZ(0.24 * s, 0.24 * s, 0.1 * s, 12), mtx([0, 0.75 * s, z * s])]);
   partsTo(k, base, L); }
 function casemate(k, base, s) { // broadside weapon station set into the armour belt, guns pointing outboard (+x)
   partsTo(k, base, [['capDark', bbox(1.0 * s, 1.6 * s, 3.0 * s, 0.15 * s), mtx([0.3 * s, 0, 0])],
-    ['capDark', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, 0.35 * s, -0.5 * s], [0, -Math.PI / 2, 0])], ['capDark', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, -0.35 * s, 0.5 * s], [0, -Math.PI / 2, 0])]]); }
+    // broadside lances, energy: steel tube, copper coils, amber lens
+    ...[[0.35, -0.5], [-0.35, 0.5]].flatMap(([y, z]) => [['steel', cylZ(0.12 * s, 0.16 * s, 2.6 * s, 10), mtx([1.9 * s, y * s, z * s], [0, -Math.PI / 2, 0])],
+      ...[1.5, 2.0, 2.5].map(x => ['coil', cylZ(0.2 * s, 0.2 * s, 0.14 * s, 10), mtx([x * s, y * s, z * s], [0, -Math.PI / 2, 0])]),
+      ['capDark', cylZ(0.2 * s, 0.16 * s, 0.3 * s, 10), mtx([3.1 * s, y * s, z * s], [0, -Math.PI / 2, 0])], ['lensA', cylZ(0.12 * s, 0.12 * s, 0.05 * s, 10), mtx([3.26 * s, y * s, z * s], [0, -Math.PI / 2, 0])]])]); }
 function vlsBlock(k, base, w, d, cell) { // missile cells: armoured plate with a grid of hatches
   partsTo(k, base, [['capDark', bbox(w, cell * 0.5, d, cell * 0.1), mtx([0, cell * 0.25, 0])]]);
   for (let x = -w / 2 + cell * 0.7; x < w / 2 - cell * 0.5; x += cell * 1.15) for (let z = -d / 2 + cell * 0.7; z < d / 2 - cell * 0.5; z += cell * 1.15) partsTo(k, base, [['capHull', box(cell * 0.9, cell * 0.12, cell * 0.9), mtx([x, cell * 0.55, z])]]); }

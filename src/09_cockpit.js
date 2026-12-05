@@ -2,23 +2,42 @@
 progress(0.78, 'Wiring the cockpit...');
 await nextFrame();
 const craft = new THREE.Group(); scene.add(craft);
-const gidon = buildGidon(); craft.add(gidon);
+const gidon = buildGidon({ pit: true }); craft.add(gidon);
 const head = new THREE.Group(); craft.add(head); head.add(camera);
 const EYE = new THREE.Vector3(0, 1.32, -2.0); head.position.copy(EYE);
 const cockpit = new THREE.Group(); craft.add(cockpit);
 const pitLight = new THREE.PointLight(0xa8c0dc, 1.2, 3.5, 1.5); pitLight.position.set(0, 1.75, -2.6); cockpit.add(pitLight);
+const footLight = new THREE.PointLight(0xa8c0dc, 0.7, 2.2, 1.5); footLight.position.set(0, 0.95, -2.45); cockpit.add(footLight);   // under-panel lamp, so legs and floor read
 { const k = new Kit();
-  k.add('pit', box(1.2, 0.04, 2.6), [0, 0.84, -2.25]);                                             // tub floor
-  for (const s of [-1, 1]) { k.add('pit', bbox(0.2, 0.14, 1.3, 0.03), [s * 0.6, 0.93, -1.8]); k.add('pit', box(0.03, 0.1, 1.3), [s * 0.71, 0.94, -1.8]); for (let i = 0; i < 6; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.6 + (i % 2 ? 0.04 : -0.04), 1.005, -2.5 + i * 0.12]); }
-  k.add('pit', bbox(0.62, 0.9, 0.16, 0.05), [0, 1.36, -1.42]); k.add('pit', bbox(0.34, 0.26, 0.16, 0.05), [0, 1.86, -1.44]);   // seat back and headrest
-  k.add('pit', bbox(0.6, 0.12, 0.55, 0.04), [0, 1.0, -1.72]);                                        // seat pan
-  k.add('pit', bbox(1.6, 0.22, 0.42, 0.04), [0, 0.74, -3.02], [-0.7, 0, 0]);                         // low dash under the wide glass, set down behind the screens
-  k.add('pit', cylZ(0.04, 0.04, 0.05, 12), [0.58, 1.0, -2.2], [Math.PI / 2, 0, 0]);                   // side-stick base on the right console
+  // A seated pilot's eye is about 0.78 m above the seat pan and 1.05 m above his heels. The first tub put the floor 0.48 m below the eye,
+  // which read as waist height in the headset. Floor, seat and consoles now sit at their true heights under EYE (y 1.32).
+  const FLOOR = 0.27, PAN = 0.54, CON = 0.82;
+  k.add('pit', box(1.5, 0.04, 2.9), [0, FLOOR - 0.02, -2.3]);                                       // tub floor, top at FLOOR
+  for (let z = -3.4; z <= -1.2; z += 0.22) k.add('gunDark', box(1.1, 0.012, 0.03), [0, FLOOR + 0.006, z]);   // tread strips
+  for (const s of [-1, 1]) { k.add('pit', bbox(0.22, CON - FLOOR, 1.9, 0.03), [s * 0.62, (CON + FLOOR) / 2, -2.05]);   // side consoles, floor to elbow height
+    k.add('pit', box(0.03, 0.5, 2.3), [s * 0.74, CON + 0.2, -2.2]);                                 // cockpit sill
+    for (let i = 0; i < 8; i++) k.add('gunDark', box(0.03, 0.02, 0.05), [s * 0.62 + (i % 2 ? 0.04 : -0.04), CON + 0.008, -2.75 + i * 0.12]);   // switch rows
+    k.add('gunDark', bbox(0.16, 0.05, 0.3, 0.015), [s * 0.34, FLOOR + 0.04, -3.05], [0.35, 0, 0]); }   // footrests
+  k.add('pit', bbox(0.62, 1.3, 0.16, 0.05), [0, 1.16, -1.42]); k.add('pit', bbox(0.34, 0.26, 0.16, 0.05), [0, 1.86, -1.44]);   // seat back and headrest
+  k.add('pit', bbox(0.6, 0.12, 0.6, 0.04), [0, PAN - 0.06, -1.78]); k.add('pit', bbox(0.5, PAN - FLOOR - 0.12, 0.4, 0.03), [0, (PAN - 0.12 + FLOOR) / 2, -1.7]);   // seat pan on its pedestal
+  k.add('pit', bbox(1.7, 0.2, 0.3, 0.04), [0, 0.86, -3.1], [-0.5, 0, 0]);                           // coaming behind the screens
+  k.add('pit', bbox(1.5, 0.55, 0.06, 0.02), [0, 0.56, -3.25]);                                      // forward bulkhead under the coaming
+  k.add('pit', cylZ(0.04, 0.04, 0.05, 12), [0.6, CON, -2.25], [Math.PI / 2, 0, 0]);                 // side-stick base on the right console
+  // the pilot: flight-suit legs and boots, so looking down shows a body sitting in the seat with his feet on the rests
+  for (const s of [-1, 1]) { const hip = [s * 0.13, PAN + 0.09, -1.82], knee = [s * 0.2, PAN + 0.2, -2.32], ankle = [s * 0.3, FLOOR + 0.12, -2.92];
+    const limb = (a, b, r1, r2, mat) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), len = A.distanceTo(B), g = new THREE.CylinderGeometry(r2, r1, len, 12);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()), e = new THREE.Euler().setFromQuaternion(q);
+      k.add(mat, g, A.clone().lerp(B, 0.5).toArray(), [e.x, e.y, e.z]); };
+    limb(hip, knee, 0.095, 0.075, 'suit'); limb(knee, ankle, 0.07, 0.055, 'suit'); k.add('suit', new THREE.SphereGeometry(0.08, 12, 8), knee);
+    k.add('black', bbox(0.11, 0.1, 0.29, 0.03), [s * 0.31, FLOOR + 0.09, -3.02], [0.3, 0, 0]);       // boots on the rests
+    k.add('gunDark', box(0.1, 0.022, 0.06), [s * 0.165, PAN + 0.21, -2.08], [0.2, 0, 0]); }          // kneeboard straps
+  k.add('suit', bbox(0.4, 0.2, 0.32, 0.06), [0, PAN + 0.1, -1.72]);                                 // lap and harness buckle
+  k.add('gunDark', bbox(0.07, 0.03, 0.07, 0.01), [0, PAN + 0.21, -1.8]);
   cockpit.add(k.build(false)); }
-const stick = new THREE.Group(); stick.position.set(0.58, 1.0, -2.2); cockpit.add(stick);
+const stick = new THREE.Group(); stick.position.set(0.6, 0.82, -2.25); cockpit.add(stick);
 { const s1 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.2, 10), M.pit); s1.position.y = 0.07; s1.scale.y = 0.7; stick.add(s1);
   const s2 = new THREE.Mesh(bbox(0.045, 0.1, 0.045, 0.014), blackMat); s2.position.y = 0.17; stick.add(s2); }
-const throttle = new THREE.Group(); throttle.position.set(-0.6, 1.0, -2.1); cockpit.add(throttle);
+const throttle = new THREE.Group(); throttle.position.set(-0.62, 0.82, -2.15); cockpit.add(throttle);
 { const t1 = new THREE.Mesh(bbox(0.03, 0.14, 0.03, 0.008), M.pit); t1.position.y = 0.07; throttle.add(t1); const t2 = new THREE.Mesh(bbox(0.07, 0.05, 0.09, 0.015), blackMat); t2.position.y = 0.15; throttle.add(t2); }
 // screens: canvas textures drawn a few times a second
 function screen(w, h, cw, ch, pos, rot) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -27,8 +46,14 @@ function screen(w, h, cw, ch, pos, rot) { const c = document.createElement('canv
   return { c, g: c.getContext('2d'), t, m }; }
 const tilt = [-0.7, 0, 0];
 // screens 20% larger than the first cut, brought in front of the dash edge and curved round the pilot
-const SCR = { radar: screen(0.408, 0.324, 512, 410, [-0.66, 1.05, -2.6], [-0.62, 0.55, 0]), nav: screen(0.324, 0.264, 400, 330, [-0.345, 1.02, -2.65], [-0.66, 0.16, 0]),
-  scope: screen(0.36, 0.36, 512, 512, [0, 1.03, -2.68], tilt), tgt: screen(0.324, 0.264, 400, 330, [0.345, 1.02, -2.65], [-0.66, -0.16, 0]), stat: screen(0.408, 0.324, 512, 410, [0.66, 1.05, -2.6], [-0.62, -0.55, 0]) };
+// Layout: the five screens sit on an arc centred on the pilot's eye, each turned square to it, with a gap between neighbours.
+// The first layout overlapped: the nav and target screens covered the inner edges of the radar and status screens.
+const ARC_R = 0.84, ARC_DOWN = 0.36;   // metres from the eye; radians below the horizon to the screen centres
+function arcScreen(w, h, cw, ch, yawDeg) { const a = yawDeg * D2R, hd = ARC_R * Math.cos(ARC_DOWN);
+  const s = screen(w, h, cw, ch, [EYE.x + Math.sin(a) * hd, EYE.y - ARC_R * Math.sin(ARC_DOWN), EYE.z - Math.cos(a) * hd], [0, 0, 0]);
+  s.m.lookAt(EYE); cockpit.children[cockpit.children.length - 1].quaternion.copy(s.m.quaternion); cockpit.children[cockpit.children.length - 1].position.copy(s.m.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(s.m.quaternion), 0.012); return s; }
+const SCR = { radar: arcScreen(0.408, 0.324, 512, 410, -53.5), nav: arcScreen(0.324, 0.264, 400, 330, -25.5),
+  scope: arcScreen(0.36, 0.36, 512, 512, 0), tgt: arcScreen(0.324, 0.264, 400, 330, 25.5), stat: arcScreen(0.408, 0.324, 512, 410, 53.5) };
 // projected display on the glass: drawn on a transparent plane that sits ahead of the eye
 const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 1024; const hudG = hudC.getContext('2d'); const hudT = new THREE.CanvasTexture(hudC);
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -37,7 +62,7 @@ const brTex = canvasTex(128, 128, (g, w) => { g.strokeStyle = '#8fd0ff'; g.lineW
 const bracket = new THREE.Sprite(new THREE.SpriteMaterial({ map: brTex, depthTest: false, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending })); bracket.renderOrder = 6; bracket.visible = false; craft.add(bracket);
 const capC = document.createElement('canvas'); capC.width = 1024; capC.height = 160; const capT = new THREE.CanvasTexture(capC);
 const capPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.097), new THREE.MeshBasicMaterial({ map: capT, transparent: true, toneMapped: false, depthWrite: false }));
-capPanel.position.set(0, 1.19, -2.74); capPanel.rotation.x = -0.5; capPanel.renderOrder = 6; cockpit.add(capPanel);
+capPanel.position.set(0, 1.245, -2.86); capPanel.rotation.x = -0.2; capPanel.renderOrder = 6; cockpit.add(capPanel);
 
 const CY = '#6fc8ff', AM = '#ffb347', RD = '#ff6b5a', TXT = '#e8edf2', DIM = '#8fa2b4';
 function glyphG(g, kind, x, y, col, s = 1) { s *= 11; g.strokeStyle = col; g.lineWidth = 2.4; g.beginPath();
@@ -62,7 +87,7 @@ function drawScope(emitters, jam) { const { g, c } = SCR.scope, W = c.width, cx 
 const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;
 const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
 // about half the earlier area
-listPanel.position.set(-0.4, 1.38, -2.56); listPanel.rotation.set(-0.05, 0.62, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
+listPanel.position.set(-0.46, 1.42, -2.6); listPanel.rotation.set(-0.05, 0.62, 0); listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
 // target camera: a stabilised gimbal in the nose renders the target into a small texture; the target screen shows it as grainy monochrome
 const podRT = new THREE.WebGLRenderTarget(320, 256, { depthBuffer: true });
 const podCam = new THREE.PerspectiveCamera(5, 320 / 256, 0.5, 3e6); scene.add(podCam);
