@@ -38,7 +38,7 @@ function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /
     if (m === tcPanel) { if (!u) return null; const i = Math.min(TC.rows.length - 1, Math.floor(((1 - u.y) * TC_H - TC_HEAD) / TC_ROW)); if (i < 0) return { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } }; if (TC.min) return null;
       return { key: 'tc' + i, enter: tcDraw, act: () => { const id = TC.rows[i][0]; tcMark(id, ((TC.s[id] || 0) + 1) % 3); tcDraw(); } }; }
     const w = f(hit); if (!w || w.tc) return w; const finger = hit.z !== undefined && hit.distance === undefined, act = w.act; w.tc = true;
-    w.act = function () { if (finger) { if (w.key.startsWith('list')) tcSet('finger'); if (w.fn != null) { TC.fn.add(w.fn); if (TC.fn.size >= FN.length) tcSet('fnrow'); } if (w.key.startsWith('stat')) { TC.st.add(w.key); if (TC.st.size >= 3) tcSet('tiles'); } }
+    w.act = function () { if (finger) { if (w.row) tcSet('finger'); if (w.fn != null) { TC.fn.add(w.fn); if (TC.fn.size >= FN.length) tcSet('fnrow'); } if (w.key.startsWith('stat')) { TC.st.add(w.key); if (TC.st.size >= 3) tcSet('tiles'); } }
       return act.apply(this, arguments); }; return w; }; }
 { const f = shoot; shoot = function (kind, p, dir, baseVel, owner) { if (owner === 'player') tcSet('guns'); else if (kind === 'shell' || kind === 'beam' || kind === 'pd') TC.fleetShot = true; return f.apply(this, arguments); }; }
 { const f = hurt; hurt = function (e, dmg, by, at) { const hl = e.hl; f.apply(this, arguments);
