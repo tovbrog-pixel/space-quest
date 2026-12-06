@@ -104,7 +104,7 @@ function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quate
 // Intercept: the autopilot turns you onto your target, speeds up to reach it, then falls in behind it and holds you there.
 // It works on anything you can target. Move the throttle, drop the target or press the control again to break off.
 function toggleMatch() { if (S.match) { S.match = false; say('Intercept off'); return; } if (!target) { say('Intercept needs a target'); return; }
-  S.follow = true; S.fT = null; S.avA = null; S.avT = null; S.avOn = -99; S.apP = 0; S.apY = 0; S.fHold = false; S.fBest = 1e9; S.fBestT = clockT; S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Intercepting ' + known(target).name + '. Move the throttle to break off.'); }
+  S.follow = true; S.fT = null; S.avA = null; S.avT = null; S.avOn = -99; S.apP = 0; S.apY = 0; S.fHold = false; S.fBest = 1e9; S.fBestT = clockT; S.conv = null; S.convDone = null; S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Intercepting ' + known(target).name + '. Move the throttle to break off.'); }
 // step through the friendly fighters on the scope: the station patrol and the flights from Yehoshua and Yoav
 function nextFriendly() { const L = CONTACTS.filter(c => c.kind === 'F' && c.ent && c.ent.fac === 'isr' && !c.ent.dead && !c.ent.gone && c.obj.visible);
   if (!L.length) { say('No friendly fighters on the scope'); return; } target = L[(L.indexOf(target) + 1) % L.length]; sound.cue('lock'); say('Target: ' + known(target).name + '. Intercept to follow.'); lockCalls(); }
@@ -144,7 +144,12 @@ function avoidHulls(aim, dGoal, dt) { const look = clamp(S.vel.length() * 6, 300
       t.normalize(); (S.avT ||= new THREE.Vector3()).copy(t); S.avTt = clockT;
       t.addScaledVector(n, clamp((keep - sd0) / keep, 0, 1) * 0.9 + 0.12).normalize();                                                           // lean away from the hull, harder the closer you are to it
       let w = clamp(1.2 - hL / look, 0.2, 1); w = w * w * (3 - 2 * w); _af.copy(aim).lerp(t, w); aim.copy(_af.lengthSq() < 0.05 ? t : _af).normalize();
-      S.followSpd = Math.min(S.followSpd, Math.max(80, 80 + hL * 0.35 + Math.max(0, sd0) * 0.4)); } }
+      S.followSpd = Math.min(S.followSpd, 40 + hL * 0.35 + Math.max(0, sd0) * 0.5); } }
+  /* Nose guard. The ship flies where its nose points, which during a turn is somewhere else than the course it wants. Starting an intercept while parked beside a hull,
+     the old speed floor of 80 m/s drove the ship into the wall before the nose came round. Now speed is held by what lies along the nose: a crawl until the nose is clear. */
+  { const nose = _af.set(0, 0, -1).applyQuaternion(S.q), g = hullMarch(nose, 1e9, 70, Math.max(450, S.vel.length() * 5));
+    if (g) { const gL = g.L, gso = g.so; let cap = 14 + gL * 0.3; if (gL === 0) { const n = hullN(gso, S.pos, _hn1); cap = n && n.dot(nose) > 0.25 ? 14 + hullSd(gso, S.pos) * 1.2 + 60 * n.dot(nose) : 12; }
+      S.followSpd = Math.min(S.followSpd, Math.max(10, cap)); S.avOn = clockT; S.followClr = Math.min(S.followClr, g.sd); } }
   if (found) S.avOn = clockT; if (!S.avA) S.avA = aim.clone();
   if (clockT - (S.avOn ?? -99) < 2.5 && dt > 0) { S.avA.lerp(aim, Math.min(1, dt * 2.5)); if (S.avA.lengthSq() < 1e-4) S.avA.copy(aim); S.avA.normalize(); aim.copy(S.avA); } else S.avA.copy(aim); }
 const _gt = new THREE.Vector3(), _gv = new THREE.Vector3(), _gq2 = new THREE.Quaternion(), _gup = new THREE.Vector3(0, 1, 0);
@@ -153,12 +158,31 @@ const _gt = new THREE.Vector3(), _gv = new THREE.Vector3(), _gq2 = new THREE.Qua
 // or the target has moved 250 m. A stopped ship beats one circling beside a station.
 function followSteer(dt) { const o = target.obj;
   if (S.fHold) { if (!o.visible) return null; const tp = world.worldToLocal(worldPos(o, _gt)); if (tp.distanceTo(PC) < PR + 5200) return 'atmo'; const dir = _gd.copy(tp).sub(S.pos), d = dir.length(); dir.normalize(); S.followSpd = 0; S.followD = d; S.followClr = 1e9;
-    if (clockT - S.fHoldT > 4 && (!hullMarch(dir, d, 60, Math.min(d, 1800)) || Math.abs(d - S.fHoldD) > 250)) { S.fHold = false; S.fBest = 1e9; S.fBestT = clockT; S.avA = null; S.avOn = -99; say('Intercept resuming: the way to ' + known(target).name + ' is clear'); }
+    if (clockT - S.fHoldT > 4 && (!hullMarch(dir, d, 60, Math.min(d, 1800)) || Math.abs(d - S.fHoldD) > 250 || clockT - S.fHoldT > 25)) {   /* and it tries again every 25 seconds regardless */ S.fHold = false; S.fBest = 1e9; S.fBestT = clockT; S.avA = null; S.avOn = -99; say('Intercept resuming: the way to ' + known(target).name + ' is clear'); }
     dir.applyQuaternion(_gq.copy(S.q).invert()); return { yaw: clamp(dir.z > 0 ? Math.sign(dir.x || 1) : dir.x * 3, -1, 1), pitch: clamp(dir.y * 3, -1, 1), roll: 0 }; }
   const r = followSteer0(dt); if (!r || r === 'atmo') return r;
   if (!(clockT - S.avOn < 1.5)) { S.fBest = S.followD; S.fBestT = clockT; } else if (S.followD < (S.fBest ?? 1e9) * 0.93) { S.fBest = S.followD; S.fBestT = clockT; }
+  else if (S.followD > 900) S.fBestT = clockT;   /* far out, slow progress is normal: the ship may be easing its nose clear of a hull. Only circling close to the goal counts as stuck. */
   else if (clockT - (S.fBestT ?? clockT) > 6) { S.fHold = true; S.fHoldT = clockT; S.fHoldD = world.worldToLocal(worldPos(o, _gt)).distanceTo(S.pos); say('Intercept holding: a structure is in the way of ' + known(target).name + '. It resumes when the way is clear.'); }
   return r; }
+// Stern conversion. Told to join a target that is coming toward you, a pilot does not stop and wait for it. He turns off its line to open about two turn radii of sideways room,
+// keeps his speed as it comes down the other side, starts his turn a little before it passes, and rolls out behind it. Three phases here: 'offset' flies to the point
+// abeam the target's track where the turn must start; 'turn' hands over to the ordinary joining logic with a floor under the speed so the turn stays wide and brisk.
+const _sc1 = new THREE.Vector3(), _sc2 = new THREE.Vector3(), _sc3 = new THREE.Vector3(), _sc4 = new THREE.Vector3(), CONV_W = 0.9;   /* CONV_W: the autopilot's turn rate in radians a second */
+function convSide(tp, tf, lat, latD, off, lead) { const up = _sc3.set(0, 1, 0).applyQuaternion(S.q), a = new THREE.Vector3().crossVectors(tf, up); if (a.lengthSq() < 0.01) a.crossVectors(tf, _sc4.set(1, 0, 0)); a.normalize(); const b = new THREE.Vector3().crossVectors(tf, a).normalize();
+  const cands = [a, a.clone().negate(), b, b.clone().negate()]; if (latD > 60) cands.unshift(lat.clone().divideScalar(latD)); let best = cands[0], bs = -1e9;
+  cands.forEach((c, i) => { const Q = _sc4.copy(tp).addScaledVector(c, off).addScaledVector(tf, lead); let clr = 3000; for (let k = 0; k <= SOLIDS.length; k++) { const so = SOLIDS[k] || null; if (so && (!so.o.visible || (target && so.o === target.obj))) continue; clr = Math.min(clr, hullSd(so, Q)); }
+    const sc = clr + (latD > 60 && i === 0 ? 400 : 0); if (sc > bs) { bs = sc; best = c; } }); return best.clone(); }   // the side you already lean toward, unless a hull or the planet crowds it
+function sternConv(tp, tf, v, dt) { const turnSpd = Math.max(v, 150), R = turnSpd / CONV_W, off = 2 * R, tT = Math.PI / CONV_W, lead = Math.max(0, v * tT - 150);
+  const rel = _sc1.copy(S.pos).sub(tp), ahead = rel.dot(tf), lat = _sc2.copy(rel).addScaledVector(tf, -ahead), latD = lat.length(); let c = S.conv; if (c && c.t !== target) c = S.conv = null;
+  if (!c) { if ((S.convDone === target && clockT - S.convT < 25) || v < 30 || ahead < Math.max(lead + 250, 450) || ahead < latD * 0.7) return null;   // only from the target's front quarter, and only if it is moving
+    c = S.conv = { t: target, side: convSide(tp, tf, lat, latD, off, lead), phase: 'offset', spd: turnSpd }; say('Intercept: ' + known(target).name + ' is closing. Offsetting to come round behind it.'); }
+  c.spd = turnSpd; c.side.addScaledVector(tf, -c.side.dot(tf)); if (c.side.lengthSq() < 1e-4) c.side.copy(convSide(tp, tf, lat, latD, off, lead)); c.side.normalize();
+  if (c.phase === 'offset') { if (ahead <= lead + 20) { c.phase = 'turn'; c.t0 = clockT; return null; }
+    const to = _sc3.copy(tp).addScaledVector(c.side, off).addScaledVector(tf, lead).sub(S.pos), d = to.length(); S.followD = rel.length(); S.followSpd = Math.max(turnSpd, d > 2500 ? 260 : 220);
+    const aim = _gd.copy(to).normalize(); avoidHulls(aim, d, dt); aim.applyQuaternion(_gq.copy(S.q).invert()); return { yaw: clamp(aim.z > 0 ? Math.sign(aim.x || 1) : aim.x * 3, -1, 1), pitch: clamp(aim.y * 3, -1, 1), roll: 0 }; }
+  const nose = _sc3.set(0, 0, -1).applyQuaternion(S.q); if (clockT - c.t0 > tT * 2.2 || (ahead < -40 && nose.dot(tf) > 0.75)) { S.conv = null; S.convDone = target; S.convT = clockT; }   // rolled out behind it: the conversion is done
+  return null; }
 function followSteer0(dt) { const o = target.obj, e = target.ent || o.userData.ent; if (!o.visible) return null;
   const tp = world.worldToLocal(worldPos(o, _gt)); if (tp.distanceTo(PC) < PR + 5200) return 'atmo';   // it is going down to the planet, and you cannot follow                                             // where the target is, in the same frame as your own position
   // its velocity, measured from how it moves: works for every kind of craft, and for things that do not move at all
@@ -171,9 +195,10 @@ function followSteer0(dt) { const o = target.obj, e = target.ent || o.userData.e
     return { yaw: clamp(am.z > 0 ? Math.sign(am.x || 1) : am.x * 3, -1, 1), pitch: clamp(am.y * 3, -1, 1), roll: 0 }; }
   else if (fighter) { o.getWorldQuaternion(_gq2); tf = _gc.set(0, 0, -1).applyQuaternion(_gq2); slot = _gb.copy(three ? _ga.set(-170, 6, 100) : _ga.set(25, 6, 70)).applyQuaternion(_gq2).add(tp); }   // behind a lead with a wingman you fly number three
   else { tf = _gc.copy(S.fV).normalize(); slot = _gb.copy(tp).addScaledVector(tf, -(r * 2.5 + 80)).addScaledVector(_gup, r * 0.4 + 6); }  // any other craft: astern and a little above
+  { const cv = sternConv(tp, tf, v, dt); if (cv) return cv; }
   goalClear(slot); const to = slot.sub(S.pos), d = to.length(), along = to.dot(tf);
-  S.followSpd = moving ? clamp(v + clamp(along * 0.35, -70, d > 3000 ? 260 : 160), 0, 430) : clamp(along * 0.2, 0, 330); S.followD = d;
-  const aim = _gd; if (d > 350) aim.copy(to).normalize(); else { aim.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 110); if (aim.length() > 0.7) aim.setLength(0.7); aim.add(tf).normalize(); }
+  S.followSpd = moving ? clamp(v + clamp(along * 0.22, -70, d > 3000 ? 260 : 140), 0, 430) : clamp(along * 0.2, 0, 330); S.followD = d; if (S.conv && S.conv.phase === 'turn') S.followSpd = clamp(S.followSpd, S.conv.spd, S.conv.spd + 25);   /* through the turn: no slower than planned, and no sprint that would swing it wide */
+  const aim = _gd; if (d > 350) aim.copy(to).normalize(); else { aim.copy(to).addScaledVector(tf, -along).multiplyScalar(0.6 / Math.max(S.vel.length(), 80)); if (aim.length() > 0.5) aim.setLength(0.5); aim.add(tf).normalize(); }   /* close in: point along the target's course plus a sideways lean that closes the gap at 0.6 of it per second. The old lean was three times as stiff and made the ship weave across the slot. */
   avoidHulls(aim, d, dt); aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
   return { yaw: clamp(back ? Math.sign(aim.x || 1) : aim.x * 3, -1, 1), pitch: clamp(aim.y * 3, -1, 1), roll: 0 }; }
 // trigger feel: a pulse in the right hand for guns, both hands for a missile; a standard gamepad rumbles
@@ -303,7 +328,7 @@ function flight(dt) {
   const pad = readPad(); if (pad) { inp.pitch += pad.pitch; inp.roll += pad.roll; inp.yaw += pad.yaw; thrD += pad.thrD; boost ||= pad.boost; fire ||= pad.fire; }
   const x = vr ? readXR(dt) : null; if (x) { inp.pitch += x.pitch; inp.roll += x.roll; inp.yaw += x.yaw; thrD += x.thrD; thrAbs = x.thrAbs; boost ||= x.boost; fire ||= x.fire; }
   playerFire(dt, fire && !paused);
-  if (S.match && S.follow && target && target === S.matchT) { const ap = followSteer(dt); if (ap === 'atmo') { S.match = false; S.thr = 0; say('Intercept off: ' + known(target).name + ' is entering the atmosphere. Your Gidon stays in space.'); } else if (ap) { /* the autopilot moves the stick like a calm pilot: three quarters of full travel at most, and it takes a quarter second to get there */ const sl = dt * 4; S.apP += clamp(clamp(ap.pitch, -0.75, 0.75) - S.apP, -sl, sl); S.apY += clamp(clamp(ap.yaw, -0.75, 0.75) - S.apY, -sl, sl); inp.pitch = S.apP * FOLLOW_SIGN[0]; inp.yaw = S.apY * FOLLOW_SIGN[1]; inp.roll = 0; } else { S.match = false; say('Intercept off: target lost'); } }
+  if (S.match && S.follow && target && target === S.matchT) { const ap = followSteer(dt); if (ap === 'atmo') { S.match = false; S.thr = 0; say('Intercept off: ' + known(target).name + ' is entering the atmosphere. Your Gidon stays in space.'); } else if (ap) { /* the autopilot moves the stick like a calm pilot: three quarters of full travel at most, and it takes a quarter second to get there */ const sl = dt * (S.apSlew || 4), cp = S.apCap || 0.75; S.apP += clamp(clamp(ap.pitch, -cp, cp) - S.apP, -sl, sl); S.apY += clamp(clamp(ap.yaw, -cp, cp) - S.apY, -sl, sl); inp.pitch = S.apP * FOLLOW_SIGN[0]; inp.yaw = S.apY * FOLLOW_SIGN[1]; inp.roll = 0; } else { S.match = false; say('Intercept off: target lost'); } }
   for (const a of ['pitch', 'roll', 'yaw']) { inp[a] = clamp(inp[a], -1, 1); input[a] += (inp[a] - input[a]) * Math.min(1, dt * 8); }
   S.thr = thrAbs !== null ? thrAbs : clamp(S.thr + thrD * dt * 0.45, 0, 1);
   // match speed: hold the throttle at the target's speed until the pilot moves the throttle, drops the target or goes to cruise
