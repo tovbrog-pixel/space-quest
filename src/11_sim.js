@@ -74,13 +74,17 @@ function readPad() { const gp = navigator.getGamepads ? [...navigator.getGamepad
   if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide(); if (edge(5)) fireMissile(); if (edge(4)) stepRearCam(); if (edge(11)) stepRadarRange(); if (edge(9)) nextFriendly();
   if (edge(12)) toggleList(); if (edge(13)) toggleCaps(); if (edge(14)) toggleEmcon(); if (edge(15)) toggleJam(); return o; }
 // VR: grip-and-move stick and throttle as in the SPAD
-const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [];
+const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [], ctrls = [];
+// The scene object that carries a hand's pose, found by which hand it says it is. Looking it up by its place in the session's list of controllers went wrong
+// as soon as one controller dropped out and came back: the list closes the gap, the scene objects keep their slots, and the right hand ended up reading
+// the left hand's object. That killed right-hand touch and let its trigger fire the guns at a panel.
+function xrObj(list, h, i) { return list.find(o => o.userData.hand === h) || (list.some(o => o.userData.hand) ? null : list[i]); }
 function handInCraft(grip) { return grip.position.clone().applyMatrix4(head.matrix); }
 function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return null; const out = { pitch: 0, roll: 0, yaw: 0, thrD: 0, thrAbs: null, boost: false, fire: false };
   const srcs = [...ses.inputSources];
-  for (const src of srcs) { const gp = src.gamepad; if (!gp) continue; const grip = grips[srcs.indexOf(src)]; const ax = gp.axes, btn = gp.buttons, h = src.handedness, sx = ax[2] || 0, sy = ax[3] || 0, dz = v => { const a = Math.abs(v); if (a < 0.1) return 0; const t = (a - 0.1) / 0.9; return Math.sign(v) * (0.35 * t + 0.65 * t * t * t); };   // thumbsticks: dead zone plus a curve, fine near centre, full at the stops
+  for (const src of srcs) { const gp = src.gamepad; if (!gp) continue; const grip = xrObj(grips, src.handedness, srcs.indexOf(src)); const ax = gp.axes, btn = gp.buttons, h = src.handedness, sx = ax[2] || 0, sy = ax[3] || 0, dz = v => { const a = Math.abs(v); if (a < 0.1) return 0; const t = (a - 0.1) / 0.9; return Math.sign(v) * (0.35 * t + 0.65 * t * t * t); };   // thumbsticks: dead zone plus a curve, fine near centre, full at the stops
     const pressed = k => btn[k] && btn[k].pressed, edge = k => { const id = h + k, p = !!pressed(k), was = lastBtn[id]; lastBtn[id] = p; return p && !was; };
-    const pt = pointHand(h, renderer.xr.getController(srcs.indexOf(src)), !!pressed(0), gp);   // this hand is aimed at a panel: its trigger selects there
+    const pt = pointHand(h, xrObj(ctrls, h, srcs.indexOf(src)), !!pressed(0), gp);   // this hand is aimed at a panel: its trigger selects there
     if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
       if (edge(3)) fireMissile(); if (pt) { lastBtn[h + 0] = !!pressed(0); if (pressed(0)) trigLock = true; } else if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock && !pt;

@@ -5,6 +5,8 @@ const gloveGeo = bbox(0.08, 0.04, 0.12, 0.015), gloveMat = new THREE.MeshStandar
 grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); head.add(g); g.add(new THREE.Mesh(gloveGeo, gloveMat)); return g; });
 // an index finger on each glove, along the controller's pointing line; its tip presses panels (12_point.js)
 const fingerGeo = bbox(0.017, 0.017, 0.135, 0.006).translate(0, 0, -0.0325), tipGeo = new THREE.SphereGeometry(0.0095, 12, 8).translate(0, 0, -0.1), tipMat = new THREE.MeshStandardMaterial({ color: 0x8a7f72, roughness: 0.7 });
+ctrls = [0, 1].map(i => renderer.xr.getController(i));
+[0, 1].forEach(i => { for (const [o, kind] of [[ctrls[i], 'pointer'], [grips[i], 'grip']]) { o.addEventListener('connected', e => { o.userData.hand = e.data && e.data.handedness; if (kind === 'grip') log('controller connected: ' + o.userData.hand + ' hand in slot ' + i); }); o.addEventListener('disconnected', () => { if (kind === 'grip') log('controller lost: ' + o.userData.hand + ' hand, slot ' + i); o.userData.hand = null; }); } });
 [0, 1].forEach(i => { const c = renderer.xr.getController(i); head.add(c); c.add(new THREE.Mesh(fingerGeo, gloveMat)); c.add(new THREE.Mesh(tipGeo, tipMat)); });
 function showMenu(v) { $('menu').style.display = v ? 'flex' : 'none'; $('hud').style.display = v ? 'none' : 'block'; }
 { const sel = $('start'); sel.innerHTML = START.map(p => `<option value="${p.id}">${p.name}</option>`).join(''); sel.value = startId;
