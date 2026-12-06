@@ -1142,7 +1142,10 @@ const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
 hud.position.set(0, 1.32, -3.6); hud.renderOrder = 5; cockpit.add(hud);
 const brTex = canvasTex(128, 128, (g, w) => { g.strokeStyle = '#8fd0ff'; g.lineWidth = 5; const a = 30, b = 98; for (const [x, y, dx, dy] of [[a, a, 1, 1], [b, a, -1, 1], [a, b, 1, -1], [b, b, -1, -1]]) { g.beginPath(); g.moveTo(x, y + dy * 22); g.lineTo(x, y); g.lineTo(x + dx * 22, y); g.stroke(); } });
-const bracket = new THREE.Sprite(new THREE.SpriteMaterial({ map: brTex, depthTest: false, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending })); bracket.renderOrder = 6; bracket.visible = false; craft.add(bracket);
+// lead sight: a ring drawn where to aim so your shots meet the target. Blue while the guns would miss, red when they would hit.
+const leadTex = canvasTex(128, 128, (g, w) => { g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 46, 0, 7); g.stroke(); g.lineWidth = 5; for (const a of [0, 1.571, 3.142, 4.712]) { g.beginPath(); g.moveTo(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46); g.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); g.stroke(); } g.beginPath(); g.arc(64, 64, 4, 0, 7); g.fillStyle = '#ffffff'; g.fill(); });
+const leadRing = new THREE.Sprite(new THREE.SpriteMaterial({ map: leadTex, depthTest: false, transparent: true, toneMapped: false })); leadRing.renderOrder = 7; leadRing.visible = false;
+const bracket = new THREE.Sprite(new THREE.SpriteMaterial({ map: brTex, depthTest: false, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending })); bracket.renderOrder = 6; bracket.visible = false; craft.add(bracket); craft.add(leadRing);
 const capC = document.createElement('canvas'); capC.width = 1024; capC.height = 160; const capT = new THREE.CanvasTexture(capC);
 const capPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.097), new THREE.MeshBasicMaterial({ map: capT, transparent: true, toneMapped: false, depthWrite: false }));
 capPanel.position.set(0, 1.245, -2.86); capPanel.rotation.x = -0.2; capPanel.renderOrder = 6; cockpit.add(capPanel);
@@ -1898,17 +1901,17 @@ Object.assign(S, { gunE: 1, gunT: 0, gunSide: 0, ff: 0, ffT: -99, rogue: false, 
 // The trigger fires the guns in pairs: both wingtip cannons together, then both chin guns, and round again. Each pair flashes at its muzzles.
 // (Before, one gun fired at a time in rotation, so the outboard cannons were easy to miss.) Rate and energy per bolt are unchanged.
 function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
-  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; buzz(0.7, 70);
+  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; buzz(1, 120); buzz(0.4, 60, true);   /* a hard kick in the gun hand, a lighter one through the airframe */
   const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
   for (const i of [pair, pair + 1]) { const p = new THREE.Vector3(...mounts[i]).applyQuaternion(S.q).add(S.pos);
     // the guns converge 700 m ahead
     const aim = S.pos.clone().addScaledVector(f, 700).sub(p).normalize(); shoot('laser', p, aim, S.vel, 'player'); MUZZLES[i].material.opacity = 1; }
-  sound.cue('laser'); }
+  sound.cue('cannon'); }
 function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
 // ----- damage -----
 function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; }
-  const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5);
+  const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
   if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
   if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
 function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
@@ -1935,7 +1938,7 @@ function raidCalls() { radioQ.length = 0; radioId('w_raid'); setTimeout(() => ra
 function updateRaid(dt) { if (paused || SHOT) return;
   if (!raid.active) { if (!TUT.on) raid.next -= dt; if (raid.next <= 0) spawnRaid(); return; }
   if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; radioId('w_clear');
-    raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (ENTS[i].fac === 'mid') ENTS.splice(i, 1); } }
+    raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (raid.list.includes(ENTS[i])) ENTS.splice(i, 1); } }   /* only this raid's own ships: clearing every Midianite here used to drop the Zevach from play, so nothing could hit her */
 // ----- AI brain -----
 const _ap = new THREE.Vector3(), _ad = new THREE.Vector3();
 function enemiesOf(e) { const out = [];
@@ -1982,7 +1985,7 @@ const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.V
 function segHit(p0, d, len, c, r) { _rel.copy(c).sub(p0); const t = clamp(_rel.dot(d), 0, len); return _rel.addScaledVector(d, -t).lengthSq() < r * r ? t : -1; }
 function updateWar(dt) {
   if (paused && !SHOT) return;
-  updateFlights(dt);
+  updateFlights(dt); updateDamage(dt);
   for (const e of ENTS) if (e.kind === 'fighter') aiFighter(e, dt); else if (e.F) e.vel.copy(e.F.vel);
   updateRaid(dt);
   if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
@@ -2089,7 +2092,7 @@ const ZEV = { active: false, next: 240, obj: null, ent: null, called: false, hol
   ZEV.ent = ZEV.contact.ent = addEnt(o, { fac: 'mid', kind: 'corvette', contact: ZEV.contact, shMax: 30000, hlMax: 140000, r: 80, dead: true, onKill: by => { ZEV.active = false; ZEV.next = 480 + Math.random() * 240;
     for (let i = 0; i < 5; i++) { const p = o.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 160, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 60)); flash(p, 500 + Math.random() * 500, 0xffb060, 1.6 + Math.random()); spark(p, 120, 220, 0xff8a3a, 2.4); }
     radioQ.length = 0; radioId('w_zevD'); if ((ZEV.ent.byPlayer || 0) > 600) { S.money += 1500; say('Zevach destroyed. Assist bounty +1,500 shekels'); } else say('Zevach destroyed by the fleet'); } }); }
-function spawnZevach() { if (ZEV.active) return; const o = ZEV.obj, e = ZEV.ent;
+function spawnZevach() { if (ZEV.active) return; const o = ZEV.obj, e = ZEV.ent; ZEV.mounts ||= (o.userData.guns || []).filter(m => m.kind === 'heavy' || m.kind === 'twin').slice(0, 4).map(m => ({ p: m.p, s: m.s, yaw: m.yaw })); damageReset(e);
   o.visible = true; o.position.copy(ZEV.from); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), ZEV.hold.clone().sub(ZEV.from).normalize());
   if (!CONTACTS.includes(ZEV.contact)) CONTACTS.push(ZEV.contact);
   e.dead = false; e.sh = e.shMax; e.hl = e.hlMax; e.byPlayer = 0; ZEV.active = true; ZEV.called = false; ZEV.spd = 75;
@@ -2101,7 +2104,8 @@ function updateZevach(dt) { if (paused || SHOT) return;
   // its own guns: tracer bursts at the nearest fighter, shuttle, freighter or you, inside 3.2 km
   if ((ZEV.fireT -= dt) < 0) { let T = null, best = 3200; for (const x of ENTS) { if (x.dead || x.fac !== 'isr' || !x.obj.visible || !['fighter', 'freighter', 'shuttle'].includes(x.kind)) continue; const r = x.obj.position.distanceTo(o.position); if (r < best) { best = r; T = x; } }
     const pd = S.pos.distanceTo(o.position); let tp = T && T.obj.position, tv = T && T.vel; if (!S.dead && pd < best) { tp = S.pos; tv = S.vel; best = pd; }
-    if (tp) { ZEV.gun = (ZEV.gun + 1) % 4; const p = _fgm.set(ZEV.gun % 2 ? 14 : -14, 16, (ZEV.gun < 2 ? -40 : 30)).applyQuaternion(o.quaternion).add(o.position).clone(), tof = best / BOLT.tracer.speed;
+    const live = ZEV.mounts.filter(m => !m.out); if (tp && !live.length) { ZEV.fireT = 1; tp = null; }   // every mount knocked out: she cannot shoot
+    if (tp) { ZEV.gun = (ZEV.gun + 1) % live.length; const gm = live[ZEV.gun], p = _fgm.set(gm.p[0], gm.p[1] + 3, gm.p[2]).applyQuaternion(o.quaternion).add(o.position).clone(), tof = best / BOLT.tracer.speed;
       const dir = _fgt.copy(tp).addScaledVector(tv || _fgl.set(0, 0, 0), tof).sub(p).normalize().add(_fgl.set((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03)).normalize().clone();
       shoot('tracer', p, dir, new THREE.Vector3(), e); sound.cue('tracer', p); ZEV.fireT = 0.12 + (Math.random() < 0.12 ? 0.9 : 0); } else ZEV.fireT = 0.5; } }
 function updateFleet(dt) { updateLock(dt); updateHomers(dt); fleetFire(dt); updateZevach(dt); }
@@ -2218,6 +2222,43 @@ function updateFlights(dt) { if (!WING.ready) { if (!LIFE.ready) return; wingIni
     if (F.phase === 'rtb' && F.members.every(e => e.dead || e.down)) flightDown(F, F.rest); } }
 function scrambleAlert() { const M = WING.alert; if (M && M.phase === 'down') M.go = true; }
 
+// ===== 11_xdamage.js =====
+// ---------- battle damage you can see ----------
+// Every hit flashes. A hit that gets through the shield throws metal fragments and leaves a burnt, glowing scar on the hull where it struck.
+// A ship below half hull burns: flame and smoke trail from its scars. On the Zevach each gun mount has its own strength; shoot one enough and it is
+// knocked out, a blackened wreck sitting askew on its base, and it stops firing. Damage is cleared when a ship is repaired or replaced.
+const DMG = { flash: [], fi: 0, ray: new THREE.Raycaster(), scarGeo: new THREE.SphereGeometry(1, 12, 8), scarMat: new THREE.MeshBasicMaterial({ color: 0x060606 }), rimMat: new THREE.MeshBasicMaterial({ color: 0x3a1408 }),
+  wreckMat: new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.95, metalness: 0.2 }), t: 0, MOUNT_HP: 650 };
+for (let i = 0; i < 14; i++) { const s = glow(0xffe2b0, 1, [0, 0, 0], world, 0); s.visible = false; s.renderOrder = 9; DMG.flash.push({ s, t: 0, life: 0.2, size: 1 }); }
+const _dm1 = new THREE.Vector3(), _dm2 = new THREE.Vector3(), _dm3 = new THREE.Vector3(), _dmq = new THREE.Quaternion(), _dmZ = new THREE.Vector3(0, 0, 1);
+DMG.ray.camera = camera;
+function flashAt(p, size) { const f = DMG.flash[DMG.fi = (DMG.fi + 1) % DMG.flash.length]; f.s.position.copy(p); f.t = f.life; f.size = size; f.s.visible = true; }
+// where on the real hull did it strike? Shots are scored against a ball round the ship, so cast a line from the strike point in to the hull's centre line
+function hullPoint(e, at) { const o = e.obj; o.updateWorldMatrix(true, true); const from = world.localToWorld(_dm1.copy(at)), loc = o.worldToLocal(_dm2.copy(from)), L = (o.userData.L || e.r * 1.6) * 0.45;
+  const aim = o.localToWorld(_dm3.set(0, 0, clamp(loc.z, -L, L))), dir = aim.sub(from); const len = dir.length(); if (len < 0.01) return null; dir.divideScalar(len);
+  DMG.ray.set(from.addScaledVector(dir, -e.r * 0.3), dir); DMG.ray.far = len + e.r; const h = DMG.ray.intersectObject(o, true).find(x => x.object.isMesh && x.face && !x.object.userData.dmg); if (!h) return null;
+  const n = h.face.normal.clone().transformDirection(h.object.matrixWorld).applyQuaternion(o.getWorldQuaternion(_dmq).invert()); return { p: o.worldToLocal(h.point.clone()), n }; }
+function addScar(e, hp, size) { const g = new THREE.Group(), burn = new THREE.Mesh(DMG.scarGeo, DMG.scarMat), rim = new THREE.Mesh(DMG.scarGeo, DMG.rimMat); burn.scale.set(size, size, size * 0.16); rim.scale.set(size * 1.35, size * 1.35, size * 0.1);
+  burn.userData.dmg = rim.userData.dmg = true; g.add(rim, burn); const em = glow(0xff7a2a, size * 2.2, [0, 0, size * 0.25], g, 0.85); em.userData.dmg = true; g.userData.ember = em; g.userData.dmg = true;
+  g.position.copy(hp.p); g.quaternion.setFromUnitVectors(_dmZ, hp.n.lengthSq() > 0.5 ? hp.n : _dm3.copy(hp.p).normalize()); e.obj.add(g); (e.scars ||= []).push(g); return g; }
+function wreckMount(e, m, n) { const s = m.s || 1, g = new THREE.Group(), base = new THREE.Mesh(new THREE.BoxGeometry(7 * s, 3.2 * s, 8 * s), DMG.wreckMat), a = new THREE.Mesh(new THREE.BoxGeometry(1.1 * s, 1.1 * s, 12 * s), DMG.wreckMat), b = a.clone();
+  a.position.set(-1.6 * s, 1.2 * s, -7 * s); a.rotation.set(0.5, 0.25, 0); b.position.set(1.7 * s, 0.2 * s, -6 * s); b.rotation.set(-0.35, -0.5, 0.3); g.add(base, a, b); g.traverse(x => { x.userData.dmg = true; });
+  g.position.set(m.p[0], m.p[1] + 1.2 * s, m.p[2]); g.rotation.set(0.22, (m.yaw || 0) + 0.5, 0.3); glow(0xff7a2a, 9 * s, [0, 2 * s, 0], g, 0.9).userData.dmg = true; e.obj.add(g); (e.scars ||= []).push(g); m.wreck = g; }
+// called from hurt(): shield is what the shield soaked up, hull what got through
+function damageFx(e, shield, hull, by, at) { if (!at || !e.obj.visible) return; flashAt(at, hull > 0 ? clamp(e.r * 0.3, 4, 26) : clamp(e.r * 0.16, 2.5, 12)); if (hull <= 0) return;
+  spark(at, 5, 34, 0x9aa0a8, 1.5); spark(at, 3, 16, 0x4a4a4a, 2.2);                                       // metal fragments, and darker scraps that drift
+  const big = e.kind !== 'fighter' && e.kind !== 'shuttle', cap = big ? 14 : 3; let hp = null;
+  if ((e.scars ? e.scars.length : 0) < cap && (big || hull > 20) && clockT - (e.scarT || -9) > (big ? 0.35 : 0.8)) { e.scarT = clockT; hp = hullPoint(e, at); if (hp) addScar(e, hp, big ? clamp(e.r * 0.05, 2.5, 6) * (0.7 + Math.random() * 0.7) : 0.55 + Math.random() * 0.4); }
+  if (e === ZEV.ent && ZEV.mounts) { const loc = hp ? hp.p : e.obj.worldToLocal(world.localToWorld(_dm1.copy(at))); let bm = null, bd = 1e9; for (const m of ZEV.mounts) { if (m.out) continue; const d = _dm2.set(...m.p).distanceTo(loc); if (d < bd) { bd = d; bm = m; } }
+    if (bm && bd < 30) { bm.hp = (bm.hp ?? DMG.MOUNT_HP) - hull - shield * 0.25; if (bm.hp <= 0) { bm.out = true; wreckMount(e, bm); spark(at, 26, 70, 0xffb060, 1.4); sound.cue('boom', at); const left = ZEV.mounts.filter(x => !x.out).length;
+        if (by === 'player') say('Zevach gun mount knocked out. ' + (left ? left + ' still firing.' : 'Her guns are silent.')); } } } }
+function damageReset(e) { if (e.scars) { for (const g of e.scars) e.obj.remove(g); e.scars.length = 0; } if (e === ZEV.ent && ZEV.mounts) for (const m of ZEV.mounts) { m.out = false; m.hp = DMG.MOUNT_HP; m.wreck = null; } }
+function updateDamage(dt) { for (const f of DMG.flash) if (f.t > 0) { f.t -= dt; const k = Math.max(0, f.t / f.life); f.s.scale.setScalar(f.size * (2.2 - k * 1.2)); f.s.material.opacity = k; if (f.t <= 0) f.s.visible = false; }
+  if ((DMG.t -= dt) > 0) return; DMG.t = 0.22;
+  for (const e of ENTS) { if (!e.scars || !e.scars.length) continue; if (!e.dead && e.hl >= e.hlMax && e !== ZEV.ent) { damageReset(e); continue; } if (e.dead || !e.obj.visible) continue;
+    for (const g of e.scars) if (g.userData.ember) g.userData.ember.material.opacity = 0.55 + Math.random() * 0.45;                // embers flicker
+    if (e.hl < e.hlMax * 0.5) { const g = e.scars[(Math.random() * e.scars.length) | 0], p = world.worldToLocal(g.getWorldPosition(_dm1)); spark(p, 2, 9, 0xff8030, 1.0); spark(p, 1, 5, 0x2a2a2a, 2.4); } } }
+
 // ===== 12_displays.js =====
 // ---------- displays: projected flight display, radar, nav card, target readout, status, warning scope ----------
 const _hv = new THREE.Vector3(), _hq = new THREE.Quaternion();
@@ -2267,7 +2308,16 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
     if (!p || Math.abs(p[0] - 512) > 470 || Math.abs(p[1] - 512) > 470) { const a = Math.atan2(-dc.y, dc.x); g.save(); g.translate(512 + Math.cos(a) * 200, 512 + Math.sin(a) * 200); g.rotate(a); g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-10, 12); g.closePath(); g.fill(); g.restore(); } }
   if (msgT > 0) { g.font = "600 24px Exo2, sans-serif"; g.fillStyle = '#e8f4ff'; g.fillText(msg, 512, 860); }
   hudT.needsUpdate = true; }
-function updateBracket() { if (!target || !target.obj.visible) { bracket.visible = false; return; } const tp = worldPos(target.obj, new THREE.Vector3()); const d = tp.sub(craft.position); const dist = d.length();
+// Lead sight. Solves where a laser bolt fired now would meet the target, from the target's velocity relative to yours. The ring sits on that point.
+// It turns red when your guns are pointing close enough that the bolts would pass inside 60 percent of the target's radius, and the range is inside laser reach.
+const _ld1 = new THREE.Vector3(), _ld2 = new THREE.Vector3(), _ldq = new THREE.Quaternion();
+function updateLead() { const e = target && (target.ent || target.obj.userData.ent); if (!e || e.dead || !target.obj.visible || S.docked || S.dead || !e.vel) { leadRing.visible = false; S.aimHit = false; return; }
+  const rel = world.worldToLocal(worldPos(target.obj, _ld1)).sub(S.pos), dist = rel.length(), reach = BOLT.laser.speed * BOLT.laser.life * 0.95; if (dist > reach * 1.5) { leadRing.visible = false; S.aimHit = false; return; }
+  const vr = _ld2.copy(e.vel).sub(S.vel), a = vr.lengthSq() - BOLT.laser.speed ** 2, b = 2 * rel.dot(vr), c = dist * dist, disc = b * b - 4 * a * c; let t = disc > 0 ? (-b - Math.sqrt(disc)) / (2 * a) : dist / BOLT.laser.speed; if (!(t > 0)) t = dist / BOLT.laser.speed;
+  const lp = rel.addScaledVector(vr, t), ld = lp.length(), dc = lp.applyQuaternion(_ldq.copy(S.q).invert()).normalize(); if (dc.z > -0.2) { leadRing.visible = false; S.aimHit = false; return; }
+  const r = e.r || target.r || 8, miss = ld * Math.sqrt(Math.max(0, 1 - dc.z * dc.z)), hit = ld < reach && miss < r * 0.6; S.aimHit = hit;
+  leadRing.position.copy(EYE).addScaledVector(dc, 6); leadRing.scale.setScalar(6 * Math.max(Math.atan(r / ld) * 1.5, 0.03)); leadRing.material.color.set(hit ? 0xff3b30 : 0x8fd0ff); leadRing.material.opacity = ld < reach ? 1 : 0.45; leadRing.visible = true; }
+function updateBracket() { updateLead(); if (!target || !target.obj.visible) { bracket.visible = false; return; } const tp = worldPos(target.obj, new THREE.Vector3()); const d = tp.sub(craft.position); const dist = d.length();
   _hq.copy(S.q).invert(); const dc = d.applyQuaternion(_hq).normalize(); if (dc.z > -0.2) { bracket.visible = false; return; }
   const R = 6; bracket.position.copy(EYE).addScaledVector(dc, R); const ang = Math.max(Math.atan(target.r / dist) * 2.6, 0.035); bracket.scale.setScalar(R * ang); bracket.visible = true; }
 // ---------- dash screens ----------
@@ -2389,10 +2439,10 @@ function updatePod(dt) {
   podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
   if ((!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
-  const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible];
-  hud.visible = bracket.visible = listPanel.visible = capPanel.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+  const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible], lv = leadRing.visible;
+  hud.visible = bracket.visible = listPanel.visible = capPanel.visible = leadRing.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(podRT); renderer.render(scene, podCam); renderer.setRenderTarget(prev);
-  renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; [hud.visible, bracket.visible, listPanel.visible, capPanel.visible] = hv; }
+  renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; [hud.visible, bracket.visible, listPanel.visible, capPanel.visible] = hv; leadRing.visible = lv; }
 // what you actually know about a contact: a dark ship stays unknown until your camera holds it close or it answers a challenge
 function known(c) { if (!c || !c.sq || c.sq.mode !== 'silent' || c.vox) return { name: c ? c.name : '', he: c ? c.he : '', cls: c ? c.cls : '', short: c ? c.name : '' };
   const d = worldPos(c.obj, new THREE.Vector3()).distanceTo(craft.position), seen = c === target && pod.state === 'track' && d < 6000;
@@ -2536,6 +2586,8 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     else if (n === 'radar') tone(660, 990, 0.1, 0.12); else if (n === 'jam') tone(240, 180, 0.14, 0.14, 'square');
     else if (n === 'lock') { tone(880, 880, 0.08, 0.12); setTimeout(() => tone(1320, 1320, 0.12, 0.12), 90); } else if (n === 'bump') tone(90, 40, 0.4, 0.5, 'triangle');
     else if (n === 'spool') tone(200, 900, 2.8, 0.06, 'sawtooth'); else if (n === 'thunk') tone(140, 60, 0.3, 0.2, 'triangle');
+    else if (n === 'cannon') { // your own guns: a capacitor bank letting go. A sharp crack, a falling body of energy, and a chest thump underneath
+      const k = 0.92 + Math.random() * 0.16; thump(0.05, 0.55, 5200); tone(1500 * k, 110, 0.26, 0.2, 'sawtooth'); tone(620 * k, 70, 0.3, 0.22, 'square'); tone(150, 38, 0.34, 0.6, 'sine'); thump(0.32, 0.5, 380); }
     else if (n === 'laser') tone(1900 * (0.9 + Math.random() * 0.2), 240, 0.13, 0.05 * vol, 'sawtooth');
     else if (n === 'tracer') { thump(0.07, 0.25 * vol, 900); }
     else if (n === 'hitOut') tone(2600, 1800, 0.05, 0.05, 'square');
@@ -2699,7 +2751,7 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
   updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
   for (let i = 0; i < 120; i++) updatePod(0.05); renderPod(1); if (name === 'cockpit') { listOn = true; listPanel.visible = true; drawList(); drawScreens(); }
   for (let i = 0; i < 3; i++) renderer.render(scene, camera); }
-if (Q.has('debug')) window.__dbg = { gfx: () => ({ draws: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), ff: sec => { for (let t = 0; t < sec; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); } }, zevach: () => spawnZevach(), tinfo: () => target && [target.name, target.obj.visible, target.ent && [target.ent.dead, target.ent.gone, target.ent.down], target.F && target.F.state, S.match, msg], wing: () => WING.list.map(F => [F.name, F.phase, Math.round(F.vulT), Math.round(F.t), F.members.map(e => (e.dead ? 'dead' : e.down ? 'down' : e.st) + ' ' + e.obj.position.toArray().map(v => Math.round(v / 100) / 10).join(',') + ' ' + Math.round(e.spd)).join(' | ')]), spawnRaid, alt: () => Math.round(S.pos.distanceTo(PC) - PR), wingPos: n => { const L = WING.list[n].lead; return { p: L.obj.position.toArray(), f: new THREE.Vector3(0, 0, -1).applyQuaternion(L.obj.quaternion).toArray() }; }, wingHl: n => { const L = WING.list[n].lead; return [Math.round(L.sh), Math.round(L.hl), L.dead]; }, raidState: () => [raid.active, Math.round(raid.next), raid.list.map(e => (e.dead ? 'D' : e.gone ? 'G' : e.st) + Math.round(e.hl) + '@' + e.obj.position.toArray().map(v => Math.round(v / 1000)).join(','))], wingGap: () => WING.list.filter(F => F.wing && wingUp(F.wing) && wingUp(F.lead)).map(F => F.name + ' ' + Math.round(F.lead.obj.position.distanceTo(F.wing.obj.position))), wingW: n => { const F = WING.list[n]; return +F.lead.w.length().toFixed(3); }, ptTest: row => { if (!listPanel.visible) toggleList(); drawList(); scene.updateMatrixWorld(true); const o = new THREE.Object3D(); scene.add(o); const out = [LIST_ROWS.map(c => c.name)];
+if (Q.has('debug')) window.__dbg = { gfx: () => ({ draws: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), ff: sec => { for (let t = 0; t < sec; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); } }, zevach: () => spawnZevach(), tinfo: () => target && [target.name, target.obj.visible, target.ent && [target.ent.dead, target.ent.gone, target.ent.down], target.F && target.F.state, S.match, msg], wing: () => WING.list.map(F => [F.name, F.phase, Math.round(F.vulT), Math.round(F.t), F.members.map(e => (e.dead ? 'dead' : e.down ? 'down' : e.st) + ' ' + e.obj.position.toArray().map(v => Math.round(v / 100) / 10).join(',') + ' ' + Math.round(e.spd)).join(' | ')]), spawnRaid, zevPos: () => ZEV.obj.position.toArray(), zevDmg: () => [(ZEV.ent.scars || []).length, ZEV.mounts && ZEV.mounts.map(m => m.out ? 'out' : Math.round(m.hp ?? -1))], alt: () => Math.round(S.pos.distanceTo(PC) - PR), wingPos: n => { const L = WING.list[n].lead; return { p: L.obj.position.toArray(), f: new THREE.Vector3(0, 0, -1).applyQuaternion(L.obj.quaternion).toArray() }; }, wingHl: n => { const L = WING.list[n].lead; return [Math.round(L.sh), Math.round(L.hl), L.dead]; }, raidState: () => [raid.active, Math.round(raid.next), raid.list.map(e => (e.dead ? 'D' : e.gone ? 'G' : e.st) + Math.round(e.hl) + '@' + e.obj.position.toArray().map(v => Math.round(v / 1000)).join(','))], wingGap: () => WING.list.filter(F => F.wing && wingUp(F.wing) && wingUp(F.lead)).map(F => F.name + ' ' + Math.round(F.lead.obj.position.distanceTo(F.wing.obj.position))), wingW: n => { const F = WING.list[n]; return +F.lead.w.length().toFixed(3); }, ptTest: row => { if (!listPanel.visible) toggleList(); drawList(); scene.updateMatrixWorld(true); const o = new THREE.Object3D(); scene.add(o); const out = [LIST_ROWS.map(c => c.name)];
     const at = (z, back) => { const p = listPanel.localToWorld(new THREE.Vector3(0, (0.5 - (100 + row * 114 + 57) / 1024) * 0.373, z)), n = new THREE.Vector3(0, 0, 1).transformDirection(listPanel.matrixWorld); o.position.copy(p).addScaledVector(n, back); o.lookAt(o.position.clone().add(n)); o.updateMatrixWorld(true); };
     target = null; at(0.04, 0.1); out.push(['hover', pointHand('right', o, false, null), PT.hover.right, target && target.name]); at(0.0, 0.1); out.push(['touch', pointHand('right', o, false, null), target && target.name]);
     target = null; at(0.3, 0.1); pointHand('right', o, false, null); out.push(['ray hover', PT.hover.right, target && target.name]); out.push(['ray trigger', pointHand('right', o, true, null), target && target.name]); pointHand('right', null, false, null); scene.remove(o); return out; }, tut: () => [TUT.on, TUT.i, TUT_STEPS[TUT.i] && TUT_STEPS[TUT.i].id, radioQ.length], tutStart, tutSkip, tstate: () => [TUT.msl0, +TUT.hold.toFixed(2), +TUT.t.toFixed(1)], tutGo: i => { TUT.on = true; TUT.i = i - 1; radioQ.length = 0; tutNext(false); }, tutDrone: () => TUT.drone && { d: Math.round(TUT.drone.o.position.distanceTo(S.pos)), p: TUT.drone.o.position.toArray(), e: TUT.drone.e }, S, toggleEmcon, toggleJam, toggleList, dockClear2: dockClear, nextFriendly, stepRadarRange, toggleMatch, fstat: () => [S.match, !!S.follow, Math.round(S.followD || 0), Math.round(S.vel.length()), target && target.name], radar: () => [radarZ.mode, radarZ.i, radarRange()], sign: (p, y) => { FOLLOW_SIGN[0] = p; FOLLOW_SIGN[1] = y; }, rear: m => { if (m) rearCam.mode = m; return [rearCam.mode, pod.rear, rearCam.threat && rearCam.threat.name, +rearCam.hold.toFixed(2), rearCam.threat && Math.round(rearCam.threat.obj.position.distanceTo(S.pos))]; }, zev: () => ({ active: ZEV.active, sh: Math.round(ZEV.ent.sh), hl: Math.round(ZEV.ent.hl), d: Math.round(ZEV.obj.position.distanceTo(ZEV.hold)), homers: homers.length, bolts: bolts.length, msl: S.msl, lock: S.lock, money: S.money }), fireMissile, pick: n => { target = CONTACTS.find(c => c.name === n) || null; return !!target; }, life: () => LIFE.craft.map(c => [c.contact.name, c.pad, c.note, Math.round(c.spd), c.pos.toArray().map(Math.round).join(',')]), run: i => RUNS[i].go(), tp: (p, look) => { S.pos.set(...p); if (look) S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...look), new THREE.Vector3(0, 1, 0))); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; S.w.set(0, 0, 0); }, dockClear, dockDepart, BAY, flights: () => FLIGHTS.map(f => [f.contact.name, f.contact.ent && f.contact.ent.st, f.g.position.toArray().map(Math.round).join(',')]), look: (y, p, fov) => { lookYaw = y; lookPitch = p; if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, S, freighters, setStart: id => { startId = id; reset(); }, lane: () => !!S.lane, LANE_S, LANE_D, get target() { return target && target.name; }, heard, pickTarget, setEmcon: v => { S.emcon = v; }, skipAmbient: () => { ambT = 0; }, get caps() { return capsOn; }, yehoshua, gidon, cockpit, updateTraffic, pod, updatePod, raid, spawnRaid, updateWar, ENTS, bolts, playerFire, flight, setTarget: i => { target = typeof i === 'number' ? CONTACTS[i] : i; }, listPanel, camera, get tgt() { return target; }, get msg() { return msgT > 0 ? msg : ''; } };

@@ -98,3 +98,11 @@ Tick "Guided first flight" on the menu. Shofar Lead talks the pilot through 22 s
 - Long-haul shuttles (`src/10_world_life.js`): Yoav shuttle 2 runs between Yoav and Yehoshua; Gilad lighter 1 runs between Shilo and the planet; Gilad lighter 2 runs between the planet and the warships. A craft that reaches the planet is off the scope until it comes back up. Intercept breaks off and closes the throttle when its target enters the atmosphere.
 - Single ships (`singleErrand()` in `src/11_wing.js`): Dror 7 and Dror 9 launch at random intervals on a random errand, either a training racetrack somewhere in the sector or a ferry run to another deck.
 
+## Damage you can see, lead sight, gun feel
+
+- `src/11_xdamage.js`: every hit flashes; a hit through the shield throws fragments and leaves a burnt, glowing scar on the real hull surface (found by a ray cast). A ship under half hull trails flame and smoke. Each of the Zevach's four gun mounts has 650 points of its own; knocked out, it becomes a blackened wreck sitting askew and stops firing.
+- Lead sight (`updateLead()` in `src/12_displays.js`): a ring on the point where a laser bolt fired now would meet the target. Red when the guns point inside 60 percent of the target's radius and the range is inside laser reach.
+- Target camera shows the target's shield and hull.
+- Function row under the centre scope (`FN` in `src/12_point.js`): LIST, COMMS, GUIDE, REAR, INTERCEPT, CAPTIONS.
+- Fixed: raid clean-up removed every Midianite ship from play, the Zevach included, so after the first raid nothing could hit her and the fleet never engaged.
+

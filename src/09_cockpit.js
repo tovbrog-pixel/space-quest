@@ -101,7 +101,10 @@ const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
 hud.position.set(0, 1.32, -3.6); hud.renderOrder = 5; cockpit.add(hud);
 const brTex = canvasTex(128, 128, (g, w) => { g.strokeStyle = '#8fd0ff'; g.lineWidth = 5; const a = 30, b = 98; for (const [x, y, dx, dy] of [[a, a, 1, 1], [b, a, -1, 1], [a, b, 1, -1], [b, b, -1, -1]]) { g.beginPath(); g.moveTo(x, y + dy * 22); g.lineTo(x, y); g.lineTo(x + dx * 22, y); g.stroke(); } });
-const bracket = new THREE.Sprite(new THREE.SpriteMaterial({ map: brTex, depthTest: false, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending })); bracket.renderOrder = 6; bracket.visible = false; craft.add(bracket);
+// lead sight: a ring drawn where to aim so your shots meet the target. Blue while the guns would miss, red when they would hit.
+const leadTex = canvasTex(128, 128, (g, w) => { g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 46, 0, 7); g.stroke(); g.lineWidth = 5; for (const a of [0, 1.571, 3.142, 4.712]) { g.beginPath(); g.moveTo(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46); g.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); g.stroke(); } g.beginPath(); g.arc(64, 64, 4, 0, 7); g.fillStyle = '#ffffff'; g.fill(); });
+const leadRing = new THREE.Sprite(new THREE.SpriteMaterial({ map: leadTex, depthTest: false, transparent: true, toneMapped: false })); leadRing.renderOrder = 7; leadRing.visible = false;
+const bracket = new THREE.Sprite(new THREE.SpriteMaterial({ map: brTex, depthTest: false, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending })); bracket.renderOrder = 6; bracket.visible = false; craft.add(bracket); craft.add(leadRing);
 const capC = document.createElement('canvas'); capC.width = 1024; capC.height = 160; const capT = new THREE.CanvasTexture(capC);
 const capPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.097), new THREE.MeshBasicMaterial({ map: capT, transparent: true, toneMapped: false, depthWrite: false }));
 capPanel.position.set(0, 1.245, -2.86); capPanel.rotation.x = -0.2; capPanel.renderOrder = 6; cockpit.add(capPanel);

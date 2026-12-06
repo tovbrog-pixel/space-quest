@@ -78,7 +78,7 @@ const ZEV = { active: false, next: 240, obj: null, ent: null, called: false, hol
   ZEV.ent = ZEV.contact.ent = addEnt(o, { fac: 'mid', kind: 'corvette', contact: ZEV.contact, shMax: 30000, hlMax: 140000, r: 80, dead: true, onKill: by => { ZEV.active = false; ZEV.next = 480 + Math.random() * 240;
     for (let i = 0; i < 5; i++) { const p = o.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 160, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 60)); flash(p, 500 + Math.random() * 500, 0xffb060, 1.6 + Math.random()); spark(p, 120, 220, 0xff8a3a, 2.4); }
     radioQ.length = 0; radioId('w_zevD'); if ((ZEV.ent.byPlayer || 0) > 600) { S.money += 1500; say('Zevach destroyed. Assist bounty +1,500 shekels'); } else say('Zevach destroyed by the fleet'); } }); }
-function spawnZevach() { if (ZEV.active) return; const o = ZEV.obj, e = ZEV.ent;
+function spawnZevach() { if (ZEV.active) return; const o = ZEV.obj, e = ZEV.ent; ZEV.mounts ||= (o.userData.guns || []).filter(m => m.kind === 'heavy' || m.kind === 'twin').slice(0, 4).map(m => ({ p: m.p, s: m.s, yaw: m.yaw })); damageReset(e);
   o.visible = true; o.position.copy(ZEV.from); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), ZEV.hold.clone().sub(ZEV.from).normalize());
   if (!CONTACTS.includes(ZEV.contact)) CONTACTS.push(ZEV.contact);
   e.dead = false; e.sh = e.shMax; e.hl = e.hlMax; e.byPlayer = 0; ZEV.active = true; ZEV.called = false; ZEV.spd = 75;
@@ -90,7 +90,8 @@ function updateZevach(dt) { if (paused || SHOT) return;
   // its own guns: tracer bursts at the nearest fighter, shuttle, freighter or you, inside 3.2 km
   if ((ZEV.fireT -= dt) < 0) { let T = null, best = 3200; for (const x of ENTS) { if (x.dead || x.fac !== 'isr' || !x.obj.visible || !['fighter', 'freighter', 'shuttle'].includes(x.kind)) continue; const r = x.obj.position.distanceTo(o.position); if (r < best) { best = r; T = x; } }
     const pd = S.pos.distanceTo(o.position); let tp = T && T.obj.position, tv = T && T.vel; if (!S.dead && pd < best) { tp = S.pos; tv = S.vel; best = pd; }
-    if (tp) { ZEV.gun = (ZEV.gun + 1) % 4; const p = _fgm.set(ZEV.gun % 2 ? 14 : -14, 16, (ZEV.gun < 2 ? -40 : 30)).applyQuaternion(o.quaternion).add(o.position).clone(), tof = best / BOLT.tracer.speed;
+    const live = ZEV.mounts.filter(m => !m.out); if (tp && !live.length) { ZEV.fireT = 1; tp = null; }   // every mount knocked out: she cannot shoot
+    if (tp) { ZEV.gun = (ZEV.gun + 1) % live.length; const gm = live[ZEV.gun], p = _fgm.set(gm.p[0], gm.p[1] + 3, gm.p[2]).applyQuaternion(o.quaternion).add(o.position).clone(), tof = best / BOLT.tracer.speed;
       const dir = _fgt.copy(tp).addScaledVector(tv || _fgl.set(0, 0, 0), tof).sub(p).normalize().add(_fgl.set((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03)).normalize().clone();
       shoot('tracer', p, dir, new THREE.Vector3(), e); sound.cue('tracer', p); ZEV.fireT = 0.12 + (Math.random() < 0.12 ? 0.9 : 0); } else ZEV.fireT = 0.5; } }
 function updateFleet(dt) { updateLock(dt); updateHomers(dt); fleetFire(dt); updateZevach(dt); }

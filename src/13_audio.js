@@ -30,6 +30,8 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     else if (n === 'radar') tone(660, 990, 0.1, 0.12); else if (n === 'jam') tone(240, 180, 0.14, 0.14, 'square');
     else if (n === 'lock') { tone(880, 880, 0.08, 0.12); setTimeout(() => tone(1320, 1320, 0.12, 0.12), 90); } else if (n === 'bump') tone(90, 40, 0.4, 0.5, 'triangle');
     else if (n === 'spool') tone(200, 900, 2.8, 0.06, 'sawtooth'); else if (n === 'thunk') tone(140, 60, 0.3, 0.2, 'triangle');
+    else if (n === 'cannon') { // your own guns: a capacitor bank letting go. A sharp crack, a falling body of energy, and a chest thump underneath
+      const k = 0.92 + Math.random() * 0.16; thump(0.05, 0.55, 5200); tone(1500 * k, 110, 0.26, 0.2, 'sawtooth'); tone(620 * k, 70, 0.3, 0.22, 'square'); tone(150, 38, 0.34, 0.6, 'sine'); thump(0.32, 0.5, 380); }
     else if (n === 'laser') tone(1900 * (0.9 + Math.random() * 0.2), 240, 0.13, 0.05 * vol, 'sawtooth');
     else if (n === 'tracer') { thump(0.07, 0.25 * vol, 900); }
     else if (n === 'hitOut') tone(2600, 1800, 0.05, 0.05, 'square');

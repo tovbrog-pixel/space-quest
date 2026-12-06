@@ -46,7 +46,16 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
     if (!p || Math.abs(p[0] - 512) > 470 || Math.abs(p[1] - 512) > 470) { const a = Math.atan2(-dc.y, dc.x); g.save(); g.translate(512 + Math.cos(a) * 200, 512 + Math.sin(a) * 200); g.rotate(a); g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-10, 12); g.closePath(); g.fill(); g.restore(); } }
   if (msgT > 0) { g.font = "600 24px Exo2, sans-serif"; g.fillStyle = '#e8f4ff'; g.fillText(msg, 512, 860); }
   hudT.needsUpdate = true; }
-function updateBracket() { if (!target || !target.obj.visible) { bracket.visible = false; return; } const tp = worldPos(target.obj, new THREE.Vector3()); const d = tp.sub(craft.position); const dist = d.length();
+// Lead sight. Solves where a laser bolt fired now would meet the target, from the target's velocity relative to yours. The ring sits on that point.
+// It turns red when your guns are pointing close enough that the bolts would pass inside 60 percent of the target's radius, and the range is inside laser reach.
+const _ld1 = new THREE.Vector3(), _ld2 = new THREE.Vector3(), _ldq = new THREE.Quaternion();
+function updateLead() { const e = target && (target.ent || target.obj.userData.ent); if (!e || e.dead || !target.obj.visible || S.docked || S.dead || !e.vel) { leadRing.visible = false; S.aimHit = false; return; }
+  const rel = world.worldToLocal(worldPos(target.obj, _ld1)).sub(S.pos), dist = rel.length(), reach = BOLT.laser.speed * BOLT.laser.life * 0.95; if (dist > reach * 1.5) { leadRing.visible = false; S.aimHit = false; return; }
+  const vr = _ld2.copy(e.vel).sub(S.vel), a = vr.lengthSq() - BOLT.laser.speed ** 2, b = 2 * rel.dot(vr), c = dist * dist, disc = b * b - 4 * a * c; let t = disc > 0 ? (-b - Math.sqrt(disc)) / (2 * a) : dist / BOLT.laser.speed; if (!(t > 0)) t = dist / BOLT.laser.speed;
+  const lp = rel.addScaledVector(vr, t), ld = lp.length(), dc = lp.applyQuaternion(_ldq.copy(S.q).invert()).normalize(); if (dc.z > -0.2) { leadRing.visible = false; S.aimHit = false; return; }
+  const r = e.r || target.r || 8, miss = ld * Math.sqrt(Math.max(0, 1 - dc.z * dc.z)), hit = ld < reach && miss < r * 0.6; S.aimHit = hit;
+  leadRing.position.copy(EYE).addScaledVector(dc, 6); leadRing.scale.setScalar(6 * Math.max(Math.atan(r / ld) * 1.5, 0.03)); leadRing.material.color.set(hit ? 0xff3b30 : 0x8fd0ff); leadRing.material.opacity = ld < reach ? 1 : 0.45; leadRing.visible = true; }
+function updateBracket() { updateLead(); if (!target || !target.obj.visible) { bracket.visible = false; return; } const tp = worldPos(target.obj, new THREE.Vector3()); const d = tp.sub(craft.position); const dist = d.length();
   _hq.copy(S.q).invert(); const dc = d.applyQuaternion(_hq).normalize(); if (dc.z > -0.2) { bracket.visible = false; return; }
   const R = 6; bracket.position.copy(EYE).addScaledVector(dc, R); const ang = Math.max(Math.atan(target.r / dist) * 2.6, 0.035); bracket.scale.setScalar(R * ang); bracket.visible = true; }
 // ---------- dash screens ----------
@@ -168,10 +177,10 @@ function updatePod(dt) {
   podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
   if ((!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
-  const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible];
-  hud.visible = bracket.visible = listPanel.visible = capPanel.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+  const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible], lv = leadRing.visible;
+  hud.visible = bracket.visible = listPanel.visible = capPanel.visible = leadRing.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(podRT); renderer.render(scene, podCam); renderer.setRenderTarget(prev);
-  renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; [hud.visible, bracket.visible, listPanel.visible, capPanel.visible] = hv; }
+  renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; [hud.visible, bracket.visible, listPanel.visible, capPanel.visible] = hv; leadRing.visible = lv; }
 // what you actually know about a contact: a dark ship stays unknown until your camera holds it close or it answers a challenge
 function known(c) { if (!c || !c.sq || c.sq.mode !== 'silent' || c.vox) return { name: c ? c.name : '', he: c ? c.he : '', cls: c ? c.cls : '', short: c ? c.name : '' };
   const d = worldPos(c.obj, new THREE.Vector3()).distanceTo(craft.position), seen = c === target && pod.state === 'track' && d < 6000;

@@ -52,17 +52,17 @@ Object.assign(S, { gunE: 1, gunT: 0, gunSide: 0, ff: 0, ffT: -99, rogue: false, 
 // The trigger fires the guns in pairs: both wingtip cannons together, then both chin guns, and round again. Each pair flashes at its muzzles.
 // (Before, one gun fired at a time in rotation, so the outboard cannons were easy to miss.) Rate and energy per bolt are unchanged.
 function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
-  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; buzz(0.7, 70);
+  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; buzz(1, 120); buzz(0.4, 60, true);   /* a hard kick in the gun hand, a lighter one through the airframe */
   const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
   for (const i of [pair, pair + 1]) { const p = new THREE.Vector3(...mounts[i]).applyQuaternion(S.q).add(S.pos);
     // the guns converge 700 m ahead
     const aim = S.pos.clone().addScaledVector(f, 700).sub(p).normalize(); shoot('laser', p, aim, S.vel, 'player'); MUZZLES[i].material.opacity = 1; }
-  sound.cue('laser'); }
+  sound.cue('cannon'); }
 function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
 // ----- damage -----
 function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; }
-  const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5);
+  const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
   if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
   if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
 function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
@@ -89,7 +89,7 @@ function raidCalls() { radioQ.length = 0; radioId('w_raid'); setTimeout(() => ra
 function updateRaid(dt) { if (paused || SHOT) return;
   if (!raid.active) { if (!TUT.on) raid.next -= dt; if (raid.next <= 0) spawnRaid(); return; }
   if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; radioId('w_clear');
-    raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (ENTS[i].fac === 'mid') ENTS.splice(i, 1); } }
+    raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (raid.list.includes(ENTS[i])) ENTS.splice(i, 1); } }   /* only this raid's own ships: clearing every Midianite here used to drop the Zevach from play, so nothing could hit her */
 // ----- AI brain -----
 const _ap = new THREE.Vector3(), _ad = new THREE.Vector3();
 function enemiesOf(e) { const out = [];
@@ -136,7 +136,7 @@ const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.V
 function segHit(p0, d, len, c, r) { _rel.copy(c).sub(p0); const t = clamp(_rel.dot(d), 0, len); return _rel.addScaledVector(d, -t).lengthSq() < r * r ? t : -1; }
 function updateWar(dt) {
   if (paused && !SHOT) return;
-  updateFlights(dt);
+  updateFlights(dt); updateDamage(dt);
   for (const e of ENTS) if (e.kind === 'fighter') aiFighter(e, dt); else if (e.F) e.vel.copy(e.F.vel);
   updateRaid(dt);
   if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
