@@ -41,7 +41,7 @@ function updateLock(dt) { const e = missileTarget(), was = S.lock >= 1; S.lock =
   if (S.docked && S.msl < RAILS.length) { S.msl = RAILS.length; RAILS.forEach(m => { m.visible = true; }); } }
 function fireMissile() { if (S.dead || S.docked || S.lane) return;
   if (S.msl <= 0) { say('No missiles left. Dock at Shilo to rearm.'); return; } const e = missileTarget(); if (!e || S.lock < 1) { say(e ? 'No lock yet' : 'No lock. Target a hostile ahead of you, inside 9 km.'); return; }
-  const rail = RAILS[S.msl - 1]; S.msl--; buzz(1, 240, true); if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
+  const rail = RAILS[S.msl - 1]; S.msl--; buzz(1, 240, true); S.kick = Math.max(S.kick || 0, 0.7);   /* a light shudder as the missile leaves: about 3 mm, against 5 mm for a gun shot */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
   launch('msl', p, _fhv.set(0, -0.06, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player'); S.lock = 0; sound.cue('spool'); say('Missile away. ' + S.msl + ' left.'); }
 addEventListener('keydown', e => { if (!e.repeat && (e.code === 'KeyQ' || e.code === 'Enter') && !paused) fireMissile(); });
 
