@@ -96,7 +96,11 @@ function drawScreens() {
       const c = rearCam.threat; if (c) { band(H - 62, 62); const K = known(c), r = worldPos(c.obj, new THREE.Vector3()).distanceTo(S.pos), hostile = c.ent && c.ent.fac === 'mid';
         g.fillStyle = hostile ? RD : TXT; g.font = "700 24px Oxanium"; g.fillText((hostile ? 'ON YOUR SIX  ' : 'ASTERN  ') + K.name, 12, H - 36);
         g.font = '16px Exo2'; g.fillStyle = CY; g.fillText(r > 2000 ? (r / 1000).toFixed(1) + ' km' : Math.round(r) + ' m', 12, H - 12); g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(K.cls, W - 12, H - 12); g.textAlign = 'left'; } }
-    else if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
+    else if (target) { const te = target.ent || target.obj.userData.ent;
+      if (te && te.shMax) { // the target's shield and hull, so you can see your fire telling
+        const bar = (x, lab, f, col) => { g.font = '13px Exo2, sans-serif'; g.fillStyle = DIM; g.fillText(lab, x, 46); g.strokeStyle = '#3a4a58'; g.strokeRect(x + 46, 36, 86, 11); g.fillStyle = col; g.fillRect(x + 47, 37, 84 * clamp(f, 0, 1), 9); };
+        bar(12, 'SHIELD', te.sh / te.shMax, CY); bar(160, 'HULL', te.hl / te.hlMax, te.hl < te.hlMax * 0.4 ? RD : AM); if (clockT - (te.lastHit || -9) < 0.5) { g.fillStyle = AM; g.font = "700 15px Oxanium, sans-serif"; g.fillText('HIT', 306, 47); } }
+      const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
       const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
       g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
       band(H - 62, 62); const K = known(target); g.fillStyle = TXT; g.font = "700 24px Oxanium"; g.fillText(K.name, 12, H - 36);

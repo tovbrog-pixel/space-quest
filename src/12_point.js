@@ -4,16 +4,26 @@
 // While a hand points at a panel, its trigger does not fire the guns or the boost.
 // Each glove also has an index finger, 10 cm long. Push the fingertip into any of the same panels and it acts as a press, no trigger needed.
 const FINGER = 0.1;
-const PT = { tip: new THREE.Vector3(), loc: new THREE.Vector3(), touch: {}, ray: new THREE.Raycaster(), o: new THREE.Vector3(), d: new THREE.Vector3(), hover: {}, down: {}, list: null, beam: {} };
+const PT = { fn: null, tip: new THREE.Vector3(), loc: new THREE.Vector3(), touch: {}, ray: new THREE.Raycaster(), o: new THREE.Vector3(), d: new THREE.Vector3(), hover: {}, down: {}, list: null, beam: {} };
 PT.ray.far = 1.6;
 function ptBeam(h) { if (PT.beam[h]) return PT.beam[h]; const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
   const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x6fc8ff, transparent: true, opacity: 0.75, depthTest: false })); line.renderOrder = 40; line.frustumCulled = false;
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false })); dot.renderOrder = 41; scene.add(line); scene.add(dot); return (PT.beam[h] = { line, dot }); }
-function ptTargets() { const L = []; if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.radar.m, SCR.tgt.m, SCR.stat.m); return L; }
+// Function row: six touch buttons on a strip under the centre scope. Each opens and closes one thing; a lit button means it is open or on.
+const FN = [['LIST', () => toggleList(), () => listOn], ['COMMS', () => openComm(!comm.open), () => comm.open], ['GUIDE', () => toggleGuide(), () => guideOn],
+  ['REAR ' , () => stepRearCam(), () => rearCam.mode !== 'off', () => 'REAR ' + rearCam.mode.toUpperCase()], ['INTERCEPT', () => toggleMatch(), () => S.match], ['CAPTIONS', () => toggleCaps(), () => capsOn]];
+const fnC = document.createElement('canvas'); fnC.width = 1200; fnC.height = 150; const fnG = fnC.getContext('2d'), fnT = new THREE.CanvasTexture(fnC); fnT.colorSpace = THREE.SRGBColorSpace; let fnKey = '';
+const fnPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.0525), new THREE.MeshBasicMaterial({ map: fnT, transparent: true, toneMapped: false })); fnPanel.position.set(0, -0.18 - 0.036, 0.006); fnPanel.renderOrder = 8; SCR.scope.m.add(fnPanel);
+function fnDraw() { const key = FN.map(b => (b[2]() ? 1 : 0) + (b[3] ? b[3]() : '')).join('|') + (PT.fn ?? ''); if (key === fnKey) return; fnKey = key; const g = fnG, W = 1200, H = 150, bw = W / FN.length; g.clearRect(0, 0, W, H);
+  FN.forEach((b, i) => { const on = b[2](), x = i * bw + 6, hov = PT.fn === i; g.fillStyle = on ? 'rgba(255,179,71,0.28)' : 'rgba(10,20,28,0.92)'; g.fillRect(x, 6, bw - 12, H - 12); g.strokeStyle = hov ? '#ffffff' : on ? '#ffb347' : '#6fc8ff'; g.lineWidth = hov ? 6 : 3; g.strokeRect(x, 6, bw - 12, H - 12);
+    const t = b[3] ? b[3]() : b[0]; g.fillStyle = on ? '#ffb347' : '#cfe6f5'; g.textAlign = 'center'; let fs = 40; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; while (g.measureText(t).width > bw - 30 && fs > 20) { fs -= 2; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; } g.fillText(t, x + (bw - 12) / 2, H / 2 + fs * 0.36); }); g.textAlign = 'left'; fnT.needsUpdate = true; }
+fnDraw();
+function ptTargets() { fnDraw(); const L = [fnPanel]; if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.radar.m, SCR.tgt.m, SCR.stat.m); return L; }
 // what the hit means: a key that names the thing under the finger, and what the trigger does to it
 function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === listPanel) { const i = Math.floor(((1 - u.y) * 1024 - 100) / 114), c = LIST_ROWS[i]; return c ? { key: 'list' + i, row: c, act: () => { target = c; sound.cue('lock'); say('Target: ' + known(c).name); lockCalls(); drawList(); } } : null; }
   if (m === commPanel) { const i = Math.floor(((1 - u.y) * 400 - 60) / 66), o = comm.opts; return o && i >= 0 && i < o.list.length ? { key: 'comm' + i, enter: () => { comm.sel = i; comm.idle = 0; drawComm(); }, act: () => commSend(i) } : null; }
+  if (m === fnPanel) { const i = clamp(Math.floor(u.x * FN.length), 0, FN.length - 1); return { key: 'fn' + i, fn: i, act: FN[i][1] }; }
   if (m === guidePanel) return { key: 'guide', act: () => toggleGuide(false) };
   if (m === tutPanel) return { key: 'tut', act: () => tutSkip() };
   if (m === SCR.radar.m) return { key: 'radar', act: stepRadarRange };
@@ -27,7 +37,7 @@ function ptTouch(ctrl, h) { ctrl.localToWorld(PT.tip.set(0, 0, -FINGER)); let be
   return best; }
 function pointHand(h, ctrl, pressed, gp) { const b = ptBeam(h); let what = null, hit = null; const near = ctrl ? ptTouch(ctrl, h) : null;
   if (near) { const w = ptWhat(near), touching = near.z < 0.006, was = PT.touch[h]; if (near.z > 0.02) PT.touch[h] = false; b.line.visible = false; b.dot.visible = true; b.dot.position.copy(near.point); b.dot.material.color.set(w ? 0xffb347 : 0xffffff);
-    const key = w ? w.key : ''; if (key !== PT.hover[h]) { PT.hover[h] = key; if (w && w.enter) w.enter(); PT.list = w && w.row ? w.row : null; if (listPanel.visible) drawList(); }
+    const key = w ? w.key : ''; if (key !== PT.hover[h]) { PT.hover[h] = key; PT.fn = w && w.fn != null ? w.fn : null; if (w && w.enter) w.enter(); PT.list = w && w.row ? w.row : null; if (listPanel.visible) drawList(); }
     if (w && ((touching && !was) || (pressed && !PT.down[h]))) { PT.touch[h] = true; w.act(); const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(0.7, 40); }
     PT.down[h] = pressed; return true; }
   PT.touch[h] = false;
@@ -35,7 +45,7 @@ function pointHand(h, ctrl, pressed, gp) { const b = ptBeam(h); let what = null,
   const on = !!hit; b.line.visible = b.dot.visible = on;
   if (on) { const p = b.line.geometry.attributes.position; p.setXYZ(0, PT.o.x, PT.o.y, PT.o.z); p.setXYZ(1, hit.point.x, hit.point.y, hit.point.z); p.needsUpdate = true; b.dot.position.copy(hit.point); b.dot.material.color.set(what ? 0xffb347 : 0xffffff); }
   const key = what ? what.key : '';
-  if (key !== PT.hover[h]) { PT.hover[h] = key; if (what) { if (what.enter) what.enter(); const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(0.25, 20); }
+  if (key !== PT.hover[h]) { PT.hover[h] = key; PT.fn = what && what.fn != null ? what.fn : null; if (what) { if (what.enter) what.enter(); const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(0.25, 20); }
     const row = what && what.row ? what.row : null; if (row !== PT.list || !what) { PT.list = Object.values(PT.hover).some(k => k && k.startsWith('list')) ? row || PT.list : null; if (listPanel.visible) drawList(); } }
   if (pressed && !PT.down[h] && what) { what.act(); const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(0.6, 45); }
   PT.down[h] = pressed; return on; }
