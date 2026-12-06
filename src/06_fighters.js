@@ -99,7 +99,7 @@ function buildGidon(o = {}) {
   if (!o.pit) { k.add('gunDark', bbox(0.52, 0.62, 0.1, 0.03), [0, 1.0, -1.82], [0.12, 0, 0]); k.add('gunDark', bbox(0.3, 0.2, 0.08, 0.03), [0, 1.33, -1.78]);
     k.add('suit', bbox(0.5, 0.36, 0.3, 0.08), [0, 0.98, -2.08]); k.add('suit', bbox(0.2, 0.12, 0.2, 0.04), [0, 1.1, -2.1]);
     k.add('ord', new THREE.SphereGeometry(0.17, 14, 10), [0, 1.25, -2.12]);
-    k.add('black', new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, Math.PI * 0.28, Math.PI * 0.36), [0, 1.25, -2.17], [Math.PI * 0.45, 0, 0]);
+    k.add('black', new THREE.SphereGeometry(0.176, 12, 6, Math.PI * 1.16, Math.PI * 0.68, Math.PI * 0.34, Math.PI * 0.24), [0, 1.25, -2.12]);
     k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]); }
   grp.add(k.build());
   // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
@@ -125,6 +125,12 @@ function buildOrev() {
   for (const s of [-1, 1]) { k.add('orevDark', cylZ(0.09, 0.11, 2.4, 8), [s * 0.45, -0.25, -5.6]); k.add('orev', bbox(0.9, 0.5, 2.2, 0.1), [s * 4.2, 0.1, -1.6], [0, -s * 0.5, 0]); }
   for (let i = 0; i < 14; i++) k.add('orevDark', box(0.2 + Math.random() * 0.5, 0.1, 0.3 + Math.random() * 0.8), [(Math.random() - 0.5) * 7, 0.3, (Math.random() - 0.3) * 6]);
   const cg = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2); cg.scale(0.55, 0.45, 1.1); k.add('glass', cg, [0, 0.8, -2.4]);
+  // the raider's pilot: black helmet, red visor, under a framed canopy with a dark cockpit floor so the figure reads against the hull
+  k.add('black', box(0.86, 0.03, 1.8), [0, 0.815, -2.4]); const rim = new THREE.TorusGeometry(1, 0.045, 6, 36); rim.scale(0.55, 1.1, 1); rim.rotateX(Math.PI / 2); k.add('orevDark', rim, [0, 0.82, -2.4]);
+  k.add('orevDark', bbox(0.3, 0.34, 0.08, 0.02), [0, 0.99, -2.02]); k.add('suit', bbox(0.44, 0.2, 0.26, 0.05), [0, 0.9, -2.28]);
+  k.add('black', new THREE.SphereGeometry(0.15, 14, 10), [0, 1.04, -2.3]);
+  k.add('red', new THREE.SphereGeometry(0.156, 12, 6, Math.PI * 1.18, Math.PI * 0.64, Math.PI * 0.36, Math.PI * 0.22), [0, 1.04, -2.3]);   /* a visor patch across the front of the helmet; the nose is at -z */
+  k.add('orevDark', bbox(0.5, 0.08, 0.26, 0.02), [0, 0.9, -2.95], [-0.45, 0, 0]);
   grp.add(k.build());
   const d = new THREE.Mesh(new THREE.CircleGeometry(0.78, 20), emissive(0xff9a50, 2)); d.position.set(0, 0.1, 7.6); grp.add(d);
   grp.userData.glows = [glow(0xff8a3a, 3.6, [0, 0.1, 7.9], grp, 0.9)]; glow(0xff4030, 0.4, [6.6, 0.1, -6.2], grp); glow(0xff4030, 0.4, [-6.6, 0.1, -6.2], grp);

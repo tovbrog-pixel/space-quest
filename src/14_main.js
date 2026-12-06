@@ -95,6 +95,9 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
     case 'gidon': hero(showGidon, new THREE.Vector3(500, 200, 3000), 19, 0.45, [-0.7, -0.4, -0.1]); break;
     case 'gidon_rear': hero(showGidon, new THREE.Vector3(400, 300, 3200), 21, -0.55, [-0.4, -0.3, -0.5]); break;
     case 'orev': hero(showOrev, new THREE.Vector3(-3000, -2500, -1000), 17, 0.4, [0.5, -0.35, -0.5]); break;
+    case 'gidon_pit': { const P = new THREE.Vector3(500, 200, 3000); hero(showGidon, P, 19, 0.45, [-0.7, -0.4, -0.1]); const q = showGidon.quaternion, L = v => P.clone().add(new THREE.Vector3(...v).applyQuaternion(q)); shotSet(L([2.6, 1.9, -5.8]), L([0, 1.1, -2.2]), P, 20); break; }
+    case 'orev_front': case 'orev_under': case 'orev_pit': case 'orev_side': { const P = new THREE.Vector3(-3000, -2500, -1000); hero(showOrev, P, 17, 0.4, [0.5, -0.35, -0.5]); const q = showOrev.quaternion, L = v => P.clone().add(new THREE.Vector3(...v).applyQuaternion(q));
+      const V = { orev_front: [[6, 3, -17], [0, 0, 0]], orev_under: [[7, -9, 8], [0, 0, 0]], orev_pit: [[2.4, 1.5, -5.6], [0, 0.9, -2.4]], orev_side: [[-16, 1.5, 2], [0, 0, 0]] }[name]; shotSet(L(V[0]), L(V[1]), P, 20); break; }
     case 'emblem': { const P = new THREE.Vector3(500, 200, 3000); hero(showGidon, P, 19, 0.45, [-0.7, -0.4, -0.1]); const q = showGidon.quaternion, L = v => P.clone().add(new THREE.Vector3(...v).applyQuaternion(q));
       shotSet(L([3.3, 3.6, 5.8]), L([3.7, -0.4, 4.3]), P, 20); break; }
     case 'names': set(at(benayahu, [95, 8, 84]), at(benayahu, [0, 4, 84]), benayahu.position, 160); break;
