@@ -31,18 +31,20 @@ function toggleList() { listOn = !listOn; listPanel.visible = listOn; if (listOn
 function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); const cb = $('capsbox'); if (cb) cb.checked = capsOn; }
 // ----- control guide -----
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
-const GUIDE = [['Pitch and roll', 'Mouse, or arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Left and right arrows', 'Left stick', 'L stick sideways'],
+const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Mouse, or left and right arrows', 'Left stick', 'L stick sideways'],
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
-  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Look at it, press A; or touch a list row'], ['Intercept: reach the target, fall in behind', 'X', 'Y', 'Hold Y'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
-  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B opens; point at an option, trigger'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Y'],
-  ['Traffic list', 'L', 'D-pad up', 'X'], ['Rear camera', 'Z', 'Left bumper', 'Point at the target camera, trigger'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'Menu checkbox'], ['Skip a check-ride step', 'O', '', 'Point at the task card, trigger'], ['Finger touch, or point and trigger', '', '', 'Button row under the scope; list rows; status tiles'],
-  ['Look round', 'Hold right mouse button', '', 'Your head'], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
+  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Look at it, tap A; or touch a list row'], ['Intercept the target', 'X', 'Y', 'Hold Y'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
+  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B opens and steps; R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Tap Y'],
+  ['Traffic list', 'L', 'D-pad up', 'Tap X'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
+  ['Look round', 'Hold right mouse button', '', 'Your head'], ['Mouse steering', 'M', '', ''], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
-let guideOn = false;
+let guideOn = false, guideFit = 29;
 function drawGuide() { const g = guideG, W = 1024, vr = renderer.xr.isPresenting; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.93)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
   g.fillStyle = CY; g.font = "700 44px Oxanium, sans-serif"; g.textAlign = 'left'; g.fillText('CONTROLS', 36, 62); g.font = "500 26px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText(vr ? 'Headset   R right hand, L left hand' : 'Keyboard and mouse', 300, 60);
   const rows = GUIDE.map(r => [r[0], vr ? r[3] : r[1]]).filter(r => r[1]); let y = 112; const dy = Math.min(44, 720 / rows.length);
-  for (const [f, k] of rows) { g.fillStyle = TXT; g.font = "600 29px Oxanium, sans-serif"; g.fillText(f, 36, y); g.fillStyle = AM; g.font = "500 29px Oxanium, sans-serif"; g.fillText(k, 400, y); y += dy; }
+  /* each text is drawn in its own column and shrinks to fit it, so a long name can never run under the control beside it */
+  const fit = (t, wgt, x, max) => { let fs = 29; g.font = wgt + ' ' + fs + 'px Oxanium, sans-serif'; while (g.measureText(t).width > max && fs > 18) { fs--; g.font = wgt + ' ' + fs + 'px Oxanium, sans-serif'; } g.fillText(t, x, y); return fs; }; guideFit = 29;
+  for (const [f, k] of rows) { g.fillStyle = TXT; guideFit = Math.min(guideFit, fit(f, 600, 36, 330)); g.fillStyle = AM; guideFit = Math.min(guideFit, fit(k, 500, 390, 600)); y += dy; }
   g.fillStyle = DIM; g.font = "500 25px Oxanium, sans-serif"; let line = '', yy = Math.max(y + 16, 880); for (const w of GUIDE_DOCK.split(' ')) { if (g.measureText(line + w).width > W - 80) { g.fillText(line, 36, yy); yy += 32; line = ''; } line += w + ' '; } g.fillText(line, 36, yy);
   guideT.needsUpdate = true; }
 function toggleGuide(v) { guideOn = v ?? !guideOn; const vr = renderer.xr.isPresenting; guidePanel.visible = guideOn && vr;
