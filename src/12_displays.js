@@ -38,13 +38,20 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   g.strokeStyle = '#ffb347'; g.fillStyle = '#ffb347'; g.strokeRect(780, 420, 6, 230); g.fillRect(780, 650 - 230 * S.boost, 6, 230 * S.boost); g.fillText('BST', 794, 640);
   g.fillStyle = '#7fd0ff'; g.strokeStyle = '#7fd0ff'; g.textAlign = 'center'; g.font = "700 30px Oxanium, sans-serif";
   const mode = S.lane ? 'TRADE LANE' : S.cruise > 0.999 ? 'CRUISE' : S.cruiseOn ? 'CRUISE SPOOL ' + Math.round(S.cruise * 100) + '%' : S.boosting ? 'BOOST' : '';
-  if (mode) g.fillText(mode, 512, 330);
+  if (mode) g.fillText(mode, 512, 336);
   // target box and readout
   if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv); _hq.copy(S.q).invert();
     const dc = tp.clone().sub(craft.position).applyQuaternion(_hq).normalize(); const p = hudPt(dc);
-    g.font = "600 24px Oxanium, sans-serif"; g.fillText(known(target).name.toUpperCase() + '   ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' KM' : Math.round(rng) + ' M'), 512, 780);
+    g.font = "600 24px Oxanium, sans-serif"; g.fillText(known(target).name.toUpperCase() + '   ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' KM' : Math.round(rng) + ' M'), 512, 236);   /* the three text lines sit above the pitch ladder. They used to sit below it, where the centre scope hid them from the seat. */
     if (!p || Math.abs(p[0] - 512) > 470 || Math.abs(p[1] - 512) > 470) { const a = Math.atan2(-dc.y, dc.x); g.save(); g.translate(512 + Math.cos(a) * 200, 512 + Math.sin(a) * 200); g.rotate(a); g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-10, 12); g.closePath(); g.fill(); g.restore(); } }
-  if (msgT > 0) { g.font = "600 24px Exo2, sans-serif"; g.fillStyle = '#e8f4ff'; g.fillText(msg, 512, 860); }
+  // missile status under the target readout: the pilot has to be able to see why a missile will or will not go
+  if (target && !S.docked && !S.dead) { const te = target.ent || target.obj.userData.ent, foe = te && !te.dead && (te.fac === 'mid' || S.rogue) && te.kind !== 'station', ok = foe && missileTarget(); g.font = "700 24px Oxanium, sans-serif"; let t, col = '#7fd0ff';
+    if (!foe) { t = 'MSL ' + (S.msl ?? 0) + '   SAFE: NOT A HOSTILE'; col = 'rgba(127,208,255,0.55)'; } else if (!(S.msl > 0)) { t = 'MSL 0   REARM AT SHILO'; col = '#ffb347'; }
+    else if (!ok) { t = 'MSL ' + S.msl + '   NO LOCK: NOSE ON TARGET, INSIDE 9 KM'; col = '#ffb347'; }
+    else if (S.lock < 1) { t = 'MSL ' + S.msl + '   LOCKING'; col = '#ffb347'; g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(412, 284, 200, 12); g.fillStyle = col; g.fillRect(412, 284, 200 * S.lock, 12); }
+    else { t = 'MSL LOCK   ' + (renderer.xr.isPresenting ? 'CLICK RIGHT STICK' : 'Q OR ENTER') + ' TO FIRE'; col = '#ff3b30'; if ((clockT * 4 | 0) % 2 === 0) { g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(290, 249, 444, 30); } }
+    g.fillStyle = col; g.fillText(t, 512, 272); g.fillStyle = '#7fd0ff'; g.strokeStyle = '#7fd0ff'; }
+  if (msgT > 0) { g.font = "600 27px Exo2, sans-serif"; g.fillStyle = '#e8f4ff'; g.textAlign = 'center'; g.fillText(msg, 512, 196); }
   hudT.needsUpdate = true; }
 // Lead sight. Solves where a laser bolt fired now would meet the target, from the target's velocity relative to yours. The ring sits on that point.
 // It turns red when your guns are pointing close enough that the bolts would pass inside 60 percent of the target's radius, and the range is inside laser reach.

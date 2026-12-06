@@ -31,10 +31,10 @@ const killTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c9c3b6'; for (
 function buildGidon(o = {}) {
   // Faceted armour throughout: a low wedge nose, blended engine nacelles, a cranked delta with drooping tips and wingtip cannons.
   // The cockpit opening keeps its old size and height, so the interior in 09_cockpit.js still fits.
-  const k = new Kit(), grp = new THREE.Group(), loft = secs => facetLoft(secs, o.pit);
+  const k = new Kit(), grp = new THREE.Group(), loft = secs => facetLoft(secs), hullLoft = secs => facetLoft(secs, o.pit);   /* only the main fuselage keeps the old winding on your own ship: the cockpit sits inside it. Nacelles, spine and pods face outward like everyone else's, so you see them from your seat. */
   const FUS = [[-7.9, 0.1, 0.05, 0.1, -0.3, 0.03], [-6.7, 0.5, 0.26, 0.3, -0.22, 0.12], [-5.1, 0.92, 0.5, 0.48, -0.1, 0.24], [-3.6, 1.14, 0.78, 0.6, 0.0, 0.32],
     [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
-  k.add('gun', loft(FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }))));
+  k.add('gun', hullLoft(FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }))));
   k.add('gunDark', loft([{ z: -7.95, w: 0.06, top: 0.03, bot: 0.06, y: -0.33, c: 0.02 }, { z: -6.9, w: 0.42, top: 0.06, bot: 0.12, y: -0.4, c: 0.05 }, { z: -4.8, w: 0.82, top: 0.08, bot: 0.16, y: -0.5, c: 0.06 }]));   // chin plate
   // dorsal spine and sensor hump behind the canopy
   k.add('gun', loft([{ z: -0.2, w: 0.2, top: 0.04, bot: 0.04, y: 0.92, c: 0.03 }, { z: 0.8, w: 0.46, top: 0.24, bot: 0.04, y: 0.94, c: 0.12 }, { z: 4.2, w: 0.5, top: 0.26, bot: 0.04, y: 0.86, c: 0.14 }, { z: 6.4, w: 0.26, top: 0.1, bot: 0.04, y: 0.6, c: 0.06 }]));
@@ -56,6 +56,10 @@ function buildGidon(o = {}) {
     const tx = s * 5.25, ty = -0.36 - 0.07 * 4.25;
     k.add('gunDark', loft([{ z: 5.6, w: 0.2, top: 0.22, bot: 0.22, x: tx, y: ty, c: 0.07 }, { z: 2.4, w: 0.26, top: 0.26, bot: 0.26, x: tx, y: ty, c: 0.08 }, { z: 1.2, w: 0.18, top: 0.18, bot: 0.18, x: tx, y: ty, c: 0.06 }]));
     k.add('gunDark', cylZ(0.07, 0.09, 3.6, 8), [tx, ty, -0.6]); k.add('gunDark', cylZ(0.12, 0.12, 0.4, 8), [tx, ty, -2.3]);
+    // The cannon is carried on the wing, and has to look it. Its housing ran forward of the swept leading edge with nothing between, and the barrel stood 3.6 m ahead of that,
+    // so from the cockpit the gun seemed to hang in space. A fairing now fills the gap from the leading edge to the housing, and a brace runs from the wing out to the barrel.
+    k.add('gun', plan([[s * 3.75, 2.1], [s * 5.04, 1.35], [s * 5.04, 4.0]], 0.2, 0.04), [0, -0.37, 0], [0, 0, -s * 0.07]);
+    k.add('gunDark', box(0.09, 0.09, 2.95), [s * 4.3, -0.64, 0.45], [0, Math.atan2(1.9 * s, -2.3), 0]); k.add('gunDark', bbox(0.3, 0.2, 0.3, 0.04), [tx, ty, -0.75]); k.add('gunDark', bbox(0.26, 0.2, 0.34, 0.04), [s * 3.42, -0.6, 1.62]);
     // canards
     k.add('gun', plan([[s * 0.8, -5.4], [s * 2.0, -4.3], [s * 2.0, -3.9], [s * 0.8, -3.8]], 0.12, 0.03), [0, -0.16, 0], [0, 0, -s * 0.05]);
     // chin guns

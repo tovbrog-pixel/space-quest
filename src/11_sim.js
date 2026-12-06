@@ -193,7 +193,7 @@ function followSteer0(dt) { const o = target.obj, e = target.ent || o.userData.e
   if (!moving) { tf = _gc.copy(tp).sub(S.pos).normalize(); const mv = goalClear(_gb.copy(tp).addScaledVector(tf, -(r + 250))), to0 = _gb.sub(S.pos), d0 = to0.length(), ahead = mv ? d0 > 40 : to0.dot(tf) > 0;   // a still target: fly to a point 250 m short of it and stop there, facing it
     S.followSpd = ahead ? clamp(d0 * 0.2, 0, 330) : 0; S.followD = ahead ? d0 : 0; const am = _gd.copy(ahead && d0 > 40 ? to0.normalize() : tf); if (ahead && d0 > 40) avoidHulls(am, d0, dt); am.applyQuaternion(_gq.copy(S.q).invert());
     return { yaw: clamp(am.z > 0 ? Math.sign(am.x || 1) : am.x * 3, -1, 1), pitch: clamp(am.y * 3, -1, 1), roll: 0 }; }
-  else if (fighter) { o.getWorldQuaternion(_gq2); tf = _gc.set(0, 0, -1).applyQuaternion(_gq2); slot = _gb.copy(three ? _ga.set(-170, 6, 100) : _ga.set(25, 6, 70)).applyQuaternion(_gq2).add(tp); }   // behind a lead with a wingman you fly number three
+  else if (fighter) { o.getWorldQuaternion(_gq2); tf = _gc.set(0, 0, -1).applyQuaternion(_gq2); slot = _gb.copy(_ga.set(three ? -30 : 25, 6, three ? 90 : 70)).applyQuaternion(_gq2).add(tp); }   // in trail: 70 m behind and a little to the right; behind a lead with a wingman, 90 m back and a little to the left, clear of the wingman on the right
   else { tf = _gc.copy(S.fV).normalize(); slot = _gb.copy(tp).addScaledVector(tf, -(r * 2.5 + 80)).addScaledVector(_gup, r * 0.4 + 6); }  // any other craft: astern and a little above
   { const cv = sternConv(tp, tf, v, dt); if (cv) return cv; }
   goalClear(slot); const to = slot.sub(S.pos), d = to.length(), along = to.dot(tf);
@@ -333,7 +333,7 @@ function flight(dt) {
   S.thr = thrAbs !== null ? thrAbs : clamp(S.thr + thrD * dt * 0.45, 0, 1);
   // match speed: hold the throttle at the target's speed until the pilot moves the throttle, drops the target or goes to cruise
   if (S.match) { if (thrD !== 0 || thrAbs !== null || !target || target !== S.matchT || S.cruiseOn || S.lane) { S.match = false; say('Intercept off'); }
-    else { const e = target.ent || target.obj.userData.ent, v = S.follow ? S.followSpd : e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05) boost = true; } }
+    else { const e = target.ent || target.obj.userData.ent, v = S.follow ? S.followSpd : e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05 && S.vel.length() < v - 8) boost = true;   /* boost only until the wanted speed is reached. It used to stay lit for any speed over 262, which sent the ship in at 500 m/s whatever the autopilot asked for and carried it through the slot. */ } }
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
   if (S.lane) { // carried along the lane
