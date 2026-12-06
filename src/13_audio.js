@@ -41,6 +41,7 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
         out.connect(gunIn); s.start(t, Math.random()); s.stop(t + len + 0.05); };
       nz(0.07, 2.2, 'highpass', 1600, 0.7); nz(0.55, 1.7, 'bandpass', 520 * k, 0.6, 62 * k); nz(0.4, 1.2, 'lowpass', 300, 0.7);
       tone(900 * k, 110, 0.2, 0.5, 'square', gunIn); tone(250 * k, 40, 0.46, 1.1, 'sawtooth', gunIn); tone(95, 27, 0.55, 1.3, 'sine', gunIn); }
+    else if (n === 'mlock') tone(1480, 1480, 0.07, 0.1, 'square');
     else if (n === 'laser') tone(1900 * (0.9 + Math.random() * 0.2), 240, 0.13, 0.05 * vol, 'sawtooth');
     else if (n === 'tracer') { thump(0.07, 0.25 * vol, 900); }
     else if (n === 'hitOut') tone(2600, 1800, 0.05, 0.05, 'square');

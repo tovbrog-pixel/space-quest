@@ -37,6 +37,7 @@ function missileTarget() { const e = target && (target.ent || target.obj.userDat
   const d = _fhv.copy(e.obj.position).sub(S.pos), dist = d.length(); if (dist > 9000 || dist < 150) return null; _fhw.set(0, 0, -1).applyQuaternion(S.q); return d.normalize().dot(_fhw) > 0.86 ? e : null; }
 function updateLock(dt) { const e = missileTarget(), was = S.lock >= 1; S.lock = e && S.msl > 0 ? Math.min(1, S.lock + dt / 1.1) : 0;
   if (S.lock >= 1 && !was) { sound.cue('lock'); say('Missile lock: ' + known(target).name); }
+  if (S.lock >= 1 && clockT - (S.lockBeep || 0) > 0.45) { S.lockBeep = clockT; sound.cue('mlock'); }   /* a steady beep for as long as the lock holds */
   if (S.docked && S.msl < RAILS.length) { S.msl = RAILS.length; RAILS.forEach(m => { m.visible = true; }); } }
 function fireMissile() { if (S.dead || S.docked || S.lane) return;
   if (S.msl <= 0) { say('No missiles left. Dock at Shilo to rearm.'); return; } const e = missileTarget(); if (!e || S.lock < 1) { say(e ? 'No lock yet' : 'No lock. Target a hostile ahead of you, inside 9 km.'); return; }
