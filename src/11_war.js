@@ -80,7 +80,7 @@ function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0x
   radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
-function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.list = []; raidCalls(); scrambleAlert();
+function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
   for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3000, (Math.random() - 0.5) * 1200, (Math.random() - 0.5) * 3000));
     o.position.copy(p); o.lookAt(station.position); o.rotateY(Math.PI);
     const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
@@ -88,7 +88,7 @@ function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; r
 function raidCalls() { radioQ.length = 0; radioId('w_raid'); setTimeout(() => radioId('w_kinor'), 200); }
 function updateRaid(dt) { if (paused || SHOT) return;
   if (!raid.active) { if (!TUT.on) raid.next -= dt; if (raid.next <= 0) spawnRaid(); return; }
-  if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; radioId('w_clear');
+  if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; listRaid(false); radioId('w_clear');
     raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (raid.list.includes(ENTS[i])) ENTS.splice(i, 1); } }   /* only this raid's own ships: clearing every Midianite here used to drop the Zevach from play, so nothing could hit her */
 // ----- AI brain -----
 const _ap = new THREE.Vector3(), _ad = new THREE.Vector3();

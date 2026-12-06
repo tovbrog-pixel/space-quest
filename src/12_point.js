@@ -21,7 +21,7 @@ fnDraw();
 function ptTargets() { fnDraw(); const L = [fnPanel]; if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.radar.m, SCR.tgt.m, SCR.stat.m); return L; }
 // what the hit means: a key that names the thing under the finger, and what the trigger does to it
 function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
-  if (m === listPanel) { const i = Math.floor(((1 - u.y) * 1024 - 100) / 114), c = LIST_ROWS[i]; return c ? { key: 'list' + i, row: c, act: () => { target = c; sound.cue('lock'); say('Target: ' + known(c).name); lockCalls(); drawList(); } } : null; }
+  if (m === listPanel) { const h = listAt(u.x, u.y); return h ? { key: listKey(h), row: h.row || null, enter: h.row ? null : drawList, act: () => listAct(h) } : null; }
   if (m === commPanel) { const i = Math.floor(((1 - u.y) * 400 - 60) / 66), o = comm.opts; return o && i >= 0 && i < o.list.length ? { key: 'comm' + i, enter: () => { comm.sel = i; comm.idle = 0; drawComm(); }, act: () => commSend(i) } : null; }
   if (m === fnPanel) { const i = clamp(Math.floor(u.x * FN.length), 0, FN.length - 1); return { key: 'fn' + i, fn: i, act: FN[i][1] }; }
   if (m === guidePanel) return { key: 'guide', act: () => toggleGuide(false) };
@@ -46,7 +46,7 @@ function pointHand(h, ctrl, pressed, gp) { const b = ptBeam(h); let what = null,
   if (on) { const p = b.line.geometry.attributes.position; p.setXYZ(0, PT.o.x, PT.o.y, PT.o.z); p.setXYZ(1, hit.point.x, hit.point.y, hit.point.z); p.needsUpdate = true; b.dot.position.copy(hit.point); b.dot.material.color.set(what ? 0xffb347 : 0xffffff); }
   const key = what ? what.key : '';
   if (key !== PT.hover[h]) { PT.hover[h] = key; PT.fn = what && what.fn != null ? what.fn : null; if (what) { if (what.enter) what.enter(); const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(0.25, 20); }
-    const row = what && what.row ? what.row : null; if (row !== PT.list || !what) { PT.list = Object.values(PT.hover).some(k => k && k.startsWith('list')) ? row || PT.list : null; if (listPanel.visible) drawList(); } }
+    const row = what && what.row ? what.row : null; if (row !== PT.list || !what) { PT.list = Object.values(PT.hover).some(k => k && /^list\d/.test(k)) ? row || PT.list : null; if (listPanel.visible) drawList(); } }
   if (pressed && !PT.down[h] && what) { what.act(); const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(0.6, 45); }
   PT.down[h] = pressed; return on; }
 function pointOff() { for (const h in PT.beam) PT.beam[h].line.visible = PT.beam[h].dot.visible = false; }
