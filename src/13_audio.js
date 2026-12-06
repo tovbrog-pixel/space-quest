@@ -9,6 +9,9 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const C = new (window.AudioContext || window.webkitAudioContext)(); sound.ctx = C;
   const comp = C.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(C.destination);
   const master = C.createGain(); master.gain.value = 0.8; master.connect(comp);
+  // the gun bus: its own soft clipper, straight to the output
+  const gunIn = C.createGain(); gunIn.gain.value = 1.5; const gunSh = C.createWaveShaper(), gcv = new Float32Array(2048); for (let i = 0; i < 2048; i++) gcv[i] = Math.tanh((i / 1023.5 - 1) * 2.6); gunSh.curve = gcv; gunSh.oversample = '2x';
+  const gunOut = C.createGain(); gunOut.gain.value = 0.9; gunIn.connect(gunSh); gunSh.connect(gunOut); gunOut.connect(C.destination);
   const sr = C.sampleRate, nb = C.createBuffer(1, sr * 2, sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   const noise = () => { const s = C.createBufferSource(); s.buffer = nb; s.loop = true; s.start(0, Math.random() * 1.5); return s; };
   // engine: low rumble plus a turbine tone that follows throttle
@@ -30,8 +33,14 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     else if (n === 'radar') tone(660, 990, 0.1, 0.12); else if (n === 'jam') tone(240, 180, 0.14, 0.14, 'square');
     else if (n === 'lock') { tone(880, 880, 0.08, 0.12); setTimeout(() => tone(1320, 1320, 0.12, 0.12), 90); } else if (n === 'bump') tone(90, 40, 0.4, 0.5, 'triangle');
     else if (n === 'spool') tone(200, 900, 2.8, 0.06, 'sawtooth'); else if (n === 'thunk') tone(140, 60, 0.3, 0.2, 'triangle');
-    else if (n === 'cannon') { // your own guns: a capacitor bank letting go. A sharp crack, a falling body of energy, and a chest thump underneath
-      const k = 0.92 + Math.random() * 0.16; thump(0.05, 0.55, 5200); tone(1500 * k, 110, 0.26, 0.2, 'sawtooth'); tone(620 * k, 70, 0.3, 0.22, 'square'); tone(150, 38, 0.34, 0.6, 'sine'); thump(0.32, 0.5, 380); }
+    else if (n === 'cannon') { // your own guns: a capacitor bank dumping. A hard crack, a ragged tearing roar, a growling body and a chest thump, all driven into a clipper for grit.
+      // This bus skips the master compressor, which was squeezing the shot down to the level of everything else.
+      const k = 0.92 + Math.random() * 0.16, t = C.currentTime, nz = (len, g0, type, f, q, rip) => { const s = C.createBufferSource(); s.buffer = nb; const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = C.createGain();
+        g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(fl); fl.connect(g); let out = g;
+        if (rip) { const am = C.createGain(); am.gain.value = 0.55; const o = C.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(rip, t); o.frequency.exponentialRampToValueAtTime(rip * 0.45, t + len); const og = C.createGain(); og.gain.value = 0.45; o.connect(og); og.connect(am.gain); o.start(t); o.stop(t + len + 0.05); g.connect(am); out = am; }
+        out.connect(gunIn); s.start(t, Math.random()); s.stop(t + len + 0.05); };
+      nz(0.07, 2.2, 'highpass', 1600, 0.7); nz(0.55, 1.7, 'bandpass', 520 * k, 0.6, 62 * k); nz(0.4, 1.2, 'lowpass', 300, 0.7);
+      tone(900 * k, 110, 0.2, 0.5, 'square', gunIn); tone(250 * k, 40, 0.46, 1.1, 'sawtooth', gunIn); tone(95, 27, 0.55, 1.3, 'sine', gunIn); }
     else if (n === 'laser') tone(1900 * (0.9 + Math.random() * 0.2), 240, 0.13, 0.05 * vol, 'sawtooth');
     else if (n === 'tracer') { thump(0.07, 0.25 * vol, 900); }
     else if (n === 'hitOut') tone(2600, 1800, 0.05, 0.05, 'square');

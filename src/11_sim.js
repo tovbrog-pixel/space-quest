@@ -100,7 +100,7 @@ function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quate
 // Intercept: the autopilot turns you onto your target, speeds up to reach it, then falls in behind it and holds you there.
 // It works on anything you can target. Move the throttle, drop the target or press the control again to break off.
 function toggleMatch() { if (S.match) { S.match = false; say('Intercept off'); return; } if (!target) { say('Intercept needs a target'); return; }
-  S.follow = true; S.fT = null; S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Intercepting ' + known(target).name + '. Move the throttle to break off.'); }
+  S.follow = true; S.fT = null; S.avA = null; S.avT = null; S.avOn = -99; S.apP = 0; S.apY = 0; S.fHold = false; S.fBest = 1e9; S.fBestT = clockT; S.match = true; S.matchT = target; S.cruiseOn = false; sound.cue('lock'); say('Intercepting ' + known(target).name + '. Move the throttle to break off.'); }
 // step through the friendly fighters on the scope: the station patrol and the flights from Yehoshua and Yoav
 function nextFriendly() { const L = CONTACTS.filter(c => c.kind === 'F' && c.ent && c.ent.fac === 'isr' && !c.ent.dead && !c.ent.gone && c.obj.visible);
   if (!L.length) { say('No friendly fighters on the scope'); return; } target = L[(L.indexOf(target) + 1) % L.length]; sound.cue('lock'); say('Target: ' + known(target).name + '. Intercept to follow.'); lockCalls(); }
@@ -108,41 +108,78 @@ function nextFriendly() { const L = CONTACTS.filter(c => c.kind === 'F' && c.ent
 const _ga = new THREE.Vector3(), _gb = new THREE.Vector3(), _gc = new THREE.Vector3(), _gd = new THREE.Vector3(), _gq = new THREE.Quaternion();
 // The intercept autopilot looks ahead along its course. Where a hull lies in the way it turns along the surface and slows down, so it flies round
 // stations and ships to reach a target on the far side. aim is the wanted direction (world frame) and is changed in place; dGoal is the distance left to run.
-const _ah = new THREE.Vector3(), _ag = new THREE.Vector3(), _al = new THREE.Vector3();
-function avoidHulls(aim, dGoal) { const look = clamp(S.vel.length() * 5, 250, 1600), keep = Math.min(140, dGoal * 0.5); let worst = 1e9, wso = null, wk = 0;
-  for (const so of SOLIDS) { if (!so.o.visible) continue; if (so.o === station && (S.docked || BAY.phase)) continue;
-    for (let k = 1; k <= 4; k++) { const L = look * k / 4; if (L > dGoal) break; _ah.copy(S.pos).addScaledVector(aim, L); const sd = so.sd(so.o.worldToLocal(_al.copy(_ah).add(world.position))) - L * 0.12; if (sd < worst) { worst = sd; wso = so; wk = L; } } }
-  // the planet counts too: stay 5.5 km above the surface, which is 1.5 km above where the atmosphere stops you
-  for (let k = 1; k <= 4; k++) { const L = look * 2 * k / 4; if (L > dGoal) break; const sd = _ah.copy(S.pos).addScaledVector(aim, L).distanceTo(PC) - PR - 5500 - L * 0.12; if (sd < worst) { worst = sd; wso = 'planet'; wk = L; } }
-  if (!wso || worst > keep) { S.followClr = worst; return; }
-  if (wso === 'planet') { _ag.copy(S.pos).addScaledVector(aim, wk).sub(PC).normalize(); const into = aim.dot(_ag); if (into < 0) aim.addScaledVector(_ag, -into); aim.addScaledVector(_ag, clamp((keep - worst) / keep, 0, 1) * 0.9).normalize(); S.followClr = worst; return; }
-  // the outward direction of that hull at the trouble spot, by sampling its distance field
-  _ah.copy(S.pos).addScaledVector(aim, wk); const e = 6, f = (x, y, z) => wso.sd(wso.o.worldToLocal(_al.set(_ah.x + x, _ah.y + y, _ah.z + z).add(world.position)));
-  _ag.set(f(e, 0, 0) - f(-e, 0, 0), f(0, e, 0) - f(0, -e, 0), f(0, 0, e) - f(0, 0, -e)); if (_ag.lengthSq() < 1e-9) return; _ag.normalize();
-  const into = aim.dot(_ag); if (into < 0) aim.addScaledVector(_ag, -into);                 // take out the part of the course that runs into the hull
-  aim.addScaledVector(_ag, clamp((keep - worst) / keep, 0, 1) * 0.9); if (aim.lengthSq() < 1e-6) aim.copy(_ag); aim.normalize();
-  S.followClr = worst; S.followSpd = Math.min(S.followSpd, Math.max(70, 70 + worst * 1.2 + wk * 0.15)); }
+const _ah = new THREE.Vector3(), _ag = new THREE.Vector3(), _al = new THREE.Vector3(), _at = new THREE.Vector3(), _af = new THREE.Vector3();
+// clearance from one obstacle at a point in your own frame; null stands for the planet, which you keep 5.5 km above (1.5 km over where the atmosphere stops you)
+function hullSd(so, p) { return so ? so.sd(so.o.worldToLocal(_al.copy(p).add(world.position))) : p.distanceTo(PC) - PR - 5500; }
+// The joining point is never left inside a hull's keep-out zone. A target that hugs a structure (a freighter leaving its dock, a shuttle on a pad) gets you a point
+// 150 m clear of that structure, abeam of where you would have sat; you wait there and close up once the target flies clear. Returns true if the point moved.
+const _hn1 = new THREE.Vector3(), _hn2 = new THREE.Vector3();
+function hullN(so, p, out) { const e = 6, f = (x, y, z) => hullSd(so, _hn2.set(p.x + x, p.y + y, p.z + z)); out.set(f(e, 0, 0) - f(-e, 0, 0), f(0, e, 0) - f(0, -e, 0), f(0, 0, e) - f(0, 0, -e)); return out.lengthSq() > 1e-9 ? out.normalize() : null; }
+function goalClear(p) { let moved = false; for (let it = 0; it < 2; it++) for (const so of SOLIDS) { if (!so.o.visible || (target && so.o === target.obj) || (so.o === station && (S.docked || BAY.phase))) continue;
+    const sd = hullSd(so, p); if (sd < 150 && hullN(so, p, _hn1)) { p.addScaledVector(_hn1, 150 - sd); moved = true; } } return moved; }
+/* How it steers, and why it no longer thrashes:
+   1. It takes the FIRST place along the course that comes too close to a hull, so the surface it reads is the near side. The old code took the deepest point, where the surface direction is unreliable.
+   2. It slides along that surface toward the goal. Head-on, where no side is better, it picks one side and keeps it.
+   3. The turn-away grows gradually with nearness; the old code switched fully on at a threshold and fully off just past it.
+   4. The commanded course is eased over about half a second while a hull is near, so the nose swings and never snaps. */
+const HM = { so: null, L: 0, sd: 0 };
+// the first place along a course that comes within 'keep' of a hull (the margin widens with distance); null when the way is clear
+function hullMarch(aim, dGoal, keep, look) { const N = 8; let hL = 1e9, found = false;
+  for (let i = 0; i <= SOLIDS.length; i++) { const so = SOLIDS[i] || null; if (so) { if (!so.o.visible) continue; if (so.o === station && (S.docked || BAY.phase)) continue; if (target && so.o === target.obj) continue; /* the ship you are joining is no obstacle: your slot beside it sets that distance */ }
+    const reach = so ? look : look * 2;
+    for (let k = 0; k <= N; k++) { const L = reach * k / N; if (L > dGoal || L >= hL) break; const sd = hullSd(so, _ah.copy(S.pos).addScaledVector(aim, L)); if (sd < keep + L * 0.12) { HM.so = so; HM.L = hL = L; HM.sd = sd - L * 0.12; found = true; break; } } }
+  return found ? HM : null; }
+function avoidHulls(aim, dGoal, dt) { const look = clamp(S.vel.length() * 6, 300, 1800), keep = Math.min(140, dGoal * 0.5), m = hullMarch(aim, dGoal, keep, look); let found = !!m; const hit = m && m.so, hL = m ? m.L : 1e9, hSd = m ? m.sd : 1e9;
+  S.followClr = found ? hSd : 1e9;
+  if (found) { _ah.copy(S.pos).addScaledVector(aim, hL); const e = 6, f = (x, y, z) => hullSd(hit, _at.set(_ah.x + x, _ah.y + y, _ah.z + z)), n = _ag.set(f(e, 0, 0) - f(-e, 0, 0), f(0, e, 0) - f(0, -e, 0), f(0, 0, e) - f(0, 0, -e));
+    if (n.lengthSq() < 1e-9) found = false; else { n.normalize(); const sd0 = hullSd(hit, S.pos), into = aim.dot(n), t = _at.copy(aim); if (into < 0) t.addScaledVector(n, -into);   // the course with the part that runs into the hull taken out
+      if (t.length() < 0.5) { const fb = _af;                                                                                                     // nearly head-on: keep the side already chosen, else the side you are drifting toward
+        if (S.avT && clockT - S.avTt < 4) fb.copy(S.avT); else if (S.vel.lengthSq() > 100) fb.copy(S.vel).normalize(); else fb.set(1, 0, 0).applyQuaternion(S.q);
+        fb.addScaledVector(n, -fb.dot(n)); if (fb.lengthSq() < 0.02) { fb.set(0, 1, 0).applyQuaternion(S.q).cross(n); if (fb.lengthSq() < 0.02) fb.set(1, 0, 0).applyQuaternion(S.q).cross(n); }
+        t.addScaledVector(fb.normalize(), 0.7); }
+      t.normalize(); (S.avT ||= new THREE.Vector3()).copy(t); S.avTt = clockT;
+      t.addScaledVector(n, clamp((keep - sd0) / keep, 0, 1) * 0.9 + 0.12).normalize();                                                           // lean away from the hull, harder the closer you are to it
+      let w = clamp(1.2 - hL / look, 0.2, 1); w = w * w * (3 - 2 * w); _af.copy(aim).lerp(t, w); aim.copy(_af.lengthSq() < 0.05 ? t : _af).normalize();
+      S.followSpd = Math.min(S.followSpd, Math.max(80, 80 + hL * 0.35 + Math.max(0, sd0) * 0.4)); } }
+  if (found) S.avOn = clockT; if (!S.avA) S.avA = aim.clone();
+  if (clockT - (S.avOn ?? -99) < 2.5 && dt > 0) { S.avA.lerp(aim, Math.min(1, dt * 2.5)); if (S.avA.lengthSq() < 1e-4) S.avA.copy(aim); S.avA.normalize(); aim.copy(S.avA); } else S.avA.copy(aim); }
 const _gt = new THREE.Vector3(), _gv = new THREE.Vector3(), _gq2 = new THREE.Quaternion(), _gup = new THREE.Vector3(0, 1, 0);
-function followSteer(dt) { const o = target.obj, e = target.ent || o.userData.ent; if (!o.visible) return null;
+// Stuck check. Some places cannot be reached by sliding along a hull: a target inside the bay, or behind the ring and its spokes. If the autopilot has been steering
+// round a structure for 6 seconds without getting closer, it stops the ship, keeps the nose on the target and waits. It goes again when the straight line to the target is clear
+// or the target has moved 250 m. A stopped ship beats one circling beside a station.
+function followSteer(dt) { const o = target.obj;
+  if (S.fHold) { if (!o.visible) return null; const tp = world.worldToLocal(worldPos(o, _gt)); if (tp.distanceTo(PC) < PR + 5200) return 'atmo'; const dir = _gd.copy(tp).sub(S.pos), d = dir.length(); dir.normalize(); S.followSpd = 0; S.followD = d; S.followClr = 1e9;
+    if (clockT - S.fHoldT > 4 && (!hullMarch(dir, d, 60, Math.min(d, 1800)) || Math.abs(d - S.fHoldD) > 250)) { S.fHold = false; S.fBest = 1e9; S.fBestT = clockT; S.avA = null; S.avOn = -99; say('Intercept resuming: the way to ' + known(target).name + ' is clear'); }
+    dir.applyQuaternion(_gq.copy(S.q).invert()); return { yaw: clamp(dir.z > 0 ? Math.sign(dir.x || 1) : dir.x * 3, -1, 1), pitch: clamp(dir.y * 3, -1, 1), roll: 0 }; }
+  const r = followSteer0(dt); if (!r || r === 'atmo') return r;
+  if (!(clockT - S.avOn < 1.5)) { S.fBest = S.followD; S.fBestT = clockT; } else if (S.followD < (S.fBest ?? 1e9) * 0.93) { S.fBest = S.followD; S.fBestT = clockT; }
+  else if (clockT - (S.fBestT ?? clockT) > 6) { S.fHold = true; S.fHoldT = clockT; S.fHoldD = world.worldToLocal(worldPos(o, _gt)).distanceTo(S.pos); say('Intercept holding: a structure is in the way of ' + known(target).name + '. It resumes when the way is clear.'); }
+  return r; }
+function followSteer0(dt) { const o = target.obj, e = target.ent || o.userData.ent; if (!o.visible) return null;
   const tp = world.worldToLocal(worldPos(o, _gt)); if (tp.distanceTo(PC) < PR + 5200) return 'atmo';   // it is going down to the planet, and you cannot follow                                             // where the target is, in the same frame as your own position
   // its velocity, measured from how it moves: works for every kind of craft, and for things that do not move at all
   if (S.fT !== target) { S.fT = target; S.fP = tp.clone(); S.fV = (e && e.vel ? e.vel.clone() : new THREE.Vector3()); }
   else if (dt > 0) { _gv.copy(tp).sub(S.fP).divideScalar(dt); if (_gv.length() < 3000) S.fV.lerp(_gv, Math.min(1, dt * 3)); S.fP.copy(tp); }
   const v = S.fV.length(), moving = v > 4, r = (e && e.r) || target.r || 30, fl = e && e.flt, fighter = !!e && e.kind === 'fighter', three = fl && fl.lead === e && fl.wing && wingUp(fl.wing);
   let tf, slot;
-  if (!moving) { tf = _gc.copy(tp).sub(S.pos).normalize(); const to0 = _gb.copy(tp).addScaledVector(tf, -(r + 250)).sub(S.pos), d0 = to0.length(), ahead = to0.dot(tf) > 0;   // a still target: fly to a point 250 m short of it and stop there, facing it
-    S.followSpd = ahead ? clamp(d0 * 0.2, 0, 330) : 0; S.followD = ahead ? d0 : 0; const am = _gd.copy(ahead && d0 > 40 ? to0.normalize() : tf); if (ahead && d0 > 40) avoidHulls(am, d0); am.applyQuaternion(_gq.copy(S.q).invert());
+  if (!moving) { tf = _gc.copy(tp).sub(S.pos).normalize(); const mv = goalClear(_gb.copy(tp).addScaledVector(tf, -(r + 250))), to0 = _gb.sub(S.pos), d0 = to0.length(), ahead = mv ? d0 > 40 : to0.dot(tf) > 0;   // a still target: fly to a point 250 m short of it and stop there, facing it
+    S.followSpd = ahead ? clamp(d0 * 0.2, 0, 330) : 0; S.followD = ahead ? d0 : 0; const am = _gd.copy(ahead && d0 > 40 ? to0.normalize() : tf); if (ahead && d0 > 40) avoidHulls(am, d0, dt); am.applyQuaternion(_gq.copy(S.q).invert());
     return { yaw: clamp(am.z > 0 ? Math.sign(am.x || 1) : am.x * 3, -1, 1), pitch: clamp(am.y * 3, -1, 1), roll: 0 }; }
   else if (fighter) { o.getWorldQuaternion(_gq2); tf = _gc.set(0, 0, -1).applyQuaternion(_gq2); slot = _gb.copy(three ? _ga.set(-170, 6, 100) : _ga.set(25, 6, 70)).applyQuaternion(_gq2).add(tp); }   // behind a lead with a wingman you fly number three
   else { tf = _gc.copy(S.fV).normalize(); slot = _gb.copy(tp).addScaledVector(tf, -(r * 2.5 + 80)).addScaledVector(_gup, r * 0.4 + 6); }  // any other craft: astern and a little above
-  const to = slot.sub(S.pos), d = to.length(), along = to.dot(tf);
+  goalClear(slot); const to = slot.sub(S.pos), d = to.length(), along = to.dot(tf);
   S.followSpd = moving ? clamp(v + clamp(along * 0.35, -70, d > 3000 ? 260 : 160), 0, 430) : clamp(along * 0.2, 0, 330); S.followD = d;
   const aim = _gd; if (d > 350) aim.copy(to).normalize(); else { aim.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 110); if (aim.length() > 0.7) aim.setLength(0.7); aim.add(tf).normalize(); }
-  avoidHulls(aim, d); aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
+  avoidHulls(aim, d, dt); aim.applyQuaternion(_gq.copy(S.q).invert()); const back = aim.z > 0;
   return { yaw: clamp(back ? Math.sign(aim.x || 1) : aim.x * 3, -1, 1), pitch: clamp(aim.y * 3, -1, 1), roll: 0 }; }
 // trigger feel: a pulse in the right hand for guns, both hands for a missile; a standard gamepad rumbles
+buzz.said = {};
 function buzz(strength, ms, both) { try { const ses = renderer.xr.isPresenting && renderer.xr.getSession();
-    if (ses) { for (const src of ses.inputSources) { if (!both && src.handedness !== 'right') continue; const h = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (h && h.pulse) h.pulse(strength, ms); } return; }
+    if (ses) { for (const src of ses.inputSources) { const gp = src.gamepad; if (!gp) continue; const right = src.handedness === 'right'; if (!both && !right) continue;
+        /* strength is for the right hand; with both set, the left hand gets the lighter second value. Two routes, since browsers differ on which one a headset controller offers. */
+        const st = right || typeof both !== 'number' ? strength : both, h = gp.hapticActuators && gp.hapticActuators[0], v = gp.vibrationActuator; let via = 'none';
+        if (h && h.pulse) { h.pulse(st, ms); via = 'pulse'; } else if (v && v.playEffect) { v.playEffect('dual-rumble', { duration: ms, strongMagnitude: st, weakMagnitude: st }); via = 'playEffect'; }
+        if (!buzz.said[src.handedness]) { buzz.said[src.handedness] = true; log('haptics ' + src.handedness + ' hand: ' + via + (h ? ', hapticActuators' : '') + (v ? ', vibrationActuator' : '')); } } return; }
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.mapping === 'standard') : null, v = gp && gp.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 }); } catch (e) {} }
 // Collision damage. Below 3 m/s you only bump. Above that, damage rises with the speed you hit at: about 150 at 20 m/s (a quarter of your shield),
 // 650 at 60 m/s (shield gone, armour scratched) and 1,450 at 125 m/s, which is the whole ship. share scales it for what you hit.
@@ -262,7 +299,7 @@ function flight(dt) {
   const pad = readPad(); if (pad) { inp.pitch += pad.pitch; inp.roll += pad.roll; inp.yaw += pad.yaw; thrD += pad.thrD; boost ||= pad.boost; fire ||= pad.fire; }
   const x = vr ? readXR(dt) : null; if (x) { inp.pitch += x.pitch; inp.roll += x.roll; inp.yaw += x.yaw; thrD += x.thrD; thrAbs = x.thrAbs; boost ||= x.boost; fire ||= x.fire; }
   playerFire(dt, fire && !paused);
-  if (S.match && S.follow && target && target === S.matchT) { const ap = followSteer(dt); if (ap === 'atmo') { S.match = false; S.thr = 0; say('Intercept off: ' + known(target).name + ' is entering the atmosphere. Your Gidon stays in space.'); } else if (ap) { inp.pitch = ap.pitch * FOLLOW_SIGN[0]; inp.yaw = ap.yaw * FOLLOW_SIGN[1]; inp.roll = 0; } else { S.match = false; say('Intercept off: target lost'); } }
+  if (S.match && S.follow && target && target === S.matchT) { const ap = followSteer(dt); if (ap === 'atmo') { S.match = false; S.thr = 0; say('Intercept off: ' + known(target).name + ' is entering the atmosphere. Your Gidon stays in space.'); } else if (ap) { /* the autopilot moves the stick like a calm pilot: three quarters of full travel at most, and it takes a quarter second to get there */ const sl = dt * 4; S.apP += clamp(clamp(ap.pitch, -0.75, 0.75) - S.apP, -sl, sl); S.apY += clamp(clamp(ap.yaw, -0.75, 0.75) - S.apY, -sl, sl); inp.pitch = S.apP * FOLLOW_SIGN[0]; inp.yaw = S.apY * FOLLOW_SIGN[1]; inp.roll = 0; } else { S.match = false; say('Intercept off: target lost'); } }
   for (const a of ['pitch', 'roll', 'yaw']) { inp[a] = clamp(inp[a], -1, 1); input[a] += (inp[a] - input[a]) * Math.min(1, dt * 8); }
   S.thr = thrAbs !== null ? thrAbs : clamp(S.thr + thrD * dt * 0.45, 0, 1);
   // match speed: hold the throttle at the target's speed until the pilot moves the throttle, drops the target or goes to cruise

@@ -31,18 +31,18 @@ const killTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c9c3b6'; for (
 function buildGidon(o = {}) {
   // Faceted armour throughout: a low wedge nose, blended engine nacelles, a cranked delta with drooping tips and wingtip cannons.
   // The cockpit opening keeps its old size and height, so the interior in 09_cockpit.js still fits.
-  const k = new Kit(), grp = new THREE.Group();
+  const k = new Kit(), grp = new THREE.Group(), loft = secs => facetLoft(secs, o.pit);
   const FUS = [[-7.9, 0.1, 0.05, 0.1, -0.3, 0.03], [-6.7, 0.5, 0.26, 0.3, -0.22, 0.12], [-5.1, 0.92, 0.5, 0.48, -0.1, 0.24], [-3.6, 1.14, 0.78, 0.6, 0.0, 0.32],
     [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
-  k.add('gun', facetLoft(FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }))));
-  k.add('gunDark', facetLoft([{ z: -7.95, w: 0.06, top: 0.03, bot: 0.06, y: -0.33, c: 0.02 }, { z: -6.9, w: 0.42, top: 0.06, bot: 0.12, y: -0.4, c: 0.05 }, { z: -4.8, w: 0.82, top: 0.08, bot: 0.16, y: -0.5, c: 0.06 }]));   // chin plate
+  k.add('gun', loft(FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }))));
+  k.add('gunDark', loft([{ z: -7.95, w: 0.06, top: 0.03, bot: 0.06, y: -0.33, c: 0.02 }, { z: -6.9, w: 0.42, top: 0.06, bot: 0.12, y: -0.4, c: 0.05 }, { z: -4.8, w: 0.82, top: 0.08, bot: 0.16, y: -0.5, c: 0.06 }]));   // chin plate
   // dorsal spine and sensor hump behind the canopy
-  k.add('gun', facetLoft([{ z: -0.2, w: 0.2, top: 0.04, bot: 0.04, y: 0.92, c: 0.03 }, { z: 0.8, w: 0.46, top: 0.24, bot: 0.04, y: 0.94, c: 0.12 }, { z: 4.2, w: 0.5, top: 0.26, bot: 0.04, y: 0.86, c: 0.14 }, { z: 6.4, w: 0.26, top: 0.1, bot: 0.04, y: 0.6, c: 0.06 }]));
+  k.add('gun', loft([{ z: -0.2, w: 0.2, top: 0.04, bot: 0.04, y: 0.92, c: 0.03 }, { z: 0.8, w: 0.46, top: 0.24, bot: 0.04, y: 0.94, c: 0.12 }, { z: 4.2, w: 0.5, top: 0.26, bot: 0.04, y: 0.86, c: 0.14 }, { z: 6.4, w: 0.26, top: 0.1, bot: 0.04, y: 0.6, c: 0.06 }]));
   k.add('gunDark', bbox(0.5, 0.16, 1.1, 0.06), [0, 1.24, 2.6]); k.add('gunDark', box(0.04, 0.6, 0.04), [0.18, 1.5, 3.4]); k.add('gunDark', box(0.04, 0.42, 0.04), [-0.18, 1.42, 3.8]);
   for (const s of [-1, 1]) {
     // engine nacelles blended into the rear hull, angular intakes with hazard lips
     const nx = s * 1.6;
-    k.add('gun', facetLoft([{ z: -0.4, w: 0.5, top: 0.46, bot: 0.5, x: nx, y: -0.02, c: 0.16 }, { z: 0.6, w: 0.64, top: 0.6, bot: 0.6, x: nx, y: 0.0, c: 0.2 }, { z: 5.6, w: 0.66, top: 0.62, bot: 0.6, x: nx, y: 0.0, c: 0.22 }, { z: 6.9, w: 0.6, top: 0.56, bot: 0.54, x: nx, y: 0.0, c: 0.2 }]));
+    k.add('gun', loft([{ z: -0.4, w: 0.5, top: 0.46, bot: 0.5, x: nx, y: -0.02, c: 0.16 }, { z: 0.6, w: 0.64, top: 0.6, bot: 0.6, x: nx, y: 0.0, c: 0.2 }, { z: 5.6, w: 0.66, top: 0.62, bot: 0.6, x: nx, y: 0.0, c: 0.22 }, { z: 6.9, w: 0.6, top: 0.56, bot: 0.54, x: nx, y: 0.0, c: 0.2 }]));
     k.add('black', box(0.82, 0.78, 0.1), [nx + s * 0.05, -0.02, -0.42]); k.add('hazard', box(0.92, 0.07, 0.12), [nx + s * 0.05, 0.42, -0.44]); k.add('hazard', box(0.92, 0.07, 0.12), [nx + s * 0.05, -0.46, -0.44]);
     k.add('gunDark', box(0.06, 0.8, 0.6), [nx, -0.02, -0.1]);                                                            // intake splitter
     k.add('nozzle', latheZ([[0.56, 6.85], [0.6, 7.25], [0.66, 7.6], [0.5, 7.6], [0.44, 7.2]], 8).rotateZ(Math.PI / 8), [nx, 0, 0]);   // octagonal nozzle
@@ -54,7 +54,7 @@ function buildGidon(o = {}) {
     k.add('gunDark', bbox(0.4, 0.3, 0.9, 0.04), [s * 2.9, -0.62, 3.0]);                                               // actuator fairing
     // wingtip cannon: housing and long barrel
     const tx = s * 5.25, ty = -0.36 - 0.07 * 4.25;
-    k.add('gunDark', facetLoft([{ z: 5.6, w: 0.2, top: 0.22, bot: 0.22, x: tx, y: ty, c: 0.07 }, { z: 2.4, w: 0.26, top: 0.26, bot: 0.26, x: tx, y: ty, c: 0.08 }, { z: 1.2, w: 0.18, top: 0.18, bot: 0.18, x: tx, y: ty, c: 0.06 }]));
+    k.add('gunDark', loft([{ z: 5.6, w: 0.2, top: 0.22, bot: 0.22, x: tx, y: ty, c: 0.07 }, { z: 2.4, w: 0.26, top: 0.26, bot: 0.26, x: tx, y: ty, c: 0.08 }, { z: 1.2, w: 0.18, top: 0.18, bot: 0.18, x: tx, y: ty, c: 0.06 }]));
     k.add('gunDark', cylZ(0.07, 0.09, 3.6, 8), [tx, ty, -0.6]); k.add('gunDark', cylZ(0.12, 0.12, 0.4, 8), [tx, ty, -2.3]);
     // canards
     k.add('gun', plan([[s * 0.8, -5.4], [s * 2.0, -4.3], [s * 2.0, -3.9], [s * 0.8, -3.8]], 0.12, 0.03), [0, -0.16, 0], [0, 0, -s * 0.05]);
@@ -84,7 +84,7 @@ function buildGidon(o = {}) {
         put('black', new THREE.SphereGeometry(0.2, 14, 10), [0, -0.5, -0.86]); put('glass', new THREE.SphereGeometry(0.215, 14, 10), [0, -0.5, -0.86]); put('lensB', cylZ(0.07, 0.07, 0.03, 10), [0, -0.5, -1.07]); } }   // sensor ball with a lit optic
   }
   // ventral jammer pod (EW), armour plates and vents
-  k.add('gunDark', facetLoft([{ z: 0.2, w: 0.2, top: 0.2, bot: 0.2, y: -0.98, c: 0.08 }, { z: 0.9, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 3.4, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 4.1, w: 0.18, top: 0.18, bot: 0.18, y: -0.98, c: 0.07 }]));
+  k.add('gunDark', loft([{ z: 0.2, w: 0.2, top: 0.2, bot: 0.2, y: -0.98, c: 0.08 }, { z: 0.9, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 3.4, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 4.1, w: 0.18, top: 0.18, bot: 0.18, y: -0.98, c: 0.07 }]));
   SEED = 77; for (let i = 0; i < 34; i++) { const z = -4.5 + rnd() * 10.5, s = rnd() < 0.5 ? -1 : 1, w = rnd() < 0.5;
     if (w && z > -1.5 && z < -0.2) continue;
     if (o.pit && z > -3.8 && z < -0.9) continue;   // the player's own ship: no deck plates inside the cockpit tub
@@ -95,6 +95,12 @@ function buildGidon(o = {}) {
   k.add('glass', canopyGeo, [0, 0.86, -2.2]);
   const rim = new THREE.TorusGeometry(1, 0.035, 6, 48); rim.scale(0.98, 2.1, 1); rim.rotateX(Math.PI / 2); k.add('gunDark', rim, [0, 0.87, -2.2]);
   const hoop = new THREE.TorusGeometry(1, 0.04, 6, 32, Math.PI); hoop.scale(0.98, 0.62, 1); k.add('gunDark', hoop, [0, 0.87, -0.9]);
+  // a pilot in every Gidon but your own, where you are the pilot: helmet with a dark visor, shoulders, a seat back and an instrument hood. Merged into the hull meshes, so it costs two draw calls a ship.
+  if (!o.pit) { k.add('gunDark', bbox(0.52, 0.62, 0.1, 0.03), [0, 1.0, -1.82], [0.12, 0, 0]); k.add('gunDark', bbox(0.3, 0.2, 0.08, 0.03), [0, 1.33, -1.78]);
+    k.add('suit', bbox(0.5, 0.36, 0.3, 0.08), [0, 0.98, -2.08]); k.add('suit', bbox(0.2, 0.12, 0.2, 0.04), [0, 1.1, -2.1]);
+    k.add('ord', new THREE.SphereGeometry(0.17, 14, 10), [0, 1.25, -2.12]);
+    k.add('black', new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, Math.PI * 0.28, Math.PI * 0.36), [0, 1.25, -2.17], [Math.PI * 0.45, 0, 0]);
+    k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]); }
   grp.add(k.build());
   // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
   const nm = hullTex(o.name || 'גדעון', o.en || 'GIDON', o.num || '41', { color: '#dfe3e6' });

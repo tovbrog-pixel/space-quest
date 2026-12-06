@@ -104,14 +104,16 @@ function loft(secs, n = 3.2, seg = 40) { // smooth hull through super-ellipse se
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
 function latheZ(profile, seg = 32) { // profile of [radius, z] pairs, revolved round the z axis
   const g = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), seg); g.rotateX(Math.PI / 2); return g; }
-function facetLoft(secs) { // hard-edged hull through chamfered-rectangle sections {z, w, top, bot, x, y, c}; flat shaded
+function facetLoft(secs, legacy) { // hard-edged hull through chamfered-rectangle sections {z, w, top, bot, x, y, c}; flat shaded
+  // Faces point outward whichever way the sections run. Before 6 Dec 2026 a loft listed nose-to-tail came out inside-out, so from outside you saw through its near wall. 'legacy' keeps that old winding for the player's own hull, whose cockpit view was built around it.
+  const desc = secs[0].z > secs[1].z, out = desc || legacy;
   const pos = [], idx = [], N = 8;
   const ring = s => { const c = Math.min(s.c ?? Math.min(s.w, s.top, s.bot) * 0.3, s.w * 0.9, s.top * 0.9, s.bot * 0.9), y = s.y || 0;
     return [[s.w, s.top - c], [s.w - c, s.top], [-s.w + c, s.top], [-s.w, s.top - c], [-s.w, -s.bot + c], [-s.w + c, -s.bot], [s.w - c, -s.bot], [s.w, -s.bot + c]].map(([x, yy]) => [x + (s.x || 0), y + yy, s.z]); };
   secs.map(ring).forEach(r => r.forEach(p => pos.push(...p)));
-  for (let j = 0; j < secs.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N, c = (j + 1) * N + i, d = (j + 1) * N + (i + 1) % N; idx.push(a, c, b, b, c, d); }
+  for (let j = 0; j < secs.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N, c = (j + 1) * N + i, d = (j + 1) * N + (i + 1) % N; out ? idx.push(a, c, b, b, c, d) : idx.push(a, b, c, b, d, c); }
   const cap = (j, flip) => { const ci = pos.length / 3; pos.push(secs[j].x || 0, secs[j].y || 0, secs[j].z); for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; flip ? idx.push(ci, b, a) : idx.push(ci, a, b); } };
-  const desc = secs[0].z > secs[1].z; cap(0, desc); cap(secs.length - 1, !desc);
+  legacy ? (cap(0, desc), cap(secs.length - 1, !desc)) : (cap(0, !desc), cap(secs.length - 1, desc));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return f; }
 Kit.prototype.addM = function (mat, geo, m) { const g = prep(geo, mat === 'hazard'); g.applyMatrix4(m); (this.parts[mat] ||= []).push(g); return this; };
 const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _te = new THREE.Euler();
