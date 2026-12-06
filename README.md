@@ -106,3 +106,12 @@ Tick "Guided first flight" on the menu. Shofar Lead talks the pilot through 22 s
 - Function row under the centre scope (`FN` in `src/12_point.js`): LIST, COMMS, GUIDE, REAR, INTERCEPT, CAPTIONS.
 - Fixed: raid clean-up removed every Midianite ship from play, the Zevach included, so after the first raid nothing could hit her and the fleet never engaged.
 
+## Backlog (asked for, not yet built)
+
+- Own-ship damage seen from the cockpit: sparks and flashes inside, an instrument that smokes with a thin wisp (never enough to fill the cabin), shot damage on the wings and nose visible through the canopy, and smoke streaks trailing outside.
+- Warships and Shilo as targets: shield and hull values, and turrets, torpedo banks and missile batteries that can be knocked out one by one.
+- Lead and wingman swapping roles when the lead goes defensive.
+- Fleet craft taking collision damage from each other and from hulls.
+- Turrets that turn to track.
+- The combat model design document, then jobs, pay and loadouts.
+
