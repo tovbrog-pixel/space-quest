@@ -127,9 +127,12 @@ function drawRwr(emitters, st) { const g = rwrG, W = 256, cx = W / 2, cy = W / 2
   g.fillStyle = '#04090d'; g.beginPath(); g.arc(cx, cy, R + 4, 0, 7); g.fill(); g.strokeStyle = st.lvl === 3 && fl ? '#ff3b30' : st.lvl === 2 ? AM : 'rgba(111,200,255,.7)'; g.lineWidth = st.lvl >= 2 ? 6 : 3; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
   g.strokeStyle = 'rgba(111,200,255,.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, R * 0.5, 0, 7); g.stroke();
   g.strokeStyle = 'rgba(111,200,255,.6)'; g.lineWidth = 2; for (let a = 0; a < 360; a += 90) { const t = (a - 90) * D2R; g.beginPath(); g.moveTo(cx + R * 0.86 * Math.cos(t), cy + R * 0.86 * Math.sin(t)); g.lineTo(cx + R * Math.cos(t), cy + R * Math.sin(t)); g.stroke(); }
-  for (const e of emitters) { if (!e.hostile && e.str < 0.3) continue; const t = (e.brg - 90) * D2R, d = R * (0.86 - e.str * 0.6), x = cx + d * Math.cos(t), y = cy + d * Math.sin(t);
-    g.globalAlpha = e.hostile ? (e.lock ? 1 : 0.55 + 0.45 * e.blink) : 0.38; const col = e.hostile ? '#ff5a4a' : e.col; glyphG(g, e.kind, x, y, col, e.hostile ? 0.95 : 0.7);
-    if (e.lock) { g.strokeStyle = '#ff5a4a'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 17, 0, 7); g.stroke(); g.beginPath(); g.moveTo(cx, cy); g.lineTo(x - 17 * Math.cos(t), y - 17 * Math.sin(t)); g.stroke(); } g.globalAlpha = 1; }
+  // Every radar in range shows as a strobe on its bearing from the nose: red hostile, green friendly, white for an emitter the IFF cannot place.
+  // A stronger signal draws a longer, brighter strobe, so length reads roughly as range. Each strobe flares as that radar's beam sweeps across you.
+  for (const e of emitters) { const t = (e.brg - 90) * D2R, ct = Math.cos(t), sn = Math.sin(t), r0 = 16, r1 = r0 + (R * 0.94 - r0) * e.str, col = e.hostile ? '#ff4a3a' : e.fr ? '#5ee07a' : '#e8eef2';
+    g.globalAlpha = (0.35 + 0.65 * e.str) * (e.lock ? 1 : 0.55 + 0.45 * e.blink); g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = e.lock ? 7 : e.hostile ? 5 : 4;
+    g.beginPath(); g.moveTo(cx + r0 * ct, cy + r0 * sn); g.lineTo(cx + r1 * ct, cy + r1 * sn); g.stroke();
+    if (e.lock) { g.lineWidth = 3; g.beginPath(); g.arc(cx + r1 * ct, cy + r1 * sn, 12, 0, 7); g.stroke(); } g.globalAlpha = 1; g.lineCap = 'butt'; }
   for (const b of st.msl) { const t = (b - 90) * D2R, x = cx + R * 0.7 * Math.cos(t), y = cy + R * 0.7 * Math.sin(t); g.strokeStyle = fl ? '#ffffff' : '#ff3b30'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 11, y - 11); g.lineTo(x + 11, y + 11); g.moveTo(x + 11, y - 11); g.lineTo(x - 11, y + 11); g.stroke(); }
   g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 7, cy + 6); g.lineTo(cx, cy + 3); g.lineTo(cx - 7, cy + 6); g.fill();
   g.font = "700 24px Oxanium, sans-serif"; g.textAlign = 'center'; const muted = clockT < st.mute; g.fillStyle = st.lvl === 3 ? (fl ? '#ff3b30' : '#ffffff') : st.lvl === 2 ? AM : CY; g.fillText(st.lvl === 3 ? 'MISSILE' : st.lvl === 2 ? 'LOCK' : 'CLEAR', cx, cy + R * 0.62);
