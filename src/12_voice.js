@@ -23,6 +23,7 @@ async function voiceInit() {
   if (VOICE.stream) return true;
   if (!navigator.mediaDevices || !window.MediaRecorder) { VOICE.err = 'this browser cannot record'; voiceStatus(); return false; }
   try {
+    voiceStatus();   /* shows 'Asking for the microphone' until Chrome answers */
     const s0 = await navigator.mediaDevices.getUserMedia({ audio: true }); s0.getTracks().forEach(t => t.stop());   // the device names are only readable once permission is given
     const devs = await voiceMics(), dev = micPick(devs); await micOpen(dev); micList(devs);
     log('voice notes: microphone ' + VOICE.mic + (MIC_HEADSET.test(VOICE.mic) ? '' : MIC_BAD.test(VOICE.mic) ? ' (a virtual device; it may record silence. Pick another on the start screen)' : ' (no headset microphone found)')); voiceStatus(); return true;
