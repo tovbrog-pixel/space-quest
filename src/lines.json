@@ -774,6 +774,11 @@
    "v": "tutor",
    "who": "Shofar Lead",
    "t": "Now pick a ship straight off the list. Reach out and touch its row with your fingertip. That ship becomes your target."
+  },
+  "w_msl": {
+   "v": "warn",
+   "who": "Warning",
+   "t": "Missile! Missile!"
   }
  },
  "ambient": [
