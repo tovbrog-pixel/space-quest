@@ -8,7 +8,7 @@ const TC = { s: {}, c: {}, cid: null, fn: new Set(), st: new Set(), page: 0, key
   pages: [['COCKPIT', [['row', 'LIST: PICK A ROW BY FINGER'], ['tabs', 'LIST: A TAB AND A PAGE'], ['reach', 'LIST SCREEN EASY TO REACH', 1], ['plot', 'PLOT: TOUCH A SYMBOL'], ['read', 'PLOT READS CLEARLY', 1], ['raid', 'RAID: LIST, PLOT GO HOSTILE'],
       ['lock', 'RECEIVER: LOCK AND WARBLE'], ['mute', 'RECEIVER: TOUCH TO MUTE'], ['tiles', 'STATUS TILES BY FINGER'], ['fnrow', 'FUNCTION ROW BY FINGER'], ['note', 'NOTE: TYPED AND SAVED'], ['hud', 'TEXT ABOVE LADDER SEEN', 1]]],
     ['FLYING', [['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'], ['msl', 'MISSILE: LOCK LINE, LAUNCH'], ['guns', 'GUNS: SOUND AND SHUDDER'], ['conv', 'INTERCEPT: HEAD-ON, ROUND'],
-      ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['perf', 'FRAME TIME']]]] };
+      ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['voice', 'VOICE NOTE: HOLD L STICK'], ['perf', 'FRAME TIME']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 500, TC_CX = 676;   /* TC_CX: left edge of each row's comment button */
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
@@ -62,6 +62,7 @@ log = function (m) { _tcLog(m); const p = /^frame ([\d.]+) ms cpu, (\d+) draws/.
   if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid) + (Object.keys(TC.c).length ? '; COMMENTS: ' + TC.rows.filter(r => TC.c[r[0]]).map(r => r[1] + ' = "' + TC.c[r[0]] + '"').join('; ') : '')); };
 const _tcn = new THREE.Vector3();
 function tcUpdate(dt) { const v = S.vel.length();
+  if (VOICE.clips.length) tcSet('voice');
   if (raid.active && LISTV.auto && LISTV.tab === 1) tcSet('raid'); if (RWR.lvl >= 2) tcSet('lock');
   if (!S.assist) { TC.vmax = Math.max(TC.vmax, v); if (v > 50 && _tcn.set(0, 0, -1).applyQuaternion(S.q).angleTo(S.vel) > 1.05) { TC.coastT += dt; if (TC.coastT > 2) tcSet('coast'); } if (TC.vmax > 150 && v < 20) tcSet('brake'); } else TC.vmax = 0;
   if (!TC.wasAssist && S.assist && S.match) tcSet('back'); TC.wasAssist = S.assist;
