@@ -3,9 +3,9 @@
 // The card hangs on the right of the cockpit and ticks each item as the game sees it happen. Touch a row to step it: tick, fault, clear.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, fn: new Set(), st: new Set(), redT: -99, clrT: 0, trailT: 0, fleetShot: false, alertUp: false, quiet: null, raid: null, key: '', hov: -1, min: false,
-  rows: [['finger', 'FINGER PICKS A LIST ROW'], ['fnrow', 'FUNCTION ROW BY FINGER'], ['tiles', 'STATUS TILES BY FINGER'], ['canopy', 'LIST INSIDE CANOPY', 1], ['guns', 'GUNS: SOUND AND JOLT'],
+  rows: [['finger', 'FINGER PICKS A LIST ROW'], ['fnrow', 'FUNCTION ROW BY FINGER'], ['tiles', 'STATUS TILES BY FINGER'], ['canopy', 'LIST SCREEN IN REACH', 1], ['guns', 'GUNS: SOUND AND JOLT'],
     ['lead', 'RING RED, THEN A HIT'], ['dmg', 'RAIDER HULL DAMAGE'], ['mount', 'BIG RAIDER GUN OUT'], ['fleet', 'FLEET FIRES BACK'], ['icept', 'INTERCEPT INTO TRAIL'],
-    ['hull', 'INTERCEPT ROUND A HULL'], ['pairs', 'PAIRS FLY SMOOTH', 1], ['crash', 'COLLISION DAMAGE'], ['perf', 'FRAME TIME']] };
+    ['hull', 'INTERCEPT ROUND A HULL'], ['pairs', 'PLOT: TOUCH A SYMBOL'], ['crash', 'COLLISION DAMAGE'], ['perf', 'FRAME TIME']] };
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 62;
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
 const tcPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: tcT, transparent: true, depthWrite: false, toneMapped: false }));
@@ -14,7 +14,7 @@ tcPanel.position.set(0.38, 1.235, -2.5); tcPanel.rotation.set(-0.15, -0.62, 0); 
 const _tcLog = log;
 function tcMark(id, v) { if (TC.s[id] === v) return; TC.s[id] = v; _tcLog('test card: ' + TC.rows.find(r => r[0] === id)[1] + ' ' + ['cleared', 'TICKED', 'FAULT'][v]); }
 function tcSet(id) { if (!TC.s[id]) tcMark(id, 1); }
-function tcDetail(id) { if (id === 'fnrow') return TC.fn.size + '/' + FN.length; if (id === 'tiles') return TC.st.size + '/3';
+function tcDetail(id) { if (id === 'fnrow') return TC.fn.size + '/' + FN.length; if (id === 'tiles') return TC.st.size + '/4';
   if (id === 'fleet') return (TC.fleetShot ? 'GUNS ' : '') + (TC.alertUp ? 'PAIR' : ''); return ''; }
 function tcPerfText(p) { return p ? p.ms.toFixed(1) + ' ms  ' + p.draws + ' draws' : 'waiting'; }
 function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /^tc\d/.test(k) ? +k.slice(2) : -1).find(i => i >= 0) ?? -1, hh = hv.includes('tcH');
@@ -38,7 +38,7 @@ function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /
     if (m === tcPanel) { if (!u) return null; const i = Math.min(TC.rows.length - 1, Math.floor(((1 - u.y) * TC_H - TC_HEAD) / TC_ROW)); if (i < 0) return { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } }; if (TC.min) return null;
       return { key: 'tc' + i, enter: tcDraw, act: () => { const id = TC.rows[i][0]; tcMark(id, ((TC.s[id] || 0) + 1) % 3); tcDraw(); } }; }
     const w = f(hit); if (!w || w.tc) return w; const finger = hit.z !== undefined && hit.distance === undefined, act = w.act; w.tc = true;
-    w.act = function () { if (finger) { if (w.row) tcSet('finger'); if (w.fn != null) { TC.fn.add(w.fn); if (TC.fn.size >= FN.length) tcSet('fnrow'); } if (w.key.startsWith('stat')) { TC.st.add(w.key); if (TC.st.size >= 3) tcSet('tiles'); } }
+    w.act = function () { if (finger) { if (w.row) tcSet('finger'); if (w.fn != null) { TC.fn.add(w.fn); if (TC.fn.size >= FN.length) tcSet('fnrow'); } if (w.key.startsWith('plot')) tcSet('pairs'); if (w.key.startsWith('stat')) { TC.st.add(w.key); if (TC.st.size >= 4) tcSet('tiles'); } }
       return act.apply(this, arguments); }; return w; }; }
 { const f = shoot; shoot = function (kind, p, dir, baseVel, owner) { if (owner === 'player') tcSet('guns'); else if (kind === 'shell' || kind === 'beam' || kind === 'pd') TC.fleetShot = true; return f.apply(this, arguments); }; }
 { const f = hurt; hurt = function (e, dmg, by, at) { const hl = e.hl; f.apply(this, arguments);
