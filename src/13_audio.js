@@ -46,7 +46,7 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     else if (n === 'vstop') tone(1320, 660, 0.12, 0.12);   // microphone closed
     else if (n === 'rwrnew') tone(1250, 1250, 0.09, 0.1, 'square');   // the warning receiver has picked up a new radar
     else if (n === 'warble') { tone(980, 1500, 0.16, 0.13, 'square'); tone(1500, 980, 0.16, 0.0001, 'square'); }   // a hostile has its guns on you
-    else if (n === 'klaxon') { tone(540, 380, 0.5, 0.5, 'sawtooth', gunIn); tone(270, 190, 0.5, 0.4, 'square', gunIn); }   // a missile is homing on you: loud, through the gun bus so nothing squeezes it
+    else if (n === 'klaxon') { for (let i = 0; i < 6; i++) { const f = i % 2 ? 760 : 1180, o = C.createOscillator(), g = C.createGain(), t = C.currentTime + i * 0.09; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.42, t + 0.006); g.gain.setValueAtTime(0.42, t + 0.08); g.gain.linearRampToValueAtTime(0.0001, t + 0.088); o.connect(g); g.connect(gunIn); o.start(t); o.stop(t + 0.1); } }   // a missile is homing on you: a fast high two-tone hi-lo, through the gun bus so nothing squeezes it. Before 7 Dec 2026 it was a low falling sweep, lost under full throttle
     else if (n === 'laser') tone(1900 * (0.9 + Math.random() * 0.2), 240, 0.13, 0.05 * vol, 'sawtooth');
     else if (n === 'tracer') { thump(0.07, 0.25 * vol, 900); }
     else if (n === 'hitOut') tone(2600, 1800, 0.05, 0.05, 'square');
@@ -74,7 +74,8 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   let live = null;
   sound.play = (id, v) => { const b = bufs[id]; if (!b) return 0; const s = C.createBufferSource(); s.buffer = b; const g = C.createGain(); g.gain.value = 1.6;
     const pn = C.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0; pn.refDistance = 1;     // direction only; every voice arrives at radio level
-    s.connect(g); if (v === 'pilot' || v === 'tutor') { g.connect(rbus); live = null; s.start(C.currentTime + 0.12); return b.duration + 0.12; }   // your own voice sits in the middle of your head
+    s.connect(g); if (v === 'warn') { g.gain.value = 1.4; g.connect(gunIn); s.start(); return b.duration; }   // the cockpit's warning voice: dry, centred, no radio filter, no delay
+    if (v === 'pilot' || v === 'tutor') { g.connect(rbus); live = null; s.start(C.currentTime + 0.12); return b.duration + 0.12; }   // your own voice sits in the middle of your head
     g.connect(pn); pn.connect(rbus); live = { pn, v }; const p = speaker(v); if (p) setP(pn, p); s.onended = () => { if (live && live.pn === pn) live = null; };
     s.start(C.currentTime + 0.12); return b.duration + 0.12; };
   sound.listen = () => { const L = C.listener; camera.getWorldPosition(_sp); camera.getWorldQuaternion(_sq); _sf.set(0, 0, -1).applyQuaternion(_sq); _su.set(0, 1, 0).applyQuaternion(_sq);

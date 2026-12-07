@@ -87,13 +87,15 @@ function emitters() { const out = []; camera.getWorldPosition(_cv); _hq.copy(S.q
 // ----- warning receiver state and sounds -----
 // Three levels. 1: nothing aimed at you. 2: a hostile has its guns on you; a warble every second. 3: a missile is homing on you; the klaxon.
 // Touching the receiver mutes the sound for 20 seconds. The symbols stay.
-const RWR = { lvl: 0, mute: -99, beep: -99, msl: [], seen: new Map(), newT: -99 }, _rwv = new THREE.Vector3(), _rwq = new THREE.Quaternion();
+let rwrMslN = 0; const RWR = { lvl: 0, mute: -99, beep: -99, msl: [], seen: new Map(), newT: -99 }, _rwv = new THREE.Vector3(), _rwq = new THREE.Quaternion();
 function rwrScan(em) { let lvl = 0; RWR.msl.length = 0; _rwq.copy(S.q).invert();
   for (const h of homers) if (h.tgt && h.tgt.isPlayer) { lvl = 3; const l = _rwv.copy(h.p).sub(S.pos).applyQuaternion(_rwq); RWR.msl.push((Math.atan2(l.x, -l.z) / D2R + 360) % 360); }
   // A red or green strobe beeps once when it first appears, and again if it drops off and comes back or changes colour. One beep per scan, so a sky full of new radars does not stutter.
   { const now = new Map(); let fresh = false; for (const e of em) { if (!e.hostile && !e.fr) continue; const col = e.hostile ? 'R' : 'G'; now.set(e.c, col); if (RWR.seen.get(e.c) !== col) fresh = true; } RWR.seen = now;
     if (fresh && !S.docked && !paused && clockT > RWR.mute && clockT - RWR.newT > 0.25) { RWR.newT = clockT; sound.cue('rwrnew'); } }
   if (lvl < 3 && em.some(e => e.lock)) lvl = 2; RWR.lvl = S.dead || S.docked ? 0 : lvl;
+  if (RWR.msl.length > rwrMslN && clockT > RWR.mute && !paused && !S.dead) sound.play('w_msl', 'warn');   /* a new missile homing on you: the warning voice calls it once, then the klaxon carries on */
+  rwrMslN = RWR.msl.length;
   if (RWR.lvl >= 2 && clockT > RWR.mute && !paused && clockT - RWR.beep > (RWR.lvl === 3 ? 0.7 : 1.1)) { RWR.beep = clockT; sound.cue(RWR.lvl === 3 ? 'klaxon' : 'warble'); } }
 function rwrMute() { RWR.mute = clockT + 20; say('Warning sound muted for 20 seconds'); }
 // ----- tracks: what your sensors, the fleet link and squawks together know about each contact -----

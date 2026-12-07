@@ -7,7 +7,7 @@ D = os.environ.get('KOKORO_DIR', os.path.expanduser('~/tts'))
 k = Kokoro(os.path.join(D, 'kokoro-v1.0.onnx'), os.path.join(D, 'voices-v1.0.bin'))
 VOICE = {'ctlA': ('am_michael', 'en-us'), 'ctlB': ('bf_emma', 'en-gb'), 'zev71': ('bm_george', 'en-gb'), 'zev72': ('af_bella', 'en-us'), 'zev73': ('am_fenrir', 'en-us'),
          'kinor': ('af_sarah', 'en-us'), 'benayahu': ('bm_lewis', 'en-gb'), 'yehoshua': ('bf_isabella', 'en-gb'), 'exch': ('am_eric', 'en-us'),
-         'yoav': ('am_echo', 'en-us'), 'tutor': ('am_onyx', 'en-us'), 'pilot': (os.environ.get('PILOT', 'am_adam'), 'en-gb' if os.environ.get('PILOT', 'am_adam').startswith('b') else 'en-us')}
+         'yoav': ('am_echo', 'en-us'), 'tutor': ('am_onyx', 'en-us'), 'warn': ('af_nicole', 'en-us'), 'pilot': (os.environ.get('PILOT', 'am_adam'), 'en-gb' if os.environ.get('PILOT', 'am_adam').startswith('b') else 'en-us')}
 IPA = {"arba-echad": "ˈɑːɹbɑː eɪhˈɑːd", "sheva-echad": "ʃˈɛvɑː eɪhˈɑːd", "sheva-shtayim": "ʃˈɛvɑː ʃtˈaɪjim", "sheva-shalosh": "ʃˈɛvɑː ʃɑːlˈoʊʃ",
        "Sheva-echad": "ʃˈɛvɑː eɪhˈɑːd", "Sheva-shtayim": "ʃˈɛvɑː ʃtˈaɪjim", "B'hatzlacha": "bəhɑːtslˈɑːhɑː", "Mazal tov": "mˈɑːzɑːl tˈoʊv",
        "Shofar": "ʃoʊfˈɑːɹ", "Magen": "mɑːɡˈɛn", "Kibalti": "kibˈɑːlti", "kibalti": "kibˈɑːlti", "Todah": "toʊdˈɑː", "Shilo": "ʃiːlˈoʊ", "Gilad": "ɡiːlˈɑːd", "Zevulun": "zəvuːlˈuːn",
