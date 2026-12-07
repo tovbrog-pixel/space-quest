@@ -82,9 +82,9 @@ function plotAt(u, v) { const x = u * 512, y = (1 - v) * 512; let best = null, b
 function drawScreens() {
   drawRwr(SENS.em, RWR);   /* the emitter scan runs in sensorStep, just before the screens are drawn */
   // The tactical plot. A tilted disc in your wing plane, you at the centre, nose up the screen. Every contact is drawn from the best source that holds it:
-  // a known position stands on a stalk (solid head above your wing plane, hollow below); a bearing with no range is a dashed strobe in from the rim.
+  // The tactical plot: a flat plan view, you at the centre, nose up the screen, rings as true circles. A known position is a symbol, solid above your wing plane and hollow below;
   // Red hostile, green friendly fighter, blue other traffic, sand unknown, amber the ship you track. A hostile with you as its target wears a flashing ring.
-  { const { g, c, t } = SCR.scope, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.56, R = W * 0.455, TILT = 0.62, RNG = radarRange(), labels = [], rows = tracks(), fl = (clockT * 4 | 0) % 2 === 0;
+  { const { g, c, t } = SCR.scope, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H / 2, R = W * 0.35, TILT = 1, RNG = radarRange(),   /* a flat plan view, so the range rings are true circles (Tov, 7 Dec 2026); it was a disc tilted to 0.62 */ labels = [], rows = tracks(), fl = (clockT * 4 | 0) % 2 === 0;
     PLOT.pts.length = 0; if (!Object.values(PT.hover).some(k => k && k.startsWith('plot'))) PLOT.hov = null;
     g.strokeStyle = 'rgba(111,200,255,.22)'; g.lineWidth = 1.5; for (const f of [0.33, 0.66, 1]) { g.beginPath(); g.ellipse(cx, cy, R * f, R * f * TILT, 0, 0, 7); g.stroke(); }
     g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R * TILT); g.lineTo(cx, cy + R * TILT); g.stroke();
@@ -98,8 +98,8 @@ function drawScreens() {
       let x, y;
       if (r.src === 'BRG' || d > RNG) { const far = r.src !== 'BRG'; if (far && !tg && r.grp !== 1) continue;   // bearing only: a strobe. Beyond the plot's range: only your target and hostiles get a mark on the rim.
         x = cx + Math.sin(a) * R; y = cy - Math.cos(a) * R * TILT; g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = 0.75; if (!far) g.setLineDash([6, 6]); g.beginPath(); g.moveTo(x, y); g.lineTo(cx + Math.sin(a) * R * (far ? 0.9 : 0.72), cy - Math.cos(a) * R * TILT * (far ? 0.9 : 0.72)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; head(kind, x, y, col, false); }
-      else { x = cx + r.l.x / RNG * R; const y0 = cy + r.l.z / RNG * R * TILT, h = clamp(r.l.y / RNG * R * 0.9, -R * 0.7, R * 0.7); y = y0 - h;
-        g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.fillRect(x - 2, y0 - 2, 4, 4); head(kind, x, y, col, r.l.y >= 0);
+      else { x = cx + r.l.x / RNG * R; y = cy + r.l.z / RNG * R;   /* plan position; height shows as a solid symbol above your wing plane, hollow below */
+        head(kind, x, y, col, r.l.y >= 0);
         labels.push({ x: x + 11, y: y + 6, s: r.id ? known(r.c).short : r.grp === 1 ? 'RAIDER' : 'UNK', col: tg ? AM : r.grp === 1 ? '#ffb0a6' : DIM, pri: (tg ? 0 : r.grp === 1 ? 1 : r.c.kind === 'F' ? 2 : 3) + d / RNG }); }
       if (r.onYou && fl) { g.strokeStyle = '#ff3b30'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 14, 0, 7); g.stroke(); }
       if (tg) { g.strokeStyle = AM; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 13, 0, 7); g.stroke(); }
