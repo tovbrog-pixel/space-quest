@@ -60,6 +60,7 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
     else if (S.lock < 1) { t = 'MSL ' + S.msl + '   LOCKING'; col = '#ffb347'; g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(412, 284, 200, 12); g.fillStyle = col; g.fillRect(412, 284, 200 * S.lock, 12); }
     else { t = 'MSL LOCK   ' + (renderer.xr.isPresenting ? 'CLICK RIGHT STICK' : 'Q OR ENTER') + ' TO FIRE'; col = '#ff3b30'; if ((clockT * 4 | 0) % 2 === 0) { g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(290, 249, 444, 30); } }
     g.fillStyle = col; g.fillText(t, 512, 272); g.fillStyle = '#7fd0ff'; g.strokeStyle = '#7fd0ff'; }
+  if (VOICE.rec) { const s = (performance.now() - VOICE.t0) / 1000; g.font = "700 30px Oxanium, sans-serif"; g.textAlign = 'center'; g.fillStyle = '#ff3b30'; g.fillText(((clockT * 2 | 0) % 2 ? '\u25cf ' : '   ') + 'REC  ' + Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'), 512, 110); g.fillStyle = '#7fd0ff'; }   /* recording a voice note */
   if (msgT > 0) { g.font = "600 27px Exo2, sans-serif"; g.fillStyle = '#e8f4ff'; g.textAlign = 'center'; g.fillText(msg, 512, 196); }
   hudT.needsUpdate = true; }
 // Lead sight. Solves where a laser bolt fired now would meet the target, from the target's velocity relative to yours. The ring sits on that point.
