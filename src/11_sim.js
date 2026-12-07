@@ -36,9 +36,9 @@ function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
 const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Mouse, or left and right arrows', 'Left stick', 'L stick sideways'],
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
-  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Touch a list row or a plot symbol'], ['Intercept the target', 'X', 'Y', 'INTERCEPT button'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Tap L stick'],
+  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Touch a list row or a plot symbol'], ['Intercept the target', 'X', 'Y', 'INTERCEPT button'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
   ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'COMMS button, then touch an option'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Touch the JAMMER tile'],
-  ['Traffic list group', 'L', 'D-pad up', 'Touch a tab on the list'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold left stick down'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'GUIDE button'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
+  ['Traffic list group', 'L', 'D-pad up', 'Touch a tab on the list'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold X'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'GUIDE button'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Mouse steering', 'M', '', ''], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false, guideFit = 29;
@@ -97,8 +97,9 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
       else bHold.t0 = null; }   /* B: hold to restart. Comms moved to the COMMS button and touch. */
     if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
-      { const p3 = !!pressed(3), was3 = !!lastBtn.left3v; lastBtn.left3v = p3; const long = voiceHold(p3, dt); if (!p3 && was3 && !long) toggleCruise(); }   /* left stick: a tap toggles cruise when you let go; held, it records a voice note */
-      // left hand: X and Y are free. Their old jobs (traffic list, guide, jammer, intercept) are all on touch since 7 Dec 2026.
+      if (edge(3)) toggleCruise();
+      { const px = !!pressed(4), wx = !!lastBtn.leftXv; lastBtn.leftXv = px; if (px && !wx) voiceStart(); else if (!px && wx) voiceStop(); else if (px && VOICE.rec && (performance.now() - VOICE.t0) / 1000 > VOICE_MAX) voiceStop(); }   /* X: hold to record a voice note, let go to stop */
+      // left hand: X records voice notes; Y is free. X and Y's old jobs (traffic list, guide, jammer, intercept) moved to touch on 7 Dec 2026.
     } }
   return out; }
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
