@@ -650,7 +650,7 @@
   "t_list": {
    "v": "tutor",
    "who": "Shofar Lead",
-   "t": "Open the traffic list. It names every contact in range, nearest first."
+   "t": "The traffic list is the tall screen on your left. It names every contact in range, nearest first. Touch a tab along its top to show one group."
   },
   "t_friend": {
    "v": "tutor",
@@ -686,7 +686,7 @@
   "t_range": {
    "v": "tutor",
    "who": "Shofar Lead",
-   "t": "The radar plot on your left sets its own range and zooms in on your target. The range tile on your status screen sets it by hand. If a threat gets behind you, the target camera switches to a rear view."
+   "t": "The plot in front of you sets its own range and zooms in on your target. The range tile on your status screen sets it by hand. If a threat gets behind you, the target camera switches to a rear view."
   },
   "t_drone": {
    "v": "tutor",

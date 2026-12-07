@@ -91,11 +91,16 @@ const tilt = [-0.7, 0, 0];
 // Layout: the five screens sit on an arc centred on the pilot's eye, each turned square to it, with a gap between neighbours.
 // The first layout overlapped: the nav and target screens covered the inner edges of the radar and status screens.
 const ARC_R = 0.84, ARC_DOWN = 0.36;   // metres from the eye; radians below the horizon to the screen centres
-function arcScreen(w, h, cw, ch, yawDeg) { const a = yawDeg * D2R, hd = ARC_R * Math.cos(ARC_DOWN);
-  const s = screen(w, h, cw, ch, [EYE.x + Math.sin(a) * hd, EYE.y - ARC_R * Math.sin(ARC_DOWN), EYE.z - Math.cos(a) * hd], [0, 0, 0]);
-  s.m.lookAt(EYE); cockpit.children[cockpit.children.length - 1].quaternion.copy(s.m.quaternion); cockpit.children[cockpit.children.length - 1].position.copy(s.m.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(s.m.quaternion), 0.012); return s; }
-const SCR = { radar: arcScreen(0.408, 0.324, 512, 410, -53.5), nav: arcScreen(0.324, 0.264, 400, 330, -25.5),
-  scope: arcScreen(0.36, 0.36, 512, 512, 0), tgt: arcScreen(0.324, 0.264, 400, 330, 25.5), stat: arcScreen(0.408, 0.324, 512, 410, 53.5) };
+function arcPlace(m, yawDeg, down = ARC_DOWN, R = ARC_R) { const a = yawDeg * D2R, hd = R * Math.cos(down); m.position.set(EYE.x + Math.sin(a) * hd, EYE.y - R * Math.sin(down), EYE.z - Math.cos(a) * hd); m.lookAt(EYE); return m; }
+function arcScreen(w, h, cw, ch, yawDeg, down = ARC_DOWN) { const s = screen(w, h, cw, ch, [0, 0, 0], [0, 0, 0]), bez = cockpit.children[cockpit.children.length - 1]; arcPlace(s.m, yawDeg, down);
+  bez.quaternion.copy(s.m.quaternion); bez.position.copy(s.m.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(s.m.quaternion), 0.012); return s; }
+// Left to right from 6 Dec 2026: navigation (outboard), the traffic list on its own tall screen, the fused tactical plot (centre), target camera, status.
+// The old left radar screen is gone: its picture and the warning scope's were merged into the centre plot, and the warning job moved to a small receiver on the coaming.
+const SCR = { nav: arcScreen(0.408, 0.336, 400, 330, -54.5), scope: arcScreen(0.36, 0.36, 512, 512, 0), tgt: arcScreen(0.324, 0.264, 400, 330, 25.5), stat: arcScreen(0.408, 0.324, 512, 410, 53.5) };
+// warning receiver: a 9 cm round scope high on the coaming, right of the centre screen and close to the eye line, so a glance costs nothing
+const rwrC = document.createElement('canvas'); rwrC.width = 256; rwrC.height = 256; const rwrG = rwrC.getContext('2d'), rwrT = new THREE.CanvasTexture(rwrC); rwrT.colorSpace = THREE.SRGBColorSpace;
+const rwrM = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.094, 0.094), new THREE.MeshBasicMaterial({ map: rwrT, transparent: true, toneMapped: false })), 16.5, 0.092, 0.8); rwrM.renderOrder = 5; cockpit.add(rwrM);
+{ const can = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.058, 0.06, 28), M.pit); can.quaternion.copy(rwrM.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0))); can.position.copy(rwrM.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(rwrM.quaternion), 0.032); cockpit.add(can); }
 // projected display on the glass: drawn on a transparent plane that sits ahead of the eye
 const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 1024; const hudG = hudC.getContext('2d'); const hudT = new THREE.CanvasTexture(hudC);
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -116,23 +121,27 @@ function glyphG(g, kind, x, y, col, s = 1) { s *= 11; g.strokeStyle = col; g.lin
   else if (kind === 'S') for (let i = 0; i <= 6; i++) { const a = i * Math.PI / 3; i ? g.lineTo(x + s * Math.cos(a), y + s * Math.sin(a)) : g.moveTo(x + s, y); }
   else { g.moveTo(x, y - s); g.lineTo(x + s, y + s * 0.8); g.lineTo(x - s, y + s * 0.8); g.closePath(); }
   g.stroke(); }
-function drawScope(emitters, jam) { const { g, c } = SCR.scope, W = c.width, cx = W / 2, cy = W / 2, R = W * 0.44;
-  g.fillStyle = '#04090d'; g.fillRect(0, 0, W, W);
-  const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R); gr.addColorStop(0, '#0b1a24'); gr.addColorStop(1, '#050b10'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(111,200,255,.25)'; g.lineWidth = 1.5; for (const f of [0.33, 0.66]) { g.beginPath(); g.arc(cx, cy, R * f, 0, 7); g.stroke(); }
-  g.strokeStyle = 'rgba(111,200,255,.6)'; for (let a = 0; a < 360; a += 30) { const t = (a - 90) * D2R, r1 = R * (a % 90 ? 0.9 : 0.84); g.beginPath(); g.moveTo(cx + r1 * Math.cos(t), cy + r1 * Math.sin(t)); g.lineTo(cx + R * Math.cos(t), cy + R * Math.sin(t)); g.stroke(); }
-  for (const e of emitters) { const t = (e.brg - 90) * D2R, d = R * (1 - e.str * 0.8), x = cx + d * Math.cos(t), y = cy + d * Math.sin(t);
-    g.globalAlpha = 0.45 + 0.55 * e.blink; g.strokeStyle = e.col; g.beginPath(); g.moveTo(cx + R * 0.97 * Math.cos(t), cy + R * 0.97 * Math.sin(t)); g.lineTo(x + 14 * Math.cos(t), y + 14 * Math.sin(t)); g.stroke();
-    glyphG(g, e.kind, x, y, e.col); g.globalAlpha = 1; }
-  g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 10); g.lineTo(cx + 8, cy + 7); g.lineTo(cx, cy + 3); g.lineTo(cx - 8, cy + 7); g.fill();
-  g.font = "700 22px Oxanium, sans-serif"; g.textAlign = 'center'; g.fillStyle = jam ? AM : CY; g.fillText(jam ? 'JAMMED' : 'CLEAR', cx, W - 12);
-  SCR.scope.t.needsUpdate = true; }
+// The warning receiver shows who is radiating, by bearing; a stronger signal sits nearer the centre. Friendly sets are dim and steady. A hostile is red.
+// A hostile with its guns on you is ringed and tied to the centre by a line, and the word LOCK shows. A missile homing on you is a flashing cross, with MISSILE.
+function drawRwr(emitters, st) { const g = rwrG, W = 256, cx = W / 2, cy = W / 2, R = W * 0.47, fl = (clockT * 5 | 0) % 2 === 0; g.clearRect(0, 0, W, W);
+  g.fillStyle = '#04090d'; g.beginPath(); g.arc(cx, cy, R + 4, 0, 7); g.fill(); g.strokeStyle = st.lvl === 3 && fl ? '#ff3b30' : st.lvl === 2 ? AM : 'rgba(111,200,255,.7)'; g.lineWidth = st.lvl >= 2 ? 6 : 3; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+  g.strokeStyle = 'rgba(111,200,255,.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, R * 0.5, 0, 7); g.stroke();
+  g.strokeStyle = 'rgba(111,200,255,.6)'; g.lineWidth = 2; for (let a = 0; a < 360; a += 90) { const t = (a - 90) * D2R; g.beginPath(); g.moveTo(cx + R * 0.86 * Math.cos(t), cy + R * 0.86 * Math.sin(t)); g.lineTo(cx + R * Math.cos(t), cy + R * Math.sin(t)); g.stroke(); }
+  for (const e of emitters) { if (!e.hostile && e.str < 0.3) continue; const t = (e.brg - 90) * D2R, d = R * (0.86 - e.str * 0.6), x = cx + d * Math.cos(t), y = cy + d * Math.sin(t);
+    g.globalAlpha = e.hostile ? (e.lock ? 1 : 0.55 + 0.45 * e.blink) : 0.38; const col = e.hostile ? '#ff5a4a' : e.col; glyphG(g, e.kind, x, y, col, e.hostile ? 0.95 : 0.7);
+    if (e.lock) { g.strokeStyle = '#ff5a4a'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 17, 0, 7); g.stroke(); g.beginPath(); g.moveTo(cx, cy); g.lineTo(x - 17 * Math.cos(t), y - 17 * Math.sin(t)); g.stroke(); } g.globalAlpha = 1; }
+  for (const b of st.msl) { const t = (b - 90) * D2R, x = cx + R * 0.7 * Math.cos(t), y = cy + R * 0.7 * Math.sin(t); g.strokeStyle = fl ? '#ffffff' : '#ff3b30'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 11, y - 11); g.lineTo(x + 11, y + 11); g.moveTo(x + 11, y - 11); g.lineTo(x - 11, y + 11); g.stroke(); }
+  g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 7, cy + 6); g.lineTo(cx, cy + 3); g.lineTo(cx - 7, cy + 6); g.fill();
+  g.font = "700 24px Oxanium, sans-serif"; g.textAlign = 'center'; const muted = clockT < st.mute; g.fillStyle = st.lvl === 3 ? (fl ? '#ff3b30' : '#ffffff') : st.lvl === 2 ? AM : CY; g.fillText(st.lvl === 3 ? 'MISSILE' : st.lvl === 2 ? 'LOCK' : 'CLEAR', cx, cy + R * 0.62);
+  if (muted && st.lvl >= 2) { g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText('MUTED', cx, cy - R * 0.5); } g.textAlign = 'left'; rwrT.needsUpdate = true; }
 
 // local traffic list: projected on the left of the glass, toggled with L (left Y in VR); drawn from squawks and your own sensors
 const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;
-const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: listT, transparent: true, depthWrite: false, toneMapped: false }));
+const listPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.44), new THREE.MeshBasicMaterial({ map: listT, toneMapped: false }));
 // about half the earlier area
-listPanel.position.set(-0.38, 1.235, -2.5); listPanel.rotation.set(-0.15, 0.62, 0); listPanel.scale.setScalar(0.8); /* 0.63 m from your eye, inside a seated arm's reach, and wholly under the canopy glass: the glass is 1.40 m high here and the panel tops out at 1.39 */ listPanel.renderOrder = 6; listPanel.visible = false; cockpit.add(listPanel);
+// The list is a fixed screen now, between navigation and the centre plot: 0.84 m from the eye like the others, taller than they are, its rows 4.5 cm high for the fingertip.
+arcPlace(listPanel, -26.5, 0.30); cockpit.add(listPanel);
+{ const bez = new THREE.Mesh(bbox(0.36, 0.47, 0.02, 0.006), M.pit); bez.quaternion.copy(listPanel.quaternion); bez.position.copy(listPanel.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(listPanel.quaternion), 0.012); cockpit.add(bez); }
 // target camera: a stabilised gimbal in the nose renders the target into a small texture; the target screen shows it as grainy monochrome
 const podRT = new THREE.WebGLRenderTarget(320, 256, { depthBuffer: true });
 const podCam = new THREE.PerspectiveCamera(5, 320 / 256, 0.5, 3e6); scene.add(podCam);
