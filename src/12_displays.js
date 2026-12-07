@@ -37,13 +37,22 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   g.textAlign = 'left'; g.strokeRect(756, 380, 10, 270); g.fillRect(756, 650 - 270 * S.thr, 10, 270 * S.thr); g.fillText('THR', 776, 400);
   g.strokeStyle = '#ffb347'; g.fillStyle = '#ffb347'; g.strokeRect(780, 420, 6, 230); g.fillRect(780, 650 - 230 * S.boost, 6, 230 * S.boost); g.fillText('BST', 794, 640);
   g.fillStyle = '#7fd0ff'; g.strokeStyle = '#7fd0ff'; g.textAlign = 'center'; g.font = "700 30px Oxanium, sans-serif";
-  const mode = S.lane ? 'TRADE LANE' : S.cruise > 0.999 ? 'CRUISE' : S.cruiseOn ? 'CRUISE SPOOL ' + Math.round(S.cruise * 100) + '%' : S.boosting ? 'BOOST' : '';
+  const mode = S.lane ? 'TRADE LANE' : S.cruise > 0.999 ? 'CRUISE' : S.cruiseOn ? 'CRUISE SPOOL ' + Math.round(S.cruise * 100) + '%' : !S.assist ? (S.boosting ? 'ASSIST OFF  BOOST' : 'ASSIST OFF  COASTING') : S.boosting ? 'BOOST' : '';
+  // assist off: where you are actually going (ring with wings) and the point dead against it (ring with a cross), which is where to aim the nose to brake.
+  // Either marker rides the edge of the display with a pointer when its direction is off the glass.
+  if (!S.assist && S.vel.lengthSq() > 25) { const v = _hv.copy(S.vel).applyQuaternion(_hq.copy(S.q).invert()); for (const sgn of [1, -1]) { const x = v.x * sgn, y = v.y * sgn, z = v.z * sgn;
+      let px = Math.atan2(x, -z) / D2R * 9.5, py = -Math.atan2(y, Math.hypot(x, z)) / D2R * 9.5; const off = Math.hypot(px, py), LIM = 390, out = off > LIM; if (out) { px *= LIM / off; py *= LIM / off; }
+      g.save(); g.translate(512 + px, 512 + py); g.strokeStyle = sgn > 0 ? '#9fe0a0' : '#ffb347'; g.fillStyle = g.strokeStyle; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.stroke();
+      if (sgn > 0) { g.beginPath(); g.moveTo(-30, 0); g.lineTo(-13, 0); g.moveTo(13, 0); g.lineTo(30, 0); g.moveTo(0, -13); g.lineTo(0, -24); g.stroke(); } else { g.beginPath(); g.moveTo(-9, -9); g.lineTo(9, 9); g.moveTo(9, -9); g.lineTo(-9, 9); g.stroke(); }
+      if (out) { const a = Math.atan2(py, px); g.beginPath(); g.moveTo(Math.cos(a) * 34, Math.sin(a) * 34); g.lineTo(Math.cos(a - 0.5) * 22, Math.sin(a - 0.5) * 22); g.lineTo(Math.cos(a + 0.5) * 22, Math.sin(a + 0.5) * 22); g.fill(); }
+      g.font = "600 17px Oxanium, sans-serif"; g.fillText(sgn > 0 ? 'PATH' : 'BRAKE', 0, 36); g.restore(); } g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 2; }
   if (mode) g.fillText(mode, 512, 336);
   // target box and readout
   if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv); _hq.copy(S.q).invert();
     const dc = tp.clone().sub(craft.position).applyQuaternion(_hq).normalize(); const p = hudPt(dc);
     g.font = "600 24px Oxanium, sans-serif"; g.fillText(known(target).name.toUpperCase() + '   ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' KM' : Math.round(rng) + ' M'), 512, 236);   /* the three text lines sit above the pitch ladder. They used to sit below it, where the centre scope hid them from the seat. */
     if (!p || Math.abs(p[0] - 512) > 470 || Math.abs(p[1] - 512) > 470) { const a = Math.atan2(-dc.y, dc.x); g.save(); g.translate(512 + Math.cos(a) * 200, 512 + Math.sin(a) * 200); g.rotate(a); g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-10, 12); g.closePath(); g.fill(); g.restore(); } }
+  if (RWR.lvl >= 2 && !S.dead) { const m3 = RWR.lvl === 3; if (!m3 || (clockT * 5 | 0) % 2 === 0) { g.font = "700 " + (m3 ? 44 : 30) + "px Oxanium, sans-serif"; g.fillStyle = m3 ? '#ff3b30' : '#ffb347'; g.fillText(m3 ? 'MISSILE' : 'GUNS ON YOU', 512, 150); } g.fillStyle = '#7fd0ff'; }
   // missile status under the target readout: the pilot has to be able to see why a missile will or will not go
   if (target && !S.docked && !S.dead) { const te = target.ent || target.obj.userData.ent, foe = te && !te.dead && (te.fac === 'mid' || S.rogue) && te.kind !== 'station', ok = foe && missileTarget(); g.font = "700 24px Oxanium, sans-serif"; let t, col = '#7fd0ff';
     if (!foe) { t = 'MSL ' + (S.msl ?? 0) + '   SAFE: NOT A HOSTILE'; col = 'rgba(127,208,255,0.55)'; } else if (!(S.msl > 0)) { t = 'MSL 0   REARM AT SHILO'; col = '#ffb347'; }
@@ -70,8 +79,39 @@ function emitters() { const out = []; camera.getWorldPosition(_cv); _hq.copy(S.q
   for (const c of CONTACTS) { if (!c.kind || !c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position); const d = p.length(); if (d > 60000) continue;
     const l = p.applyQuaternion(_hq); const brg = (Math.atan2(l.x, -l.z) / D2R + 360) % 360; const str = clamp(c.emit * (1 - Math.log10(1 + d / 400) / 2.4), 0.05, 0.95);
     const ph = (clockT % c.sweep) / c.sweep; const blink = ph < 0.12 ? 1 : 0.15; if (ph < 0.12 && !c._chirp && d < 30000 && !paused) { sound.chirp(c.kind, str); } c._chirp = ph < 0.12;
-    out.push({ kind: c.kind, brg, str, col: c.kind === 'F' ? '#9fe0a0' : '#6fc8ff', blink }); }
+    const e = c.ent || (c === ZEV.contact ? ZEV.ent : null), hostile = !!(e && e.fac === 'mid' && !e.dead && !e.gone); let lock = false;
+    if (hostile && e.tgt && e.tgt.isPlayer && d < 3000 && e.obj) { _cv.set(0, 0, -1).applyQuaternion(e.obj.quaternion); lock = _cv.dot(_rwv.copy(S.pos).sub(e.obj.position).normalize()) > 0.94; }   /* its nose is within 20 degrees of you, inside gun range */
+    out.push({ kind: c.kind, brg, str, col: c.kind === 'F' ? '#9fe0a0' : '#6fc8ff', blink, hostile, lock, c }); }
   return out; }
+// ----- warning receiver state and sounds -----
+// Three levels. 1: nothing aimed at you. 2: a hostile has its guns on you; a warble every second. 3: a missile is homing on you; the klaxon.
+// Touching the receiver mutes the sound for 20 seconds. The symbols stay.
+const RWR = { lvl: 0, mute: -99, beep: -99, msl: [] }, _rwv = new THREE.Vector3(), _rwq = new THREE.Quaternion();
+function rwrScan(em) { let lvl = 0; RWR.msl.length = 0; _rwq.copy(S.q).invert();
+  for (const h of homers) if (h.tgt && h.tgt.isPlayer) { lvl = 3; const l = _rwv.copy(h.p).sub(S.pos).applyQuaternion(_rwq); RWR.msl.push((Math.atan2(l.x, -l.z) / D2R + 360) % 360); }
+  if (lvl < 3 && em.some(e => e.lock)) lvl = 2; RWR.lvl = S.dead || S.docked ? 0 : lvl;
+  if (RWR.lvl >= 2 && clockT > RWR.mute && !paused && clockT - RWR.beep > (RWR.lvl === 3 ? 0.7 : 1.1)) { RWR.beep = clockT; sound.cue(RWR.lvl === 3 ? 'klaxon' : 'warble'); } }
+function rwrMute() { RWR.mute = clockT + 20; say('Warning sound muted for 20 seconds'); }
+// ----- tracks: what your sensors, the fleet link and squawks together know about each contact -----
+// One list feeds the traffic list and the tactical plot, so the two can never disagree. src says which source holds the contact:
+// RDR your radar, LNK the fleet's radars, SQK its own squawk, VIS your eyes, BRG a bearing from its emissions with no range.
+const TRK = { t: -99, rows: [] };
+function tracks() { if (clockT - TRK.t < 0.1 && TRK.rows.length) return TRK.rows; TRK.t = clockT; const radar = !S.emcon, link = fleetLink(), rows = TRK.rows = []; _lq.copy(S.q).invert();
+  for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
+    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
+    let src = null, rp = p, id = sq;
+    const lnk = link && fleetSees(c.obj);   // the fleet's radars hold this contact and pass it to you
+    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : lnk ? 'LNK' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = c.vox ? { code: '', call: sq.call, type: sq.type, fac: sq.fac, vox: true } : null; }   // a dark ship shows only what your sensors find
+    else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : lnk ? 'LNK' : 'SQK'; }
+    const use = src === 'RDR' || src === 'VIS' || src === 'LNK' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
+    const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
+    const mismatch = (src === 'RDR' || src === 'LNK') && mode === 'false' && rp.distanceTo(p) > 300;
+    const r = { c, id, src, rng, brg, l, clos: c._cl, mismatch, silent: mode === 'silent' }; r.grp = listGroup(r); const e = c.ent || (c === ZEV.contact ? ZEV.ent : null);
+    r.onYou = !!(e && !e.dead && e.fac === 'mid' && e.tgt && e.tgt.isPlayer); r.fight = !!(e && !e.dead && ((e.tgt && !e.tgt.dead && !e.tgt.gone && e.st !== 'patrol') || clockT - (e.lastHit ?? -99) < 6)); rows.push(r); }
+  return rows; }
+// ----- the tactical plot: touch a symbol to track that ship -----
+const PLOT = { pts: [], hov: null };
+function plotAt(u, v) { const x = u * 512, y = (1 - v) * 512; let best = null, bd = 46; for (const p of PLOT.pts) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } } return best; }   /* the nearest symbol within about 3 cm of the fingertip */
 // Radar range: 2, 5, 10, 20 or 40 km across the plot. AUTO picks the tightest step that still holds your target; with no target, the nearest raider; failing that, the four nearest contacts.
 // N (gamepad right stick click) steps AUTO, then each fixed range. Passive radar still reaches 20 km at most.
 const RSTEPS = [2000, 5000, 10000, 20000, 40000], radarZ = { mode: 'auto', i: 3 }, _rz = new THREE.Vector3();
@@ -83,21 +123,36 @@ function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode ===
     let j = RSTEPS.findIndex(s => s >= need); if (j < 0) j = RSTEPS.length - 1; if (j === radarZ.i - 1 && need > RSTEPS[j] * 0.85) j = radarZ.i; radarZ.i = j; }
   return Math.min(RSTEPS[radarZ.i], cap); }
 function drawScreens() {
-  drawScope(emitters(), false);
-  { const { g, c, t } = SCR.radar, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.56, R = H * 0.42, RNG = radarRange(), labels = [];
-    // the radar is a tilted disc in your wing plane; each contact stands on a stalk that rises above it or hangs below it
-    const TILT = 0.5; g.strokeStyle = 'rgba(111,200,255,.22)'; for (const f of [0.33, 0.66, 1]) { g.beginPath(); g.ellipse(cx, cy, R * f, R * f * TILT, 0, 0, 7); g.stroke(); }
+  { const em = emitters(); rwrScan(em); drawRwr(em, RWR); }
+  // The tactical plot. A tilted disc in your wing plane, you at the centre, nose up the screen. Every contact is drawn from the best source that holds it:
+  // a known position stands on a stalk (solid head above your wing plane, hollow below); a bearing with no range is a dashed strobe in from the rim.
+  // Red hostile, green friendly fighter, blue other traffic, sand unknown, amber the ship you track. A hostile with you as its target wears a flashing ring.
+  { const { g, c, t } = SCR.scope, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.56, R = W * 0.455, TILT = 0.62, RNG = radarRange(), labels = [], rows = tracks(), fl = (clockT * 4 | 0) % 2 === 0;
+    PLOT.pts.length = 0; if (!Object.values(PT.hover).some(k => k && k.startsWith('plot'))) PLOT.hov = null;
+    g.strokeStyle = 'rgba(111,200,255,.22)'; g.lineWidth = 1.5; for (const f of [0.33, 0.66, 1]) { g.beginPath(); g.ellipse(cx, cy, R * f, R * f * TILT, 0, 0, 7); g.stroke(); }
     g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R * TILT); g.lineTo(cx, cy + R * TILT); g.stroke();
-    g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 8); g.lineTo(cx + 6, cy + 6); g.lineTo(cx - 6, cy + 6); g.fill(); _hq.copy(S.q).invert();
-    for (const ct of CONTACTS) { if (!ct.obj.visible) continue; const p = worldPos(ct.obj, new THREE.Vector3()).sub(craft.position).applyQuaternion(_hq); const d = Math.hypot(p.x, p.z); if (d > RNG) continue;
-      const x = cx + p.x / RNG * R, y0 = cy + p.z / RNG * R * TILT, h = clamp(p.y / RNG * R * 0.9, -R * 0.8, R * 0.8), y = y0 - h, col = ct === target ? AM : ct.kind === 'F' ? '#9fe0a0' : CY;
-      g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.fillRect(x - 2, y0 - 2, 4, 4);
-      if (p.y >= 0) g.fillRect(x - 5, y - 5, 10, 10); else { g.lineWidth = 2; g.strokeRect(x - 5, y - 5, 10, 10); }   // above your wing plane: solid; below: hollow
-      labels.push({ x: x + 9, y: y + 5, s: known(ct).short, col: ct === target ? AM : DIM, pri: (ct === target ? 0 : ct.ent && ct.ent.fac === 'mid' ? 1 : ct.kind === 'F' ? 2 : 3) + d / RNG }); }
+    g.font = '600 15px Exo2, sans-serif'; g.fillStyle = 'rgba(143,162,180,.8)'; for (const f of [0.33, 0.66]) g.fillText((RNG * f / 1000).toFixed(RNG * f < 10000 ? 1 : 0), cx + R * f + 4, cy - 4);
+    g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 7, cy + 7); g.lineTo(cx - 7, cy + 7); g.fill();
+    const head = (kind, x, y, col, solid) => { g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2.4; g.beginPath();
+      if (kind === 'H') { g.moveTo(x, y - 8); g.lineTo(x + 8, y); g.lineTo(x, y + 8); g.lineTo(x - 8, y); g.closePath(); } else if (kind === 'F') g.arc(x, y, 6, 0, 7); else if (kind === 'U') { g.moveTo(x, y - 8); g.lineTo(x + 7, y + 6); g.lineTo(x - 7, y + 6); g.closePath(); } else g.rect(x - (kind === 'B' ? 7 : 4.5), y - (kind === 'B' ? 7 : 4.5), kind === 'B' ? 14 : 9, kind === 'B' ? 14 : 9);
+      solid ? g.fill() : g.stroke(); };
+    for (const r of rows) { const tg = r.c === target; if (LISTV.tab && r.grp !== LISTV.tab && !tg) continue;
+      const col = tg ? AM : r.grp === 1 ? RD : r.grp === 3 ? '#e6c98a' : r.c.kind === 'F' ? '#9fe0a0' : CY, kind = r.grp === 1 ? 'H' : r.grp === 3 ? 'U' : r.c.kind === 'F' ? 'F' : r.c.kind ? 'B' : 'C', a = Math.atan2(r.l.x, -r.l.z), d = Math.hypot(r.l.x, r.l.z);
+      let x, y;
+      if (r.src === 'BRG' || d > RNG) { const far = r.src !== 'BRG'; if (far && !tg && r.grp !== 1) continue;   // bearing only: a strobe. Beyond the plot's range: only your target and hostiles get a mark on the rim.
+        x = cx + Math.sin(a) * R; y = cy - Math.cos(a) * R * TILT; g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = 0.75; if (!far) g.setLineDash([6, 6]); g.beginPath(); g.moveTo(x, y); g.lineTo(cx + Math.sin(a) * R * (far ? 0.9 : 0.72), cy - Math.cos(a) * R * TILT * (far ? 0.9 : 0.72)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; head(kind, x, y, col, false); }
+      else { x = cx + r.l.x / RNG * R; const y0 = cy + r.l.z / RNG * R * TILT, h = clamp(r.l.y / RNG * R * 0.9, -R * 0.7, R * 0.7); y = y0 - h;
+        g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.fillRect(x - 2, y0 - 2, 4, 4); head(kind, x, y, col, r.l.y >= 0);
+        labels.push({ x: x + 11, y: y + 6, s: r.id ? known(r.c).short : r.grp === 1 ? 'RAIDER' : 'UNK', col: tg ? AM : r.grp === 1 ? '#ffb0a6' : DIM, pri: (tg ? 0 : r.grp === 1 ? 1 : r.c.kind === 'F' ? 2 : 3) + d / RNG }); }
+      if (r.onYou && fl) { g.strokeStyle = '#ff3b30'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 14, 0, 7); g.stroke(); }
+      if (tg) { g.strokeStyle = AM; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 13, 0, 7); g.stroke(); }
+      if (r.c === PLOT.hov) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 18, 0, 7); g.stroke(); }
+      PLOT.pts.push({ c: r.c, x, y }); }
     // names go on in order of importance; a name that would land on one already drawn is left off, so the plot stays readable
-    { g.font = '600 17px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
-      for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 19)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
-    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? AM : CY; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = DIM; g.textAlign = 'right'; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W - 14, 28); g.textAlign = 'left'; t.needsUpdate = true; }
+    { g.font = '600 18px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
+      for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 20)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
+    const link = fleetLink(); g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = link ? '#9fe0a0' : RD; g.fillText(link ? 'LINK UP' : 'LINK LOST', 14, 52);
+    g.fillStyle = DIM; g.textAlign = 'right'; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W - 14, 28); if (LISTV.tab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W - 14, 52); } g.textAlign = 'left'; t.needsUpdate = true; }
   { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const sc = 0.0011, ox = W * 0.32, oy = H * 0.3;
     const P = v => [ox + v.x * sc, oy + v.z * sc];
     g.strokeStyle = '#5a7a8a'; g.beginPath(); const pc = P(PC); g.arc(pc[0], pc[1], PR * sc, 0, 7); g.stroke(); g.fillStyle = DIM; g.font = '15px Exo2'; g.fillText('Gilad', pc[0] - 18, pc[1]);
@@ -136,8 +191,8 @@ function drawScreens() {
     bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Exo2'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
     g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px Oxanium"; // the first three tiles are touch buttons in the headset (12_point.js): radar on or off, radar range, jammer
-    [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? 'NOISE' : 'OFF', S.jam], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 64 + i * 80, btn = i < 3;
-      if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 60); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 60); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 26); }); g.lineWidth = 1;
+    [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? 'NOISE' : 'OFF', S.jam], ['ASSIST', S.assist ? 'ON' : 'OFF: COAST', !S.assist], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
+      if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24); }); g.lineWidth = 1;
     t.needsUpdate = true; }
 }
 
@@ -221,18 +276,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
   const radar = !S.emcon; g.font = "700 36px Oxanium"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 46);
   g.textAlign = 'right'; g.font = "700 24px Oxanium"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', W - 190, 44); g.textAlign = 'left';
   const link = fleetLink(); g.textAlign = 'right'; g.fillStyle = link ? '#9fe0a0' : RD; g.font = '700 24px Oxanium'; g.fillText(link ? 'LINK UP' : 'LINK LOST', W - 20, 44); g.textAlign = 'left';
-  _lq.copy(S.q).invert(); const rows = [];
-  for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
-    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
-    let src = null, rp = p, id = sq;
-    const lnk = link && fleetSees(c.obj);   // the fleet's radars hold this contact and pass it to you
-    if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : lnk ? 'LNK' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = c.vox ? { code: '', call: sq.call, type: sq.type, fac: sq.fac, vox: true } : null; }   // a dark ship shows only what your sensors find
-    else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : lnk ? 'LNK' : 'SQK'; }
-    const use = src === 'RDR' || src === 'VIS' || src === 'LNK' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
-    const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
-    const mismatch = (src === 'RDR' || src === 'LNK') && mode === 'false' && rp.distanceTo(p) > 300;
-    rows.push({ c, id, src, rng, brg, clos: c._cl, mismatch, silent: mode === 'silent' }); }
-  for (const r of rows) { r.grp = listGroup(r); const e = r.c.ent || (r.c === ZEV.contact ? ZEV.ent : null); r.onYou = !!(e && !e.dead && e.fac === 'mid' && e.tgt && e.tgt.isPlayer); r.fight = !!(e && !e.dead && ((e.tgt && !e.tgt.dead && !e.tgt.gone && e.st !== 'patrol') || clockT - (e.lastHit ?? -99) < 6)); }
+  const rows = tracks();
   const count = [rows.length, 0, 0, 0]; for (const r of rows) count[r.grp]++;
   let view = LISTV.tab ? rows.filter(r => r.grp === LISTV.tab) : rows.slice();
   view.sort((a, b) => LISTV.tab === 1 ? (b.onYou - a.onYou) || (a.rng - b.rng) : a.rng - b.rng);   // hostiles: the ones after you first, then nearest

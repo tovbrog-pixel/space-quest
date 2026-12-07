@@ -10,7 +10,7 @@ function ptBeam(h) { if (PT.beam[h]) return PT.beam[h]; const geo = new THREE.Bu
   const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x6fc8ff, transparent: true, opacity: 0.75, depthTest: false })); line.renderOrder = 40; line.frustumCulled = false;
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, toneMapped: false })); dot.renderOrder = 41; scene.add(line); scene.add(dot); return (PT.beam[h] = { line, dot }); }
 // Function row: six touch buttons on a strip under the centre scope. Each opens and closes one thing; a lit button means it is open or on.
-const FN = [['LIST', () => toggleList(), () => listOn], ['COMMS', () => openComm(!comm.open), () => comm.open], ['GUIDE', () => toggleGuide(), () => guideOn],
+const FN = [['COMMS', () => openComm(!comm.open), () => comm.open], ['GUIDE', () => toggleGuide(), () => guideOn],
   ['REAR ' , () => stepRearCam(), () => rearCam.mode !== 'off', () => 'REAR ' + rearCam.mode.toUpperCase()], ['INTERCEPT', () => toggleMatch(), () => S.match], ['CAPTIONS', () => toggleCaps(), () => capsOn], ['NOTE', () => noteToggle(), () => KB.on]];
 const fnC = document.createElement('canvas'); fnC.width = 1200; fnC.height = 150; const fnG = fnC.getContext('2d'), fnT = new THREE.CanvasTexture(fnC); fnT.colorSpace = THREE.SRGBColorSpace; let fnKey = '';
 const fnPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.0525), new THREE.MeshBasicMaterial({ map: fnT, transparent: true, toneMapped: false })); fnPanel.position.set(0, -0.18 - 0.036, 0.006); fnPanel.renderOrder = 8; SCR.scope.m.add(fnPanel);
@@ -18,7 +18,7 @@ function fnDraw() { const key = FN.map(b => (b[2]() ? 1 : 0) + (b[3] ? b[3]() : 
   FN.forEach((b, i) => { const on = b[2](), x = i * bw + 6, hov = PT.fn === i; g.fillStyle = on ? 'rgba(255,179,71,0.28)' : 'rgba(10,20,28,0.92)'; g.fillRect(x, 6, bw - 12, H - 12); g.strokeStyle = hov ? '#ffffff' : on ? '#ffb347' : '#6fc8ff'; g.lineWidth = hov ? 6 : 3; g.strokeRect(x, 6, bw - 12, H - 12);
     const t = b[3] ? b[3]() : b[0]; g.fillStyle = on ? '#ffb347' : '#cfe6f5'; g.textAlign = 'center'; let fs = 40; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; while (g.measureText(t).width > bw - 30 && fs > 20) { fs -= 2; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; } g.fillText(t, x + (bw - 12) / 2, H / 2 + fs * 0.36); }); g.textAlign = 'left'; fnT.needsUpdate = true; }
 fnDraw();
-function ptTargets() { fnDraw(); if (KB.on) kbDraw(); const L = [fnPanel]; if (kbPanel.visible) L.push(kbPanel); if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.radar.m, SCR.tgt.m, SCR.stat.m); return L; }
+function ptTargets() { fnDraw(); if (KB.on) kbDraw(); const L = [fnPanel]; if (kbPanel.visible) L.push(kbPanel); if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.scope.m, rwrM, SCR.tgt.m, SCR.stat.m); return L; }
 // what the hit means: a key that names the thing under the finger, and what the trigger does to it
 function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === listPanel) { const h = listAt(u.x, u.y); return h ? { key: listKey(h), row: h.row || null, enter: h.row ? null : drawList, act: () => listAct(h) } : null; }
@@ -27,9 +27,10 @@ function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === fnPanel) { const i = clamp(Math.floor(u.x * FN.length), 0, FN.length - 1); return { key: 'fn' + i, fn: i, act: FN[i][1] }; }
   if (m === guidePanel) return { key: 'guide', act: () => toggleGuide(false) };
   if (m === tutPanel) return { key: 'tut', act: () => tutSkip() };
-  if (m === SCR.radar.m) return { key: 'radar', act: stepRadarRange };
+  if (m === SCR.scope.m) { const p = plotAt(u.x, u.y); return p ? { key: 'plot' + CONTACTS.indexOf(p.c), enter: () => { PLOT.hov = p.c; }, act: () => listSelect(p.c) } : null; }   /* the tactical plot: touch a symbol to track that ship */
+  if (m === rwrM) return { key: 'rwr', act: rwrMute };
   if (m === SCR.tgt.m) return { key: 'tgt', act: stepRearCam };
-  if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 40) / 80); return x > 330 && x < 506 && i >= 0 && i <= 2 && (y - 40) % 80 < 64 ? { key: 'stat' + i, act: [toggleEmcon, stepRadarRange, toggleJam][i] } : null; }
+  if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 38) / 68); return x > 330 && x < 506 && i >= 0 && i <= 3 && (y - 38) % 68 < 56 ? { key: 'stat' + i, act: [toggleEmcon, stepRadarRange, toggleJam, toggleAssist][i] } : null; }
   return null; }
 // called once per hand per frame from the headset input loop; returns true while that hand is on a panel
 function ptTouch(ctrl, h) { ctrl.localToWorld(PT.tip.set(0, 0, -FINGER)); let best = null;

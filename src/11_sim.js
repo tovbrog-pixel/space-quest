@@ -1,6 +1,6 @@
 // ---------- simulation: flight model, input, traffic, lane, collisions, targeting, radio ----------
 const S = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: new THREE.Vector3(), w: new THREE.Vector3(), thr: 0.35, spd: 0, boost: 1, boosting: false,
-  cruise: 0, cruiseOn: false, lane: null, emcon: true, jam: false, decoys: 6, shield: 1, armor: 1 };
+  cruise: 0, cruiseOn: false, lane: null, emcon: true, jam: false, decoys: 6, shield: 1, armor: 1, assist: true };
 const START = [
   { id: 'off', name: 'Off Shilo Station', pos: [300, 250, 3800], look: [0, 0, 0], thr: 0.3 },
   { id: 'arm', name: 'Benayahu at the docking arm', pos: [2350, -560, 420], look: [2162, -768, 0], thr: 0.1 },
@@ -9,9 +9,9 @@ const START = [
   { id: 'gilad', name: 'Above Gilad, lane end', pos: [LANE_E.x, LANE_E.y, LANE_E.z], look: [PC.x, PC.y, PC.z], thr: 0.4 } ];
 let startId = (() => { try { return localStorage.getItem('shofarStart') || 'off'; } catch (e) { return 'off'; } })();
 function reset() { const st = START.find(s => s.id === startId) || START[0]; S.pos.set(...st.pos); const m = new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...st.look), new THREE.Vector3(0, 1, 0));
-  S.q.setFromRotationMatrix(m); S.thr = st.thr; S.spd = st.thr * 260; S.vel.set(0, 0, -1).applyQuaternion(S.q).multiplyScalar(S.spd); S.w.set(0, 0, 0); S.lane = null; S.cruiseOn = false; S.cruise = 0; S.boost = 1; }
+  S.q.setFromRotationMatrix(m); S.thr = st.thr; S.spd = st.thr * 260; S.vel.set(0, 0, -1).applyQuaternion(S.q).multiplyScalar(S.spd); S.w.set(0, 0, 0); S.assist = true; S.lane = null; S.cruiseOn = false; S.cruise = 0; S.boost = 1; }
 // ----- input -----
-const keys = {}; let mouseFire = false, mouseFlight = true, freeLook = false, extView = false, helpOn = true, capsOn = false, paused = true, listOn = false;
+const keys = {}; let mouseFire = false, mouseFlight = true, freeLook = false, extView = false, helpOn = true, capsOn = false, paused = true, listOn = true;
 const mouse = { x: 0, y: 0, in: false }; let lookYaw = 0, lookPitch = 0;
 addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
@@ -21,13 +21,16 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyB') openComm(!comm.open);
   if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
   if (e.code === 'KeyX') toggleMatch();
-  if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyO') tutSkip(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
+  if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyU') toggleAssist(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyO') tutSkip(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
   if (e.code === 'KeyG') toggleCaps();
   if (e.code === 'KeyJ') toggleJam(); });
 // one function per switch, so keyboard, gamepad and headset all do exactly the same thing
 function toggleEmcon() { S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); sound.cue('radar'); lockCalls(); }
 function toggleJam() { S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); sound.cue('jam'); }
-function toggleList() { listOn = !listOn; listPanel.visible = listOn; if (listOn) drawList(); }
+const ASSIST_CAP = 700;
+function toggleAssist() { if (S.assist && (S.match || S.cruiseOn || S.lane || BAY.phase || S.docked)) { say('Flight assist stays on while the autopilot, cruise or docking has the ship'); return; }
+  S.assist = !S.assist; sound.cue('radar'); say(S.assist ? 'Flight assist on. The ship flies where it points.' : 'Flight assist off. You coast. Burn against your path to slow.'); }
+function toggleList() { listAct({ tab: (LISTV.tab + 1) % LIST_TABS.length }); }   /* the list is a fixed screen now and always lit; its key and button step through its groups */
 function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); const cb = $('capsbox'); if (cb) cb.checked = capsOn; }
 // ----- control guide -----
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
@@ -35,7 +38,7 @@ const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Rig
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
   ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Look at it, tap A; or touch a list row'], ['Intercept the target', 'X', 'Y', 'Hold Y'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
   ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B opens and steps; R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Tap Y'],
-  ['Traffic list', 'L', 'D-pad up', 'Tap X'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
+  ['Traffic list group', 'L', 'D-pad up', 'Tap X, or touch a tab'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Mouse steering', 'M', '', ''], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false, guideFit = 29;
@@ -336,7 +339,7 @@ function flight(dt) {
     else { const e = target.ent || target.obj.userData.ent, v = S.follow ? S.followSpd : e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05 && S.vel.length() < v - 8) boost = true;   /* boost only until the wanted speed is reached. It used to stay lit for any speed over 262, which sent the ship in at 500 m/s whatever the autopilot asked for and carried it through the slot. */ } }
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
-  if (S.lane) { // carried along the lane
+  if (S.lane) { S.assist = true; // carried along the lane
     S.lane.t += dt; const sp = Math.min(3000, S.spd + dt * 600); S.spd = sp; _qq.setFromUnitVectors(FWD, LANE_D); S.q.slerp(_qq, 1 - Math.exp(-dt * 2.5));
     S.vel.copy(LANE_D).multiplyScalar(sp); S.pos.addScaledVector(S.vel, dt);
     const along = S.pos.clone().sub(LANE_S).dot(LANE_D); _sp.copy(LANE_S).addScaledVector(LANE_D, along); S.pos.lerp(_sp, 1 - Math.exp(-dt * 1.5));
@@ -348,9 +351,15 @@ function flight(dt) {
   _qq.setFromEuler(new THREE.Euler(S.w.x * dt, S.w.y * dt, S.w.z * dt, 'XYZ')); S.q.multiply(_qq).normalize();
   S.cruise = clamp(S.cruise + (S.cruiseOn ? dt / 3 : -dt / 1.5), 0, 1);
   const tgt = S.cruise > 0.999 ? 1400 : S.boosting ? 520 : S.thr * 260;
-  const acc = S.cruise > 0.999 ? 500 : S.boosting ? 120 : 70; S.spd += clamp(tgt - S.spd, -acc * dt * 1.4, acc * dt);
+  const acc = S.cruise > 0.999 ? 500 : S.boosting ? 120 : 70;
   _f.set(0, 0, -1).applyQuaternion(S.q);
-  S.vel.lerp(_f.multiplyScalar(S.spd), 1 - Math.exp(-dt * 2.2));     // flight model 2: mostly aircraft, a little drift
+  // Flight assist. ON (the default): a flight computer fires thrusters so the ship flies where its nose points, like an aircraft. Everything else in the game assumes this.
+  // OFF: Newton. Your velocity stays as it is until you thrust. The throttle is thrust along the nose and nothing else; turning the nose does not turn your path.
+  // To slow down, point back along your path and burn. A 700 m/s limit stands in for the fuel you do not have to manage.
+  // The autopilot, cruise, the lane and docking all need the computer, so each of them switches assist back on.
+  if (!S.assist && (S.match || S.cruiseOn || S.cruise > 0.01 || BAY.phase || S.docked)) { S.assist = true; say('Flight assist on'); }
+  if (!S.assist) { S.vel.addScaledVector(_f, (S.boosting ? 120 : S.thr * 70) * dt); const v = S.vel.length(); if (v > ASSIST_CAP) S.vel.multiplyScalar(ASSIST_CAP / v); S.spd = Math.max(0, S.vel.dot(_f)); }
+  else { S.spd += clamp(tgt - S.spd, -acc * dt * 1.4, acc * dt); S.vel.lerp(_f.multiplyScalar(S.spd), 1 - Math.exp(-dt * 2.2)); }     // flight model 2: mostly aircraft, a little drift
   S.pos.addScaledVector(S.vel, dt);
   // enter the lane through gate one, nose along the lane
   const rel = S.pos.clone().sub(LANE_S), ax = rel.dot(LANE_D), radial = rel.clone().addScaledVector(LANE_D, -ax).length();
