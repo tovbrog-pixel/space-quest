@@ -4,7 +4,7 @@
 // Nothing is turned into text during the flight. When you leave the headset, the game saves one file to Downloads holding the log and every clip,
 // named "Shofar flight" with the date and time. Claude reads that file after the flight and transcribes the clips.
 // If the note keyboard is open on a test card row when you speak, the clip is tied to that row.
-// Switched on by the "Voice notes" box on the start screen; the microphone is asked for there, before flying, so the browser's permission prompt
+// Voice notes are on unless the "Voice notes" box on the start screen is unticked. The flight record saves at the end of every flight either way; the microphone is asked for there, before flying, so the browser's permission prompt
 // appears on the laptop screen where it can be answered.
 const VOICE = { on: false, stream: null, mic: '', rec: null, chunks: [], clips: [], t0: 0, id: 0, held: 0, holdT: null, saved: 0, savedAt: -99, err: '' };
 const VOICE_MAX = 60, VOICE_HOLD = 0.33;
@@ -20,7 +20,7 @@ async function voiceInit() {
   } catch (e) { VOICE.err = e.name === 'NotAllowedError' ? 'microphone not allowed' : e.name || 'microphone failed'; log('voice notes: ' + VOICE.err); voiceStatus(); return false; } }
 function voiceStatus() { const el = $('voicestat'); if (!el) return; el.textContent = !VOICE.on ? '' : VOICE.stream ? 'Microphone: ' + VOICE.mic : VOICE.err ? 'Microphone: ' + VOICE.err + '. Allow it in the browser and tick the box again.' : 'Asking for the microphone...'; el.style.color = VOICE.stream ? '#9fe0a0' : VOICE.err ? '#ff8a7a' : '#8fa2b4'; }
 function voiceStart() {
-  if (!VOICE.on || VOICE.rec || !VOICE.stream) { if (VOICE.on && !VOICE.stream) say('Voice notes: no microphone. ' + (VOICE.err || '')); return; }
+  if (VOICE.rec) return; if (!VOICE.on) { say('Voice notes are off. Tick Voice notes on the start screen.'); return; } if (!VOICE.stream) { say('Voice notes: no microphone. ' + (VOICE.err || 'Allow it on the start screen.')); return; }
   const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
   const rec = new MediaRecorder(VOICE.stream, type ? { mimeType: type } : undefined), id = ++VOICE.id, about = KB.on && KB.about ? KB.about : '';
   VOICE.rec = rec; VOICE.chunks = []; VOICE.t0 = performance.now();
@@ -53,7 +53,6 @@ function voiceDownload(blob, d, tag) { const p = n => String(n).padStart(2, '0')
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Shofar flight ' + stamp + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 async function voiceZip(lines, clips, d, tag) { voiceDownload(await voiceZipBlob(lines, clips), d, tag); }
 async function voiceSave(why, final) {
-  if (!VOICE.on && !VOICE.clips.length && why !== 'saved by hand') return;
   log('flight record saved: ' + VOICE.clips.length + ' voice clip' + (VOICE.clips.length === 1 ? '' : 's') + ' (' + why + ')');
   await voiceZip(LOG, VOICE.clips, new Date(), ''); VOICE.saved = VOICE.clips.length; VOICE.savedAt = LOG.length;
   if (final) frecForget(FREC.id); else frecLog(true); }
@@ -69,8 +68,8 @@ function frecDb() { return new Promise(res => { if (FREC.db) return res(FREC.db)
   r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('flights', { keyPath: 'id' }); d.createObjectStore('clips', { autoIncrement: true }).createIndex('flight', 'flight'); };
   r.onsuccess = () => res(FREC.db = r.result); r.onerror = () => res(null); }); }
 async function frecDo(store, mode, fn) { const db = await frecDb(); if (!db) return null; return new Promise(res => { try { const tx = db.transaction(store, mode), out = fn(tx.objectStore(store)); tx.oncomplete = () => res(out && out.result !== undefined ? out.result : true); tx.onerror = () => res(null); } catch (e) { res(null); } }); }
-function frecLog(saved) { if (!VOICE.on || !FREC.flew) return; frecDo('flights', 'readwrite', s => s.put({ id: FREC.id, log: LOG.slice(-5000), clips: VOICE.clips.length, saved: !!saved })); }
-function frecClip(name, blob) { if (!VOICE.on) return; frecDo('clips', 'readwrite', s => s.add({ flight: FREC.id, name, blob })); frecLog(false); }
+function frecLog(saved) { if (!FREC.flew) return; frecDo('flights', 'readwrite', s => s.put({ id: FREC.id, log: LOG.slice(-5000), clips: VOICE.clips.length, saved: !!saved })); }
+function frecClip(name, blob) { frecDo('clips', 'readwrite', s => s.add({ flight: FREC.id, name, blob })); frecLog(false); }
 async function frecForget(id) { await frecDo('flights', 'readwrite', s => s.delete(id)); const db = await frecDb(); if (!db) return;
   await new Promise(res => { const tx = db.transaction('clips', 'readwrite'), ix = tx.objectStore('clips').index('flight'), c = ix.openCursor(IDBKeyRange.only(id)); c.onsuccess = () => { const k = c.result; if (k) { k.delete(); k.continue(); } }; tx.oncomplete = res; tx.onerror = res; }); }
 setInterval(() => frecLog(VOICE.saved === VOICE.clips.length && VOICE.savedAt > LOG.length - 3), 5000);
@@ -84,9 +83,9 @@ async function frecCheck(where) { const all = await frecDo('flights', 'readonly'
     let ready = null; frecDo('clips', 'readonly', s => s.index('flight').getAll(IDBKeyRange.only(f.id))).then(clips => voiceZipBlob(f.log || [], clips || [])).then(b => { ready = b; });
     sv.onclick = () => { if (!ready) { box.append(' Still preparing; touch Save again in a moment.'); return; } voiceDownload(ready, new Date(f.id), 'recovered'); frecForget(f.id); box.textContent = 'Saved to Downloads.'; };
     dc.onclick = async () => { await frecForget(f.id); box.remove(); }; } }
-function voiceVis(state) { if (state === 'hidden') { voiceStop(); clearTimeout(FREC.hidT); FREC.hidT = setTimeout(() => { if (VOICE.on && VOICE.clips.length > VOICE.saved) voiceSave('headset taken off'); }, 3000); } else clearTimeout(FREC.hidT); }
-function endFlight() { const now = performance.now() / 1000; if (now - FREC.endArm > 3) { FREC.endArm = now; endDraw(); say('Touch END again to end the flight' + (VOICE.on ? ' and save the flight record' : '')); return; }
-  FREC.endArm = -99; voiceStop(); log('flight ended from the cockpit'); const s = renderer.xr.getSession(); if (s) s.end(); else if (VOICE.on) setTimeout(() => voiceSave('end flight'), 400); }
+function voiceVis(state) { if (state === 'hidden') { voiceStop(); clearTimeout(FREC.hidT); FREC.hidT = setTimeout(() => { if (VOICE.clips.length > VOICE.saved) voiceSave('headset taken off'); }, 3000); } else clearTimeout(FREC.hidT); }
+function endFlight() { const now = performance.now() / 1000; if (now - FREC.endArm > 3) { FREC.endArm = now; endDraw(); say('Touch CONFIRM to end the flight and save the flight record'); return; }
+  FREC.endArm = -99; voiceStop(); log('flight ended from the cockpit'); const s = renderer.xr.getSession(); if (s) s.end(); else setTimeout(() => voiceSave('end flight', true), 400); }
 
 // The END handle: yellow and black hazard stripes round a red face, like an ejection handle, hung under the canopy bow where no other touch lands.
 // Armed by the first touch, it flashes CONFIRM for three seconds.
