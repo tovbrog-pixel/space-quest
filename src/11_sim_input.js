@@ -10,7 +10,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyB') openComm(!comm.open);
   if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
   if (e.code === 'KeyX') toggleMatch();
-  if (e.code === 'KeyP' && !e.repeat) voiceStart(); if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyU') toggleAssist(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyO') tutSkip(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
+  if (e.code === 'KeyP' && !e.repeat) voiceStart(); if (e.code === 'KeyI' && !e.repeat) snapHold(true); if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyU') toggleAssist(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyO') tutSkip(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
   if (e.code === 'KeyG') toggleCaps();
   if (e.code === 'KeyJ') toggleJam(); });
 // one function per switch, so keyboard, gamepad and headset all do exactly the same thing
@@ -27,7 +27,7 @@ const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Rig
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
   ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Touch a list row or a plot symbol'], ['Intercept the target', 'X', 'Y', 'INTERCEPT button'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
   ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'COMMS button, then touch an option'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Touch the JAMMER tile'],
-  ['Traffic list group', 'L', 'D-pad up', 'Touch a tab on the list'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold X'], ['End flight, save record', '', '', 'Touch END overhead, then CONFIRM'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'GUIDE button'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
+  ['Traffic list group', 'L', 'D-pad up', 'Touch a tab on the list'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold X'], ['Snapshot (hold, release)', 'I', '', 'Hold Y, let go'], ['End flight, save record', '', '', 'Touch END overhead, then CONFIRM'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'GUIDE button'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Mouse steering', 'M', '', ''], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false, guideFit = 29;
@@ -50,7 +50,7 @@ function toggleGuide(v) { guideOn = v ?? !guideOn; const vr = renderer.xr.isPres
       GUIDE.filter(r => r[1] || r[2]).map(r => `<tr><td style="padding:2px 14px 2px 0;font-weight:600">${r[0]}</td><td style="padding:2px 14px 2px 0;color:#ffb347">${r[1]}</td><td style="padding:2px 0;color:#ffb347">${r[2]}</td></tr>`).join('') + `</table><p style="color:#8fa2b4;margin:8px 0 0">${GUIDE_DOCK}</p>`;
     document.body.appendChild(el); }
   el.style.display = guideOn && !vr ? 'block' : 'none'; }
-addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyP') voiceStop(); });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyP') voiceStop(); if (e.code === 'KeyI') snapHold(false); });
 renderer.domElement.addEventListener('mousemove', e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; mouse.in = true;
   if (freeLook) { lookYaw -= e.movementX * 0.004; lookPitch = clamp(lookPitch - e.movementY * 0.004, -1.4, 1.4); } });
 renderer.domElement.addEventListener('mouseleave', () => { mouse.in = false; });
@@ -88,7 +88,8 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise();
       { const px = !!pressed(4), wx = !!lastBtn.leftXv; lastBtn.leftXv = px; if (px && !wx) voiceStart(); else if (!px && wx) voiceStop(); else if (px && VOICE.rec && (performance.now() - VOICE.t0) / 1000 > VOICE_MAX) voiceStop(); }   /* X: hold to record a voice note, let go to stop */
-      // left hand: X records voice notes; Y is free. X and Y's old jobs (traffic list, guide, jammer, intercept) moved to touch on 7 Dec 2026.
+      snapHold(!!pressed(5));   /* Y: hold to frame a snapshot, let go to take it */
+      // left hand: X records voice notes; Y takes snapshots. X and Y's old jobs (traffic list, guide, jammer, intercept) moved to touch on 7 Dec 2026.
     } }
   return out; }
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;

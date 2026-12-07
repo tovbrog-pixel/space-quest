@@ -43,7 +43,8 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
       tone(900 * k, 110, 0.2, 0.5, 'square', gunIn); tone(250 * k, 40, 0.46, 1.1, 'sawtooth', gunIn); tone(95, 27, 0.55, 1.3, 'sine', gunIn); }
     else if (n === 'mlock') tone(1480, 1480, 0.07, 0.1, 'square');
     else if (n === 'vstart') { tone(880, 880, 0.06, 0.14); tone(1320, 1320, 0.08, 0.12); }   // microphone open
-    else if (n === 'vstop') tone(1320, 660, 0.12, 0.12);   // microphone closed
+    else if (n === 'vstop') tone(1320, 660, 0.12, 0.12);
+    else if (n === 'snap') { tone(2400, 1800, 0.03, 0.12, 'square'); tone(1500, 900, 0.06, 0.1, 'square'); }   // a camera shutter   // microphone closed
     else if (n === 'rwrnew') tone(1250, 1250, 0.09, 0.1, 'square');   // the warning receiver has picked up a new radar
     else if (n === 'warble') { tone(980, 1500, 0.16, 0.13, 'square'); tone(1500, 980, 0.16, 0.0001, 'square'); }   // a hostile has its guns on you
     else if (n === 'klaxon') { for (let i = 0; i < 6; i++) { const f = i % 2 ? 760 : 1180, o = C.createOscillator(), g = C.createGain(), t = C.currentTime + i * 0.09; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.42, t + 0.006); g.gain.setValueAtTime(0.42, t + 0.08); g.gain.linearRampToValueAtTime(0.0001, t + 0.088); o.connect(g); g.connect(gunIn); o.start(t); o.stop(t + 0.1); } }   // a missile is homing on you: a fast high two-tone hi-lo, through the gun bus so nothing squeezes it. Before 7 Dec 2026 it was a low falling sweep, lost under full throttle
