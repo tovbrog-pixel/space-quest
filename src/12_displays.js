@@ -155,8 +155,9 @@ function drawScreens() {
     // names go on in order of importance; a name that would land on one already drawn is left off, so the plot stays readable
     { g.font = '600 18px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
       for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 20)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
-    const link = fleetLink(); g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = link ? '#9fe0a0' : RD; g.fillText(link ? 'LINK UP' : 'LINK LOST', 14, 52);
-    g.fillStyle = DIM; g.textAlign = 'right'; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W - 14, 28); if (LISTV.tab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W - 14, 52); } g.textAlign = 'left'; t.needsUpdate = true; }
+    const link = fleetLink(); g.textAlign = 'center';   /* the screen is round: titles sit centred at the top and bottom, inside the disc */
+    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W / 2, 66);
+    g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = link ? '#9fe0a0' : RD; g.fillText(link ? 'LINK UP' : 'LINK LOST', W / 2, 458); if (LISTV.tab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
   { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const sc = 0.0011, ox = W * 0.32, oy = H * 0.3;
     const P = v => [ox + v.x * sc, oy + v.z * sc];
     g.strokeStyle = '#5a7a8a'; g.beginPath(); const pc = P(PC); g.arc(pc[0], pc[1], PR * sc, 0, 7); g.stroke(); g.fillStyle = DIM; g.font = '15px Exo2'; g.fillText('Gilad', pc[0] - 18, pc[1]);
@@ -314,7 +315,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
   g.font = '700 22px Oxanium'; g.fillStyle = target ? '#bfe6ff' : DIM; g.fillText(target ? 'TRACKING  ' + known(target).name.toUpperCase() : 'NO SHIP TRACKED', W / 2, LIST_FOOT + 122); g.textAlign = 'left';
   listT.needsUpdate = true; }
 
-function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.8)'; g.fillRect(0, 0, W, H);
+function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.55)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.45)'; g.lineWidth = 3; g.strokeRect(2, 2, W - 4, H - 4);
   g.font = "700 30px Oxanium"; g.fillStyle = DIM; g.fillText('COMM', 22, 44); g.fillStyle = TXT; g.fillText(o.who, 120, 44);
   o.list.forEach((x, i) => { const y = 100 + i * 66, on = i === comm.sel;
