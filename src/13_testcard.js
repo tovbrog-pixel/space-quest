@@ -1,12 +1,12 @@
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build Y of 7 December 2026 (missile voice and klaxon, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
+// This set: build Y of 7 December 2026 (missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Touch a row to step it: tick, fault, clear. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, c: {}, cid: null, thrT: -99, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
   pages: [['COCKPIT', [['klax', 'DUMMY MISSILE: VOICE AND KLAXON', 1], ['plotr', 'ROUND PLOT, RINGS READ WELL', 1], ['fnrow2', 'BUTTONS UNDER PLOT EASY', 1],
-      ['trans', 'GUIDE AND CARD READABLE', 1], ['pseam', 'COCKPIT SEAMS FINE', 1], ['floor', 'FOOT WELL WITHOUT LEGS OK', 1]]],
+      ['trans', 'GUIDE AND CARD READABLE', 1], ['pseam', 'COCKPIT SEAMS FINE', 1], ['floor', 'FOOT WELL WITHOUT LEGS OK', 1], ['snap', 'SNAPSHOT: HOLD Y, LET GO'], ['mic', 'VOICE NOTE HAS SOUND', 1]]],
     ['FLYING', [['voice', 'VOICE NOTE: HOLD X'], ['voff', 'X WITH VOICE OFF SAYS SO', 1], ['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'],
       ['conv', 'INTERCEPT: HEAD-ON, ROUND'], ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['perf', 'FRAME TIME']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
@@ -72,7 +72,7 @@ log = function (m) { _tcLog(m); const p = /^frame ([\d.]+) ms cpu, (\d+) draws/.
   if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid) + (Object.keys(TC.c).length ? '; COMMENTS: ' + TC.rows.filter(r => TC.c[r[0]]).map(r => r[1] + ' = "' + TC.c[r[0]] + '"').join('; ') : '')); };
 const _tcn = new THREE.Vector3();
 function tcUpdate(dt) { const v = S.vel.length();
-  if (VOICE.clips.length) tcSet('voice');
+  if (VOICE.clips.some(c => c.name.startsWith('voice'))) tcSet('voice'); if (SNAP.n) tcSet('snap');
   if (raid.active && LISTV.auto && LISTV.tab === 1) tcSet('raid'); if (RWR.lvl >= 2) tcSet('lock');
   if (!S.assist) { TC.vmax = Math.max(TC.vmax, v); if (v > 50 && _tcn.set(0, 0, -1).applyQuaternion(S.q).angleTo(S.vel) > 1.05) { TC.coastT += dt; if (TC.coastT > 2) tcSet('coast'); } if (TC.vmax > 150 && v < 20) tcSet('brake'); } else TC.vmax = 0;
   if (!TC.wasAssist && S.assist && S.match) tcSet('back'); TC.wasAssist = S.assist;

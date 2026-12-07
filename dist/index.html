@@ -1516,7 +1516,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyB') openComm(!comm.open);
   if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
   if (e.code === 'KeyX') toggleMatch();
-  if (e.code === 'KeyP' && !e.repeat) voiceStart(); if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyU') toggleAssist(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyO') tutSkip(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
+  if (e.code === 'KeyP' && !e.repeat) voiceStart(); if (e.code === 'KeyI' && !e.repeat) snapHold(true); if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyU') toggleAssist(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyO') tutSkip(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
   if (e.code === 'KeyG') toggleCaps();
   if (e.code === 'KeyJ') toggleJam(); });
 // one function per switch, so keyboard, gamepad and headset all do exactly the same thing
@@ -1533,7 +1533,7 @@ const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Rig
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
   ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Touch a list row or a plot symbol'], ['Intercept the target', 'X', 'Y', 'INTERCEPT button'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
   ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'COMMS button, then touch an option'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Touch the JAMMER tile'],
-  ['Traffic list group', 'L', 'D-pad up', 'Touch a tab on the list'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold X'], ['End flight, save record', '', '', 'Touch END overhead, then CONFIRM'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'GUIDE button'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
+  ['Traffic list group', 'L', 'D-pad up', 'Touch a tab on the list'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold X'], ['Snapshot (hold, release)', 'I', '', 'Hold Y, let go'], ['End flight, save record', '', '', 'Touch END overhead, then CONFIRM'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'GUIDE button'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Mouse steering', 'M', '', ''], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false, guideFit = 29;
@@ -1556,7 +1556,7 @@ function toggleGuide(v) { guideOn = v ?? !guideOn; const vr = renderer.xr.isPres
       GUIDE.filter(r => r[1] || r[2]).map(r => `<tr><td style="padding:2px 14px 2px 0;font-weight:600">${r[0]}</td><td style="padding:2px 14px 2px 0;color:#ffb347">${r[1]}</td><td style="padding:2px 0;color:#ffb347">${r[2]}</td></tr>`).join('') + `</table><p style="color:#8fa2b4;margin:8px 0 0">${GUIDE_DOCK}</p>`;
     document.body.appendChild(el); }
   el.style.display = guideOn && !vr ? 'block' : 'none'; }
-addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyP') voiceStop(); });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyP') voiceStop(); if (e.code === 'KeyI') snapHold(false); });
 renderer.domElement.addEventListener('mousemove', e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; mouse.in = true;
   if (freeLook) { lookYaw -= e.movementX * 0.004; lookPitch = clamp(lookPitch - e.movementY * 0.004, -1.4, 1.4); } });
 renderer.domElement.addEventListener('mouseleave', () => { mouse.in = false; });
@@ -1594,7 +1594,8 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise();
       { const px = !!pressed(4), wx = !!lastBtn.leftXv; lastBtn.leftXv = px; if (px && !wx) voiceStart(); else if (!px && wx) voiceStop(); else if (px && VOICE.rec && (performance.now() - VOICE.t0) / 1000 > VOICE_MAX) voiceStop(); }   /* X: hold to record a voice note, let go to stop */
-      // left hand: X records voice notes; Y is free. X and Y's old jobs (traffic list, guide, jammer, intercept) moved to touch on 7 Dec 2026.
+      snapHold(!!pressed(5));   /* Y: hold to frame a snapshot, let go to take it */
+      // left hand: X records voice notes; Y takes snapshots. X and Y's old jobs (traffic list, guide, jammer, intercept) moved to touch on 7 Dec 2026.
     } }
   return out; }
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
@@ -2864,7 +2865,7 @@ function voiceDownload(blob, d, tag) { const p = n => String(n).padStart(2, '0')
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Shofar flight ' + stamp + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 async function voiceZip(lines, clips, d, tag) { voiceDownload(await voiceZipBlob(lines, clips), d, tag); }
 async function voiceSave(why, final) {
-  log('flight record saved: ' + VOICE.clips.length + ' voice clip' + (VOICE.clips.length === 1 ? '' : 's') + ' (' + why + ')');
+  { const nv = VOICE.clips.filter(c => c.name.startsWith('voice')).length, ns = VOICE.clips.length - nv; log('flight record saved: ' + nv + ' voice clip' + (nv === 1 ? '' : 's') + (ns ? ', ' + ns + ' snapshot' + (ns === 1 ? '' : 's') : '') + ' (' + why + ')'); }
   await voiceZip(LOG, VOICE.clips, new Date(), ''); VOICE.saved = VOICE.clips.length; VOICE.savedAt = LOG.length;
   if (final) frecForget(FREC.id); else frecLog(true); }
 // ----- making sure a flight record is never lost -----
@@ -2911,6 +2912,33 @@ function endDraw() { const now = performance.now() / 1000, on = now - FREC.endAr
   g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = '800 ' + (on ? 46 : 60) + 'px Oxanium, sans-serif'; g.fillText(on ? 'CONFIRM' : 'END', W / 2, H / 2 + (on ? 16 : 21)); endT.needsUpdate = true; }
 setInterval(() => { if (performance.now() / 1000 - FREC.endArm < 3.3) endDraw(); }, 120);
 endDraw();
+// ===== SNAPSHOTS =====
+// Hold Y on the left controller (I on the keyboard): a dashed frame appears in front of you, fixed to your view. Let go and the game takes a picture of
+// exactly what the frame holds, 1600 x 1000, and adds it to the flight record with a MARK line carrying the game state. The frame itself is not in the picture.
+const SNAP = { n: 0, held: false, rt: null, W: 1600, H: 1000, HFOV: 60 };
+SNAP.VFOV = 2 * Math.atan(Math.tan(SNAP.HFOV / 2 * D2R) / (SNAP.W / SNAP.H)) / D2R;
+SNAP.cam = new THREE.PerspectiveCamera(SNAP.VFOV, SNAP.W / SNAP.H, 0.05, 3e6);
+{ const c = document.createElement('canvas'); c.width = 800; c.height = 500; const g = c.getContext('2d'); g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 6; g.setLineDash([28, 18]); g.strokeRect(4, 4, 792, 492);
+  g.setLineDash([]); g.lineWidth = 4; for (const [x, y, dx, dy] of [[4, 4, 1, 1], [796, 4, -1, 1], [4, 496, 1, -1], [796, 496, -1, -1]]) { g.beginPath(); g.moveTo(x, y + dy * 60); g.lineTo(x, y); g.lineTo(x + dx * 60, y); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '700 26px Oxanium, sans-serif'; g.textAlign = 'center'; g.fillText('RELEASE TO SNAP', 400, 470);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const D = 1.0, w = 2 * D * Math.tan(SNAP.HFOV / 2 * D2R), h = w * SNAP.H / SNAP.W;
+  SNAP.frame = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+  SNAP.D = D; SNAP.frame.renderOrder = 50; SNAP.frame.visible = false; SNAP.frame.frustumCulled = false; scene.add(SNAP.frame); }
+// The frame is placed each frame from your eye's pose, in the headset or on screen, one metre ahead and square to your view.
+const _snp = new THREE.Vector3(), _snq = new THREE.Quaternion(), _sns = new THREE.Vector3();
+function snapEye() { const xrc = renderer.xr.isPresenting ? renderer.xr.getCamera() : null, src = xrc && xrc.cameras && xrc.cameras[0] ? xrc : camera; if (src === camera) camera.updateMatrixWorld(true); src.matrixWorld.decompose(_snp, _snq, _sns); }
+function snapPlace() { if (!SNAP.held) return; snapEye(); SNAP.frame.position.copy(_snp).add(_sns.set(0, 0, -SNAP.D).applyQuaternion(_snq)); SNAP.frame.quaternion.copy(_snq); }
+function snapHold(down) { if (down && !SNAP.held) { SNAP.held = true; SNAP.frame.visible = true; snapPlace(); } else if (!down && SNAP.held) { SNAP.held = false; SNAP.frame.visible = false; snapTake(); } }
+function snapTake() {
+  const W = SNAP.W, H = SNAP.H; if (!SNAP.rt) { SNAP.rt = new THREE.WebGLRenderTarget(W, H, { depthBuffer: true, samples: 4 }); SNAP.rt.texture.colorSpace = THREE.SRGBColorSpace; }
+  snapEye(); SNAP.cam.position.copy(_snp); SNAP.cam.quaternion.copy(_snq); SNAP.cam.updateMatrixWorld(true);
+  const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+  renderer.setRenderTarget(SNAP.rt); renderer.render(scene, SNAP.cam); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(SNAP.rt, 0, 0, W, H, px); renderer.setRenderTarget(prev);
+  renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);   // the GPU's rows run bottom up
+  g.putImageData(img, 0, 0); const id = ++SNAP.n, name = 'snap_' + String(id).padStart(2, '0') + '.jpg'; log('MARK S' + id + ': ' + kbSnap()); sound.cue('snap'); say('Snapshot ' + id + ' saved');
+  c.toBlob(b => { if (!b) return; VOICE.clips.push({ name, blob: b }); frecClip(name, b); log('SNAP ' + id + ': ' + name); }, 'image/jpeg', 0.88); }
 
 // ===== 13_audio.js =====
 // ---------- sound: engine, boost, cruise, lane, recorded radio voices placed by direction, a light radio filter, scope tones ----------
@@ -2958,7 +2986,8 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
       tone(900 * k, 110, 0.2, 0.5, 'square', gunIn); tone(250 * k, 40, 0.46, 1.1, 'sawtooth', gunIn); tone(95, 27, 0.55, 1.3, 'sine', gunIn); }
     else if (n === 'mlock') tone(1480, 1480, 0.07, 0.1, 'square');
     else if (n === 'vstart') { tone(880, 880, 0.06, 0.14); tone(1320, 1320, 0.08, 0.12); }   // microphone open
-    else if (n === 'vstop') tone(1320, 660, 0.12, 0.12);   // microphone closed
+    else if (n === 'vstop') tone(1320, 660, 0.12, 0.12);
+    else if (n === 'snap') { tone(2400, 1800, 0.03, 0.12, 'square'); tone(1500, 900, 0.06, 0.1, 'square'); }   // a camera shutter   // microphone closed
     else if (n === 'rwrnew') tone(1250, 1250, 0.09, 0.1, 'square');   // the warning receiver has picked up a new radar
     else if (n === 'warble') { tone(980, 1500, 0.16, 0.13, 'square'); tone(1500, 980, 0.16, 0.0001, 'square'); }   // a hostile has its guns on you
     else if (n === 'klaxon') { for (let i = 0; i < 6; i++) { const f = i % 2 ? 760 : 1180, o = C.createOscillator(), g = C.createGain(), t = C.currentTime + i * 0.09; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.42, t + 0.006); g.gain.setValueAtTime(0.42, t + 0.08); g.gain.linearRampToValueAtTime(0.0001, t + 0.088); o.connect(g); g.connect(gunIn); o.start(t); o.stop(t + 0.1); } }   // a missile is homing on you: a fast high two-tone hi-lo, through the gun bus so nothing squeezes it. Before 7 Dec 2026 it was a low falling sweep, lost under full throttle
@@ -3003,13 +3032,13 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
 // ===== 13_testcard.js =====
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build Y of 7 December 2026 (missile voice and klaxon, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
+// This set: build Y of 7 December 2026 (missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Touch a row to step it: tick, fault, clear. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, c: {}, cid: null, thrT: -99, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
   pages: [['COCKPIT', [['klax', 'DUMMY MISSILE: VOICE AND KLAXON', 1], ['plotr', 'ROUND PLOT, RINGS READ WELL', 1], ['fnrow2', 'BUTTONS UNDER PLOT EASY', 1],
-      ['trans', 'GUIDE AND CARD READABLE', 1], ['pseam', 'COCKPIT SEAMS FINE', 1], ['floor', 'FOOT WELL WITHOUT LEGS OK', 1]]],
+      ['trans', 'GUIDE AND CARD READABLE', 1], ['pseam', 'COCKPIT SEAMS FINE', 1], ['floor', 'FOOT WELL WITHOUT LEGS OK', 1], ['snap', 'SNAPSHOT: HOLD Y, LET GO'], ['mic', 'VOICE NOTE HAS SOUND', 1]]],
     ['FLYING', [['voice', 'VOICE NOTE: HOLD X'], ['voff', 'X WITH VOICE OFF SAYS SO', 1], ['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'],
       ['conv', 'INTERCEPT: HEAD-ON, ROUND'], ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['perf', 'FRAME TIME']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
@@ -3075,7 +3104,7 @@ log = function (m) { _tcLog(m); const p = /^frame ([\d.]+) ms cpu, (\d+) draws/.
   if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid) + (Object.keys(TC.c).length ? '; COMMENTS: ' + TC.rows.filter(r => TC.c[r[0]]).map(r => r[1] + ' = "' + TC.c[r[0]] + '"').join('; ') : '')); };
 const _tcn = new THREE.Vector3();
 function tcUpdate(dt) { const v = S.vel.length();
-  if (VOICE.clips.length) tcSet('voice');
+  if (VOICE.clips.some(c => c.name.startsWith('voice'))) tcSet('voice'); if (SNAP.n) tcSet('snap');
   if (raid.active && LISTV.auto && LISTV.tab === 1) tcSet('raid'); if (RWR.lvl >= 2) tcSet('lock');
   if (!S.assist) { TC.vmax = Math.max(TC.vmax, v); if (v > 50 && _tcn.set(0, 0, -1).applyQuaternion(S.q).angleTo(S.vel) > 1.05) { TC.coastT += dt; if (TC.coastT > 2) tcSet('coast'); } if (TC.vmax > 150 && v < 20) tcSet('brake'); } else TC.vmax = 0;
   if (!TC.wasAssist && S.assist && S.match) tcSet('back'); TC.wasAssist = S.assist;
@@ -3178,7 +3207,7 @@ function frameBody() {
   sound.update(dt); sound.listen();
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; K controls &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
   updatePod(dt); renderPod(vr ? 3 : 2);
-  renderer.render(scene, camera);
+  snapPlace(); renderer.render(scene, camera);
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
