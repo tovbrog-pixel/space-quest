@@ -75,7 +75,7 @@ function voiceDownload(blob, d, tag) { const p = n => String(n).padStart(2, '0')
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Shofar flight ' + stamp + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 async function voiceZip(lines, clips, d, tag) { voiceDownload(await voiceZipBlob(lines, clips), d, tag); }
 async function voiceSave(why, final) {
-  log('flight record saved: ' + VOICE.clips.length + ' voice clip' + (VOICE.clips.length === 1 ? '' : 's') + ' (' + why + ')');
+  { const nv = VOICE.clips.filter(c => c.name.startsWith('voice')).length, ns = VOICE.clips.length - nv; log('flight record saved: ' + nv + ' voice clip' + (nv === 1 ? '' : 's') + (ns ? ', ' + ns + ' snapshot' + (ns === 1 ? '' : 's') : '') + ' (' + why + ')'); }
   await voiceZip(LOG, VOICE.clips, new Date(), ''); VOICE.saved = VOICE.clips.length; VOICE.savedAt = LOG.length;
   if (final) frecForget(FREC.id); else frecLog(true); }
 // ----- making sure a flight record is never lost -----
@@ -122,3 +122,30 @@ function endDraw() { const now = performance.now() / 1000, on = now - FREC.endAr
   g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = '800 ' + (on ? 46 : 60) + 'px Oxanium, sans-serif'; g.fillText(on ? 'CONFIRM' : 'END', W / 2, H / 2 + (on ? 16 : 21)); endT.needsUpdate = true; }
 setInterval(() => { if (performance.now() / 1000 - FREC.endArm < 3.3) endDraw(); }, 120);
 endDraw();
+// ===== SNAPSHOTS =====
+// Hold Y on the left controller (I on the keyboard): a dashed frame appears in front of you, fixed to your view. Let go and the game takes a picture of
+// exactly what the frame holds, 1600 x 1000, and adds it to the flight record with a MARK line carrying the game state. The frame itself is not in the picture.
+const SNAP = { n: 0, held: false, rt: null, W: 1600, H: 1000, HFOV: 60 };
+SNAP.VFOV = 2 * Math.atan(Math.tan(SNAP.HFOV / 2 * D2R) / (SNAP.W / SNAP.H)) / D2R;
+SNAP.cam = new THREE.PerspectiveCamera(SNAP.VFOV, SNAP.W / SNAP.H, 0.05, 3e6);
+{ const c = document.createElement('canvas'); c.width = 800; c.height = 500; const g = c.getContext('2d'); g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 6; g.setLineDash([28, 18]); g.strokeRect(4, 4, 792, 492);
+  g.setLineDash([]); g.lineWidth = 4; for (const [x, y, dx, dy] of [[4, 4, 1, 1], [796, 4, -1, 1], [4, 496, 1, -1], [796, 496, -1, -1]]) { g.beginPath(); g.moveTo(x, y + dy * 60); g.lineTo(x, y); g.lineTo(x + dx * 60, y); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '700 26px Oxanium, sans-serif'; g.textAlign = 'center'; g.fillText('RELEASE TO SNAP', 400, 470);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const D = 1.0, w = 2 * D * Math.tan(SNAP.HFOV / 2 * D2R), h = w * SNAP.H / SNAP.W;
+  SNAP.frame = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+  SNAP.D = D; SNAP.frame.renderOrder = 50; SNAP.frame.visible = false; SNAP.frame.frustumCulled = false; scene.add(SNAP.frame); }
+// The frame is placed each frame from your eye's pose, in the headset or on screen, one metre ahead and square to your view.
+const _snp = new THREE.Vector3(), _snq = new THREE.Quaternion(), _sns = new THREE.Vector3();
+function snapEye() { const xrc = renderer.xr.isPresenting ? renderer.xr.getCamera() : null, src = xrc && xrc.cameras && xrc.cameras[0] ? xrc : camera; if (src === camera) camera.updateMatrixWorld(true); src.matrixWorld.decompose(_snp, _snq, _sns); }
+function snapPlace() { if (!SNAP.held) return; snapEye(); SNAP.frame.position.copy(_snp).add(_sns.set(0, 0, -SNAP.D).applyQuaternion(_snq)); SNAP.frame.quaternion.copy(_snq); }
+function snapHold(down) { if (down && !SNAP.held) { SNAP.held = true; SNAP.frame.visible = true; snapPlace(); } else if (!down && SNAP.held) { SNAP.held = false; SNAP.frame.visible = false; snapTake(); } }
+function snapTake() {
+  const W = SNAP.W, H = SNAP.H; if (!SNAP.rt) { SNAP.rt = new THREE.WebGLRenderTarget(W, H, { depthBuffer: true, samples: 4 }); SNAP.rt.texture.colorSpace = THREE.SRGBColorSpace; }
+  snapEye(); SNAP.cam.position.copy(_snp); SNAP.cam.quaternion.copy(_snq); SNAP.cam.updateMatrixWorld(true);
+  const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+  renderer.setRenderTarget(SNAP.rt); renderer.render(scene, SNAP.cam); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(SNAP.rt, 0, 0, W, H, px); renderer.setRenderTarget(prev);
+  renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);   // the GPU's rows run bottom up
+  g.putImageData(img, 0, 0); const id = ++SNAP.n, name = 'snap_' + String(id).padStart(2, '0') + '.jpg'; log('MARK S' + id + ': ' + kbSnap()); sound.cue('snap'); say('Snapshot ' + id + ' saved');
+  c.toBlob(b => { if (!b) return; VOICE.clips.push({ name, blob: b }); frecClip(name, b); log('SNAP ' + id + ': ' + name); }, 'image/jpeg', 0.88); }
