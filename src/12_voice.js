@@ -8,16 +8,37 @@
 // appears on the laptop screen where it can be answered.
 const VOICE = { on: false, stream: null, mic: '', rec: null, chunks: [], clips: [], t0: 0, id: 0, held: 0, holdT: null, saved: 0, savedAt: -99, err: '' };
 const VOICE_MAX = 60, VOICE_HOLD = 0.33;
+// Choosing the microphone. Chrome's default can be a silent virtual device: on 7 Dec 2026 it was "Steam Streaming Microphone" and all five notes came back empty.
+// Order of preference: the microphone picked on the start screen, then a headset microphone (Oculus, Quest, Meta, Rift, Headset), then any real microphone,
+// skipping Steam streaming, stereo mix and virtual cables, and only then the default. The list is logged each time it is read, so the flight log shows what Chrome saw.
+const MIC_BAD = /steam streaming|stereo mix|cable output|virtual cable|voicemeeter/i, MIC_HEADSET = /oculus|quest|meta|headset|rift/i;
+async function voiceMics() { const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
+  log('voice notes: microphones seen: ' + (devs.map(d => d.label || '(unnamed)').join(' | ') || 'none')); return devs; }
+function micPick(devs) { let saved = ''; try { saved = localStorage.getItem('shofarMic') || ''; } catch (e) {}
+  return devs.find(d => saved && d.label === saved) || devs.find(d => MIC_HEADSET.test(d.label)) || devs.find(d => !MIC_BAD.test(d.label)) || devs[0] || null; }
+async function micOpen(dev) { if (VOICE.stream) VOICE.stream.getTracks().forEach(t => t.stop());
+  const s = await navigator.mediaDevices.getUserMedia({ audio: dev ? { deviceId: { exact: dev.deviceId }, echoCancellation: true, noiseSuppression: true } : true });
+  VOICE.stream = s; VOICE.mic = s.getAudioTracks()[0].label || 'microphone'; VOICE.err = ''; micMeter(); return s; }
 async function voiceInit() {
   if (VOICE.stream) return true;
   if (!navigator.mediaDevices || !window.MediaRecorder) { VOICE.err = 'this browser cannot record'; voiceStatus(); return false; }
   try {
-    let s = await navigator.mediaDevices.getUserMedia({ audio: true });
-    // the device names are only readable once permission is given; pick the headset's microphone if it is there
-    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'), want = devs.find(d => /oculus|quest|meta|headset|rift/i.test(d.label));
-    if (want && s.getAudioTracks()[0].getSettings().deviceId !== want.deviceId) { s.getTracks().forEach(t => t.stop()); s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: want.deviceId }, echoCancellation: true, noiseSuppression: true } }); }
-    VOICE.stream = s; VOICE.mic = s.getAudioTracks()[0].label || 'microphone'; VOICE.err = ''; log('voice notes: microphone ' + VOICE.mic + (want ? '' : ' (no headset microphone found; using the default)')); voiceStatus(); return true;
+    const s0 = await navigator.mediaDevices.getUserMedia({ audio: true }); s0.getTracks().forEach(t => t.stop());   // the device names are only readable once permission is given
+    const devs = await voiceMics(), dev = micPick(devs); await micOpen(dev); micList(devs);
+    log('voice notes: microphone ' + VOICE.mic + (MIC_HEADSET.test(VOICE.mic) ? '' : MIC_BAD.test(VOICE.mic) ? ' (a virtual device; it may record silence. Pick another on the start screen)' : ' (no headset microphone found)')); voiceStatus(); return true;
   } catch (e) { VOICE.err = e.name === 'NotAllowedError' ? 'microphone not allowed' : e.name || 'microphone failed'; log('voice notes: ' + VOICE.err); voiceStatus(); return false; } }
+// The start screen lists every microphone, so you can pick the right one and see it hear you on the level bar before flying.
+function micList(devs) { const sel = $('micsel'); if (!sel) return; sel.innerHTML = ''; for (const d of devs) { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'microphone'; if (d.label === VOICE.mic) o.selected = true; sel.appendChild(o); }
+  sel.style.display = devs.length ? 'inline-block' : 'none';
+  sel.onchange = async () => { const d = devs.find(x => x.deviceId === sel.value); try { await micOpen(d); localStorage.setItem('shofarMic', d.label); log('voice notes: microphone chosen on the start screen: ' + VOICE.mic); } catch (e) { VOICE.err = e.name || 'microphone failed'; } voiceStatus(); }; }
+let micAC = null, micAn = null, micBuf = null;
+function micMeter() { try { micAC ||= new AudioContext(); micAn = micAC.createAnalyser(); micAn.fftSize = 512; micBuf = new Float32Array(micAn.fftSize); micAC.createMediaStreamSource(VOICE.stream).connect(micAn); micAC.resume().catch(() => {}); } catch (e) { micAn = null; } }
+function micLevel() { if (!micAn) return 0; micAn.getFloatTimeDomainData(micBuf); let m = 0; for (const v of micBuf) m = Math.max(m, Math.abs(v)); return m; }
+setInterval(() => { const bar = $('micbar'); if (!bar || $('menu')?.style.display !== 'flex') return; const l = micLevel(); bar.style.width = Math.min(100, Math.round(Math.sqrt(l) * 140)) + '%'; bar.style.background = l > 0.02 ? '#5fe08a' : '#55606a'; }, 100);
+// When the headset session starts, look again: Link can bring the headset microphone in after the page has loaded. Switch to it unless you picked one yourself.
+async function voiceRecheck(why) { if (!VOICE.on || !VOICE.stream || MIC_HEADSET.test(VOICE.mic)) return; let saved = ''; try { saved = localStorage.getItem('shofarMic') || ''; } catch (e) {} if (saved) return;
+  try { const devs = await voiceMics(), h = devs.find(d => MIC_HEADSET.test(d.label)); if (h) { await micOpen(h); micList(devs); log('voice notes: switched to ' + VOICE.mic + ' (' + why + ')'); } } catch (e) {} }
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener?.('devicechange', () => voiceRecheck('a microphone appeared'));
 function voiceStatus() { const el = $('voicestat'); if (!el) return; el.textContent = !VOICE.on ? '' : VOICE.stream ? 'Microphone: ' + VOICE.mic : VOICE.err ? 'Microphone: ' + VOICE.err + '. Allow it in the browser and tick the box again.' : 'Asking for the microphone...'; el.style.color = VOICE.stream ? '#9fe0a0' : VOICE.err ? '#ff8a7a' : '#8fa2b4'; }
 function voiceStart() {
   if (VOICE.rec) return; if (!VOICE.on) { say('Voice notes are off. Tick Voice notes on the start screen.'); return; } if (!VOICE.stream) { say('Voice notes: no microphone. ' + (VOICE.err || 'Allow it on the start screen.')); return; }
