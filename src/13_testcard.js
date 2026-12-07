@@ -1,21 +1,21 @@
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build M of 6 December 2026 (fused plot, warning receiver, fixed traffic list, flight assist, notes, and the intercept and model fixes not yet seen in the headset).
+// This set: build T of 7 December 2026 (receiver strobes and beep, the THREAT button, the keyboard's X, voice notes on by default, the list-row retest, and the flying rows not yet flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Touch a row to step it: tick, fault, clear. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, c: {}, cid: null, thrT: -99, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
-  pages: [['COCKPIT', [['row', 'LIST: PICK A ROW BY FINGER'], ['tabs', 'LIST: A TAB AND A PAGE'], ['reach', 'LIST SCREEN EASY TO REACH', 1], ['plot', 'PLOT: TOUCH A SYMBOL'], ['read', 'PLOT READS CLEARLY', 1], ['raid', 'RAID: LIST, PLOT GO HOSTILE'],
-      ['lock', 'RECEIVER: LOCK AND WARBLE'], ['mute', 'RECEIVER: TOUCH TO MUTE'], ['tiles', 'STATUS TILES BY FINGER'], ['fnrow', 'FUNCTION ROW BY FINGER'], ['note', 'NOTE: TYPED AND SAVED'], ['hud', 'TEXT ABOVE LADDER SEEN', 1]]],
-    ['FLYING', [['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'], ['msl', 'MISSILE: LOCK LINE, LAUNCH'], ['guns', 'GUNS: SOUND AND SHUDDER'], ['conv', 'INTERCEPT: HEAD-ON, ROUND'],
-      ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['voice', 'VOICE NOTE: HOLD X'], ['perf', 'FRAME TIME']]]] };
+  pages: [['COCKPIT', [['row', 'LIST: PICK A ROW BY FINGER'], ['lock', 'THREAT: LONG RED STROBE, WARBLE'], ['mute', 'RECEIVER: TOUCH TO MUTE'], ['klax', 'DUMMY MISSILE: KLAXON AND X', 1],
+      ['strobe', 'STROBES: RED FOE, GREEN FRIEND', 1], ['beep', 'NEW STROBE BEEPS ONCE', 1], ['kbx', 'KEYBOARD STAYS UNTIL ITS X', 1], ['note', 'NOTE: TYPED AND SAVED'], ['cmt', 'PENCIL COMMENT SHOWS ON ROW', 1]]],
+    ['FLYING', [['voice', 'VOICE NOTE: HOLD X'], ['voff', 'X WITH VOICE OFF SAYS SO', 1], ['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'],
+      ['conv', 'INTERCEPT: HEAD-ON, ROUND'], ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['perf', 'FRAME TIME']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 562, TC_THR = 376, TC_CX = 676;   /* TC_CX: left edge of each row's comment button. TC_THR to TC_BTN: the THREAT button */
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
 const tcPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: tcT, transparent: true, depthWrite: false, toneMapped: false }));
 tcPanel.position.set(0.38, 1.235, -2.5); tcPanel.rotation.set(-0.15, -0.62, 0); tcPanel.scale.setScalar(0.8); tcPanel.renderOrder = 6; cockpit.add(tcPanel);
 const _tcLog = log, tcNow = () => performance.now() / 1000;   /* clockT is not yet defined while the card first draws at load */
-function tcMark(id, v) { if (TC.s[id] === v) return; TC.s[id] = v; _tcLog('test card: ' + TC.rows.find(r => r[0] === id)[1] + ' ' + ['cleared', 'TICKED', 'FAULT'][v]); }
+function tcMark(id, v) { if (TC.s[id] === v || !TC.rows.some(r => r[0] === id)) return;   /* a hook may report a row this card no longer carries */ TC.s[id] = v; _tcLog('test card: ' + TC.rows.find(r => r[0] === id)[1] + ' ' + ['cleared', 'TICKED', 'FAULT'][v]); }
 function tcSet(id) { if (!TC.s[id]) tcMark(id, 1); }
 function tcClr() { let m = 1e9; for (const so of SOLIDS) if (so.o.visible) m = Math.min(m, hullSd(so, S.pos)); return m; }
 function tcPerf(p) { return p ? p.ms.toFixed(1) + ' ms ' + p.draws + ' d' : '...'; }
