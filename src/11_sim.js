@@ -36,9 +36,9 @@ function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
 const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Mouse, or left and right arrows', 'Left stick', 'L stick sideways'],
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
-  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Look at it, tap A; or touch a list row'], ['Intercept the target', 'X', 'Y', 'Hold Y'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Tap L stick'],
-  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'B opens and steps; R trigger sends'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Tap Y'],
-  ['Traffic list group', 'L', 'D-pad up', 'Tap X, or touch a tab'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold left stick down'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'Hold X'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
+  ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Touch a list row or a plot symbol'], ['Intercept the target', 'X', 'Y', 'INTERCEPT button'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Tap L stick'],
+  ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'COMMS button, then touch an option'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Touch the JAMMER tile'],
+  ['Traffic list group', 'L', 'D-pad up', 'Touch a tab on the list'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold left stick down'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'GUIDE button'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Mouse steering', 'M', '', ''], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false, guideFit = 29;
@@ -90,17 +90,16 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
     const pt = pointHand(h, xrObj(ctrls, h, srcs.indexOf(src)), !!pressed(0), gp);   // this hand is aimed at a panel: its trigger selects there
     if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
-      if (edge(3)) fireMissile(); if (pt) { lastBtn[h + 0] = !!pressed(0); if (pressed(0)) trigLock = true; } else if (edge(0) && comm.open) { commSend(comm.sel); trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !comm.open && !trigLock && !pt;
+      if (edge(3)) fireMissile(); if (pt) { lastBtn[h + 0] = !!pressed(0); if (pressed(0)) trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !trigLock && !pt;   /* the trigger fires, unless the hand is pointed at a panel; comms options are sent by touch */
       if (pressed(4)) { if (aHold.t0 == null) { aHold.t0 = performance.now(); aHold.fired = false; } else if (!aHold.fired && performance.now() - aHold.t0 > 1500) { aHold.fired = true; recenter(); say('Seat recentred'); } }
-      else if (aHold.t0 != null) { if (!aHold.fired) pickTarget('gaze'); aHold.t0 = null; }
+      else aHold.t0 = null;   /* A: hold to recentre the seat. Targeting moved to touch (list rows and plot symbols) on 7 Dec 2026. */
       if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
-      else if (bHold.t0 != null) { if (!bHold.fired) { if (comm.open) commNext(); else openComm(true); } bHold.t0 = null; } }
+      else bHold.t0 = null; }   /* B: hold to restart. Comms moved to the COMMS button and touch. */
     if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       { const p3 = !!pressed(3), was3 = !!lastBtn.left3v; lastBtn.left3v = p3; const long = voiceHold(p3, dt); if (!p3 && was3 && !long) toggleCruise(); }   /* left stick: a tap toggles cruise when you let go; held, it records a voice note */
-      // left hand: X taps the traffic list, Y taps the jammer; holding X shows the control guide, holding Y intercepts the target. Radar is on the status screen tiles.
-      const hold = (k, H, ms, tap, held) => { if (pressed(k)) { if (H.t0 == null) { H.t0 = performance.now(); H.fired = false; } else if (!H.fired && performance.now() - H.t0 > ms) { H.fired = true; held(); } } else if (H.t0 != null) { if (!H.fired) tap(); H.t0 = null; } };
-      hold(4, xHold, 1000, toggleList, () => toggleGuide()); hold(5, yHold, 600, toggleJam, toggleMatch); } }
+      // left hand: X and Y are free. Their old jobs (traffic list, guide, jammer, intercept) are all on touch since 7 Dec 2026.
+    } }
   return out; }
 function recenter() { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); const yawA = e.y; head.rotation.y = -yawA + seatYaw;
   const v = camera.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yawA + seatYaw); head.position.copy(EYE).sub(v); }
@@ -223,7 +222,7 @@ function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cr
 let target = null; const _tv = new THREE.Vector3(), _cv = new THREE.Vector3();
 function worldPos(o, out) { return o.getWorldPosition(out); }
 // ----- comms: canned calls to the targeted ship, chosen by who it is and what it is doing -----
-const bHold = { t0: null, fired: false }, aHold = { t0: null, fired: false }, xHold = { t0: null, fired: false }, yHold = { t0: null, fired: false }; let trigLock = false;
+const bHold = { t0: null, fired: false }, aHold = { t0: null, fired: false }; let trigLock = false;
 const comm = { open: false, sel: 0, idle: 0, opts: [] };
 function commOptions() { const c = target, X = (label, p, r) => ({ label, p, r });
   if (c && c.F) { const n = c.F.num, st = c.F.state;
