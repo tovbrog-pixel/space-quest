@@ -2494,8 +2494,8 @@ function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode ===
   return Math.min(RSTEPS[radarZ.i], cap); }
 function drawScreens() {
   { const em = emitters(); rwrScan(em); drawRwr(em, RWR); }
-  // The tactical plot. A tilted disc in your wing plane, you at the centre, nose up the screen. Every contact is drawn from the best source that holds it:
-  // The tactical plot: a flat plan view, you at the centre, nose up the screen, rings as true circles. A known position is a symbol, solid above your wing plane and hollow below;
+  // The tactical plot: a flat plan view, you at the centre, nose up the screen, rings as true circles. Every contact is drawn from the best source that holds it:
+  // a known position is a symbol, solid above your wing plane and hollow below; a bearing with no range is a dashed strobe in from the rim.
   // Red hostile, green friendly fighter, blue other traffic, sand unknown, amber the ship you track. A hostile with you as its target wears a flashing ring.
   { const { g, c, t } = SCR.scope, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H / 2, R = W * 0.35, TILT = 1, RNG = radarRange(),   /* a flat plan view, so the range rings are true circles (Tov, 7 Dec 2026); it was a disc tilted to 0.62 */ labels = [], rows = tracks(), fl = (clockT * 4 | 0) % 2 === 0;
     PLOT.pts.length = 0; if (!Object.values(PT.hover).some(k => k && k.startsWith('plot'))) PLOT.hov = null;
@@ -2742,7 +2742,7 @@ function ptBeam(h) { if (PT.beam[h]) return PT.beam[h]; const geo = new THREE.Bu
 const FN = [['COMMS', () => openComm(!comm.open), () => comm.open], ['GUIDE', () => toggleGuide(), () => guideOn],
   ['REAR ' , () => stepRearCam(), () => rearCam.mode !== 'off', () => 'REAR ' + rearCam.mode.toUpperCase()], ['INTERCEPT', () => toggleMatch(), () => S.match], ['CAPTIONS', () => toggleCaps(), () => capsOn], ['NOTE', () => noteToggle(), () => KB.on]];
 const fnC = document.createElement('canvas'); fnC.width = 1200; fnC.height = 150; const fnG = fnC.getContext('2d'), fnT = new THREE.CanvasTexture(fnC); fnT.colorSpace = THREE.SRGBColorSpace; let fnKey = '';
-const fnPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.0525), new THREE.MeshBasicMaterial({ map: fnT, transparent: true, toneMapped: false })); fnPanel.position.set(0, -0.18 - 0.036, 0.006); fnPanel.renderOrder = 8; SCR.scope.m.add(fnPanel);
+const fnPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.0525), new THREE.MeshBasicMaterial({ map: fnT, transparent: true, toneMapped: false })); fnPanel.position.set(0, -0.192, 0.006);   /* tucked up under the round plot: its top edge just overlaps the disc's empty lower rim (was -0.216) */ fnPanel.renderOrder = 8; SCR.scope.m.add(fnPanel);
 function fnDraw() { const key = FN.map(b => (b[2]() ? 1 : 0) + (b[3] ? b[3]() : '')).join('|') + (PT.fn ?? ''); if (key === fnKey) return; fnKey = key; const g = fnG, W = 1200, H = 150, bw = W / FN.length; g.clearRect(0, 0, W, H);
   FN.forEach((b, i) => { const on = b[2](), x = i * bw + 6, hov = PT.fn === i;
  g.fillStyle = on ? 'rgba(255,179,71,0.28)' : 'rgba(10,20,28,0.92)'; g.fillRect(x, 6, bw - 12, H - 12); g.strokeStyle = hov ? '#ffffff' : on ? '#ffb347' : '#6fc8ff'; g.lineWidth = hov ? 6 : 3; g.strokeRect(x, 6, bw - 12, H - 12);
