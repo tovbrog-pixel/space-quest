@@ -178,7 +178,7 @@ function updateDock(dt) { const pad = BAY.pads[1], rest = _lv.copy(pad).add(new 
   if (S.dead) { S.docked = false; BAY.phase = null; return; }
   if (S.docked) { S.pos.copy(rest); S.q.copy(DOCK_Q); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0; S.cruiseOn = false; return; }
   if (BAY.phase === 'settle') { BAY.t += dt; const k = Math.min(1, dt * 1.6); S.pos.lerp(rest, k); S.q.slerp(DOCK_Q, k); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0;
-    if (BAY.t > 3.2) { BAY.phase = null; S.docked = true; S.shield = S.armor = 1; S.gunE = 1; sound.cue('thunk'); say('Docked at Shilo, pad two. Shields, armor and guns restored. Comms: Request departure.'); radioQ.length = 0; radioId('r_docked'); } return; }
+    if (BAY.t > 3.2) { BAY.phase = null; S.docked = true; worldEvent('repair', { at: 'Shilo', shield: +S.shield.toFixed(2), armor: +S.armor.toFixed(2) }); S.shield = S.armor = 1; S.gunE = 1; sound.cue('thunk'); say('Docked at Shilo, pad two. Shields, armor and guns restored. Comms: Request departure.'); radioQ.length = 0; radioId('r_docked'); } return; }
   if (BAY.phase === 'out') { if (S.pos.y < BAY.floor + 15) S.pos.y += dt * 4.5; else BAY.phase = null; return; }   // the pad lifts you clear of the deck, then you have the ship
   if (BAY.cleared && clockT - BAY.clrT > 600) { BAY.cleared = false; say('Docking clearance expired'); }
   if (insideBay(S.pos, 4)) { const v = S.lane ? S.spd : S.vel.length(), dx = Math.abs(S.pos.x - pad.x), dz = Math.abs(S.pos.z - pad.z);

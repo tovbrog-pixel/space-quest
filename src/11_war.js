@@ -61,26 +61,26 @@ function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + d
   sound.cue('cannon'); }
 function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
 // ----- damage -----
-function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; }
+function hurt(e, dmg, by, at) { if (e.dead) return; worldEvent('hit', { on: evName(e), by: typeof by === 'string' ? by : evName(by), dmg: +dmg.toFixed(1) }); e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; }
   const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
   if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
   if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
-function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
+function friendlyFire(e, dmg) { worldEvent('ff', { on: evName(e), dmg: +dmg.toFixed(1) }); S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
   if (!S.rogue && (S.ff > 1500 || e.hl <= 0)) { S.rogue = true; radioId('w_rogue'); say('You are now hostile to the Israelite fleet'); } }
-function kill(e, by) { e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
+function kill(e, by) { worldEvent('kill', { on: evName(e), by: typeof by === 'string' ? by : evName(by) }); e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
   sound.cue('boom', p); e.obj.visible = false; if (e.F) { e.F.state = 'away'; e.F.t = 120; e.hl = e.hlMax; e.sh = e.shMax; e.dead = false; }
   if (e.contact) { const i = CONTACTS.indexOf(e.contact); if (e.fac === 'mid' && i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; }
   if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter') { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
   if (e.onKill) e.onKill(by);
   if (e.fac === 'isr' && e.kind === 'fighter') { e.respawn = clockT + 90; } }
-function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, s = Math.min(sh, dmg); S.shield = (sh - s) / 600; dmg -= s;
+function playerHurt(dmg, at) { if (S.dead) return; worldEvent('hit', { on: 'player', dmg: +dmg.toFixed(1) }); S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, s = Math.min(sh, dmg); S.shield = (sh - s) / 600; dmg -= s;
   S.armor = Math.max(0, S.armor - dmg / 800); spark(at, 8, 25, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.4); sound.cue(dmg > 0 ? 'hitIn' : 'shieldHit');
   if (S.armor <= 0) eject(); }
-function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. Escape pod away. Your Gidon is lost.');
+function eject() { worldEvent('loss', { on: 'player' }); S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. Escape pod away. Your Gidon is lost.');
   radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
-function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
+function spawnRaid() { const g = gates[2].position, n = 3; worldEvent('raid', { n }); raid.active = true; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
   for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((srnd() - 0.5) * 3000, (srnd() - 0.5) * 1200, (srnd() - 0.5) * 3000));
     o.position.copy(p); o.lookAt(station.position); o.rotateY(Math.PI);
     const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
@@ -139,7 +139,7 @@ function updateWar(dt) {
   updateFlights(dt); updateDamage(dt);
   for (const e of ENTS) if (e.kind === 'fighter') aiFighter(e, dt); else if (e.F) e.vel.copy(e.F.vel);
   updateRaid(dt);
-  if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
+  if (S.dead && clockT - S.dead > 4) { worldEvent('recover', { at: 'Shilo' }); S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
   // bolts: move, test along the path, draw
   const counts = {}; for (const k in BOLT) counts[k] = 0;
   for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.life -= dt; if (b.life <= 0) { bolts.splice(i, 1); continue; }

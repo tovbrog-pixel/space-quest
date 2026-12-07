@@ -127,7 +127,7 @@ function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode ===
     let j = RSTEPS.findIndex(s => s >= need); if (j < 0) j = RSTEPS.length - 1; if (j === radarZ.i - 1 && need > RSTEPS[j] * 0.85) j = radarZ.i; radarZ.i = j; }
   return Math.min(RSTEPS[radarZ.i], cap); }
 function drawScreens() {
-  { const em = emitters(); rwrScan(em); drawRwr(em, RWR); }
+  drawRwr(SENS.em, RWR);   /* the emitter scan runs in sensorStep, just before the screens are drawn */
   // The tactical plot. A tilted disc in your wing plane, you at the centre, nose up the screen. Every contact is drawn from the best source that holds it:
   // a known position stands on a stalk (solid head above your wing plane, hollow below); a bearing with no range is a dashed strobe in from the rim.
   // Red hostile, green friendly fighter, blue other traffic, sand unknown, amber the ship you track. A hostile with you as its target wears a flashing ring.

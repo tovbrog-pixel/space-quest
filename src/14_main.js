@@ -65,13 +65,22 @@ const shadowCenter = new THREE.Vector3();
 function frame() { if (glBusy) return; const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
   frames++; ftSum += performance.now() - t0;
   if (renderer.xr.isPresenting) { if (vrFrames++ < 3) log('VR frame ' + vrFrames + ': ' + (performance.now() - t0).toFixed(0) + ' ms, ' + renderer.info.programs.length + ' programs'); } else vrFrames = 0; }
-let listT0 = 0;
+let listT0 = 0, sensT = 0;
+// One frame has three stages, always in this order:
+// 1. simStep: the simulation advances. Flight, traffic, radio, combat, fleet, station life and the trainer. Nothing here draws.
+// 2. placeWorld and sensorStep: the world is placed around the player, then the sensors read it (the warning receiver's emitter scan).
+// 3. drawStep: everything the pilot sees and hears is drawn from that state. Nothing in drawStep should change the simulation.
+// The radio runs on wall-clock time (rt), so a recorded voice never gets cut off or overlapped by a slow frame.
+function simStep(dt, rt) { clockT += dt; flight(dt); if (SYS.traffic) updateTraffic(dt); if (SYS.ambient) updateAmbient(rt); if (SYS.radio) updateRadio(rt); if (SYS.comm) updateComm(rt);
+  if (SYS.war) updateWar(dt); if (SYS.fleet) updateFleet(dt); if (SYS.life) updateLife(dt); if (SYS.tutor) updateTutor(dt); }
+function sensorStep(dt) { if (paused && !SHOT) return; sensT -= dt; if (sensT < 0) { sensT = 0.12; if (SYS.sensors) { SENS.em = emitters(); rwrScan(SENS.em); } } }
 function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
-  // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
-  if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
+  if (!paused && !SHOT) simStep(dt, rt);
   if (msgT > 0) msgT -= dt;
-  placeWorld(); updatePlanet(clockT); laneDiscMat.uniforms.uT.value = clockT;
+  placeWorld(); sensorStep(dt); drawStep(dt, rt, vr); }
+function drawStep(dt, rt, vr) {
+  updatePlanet(clockT); laneDiscMat.uniforms.uT.value = clockT;
   for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;
   for (const gt of gates) for (let i = 0; i < gt.userData.lights.length; i++) gt.userData.lights[i].material.opacity = ((clockT * 3 - i * 0.25) % 3) < 0.5 ? 1 : 0.25;
   const thrG = S.boosting ? 1.4 : 0.35 + S.thr * 0.8; for (const gl of gidon.userData.glows) { gl.material.opacity = Math.min(1, thrG); gl.scale.setScalar(2 + thrG * 1.4); }
@@ -83,10 +92,10 @@ function frameBody() {
   if (S.kick > 0.01) { S.kick *= Math.exp(-dt * 16); const a = S.kick * 0.004, t = performance.now() * 0.001; cockpit.position.set(Math.sin(t * 190) * a * 0.5, Math.sin(t * 143 + 1) * a * 0.6, a * 1.2 + Math.sin(t * 171) * a * 0.4); gidon.position.copy(cockpit.position); }
   else if (S.kick) { S.kick = 0; cockpit.position.set(0, 0, 0); gidon.position.set(0, 0, 0); }
   stick.rotation.set(-input.pitch * 0.3, 0, -input.roll * 0.3); throttle.rotation.x = 0.5 - S.thr * 1.0;
-  if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreens(); } if (listOn) { listT0 -= dt; if (listT0 < 0) { listT0 = 0.4; drawList(); } } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; drawHud(); } updateBracket(); }
+  if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreens(); } if (listOn) { listT0 -= dt; if (listT0 < 0) { listT0 = 0.4; if (SYS.list) drawList(); } } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; drawHud(); } updateBracket(); }
   sound.update(dt); sound.listen();
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; K controls &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
-  updatePod(dt); renderPod(vr ? 3 : 2);
+  if (SYS.pod) { updatePod(dt); renderPod(vr ? 3 : 2); }
   renderer.render(scene, camera);
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
 }

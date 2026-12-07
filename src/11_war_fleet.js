@@ -15,7 +15,7 @@ const homers = [], homerPool = { msl: [], smsl: [], torp: [] };
 function homerMesh(kind) { const K = HOMER[kind], g = new THREE.Group(), k = new Kit();
   k.add('ord', cylZ(K.r, K.r, K.len, 10)); k.add('red', new THREE.SphereGeometry(K.r, 10, 8), [0, 0, -K.len / 2]); for (const a of [0, 1]) k.add('gunDark', box(K.r * 5, K.r * 0.2, K.len * 0.14), [0, 0, K.len * 0.42], [0, 0, a * Math.PI / 2]);
   g.add(k.build(false)); g.userData.flame = glow(K.col, K.glow, [0, 0, K.len / 2 + K.glow * 0.2], g, 0.95); return g; }
-function launch(kind, p, dir, baseVel, tgt, owner) { const K = HOMER[kind], mesh = homerPool[kind].pop() || homerMesh(kind); mesh.visible = true; world.add(mesh);
+function launch(kind, p, dir, baseVel, tgt, owner) { worldEvent('launch', { kind, by: typeof owner === 'string' ? owner : evName(owner), at: evName(tgt) }); const K = HOMER[kind], mesh = homerPool[kind].pop() || homerMesh(kind); mesh.visible = true; world.add(mesh);
   homers.push({ kind, p: p.clone(), d: dir.clone().normalize(), spd: K.v0 + baseVel.dot(dir), tgt, owner, life: K.life, mesh, smoke: 0 }); }
 const _fhv = new THREE.Vector3(), _fhw = new THREE.Vector3();
 function updateHomers(dt) {
@@ -38,7 +38,7 @@ function missileTarget() { const e = target && (target.ent || target.obj.userDat
 function updateLock(dt) { const e = missileTarget(), was = S.lock >= 1; S.lock = e && S.msl > 0 ? Math.min(1, S.lock + dt / 1.1) : 0;
   if (S.lock >= 1 && !was) { sound.cue('lock'); say('Missile lock: ' + known(target).name); }
   if (S.lock >= 1 && clockT - (S.lockBeep || 0) > 0.45) { S.lockBeep = clockT; sound.cue('mlock'); }   /* a steady beep for as long as the lock holds */
-  if (S.docked && S.msl < RAILS.length) { S.msl = RAILS.length; RAILS.forEach(m => { m.visible = true; }); } }
+  if (S.docked && S.msl < RAILS.length) { worldEvent('rearm', { n: RAILS.length - S.msl }); S.msl = RAILS.length; RAILS.forEach(m => { m.visible = true; }); } }
 function fireMissile() { if (S.dead || S.docked || S.lane) return;
   if (S.msl <= 0) { say('No missiles left. Dock at Shilo to rearm.'); return; } const e = missileTarget(); if (!e || S.lock < 1) { say(e ? 'No lock yet' : 'No lock. Target a hostile ahead of you, inside 9 km.'); return; }
   const rail = RAILS[S.msl - 1]; S.msl--; buzz(1, 240, true); S.kick = Math.max(S.kick || 0, 0.7);   /* a light shudder as the missile leaves: about 3 mm, against 5 mm for a gun shot */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
