@@ -80,9 +80,9 @@ function emitters() { const out = []; camera.getWorldPosition(_cv); _hq.copy(S.q
   for (const c of CONTACTS) { if (!c.kind || !c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position); const d = p.length(); if (d > 60000) continue;
     const l = p.applyQuaternion(_hq); const brg = (Math.atan2(l.x, -l.z) / D2R + 360) % 360; const str = clamp(c.emit * (1 - Math.log10(1 + d / 400) / 2.4), 0.05, 0.95);
     const ph = (clockT % c.sweep) / c.sweep; const blink = ph < 0.12 ? 1 : 0.15; if (ph < 0.12 && !c._chirp && d < 30000 && !paused) { sound.chirp(c.kind, str); } c._chirp = ph < 0.12;
-    const e = c.ent || (c === ZEV.contact ? ZEV.ent : null), hostile = !!(e && e.fac === 'mid' && !e.dead && !e.gone); let lock = false;
+    const e = c.ent || (c === ZEV.contact ? ZEV.ent : null), hostile = !!(c.hostileShip || (e && e.fac === 'mid' && !e.dead && !e.gone)), fr = !hostile && ((c.sq && c.sq.fac === 'Israelite') || !!(e && (e.fac === 'isr' || e.fac === 'player'))); let lock = false;
     if (hostile && e.tgt && e.tgt.isPlayer && d < 3000 && e.obj) { _cv.set(0, 0, -1).applyQuaternion(e.obj.quaternion); lock = _cv.dot(_rwv.copy(S.pos).sub(e.obj.position).normalize()) > 0.94; }   /* its nose is within 20 degrees of you, inside gun range */
-    out.push({ kind: c.kind, brg, str, col: c.kind === 'F' ? '#9fe0a0' : '#6fc8ff', blink, hostile, lock, c }); }
+    out.push({ kind: c.kind, brg, str, d, blink, hostile, fr, lock, c }); }
   return out; }
 // ----- warning receiver state and sounds -----
 // Three levels. 1: nothing aimed at you. 2: a hostile has its guns on you; a warble every second. 3: a missile is homing on you; the klaxon.
