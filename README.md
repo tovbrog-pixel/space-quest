@@ -54,6 +54,8 @@ The page also asks for a headset-compatible graphics context at load, compiles a
 
 ## Build and test
 
+Regression replay: open the page with `?replay=<seed>` and it runs deterministically (seeded random numbers for the simulation and for model building, a fixed time step, no drawing). `window.__rep` steps frames, injects keys and dumps the full state. A restructure that changes no behaviour must reproduce the baseline dumps line for line.
+
 ```
 npm install
 npm run build      # writes dist/index.html with three.js inlined
@@ -65,7 +67,12 @@ npm run render     # concept stills into renders/
 ## Layout
 
 - `src/shell.html`: the page shell and menu
-- `src/00_boot.js` to `src/14_main.js`: engine, materials, sky, planet, ships, station, cockpit, flight, displays, sound, loop
+- `src/00_boot.js` to `src/14_main.js`: engine, materials, sky, planet, ships, station, cockpit, flight, displays, sound, loop. The files are joined in name order into one script.
+- `src/00_core.js`: the system switches (`SYS`, or `?off=life,ambient` in the address) and the world-event path (`worldEvent`, recorded in `EVENTS` and saved with each flight record as `events.json`).
+- `src/11_sim*.js`: the player's ship state, then input, the intercept autopilot, flight, traffic, and targeting with comms and radio, one concern per file.
+- `src/12_detect.js`: sensors and their state (emitter scan, warning receiver, fused tracks, radar range, target camera gimbal, identification, fleet link). `src/12_displays.js` only draws.
+- `src/14_main.js`: each frame runs `simStep` (the simulation), then `placeWorld` and `sensorStep`, then `drawStep` (everything drawn and heard).
+- `src/14_tools.js`: the `?debug` test hooks and replay mode.
 - `src/lines.json`: every radio line, its speaker and the ambient exchanges
 - `audio/`: one mp3 per line, made by `tools/voices.py`
 - `tools/`: build, test, radio test, hangar fly-in test, voice and render scripts
