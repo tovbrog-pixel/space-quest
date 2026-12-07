@@ -84,10 +84,13 @@ const tilt = [-0.7, 0, 0];
 const ARC_R = 0.84, ARC_DOWN = 0.36;   // metres from the eye; radians below the horizon to the screen centres
 function arcPlace(m, yawDeg, down = ARC_DOWN, R = ARC_R) { const a = yawDeg * D2R, hd = R * Math.cos(down); m.position.set(EYE.x + Math.sin(a) * hd, EYE.y - R * Math.sin(down), EYE.z - Math.cos(a) * hd); m.lookAt(EYE); return m; }
 function arcScreen(w, h, cw, ch, yawDeg, down = ARC_DOWN) { const s = screen(w, h, cw, ch, [0, 0, 0], [0, 0, 0]), bez = cockpit.children[cockpit.children.length - 1]; arcPlace(s.m, yawDeg, down);
-  bez.quaternion.copy(s.m.quaternion); bez.position.copy(s.m.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(s.m.quaternion), 0.012); return s; }
+  bez.quaternion.copy(s.m.quaternion); bez.position.copy(s.m.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(s.m.quaternion), 0.012); s.bez = bez; return s; }
 // Left to right from 6 Dec 2026: navigation (outboard), the traffic list on its own tall screen, the fused tactical plot (centre), target camera, status.
 // The old left radar screen is gone: its picture and the warning scope's were merged into the centre plot, and the warning job moved to a small receiver on the coaming.
 const SCR = { nav: arcScreen(0.408, 0.336, 400, 330, -54.5), scope: arcScreen(0.36, 0.36, 512, 512, 0), tgt: arcScreen(0.324, 0.264, 400, 330, 25.5), stat: arcScreen(0.408, 0.324, 512, 410, 53.5) };
+// The centre plot is round (Tov, 7 Dec 2026): a disc screen in a round bezel, 36 cm across as before. Its square canvas maps onto the disc,
+// so touch positions on the plot are unchanged; the canvas corners simply fall outside the glass.
+SCR.scope.m.geometry.dispose(); SCR.scope.m.geometry = new THREE.CircleGeometry(0.18, 96); SCR.scope.bez.geometry.dispose(); SCR.scope.bez.geometry = new THREE.CylinderGeometry(0.196, 0.196, 0.02, 96).rotateX(Math.PI / 2);
 // warning receiver: a 9 cm round scope high on the coaming, right of the centre screen and close to the eye line, so a glance costs nothing
 const rwrC = document.createElement('canvas'); rwrC.width = 256; rwrC.height = 256; const rwrG = rwrC.getContext('2d'), rwrT = new THREE.CanvasTexture(rwrC); rwrT.colorSpace = THREE.SRGBColorSpace;
 const rwrM = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.094, 0.094), new THREE.MeshBasicMaterial({ map: rwrT, transparent: true, toneMapped: false })), 16.5, 0.092, 0.8); rwrM.renderOrder = 5; cockpit.add(rwrM);

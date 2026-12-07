@@ -42,7 +42,7 @@ const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Rig
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Mouse steering', 'M', '', ''], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false, guideFit = 29;
-function drawGuide() { const g = guideG, W = 1024, vr = renderer.xr.isPresenting; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.93)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
+function drawGuide() { const g = guideG, W = 1024, vr = renderer.xr.isPresenting; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.55)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
   g.fillStyle = CY; g.font = "700 44px Oxanium, sans-serif"; g.textAlign = 'left'; g.fillText('CONTROLS', 36, 62); g.font = "500 26px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText(vr ? 'Headset   R right hand, L left hand' : 'Keyboard and mouse', 300, 60);
   const rows = GUIDE.map(r => [r[0], vr ? r[3] : r[1]]).filter(r => r[1]); let y = 112; const dy = Math.min(44, 720 / rows.length);
   /* each text is drawn in its own column and shrinks to fit it, so a long name can never run under the control beside it */

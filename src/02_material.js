@@ -3,6 +3,7 @@ progress(0.05, 'Forging hull plates...');
 await nextFrame();
 const HT = hullTextures(TEX, 3);                                 // one seamless plate set shared by every hull
 const HT2 = hullTextures(TEX, 11, { rowsMin: 3, rowsMax: 6, grime: 1.2, chips: 1.3 }); // larger, rougher plates
+const HTP = hullTextures(TEX, 3, { seam: 0.35 });   // the cockpit: the same plates with seams a third as strong, since they are seen from arm's length
 const TRI_VS_PARS = 'varying vec3 vObjP; varying vec3 vObjN;';
 const TRI_VS = '#include <begin_vertex>\n vObjP = position; vObjN = normal;';
 const TRI_FS_PARS = `varying vec3 vObjP; varying vec3 vObjN;
@@ -20,7 +21,7 @@ float tH = tD.g;
 `;
 function hullMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 1, envMapIntensity: o.env ?? 0.9 });
-  const set = o.big ? HT2 : HT;
+  const set = o.big ? HT2 : o.set || HT;
   const U = { tAlb: { value: set.alb }, tDet: { value: set.det }, uScale: { value: o.scale ?? 3 }, uMacro: { value: o.macro ?? 0.13 },
     uPaint: { value: new THREE.Color(o.paint ?? 0x5d646b) }, uBare: { value: new THREE.Color(o.bare ?? 0x9aa0a6) }, uGrimeCol: { value: new THREE.Color(o.grimeCol ?? 0x231d16) },
     uGrime: { value: o.grime ?? 0.8 }, uChip: { value: o.chip ?? 0.8 }, uMetal: { value: o.metal ?? 0.06 }, uRough: { value: o.rough ?? 1 }, uBump: { value: o.bump ?? 0.0035 } };
@@ -49,7 +50,7 @@ const TEKHELET = 0x3a6fb4;
 const M = {
   gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.5, rough: 0.7, env: 1.2 }),                                  // fighter gunmetal
   gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.6, rough: 0.64, grime: 0.5, env: 1.2 }),
-  pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.004, env: 0.5 }),
+  pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.0015, env: 0.5, set: HTP }),   /* finer seams and a shallower bump than the hulls (bump was 0.004) */
   tek: hullMat({ paint: TEKHELET, scale: 5.5, grime: 0.5, chip: 1.0, metal: 0.45, rough: 0.7 }),
   orev: hullMat({ paint: 0x5b5048, scale: 4.5, grime: 1.7, chip: 1.6, grimeCol: 0x5a2810, bare: 0x8a8a86, }),
   orevDark: hullMat({ paint: 0x463a31, scale: 4.5, grime: 1.2, chip: 1.2, grimeCol: 0x22140a }),
