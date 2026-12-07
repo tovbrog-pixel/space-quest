@@ -66,7 +66,7 @@ const shadowCenter = new THREE.Vector3();
 function frame() { if (glBusy) return; const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
   frames++; ftSum += performance.now() - t0;
   if (renderer.xr.isPresenting) { if (vrFrames++ < 3) log('VR frame ' + vrFrames + ': ' + (performance.now() - t0).toFixed(0) + ' ms, ' + renderer.info.programs.length + ' programs'); } else vrFrames = 0; }
-let listT0 = 0, sensT = 0;
+let listT0 = 0, sensT = 0; const GAP = { last: 0, max: 0, long: 0 };
 // One frame has three stages, always in this order:
 // 1. simStep: the simulation advances. Flight, traffic, radio, combat, fleet, station life and the trainer. Nothing here draws.
 // 2. placeWorld and sensorStep: the world is placed around the player, then the sensors read it (the warning receiver's emitter scan).
@@ -98,7 +98,8 @@ function drawStep(dt, rt, vr) {
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; K controls &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
   if (SYS.pod) { updatePod(dt); renderPod(vr ? 3 : 2); }
   snapPlace(); renderer.render(scene, camera);
-  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
+  { const now = performance.now(), gap = now - (GAP.last || now); GAP.last = now; if (gap > GAP.max) GAP.max = gap; if (gap > (vr ? 20 : 34)) GAP.long++; }   /* time between frames: in the headset anything over 20 ms is a dropped frame, felt as stutter */
+  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
 const showGidon = buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;

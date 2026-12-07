@@ -4,8 +4,8 @@
 // SAVE writes the line as a NOTE with the same number as its MARK. The game keeps running throughout.
 const KB = { on: false, text: '', n: 0, id: 0, flash: null, flashT: 0, key: '', rows: ['1234567890', 'QWERTYUIOP', "ASDFGHJKL'", 'ZXCVBNM,.-'], W: 1024, H: 660, top: 130, kh: 100, bot: 536 };
 const kbC = document.createElement('canvas'); kbC.width = KB.W; kbC.height = KB.H; const kbG = kbC.getContext('2d'), kbT = new THREE.CanvasTexture(kbC); kbT.colorSpace = THREE.SRGBColorSpace;
-const kbPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42 * KB.H / KB.W), new THREE.MeshBasicMaterial({ map: kbT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-kbPanel.position.set(0, EYE.y - 0.2, EYE.z - 0.43); kbPanel.rotation.set(-0.55, 0, 0); kbPanel.renderOrder = 31; kbPanel.visible = false; cockpit.add(kbPanel);   /* low and close, tilted up toward you like a desk: 4 cm keys at a comfortable reach */
+const kbPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52 * KB.H / KB.W), new THREE.MeshBasicMaterial({ map: kbT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+kbPanel.position.set(0, EYE.y - 0.24, EYE.z - 0.58); kbPanel.rotation.set(-0.45, 0, 0); kbPanel.renderOrder = 31; kbPanel.visible = false; cockpit.add(kbPanel);   /* 58 cm out and tilted up toward you like a desk, with 5 cm keys. Tov found 43 cm too close to hit keys reliably (7 Dec 2026) */
 const KB_BOT = [['CLEAR', 0, 200], ['SPACE', 200, 560], ['DEL', 560, 760], ['SAVE', 760, 1024]];   /* nothing on the keys closes the keyboard: only the X at its upper right does */
 function kbAt(u, v) { const x = u * KB.W, y = (1 - v) * KB.H; if (y < 48 && x > KB.W - 84) return { id: 'CLOSE', cmd: 'CLOSE' }; if (y >= KB.bot) { const b = KB_BOT.find(b => x >= b[1] && x < b[2]); return b ? { id: b[0], cmd: b[0] } : null; }
   const r = Math.floor((y - KB.top) / KB.kh), c = Math.floor(x / 102.4); return r >= 0 && r < 4 && c >= 0 && c < 10 && y >= KB.top ? { id: KB.rows[r][c], ch: KB.rows[r][c] } : null; }
