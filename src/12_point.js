@@ -15,15 +15,17 @@ const FN = [['COMMS', () => openComm(!comm.open), () => comm.open], ['GUIDE', ()
 const fnC = document.createElement('canvas'); fnC.width = 1200; fnC.height = 150; const fnG = fnC.getContext('2d'), fnT = new THREE.CanvasTexture(fnC); fnT.colorSpace = THREE.SRGBColorSpace; let fnKey = '';
 const fnPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.0525), new THREE.MeshBasicMaterial({ map: fnT, transparent: true, toneMapped: false })); fnPanel.position.set(0, -0.18 - 0.036, 0.006); fnPanel.renderOrder = 8; SCR.scope.m.add(fnPanel);
 function fnDraw() { const key = FN.map(b => (b[2]() ? 1 : 0) + (b[3] ? b[3]() : '')).join('|') + (PT.fn ?? ''); if (key === fnKey) return; fnKey = key; const g = fnG, W = 1200, H = 150, bw = W / FN.length; g.clearRect(0, 0, W, H);
-  FN.forEach((b, i) => { const on = b[2](), x = i * bw + 6, hov = PT.fn === i; g.fillStyle = on ? 'rgba(255,179,71,0.28)' : 'rgba(10,20,28,0.92)'; g.fillRect(x, 6, bw - 12, H - 12); g.strokeStyle = hov ? '#ffffff' : on ? '#ffb347' : '#6fc8ff'; g.lineWidth = hov ? 6 : 3; g.strokeRect(x, 6, bw - 12, H - 12);
+  FN.forEach((b, i) => { const on = b[2](), x = i * bw + 6, hov = PT.fn === i;
+ g.fillStyle = on ? 'rgba(255,179,71,0.28)' : 'rgba(10,20,28,0.92)'; g.fillRect(x, 6, bw - 12, H - 12); g.strokeStyle = hov ? '#ffffff' : on ? '#ffb347' : '#6fc8ff'; g.lineWidth = hov ? 6 : 3; g.strokeRect(x, 6, bw - 12, H - 12);
     const t = b[3] ? b[3]() : b[0]; g.fillStyle = on ? '#ffb347' : '#cfe6f5'; g.textAlign = 'center'; let fs = 40; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; while (g.measureText(t).width > bw - 30 && fs > 20) { fs -= 2; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; } g.fillText(t, x + (bw - 12) / 2, H / 2 + fs * 0.36); }); g.textAlign = 'left'; fnT.needsUpdate = true; }
 fnDraw();
-function ptTargets() { fnDraw(); if (KB.on) kbDraw(); const L = [fnPanel]; if (kbPanel.visible) L.push(kbPanel); if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.scope.m, rwrM, SCR.tgt.m, SCR.stat.m); return L; }
+function ptTargets() { fnDraw(); if (KB.on) kbDraw(); const L = [fnPanel, endPanel]; endDraw(); if (kbPanel.visible) L.push(kbPanel); if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.scope.m, rwrM, SCR.tgt.m, SCR.stat.m); return L; }
 // what the hit means: a key that names the thing under the finger, and what the trigger does to it
 function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === listPanel) { const h = listAt(u.x, u.y); return h ? { key: listKey(h), row: h.row || null, enter: h.row ? null : drawList, act: () => listAct(h) } : null; }
   if (m === commPanel) { const i = Math.floor(((1 - u.y) * 400 - 60) / 66), o = comm.opts; return o && i >= 0 && i < o.list.length ? { key: 'comm' + i, enter: () => { comm.sel = i; comm.idle = 0; drawComm(); }, act: () => commSend(i) } : null; }
   if (m === kbPanel) { const k = kbAt(u.x, u.y); return k ? { key: 'kb' + k.id, enter: kbDraw, act: () => kbPress(k) } : null; }
+  if (m === endPanel) return { key: 'end', enter: endDraw, act: endFlight };
   if (m === fnPanel) { const i = clamp(Math.floor(u.x * FN.length), 0, FN.length - 1); return { key: 'fn' + i, fn: i, act: FN[i][1] }; }
   if (m === guidePanel) return { key: 'guide', act: () => toggleGuide(false) };
   if (m === tutPanel) return { key: 'tut', act: () => tutSkip() };
