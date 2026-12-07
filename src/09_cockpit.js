@@ -128,9 +128,9 @@ function drawRwr(emitters, st) { const g = rwrG, W = 256, cx = W / 2, cy = W / 2
   g.strokeStyle = 'rgba(111,200,255,.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, R * 0.5, 0, 7); g.stroke();
   g.strokeStyle = 'rgba(111,200,255,.6)'; g.lineWidth = 2; for (let a = 0; a < 360; a += 90) { const t = (a - 90) * D2R; g.beginPath(); g.moveTo(cx + R * 0.86 * Math.cos(t), cy + R * 0.86 * Math.sin(t)); g.lineTo(cx + R * Math.cos(t), cy + R * Math.sin(t)); g.stroke(); }
   // Every radar in range shows as a strobe on its bearing from the nose: red hostile, green friendly, white for an emitter the IFF cannot place.
-  // A stronger signal draws a longer, brighter strobe, so length reads roughly as range. Each strobe flares as that radar's beam sweeps across you.
-  for (const e of emitters) { const t = (e.brg - 90) * D2R, ct = Math.cos(t), sn = Math.sin(t), r0 = 16, r1 = r0 + (R * 0.94 - r0) * e.str, col = e.hostile ? '#ff4a3a' : e.fr ? '#5ee07a' : '#e8eef2';
-    g.globalAlpha = (0.35 + 0.65 * e.str) * (e.lock ? 1 : 0.55 + 0.45 * e.blink); g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = e.lock ? 7 : e.hostile ? 5 : 4;
+  // A nearer radar draws a longer, brighter strobe: 1.5 km fills about three quarters of the radius, 10 km about two fifths, 60 km a stub. Each strobe flares as that radar's beam sweeps across you.
+  for (const e of emitters) { const t = (e.brg - 90) * D2R, ct = Math.cos(t), sn = Math.sin(t), r0 = 16, r1 = r0 + (R * 0.94 - r0) * e.rs, col = e.hostile ? '#ff4a3a' : e.fr ? '#5ee07a' : '#e8eef2';
+    g.globalAlpha = (0.35 + 0.65 * e.rs) * (e.lock ? 1 : 0.55 + 0.45 * e.blink); g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = e.lock ? 7 : e.hostile ? 5 : 4;
     g.beginPath(); g.moveTo(cx + r0 * ct, cy + r0 * sn); g.lineTo(cx + r1 * ct, cy + r1 * sn); g.stroke();
     if (e.lock) { g.lineWidth = 3; g.beginPath(); g.arc(cx + r1 * ct, cy + r1 * sn, 12, 0, 7); g.stroke(); } g.globalAlpha = 1; g.lineCap = 'butt'; }
   for (const b of st.msl) { const t = (b - 90) * D2R, x = cx + R * 0.7 * Math.cos(t), y = cy + R * 0.7 * Math.sin(t); g.strokeStyle = fl ? '#ffffff' : '#ff3b30'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 11, y - 11); g.lineTo(x + 11, y + 11); g.moveTo(x + 11, y - 11); g.lineTo(x - 11, y + 11); g.stroke(); }

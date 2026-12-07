@@ -44,6 +44,7 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     else if (n === 'mlock') tone(1480, 1480, 0.07, 0.1, 'square');
     else if (n === 'vstart') { tone(880, 880, 0.06, 0.14); tone(1320, 1320, 0.08, 0.12); }   // microphone open
     else if (n === 'vstop') tone(1320, 660, 0.12, 0.12);   // microphone closed
+    else if (n === 'rwrnew') tone(1250, 1250, 0.09, 0.1, 'square');   // the warning receiver has picked up a new radar
     else if (n === 'warble') { tone(980, 1500, 0.16, 0.13, 'square'); tone(1500, 980, 0.16, 0.0001, 'square'); }   // a hostile has its guns on you
     else if (n === 'klaxon') { tone(540, 380, 0.5, 0.5, 'sawtooth', gunIn); tone(270, 190, 0.5, 0.4, 'square', gunIn); }   // a missile is homing on you: loud, through the gun bus so nothing squeezes it
     else if (n === 'laser') tone(1900 * (0.9 + Math.random() * 0.2), 240, 0.13, 0.05 * vol, 'sawtooth');
