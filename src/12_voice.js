@@ -1,6 +1,5 @@
 // ===== VOICE NOTES =====
-// Speak a note into the headset microphone. Hold the left thumbstick down (or P on the keyboard) and talk; let go to stop.
-// A short tap of the left stick still toggles cruise as before: recording starts only after the stick has been held for a third of a second.
+// Speak a note into the headset microphone. Hold X on the left controller (or P on the keyboard) and talk; let go to stop.
 // Each clip gets a MARK line in the log with the game's state at that moment, the same snapshot a typed note takes.
 // Nothing is turned into text during the flight. When you leave the headset, the game saves one file to Downloads holding the log and every clip,
 // named "Shofar flight" with the date and time. Claude reads that file after the flight and transcribes the clips.
