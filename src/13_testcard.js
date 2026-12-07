@@ -1,59 +1,69 @@
 // ===== FLIGHT TEST CARD =====
-// A one-off aid for the headset flight of 5 December 2026. It lives on the flight-test-card branch only and is no part of the game.
-// The card hangs on the right of the cockpit and ticks each item as the game sees it happen. Touch a row to step it: tick, fault, clear.
+// Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
+// This set: build M of 6 December 2026 (fused plot, warning receiver, fixed traffic list, flight assist, notes, and the intercept and model fixes not yet seen in the headset).
+// The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
+// Touch a row to step it: tick, fault, clear. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
-const TC = { s: {}, fn: new Set(), st: new Set(), redT: -99, clrT: 0, trailT: 0, fleetShot: false, alertUp: false, quiet: null, raid: null, key: '', hov: -1, min: false,
-  rows: [['finger', 'FINGER PICKS A LIST ROW'], ['fnrow', 'FUNCTION ROW BY FINGER'], ['tiles', 'STATUS TILES BY FINGER'], ['canopy', 'LIST SCREEN IN REACH', 1], ['guns', 'GUNS: SOUND AND JOLT'],
-    ['lead', 'RING RED, THEN A HIT'], ['dmg', 'RAIDER HULL DAMAGE'], ['mount', 'BIG RAIDER GUN OUT'], ['fleet', 'FLEET FIRES BACK'], ['icept', 'INTERCEPT INTO TRAIL'],
-    ['hull', 'INTERCEPT ROUND A HULL'], ['pairs', 'PLOT: TOUCH A SYMBOL'], ['crash', 'COLLISION DAMAGE'], ['perf', 'FRAME TIME']] };
-const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 62;
+const TC = { s: {}, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
+  pages: [['COCKPIT', [['row', 'LIST: PICK A ROW BY FINGER'], ['tabs', 'LIST: A TAB AND A PAGE'], ['reach', 'LIST SCREEN EASY TO REACH', 1], ['plot', 'PLOT: TOUCH A SYMBOL'], ['read', 'PLOT READS CLEARLY', 1], ['raid', 'RAID: LIST, PLOT GO HOSTILE'],
+      ['lock', 'RECEIVER: LOCK AND WARBLE'], ['mute', 'RECEIVER: TOUCH TO MUTE'], ['tiles', 'STATUS TILES BY FINGER'], ['fnrow', 'FUNCTION ROW BY FINGER'], ['note', 'NOTE: TYPED AND SAVED'], ['hud', 'TEXT ABOVE LADDER SEEN', 1]]],
+    ['FLYING', [['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'], ['msl', 'MISSILE: LOCK LINE, LAUNCH'], ['guns', 'GUNS: SOUND AND SHUDDER'], ['conv', 'INTERCEPT: HEAD-ON, ROUND'],
+      ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['perf', 'FRAME TIME']]]] };
+TC.rows = TC.pages.flatMap(p => p[1]);
+const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 500;
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
 const tcPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: tcT, transparent: true, depthWrite: false, toneMapped: false }));
-/* the mirror image of the traffic list: same size, same height under the glass, on the right */
 tcPanel.position.set(0.38, 1.235, -2.5); tcPanel.rotation.set(-0.15, -0.62, 0); tcPanel.scale.setScalar(0.8); tcPanel.renderOrder = 6; cockpit.add(tcPanel);
 const _tcLog = log;
 function tcMark(id, v) { if (TC.s[id] === v) return; TC.s[id] = v; _tcLog('test card: ' + TC.rows.find(r => r[0] === id)[1] + ' ' + ['cleared', 'TICKED', 'FAULT'][v]); }
 function tcSet(id) { if (!TC.s[id]) tcMark(id, 1); }
-function tcDetail(id) { if (id === 'fnrow') return TC.fn.size + '/' + FN.length; if (id === 'tiles') return TC.st.size + '/4';
-  if (id === 'fleet') return (TC.fleetShot ? 'GUNS ' : '') + (TC.alertUp ? 'PAIR' : ''); return ''; }
-function tcPerfText(p) { return p ? p.ms.toFixed(1) + ' ms  ' + p.draws + ' draws' : 'waiting'; }
-function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /^tc\d/.test(k) ? +k.slice(2) : -1).find(i => i >= 0) ?? -1, hh = hv.includes('tcH');
-  const key = TC.rows.map(r => (TC.s[r[0]] || 0) + tcDetail(r[0])).join('|') + hov + hh + TC.min + tcPerfText(TC.quiet) + tcPerfText(TC.raid); if (key === TC.key) return; TC.key = key;
-  const g = tcG; const bh = TC.min ? TC_HEAD : TC_H; g.clearRect(0, 0, TC_W, TC_H); g.fillStyle = 'rgba(6,14,20,0.9)'; g.fillRect(0, 0, TC_W, bh); g.strokeStyle = hh ? '#ffffff' : '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, TC_W - 4, bh - 4);
-  const done = TC.rows.filter(r => TC.s[r[0]] === 1).length, bad = TC.rows.filter(r => TC.s[r[0]] === 2).length;
-  g.fillStyle = '#ffb347'; g.font = '700 46px Oxanium, sans-serif'; g.fillText('FLIGHT TEST CARD', 24, 54); g.textAlign = 'right'; g.fillText(done + '/' + TC.rows.length, TC_W - 24, 54); g.textAlign = 'left';
-  g.fillStyle = '#8fa2b4'; g.font = '500 26px Exo2, sans-serif'; g.fillText((TC.min ? 'Touch here to open' : 'Row: tick, fault, clear.  Title: fold away') + (bad ? '    ' + bad + ' fault' + (bad > 1 ? 's' : '') : ''), 24, 88); if (TC.min) { tcT.needsUpdate = true; return; }
-  TC.rows.forEach((r, i) => { const y = TC_HEAD + i * TC_ROW, st = TC.s[r[0]] || 0, last = r[0] === 'perf';
-    if (i === hov) { g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(8, y, TC_W - 16, last ? TC_H - y - 8 : TC_ROW); }
-    g.strokeStyle = st === 1 ? '#5fe08a' : st === 2 ? '#ff5a4a' : '#6f8394'; g.lineWidth = 4; g.strokeRect(24, y + 12, 38, 38);
-    if (st === 1) { g.lineWidth = 7; g.beginPath(); g.moveTo(30, y + 32); g.lineTo(41, y + 43); g.lineTo(58, y + 17); g.stroke(); }
-    if (st === 2) { g.lineWidth = 7; g.beginPath(); g.moveTo(31, y + 19); g.lineTo(55, y + 43); g.moveTo(55, y + 19); g.lineTo(31, y + 43); g.stroke(); }
-    g.fillStyle = st === 1 ? '#bfeccd' : st === 2 ? '#ffb0a6' : '#e3eef6'; g.font = '600 34px Exo2, sans-serif'; g.fillText(r[1], 80, y + 43);
-    const d = tcDetail(r[0]) || (r[2] && !st ? 'TOUCH' : ''); if (d) { g.textAlign = 'right'; g.fillStyle = r[2] && !st ? '#ffb347' : '#8fd0f5'; g.font = '700 28px Oxanium, sans-serif'; g.fillText(d, TC_W - 24, y + 42); g.textAlign = 'left'; }
-    if (last) { g.font = '600 26px Exo2, sans-serif'; g.fillStyle = '#8fd0f5'; g.fillText('QUIET  ' + tcPerfText(TC.quiet), 80, y + 74); g.fillText('RAID   ' + tcPerfText(TC.raid), 80, y + 104); } });
+function tcClr() { let m = 1e9; for (const so of SOLIDS) if (so.o.visible) m = Math.min(m, hullSd(so, S.pos)); return m; }
+function tcPerf(p) { return p ? p.ms.toFixed(1) + ' ms ' + p.draws + ' d' : '...'; }
+function tcDetail(id) { if (id === 'fnrow') return TC.fn.size + '/' + FN.length; if (id === 'tiles') return TC.st.size + '/4'; if (id === 'tabs') return (TC.lt ? 'TAB ' : '') + (TC.lp ? 'PAGE' : '');
+  if (id === 'perf') return 'Q ' + tcPerf(TC.quiet) + '  R ' + tcPerf(TC.raid); if (id === 'brake' && !S.assist) return Math.round(S.vel.length()) + ' M/S'; return ''; }
+function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /^tc\d/.test(k) ? +k.slice(2) : -1).find(i => i >= 0) ?? -1, hh = hv.includes('tcH'), hp = hv.includes('tcP'), rows = TC.pages[TC.page][1];
+  const key = TC.page + rows.map(r => (TC.s[r[0]] || 0) + tcDetail(r[0])).join('|') + hov + hh + hp + TC.min; if (key === TC.key) return; TC.key = key;
+  const g = tcG, bh = TC.min ? TC_HEAD : TC_H; g.clearRect(0, 0, TC_W, TC_H); g.fillStyle = 'rgba(6,14,20,0.9)'; g.fillRect(0, 0, TC_W, bh); g.strokeStyle = hh ? '#ffffff' : '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, TC_W - 4, bh - 4);
+  const done = TC.rows.filter(r => TC.s[r[0]] === 1).length, bad = TC.rows.filter(r => TC.s[r[0]] === 2).length; g.textAlign = 'left';
+  g.fillStyle = '#ffb347'; g.font = '700 40px Oxanium, sans-serif'; g.fillText('TEST  ' + done + '/' + TC.rows.length + (bad ? '  ' + bad + ' FAULT' : ''), 24, 50);
+  g.fillStyle = '#8fa2b4'; g.font = '500 24px Exo2, sans-serif'; g.fillText(TC.min ? 'Touch here to open' : TC.pages[TC.page][0] + '.  Row: tick, fault, clear', 24, 84);
+  g.fillStyle = 'rgba(111,200,255,0.15)'; g.fillRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.strokeStyle = hp ? '#ffffff' : '#6fc8ff'; g.lineWidth = hp ? 5 : 3; g.strokeRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.fillStyle = '#e3eef6'; g.textAlign = 'center'; g.font = '700 32px Oxanium, sans-serif'; g.fillText('PAGE ' + (TC.page + 1) + ' OF 2', (TC_BTN + TC_W - 12) / 2, 60); g.textAlign = 'left';
+  if (TC.min) { tcT.needsUpdate = true; return; }
+  rows.forEach((r, i) => { const y = TC_HEAD + i * TC_ROW, st = TC.s[r[0]] || 0;
+    if (i === hov) { g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(8, y, TC_W - 16, TC_ROW); }
+    g.strokeStyle = st === 1 ? '#5fe08a' : st === 2 ? '#ff5a4a' : '#6f8394'; g.lineWidth = 4; g.strokeRect(24, y + 16, 40, 40);
+    if (st === 1) { g.lineWidth = 7; g.beginPath(); g.moveTo(30, y + 37); g.lineTo(42, y + 49); g.lineTo(60, y + 21); g.stroke(); }
+    if (st === 2) { g.lineWidth = 7; g.beginPath(); g.moveTo(31, y + 23); g.lineTo(57, y + 49); g.moveTo(57, y + 23); g.lineTo(31, y + 49); g.stroke(); }
+    const d = tcDetail(r[0]) || (r[2] && !st ? 'TOUCH' : ''); g.fillStyle = st === 1 ? '#bfeccd' : st === 2 ? '#ffb0a6' : '#e3eef6'; g.font = '600 31px Exo2, sans-serif'; g.fillText(r[1], 82, y + (d && r[0] === 'perf' ? 38 : 47));
+    if (d) { if (r[0] === 'perf') { g.fillStyle = '#8fd0f5'; g.font = '600 23px Exo2, sans-serif'; g.fillText(d, 82, y + 66); } else { g.textAlign = 'right'; g.fillStyle = r[2] && !st ? '#ffb347' : '#8fd0f5'; g.font = '700 25px Oxanium, sans-serif'; g.fillText(d, TC_W - 20, y + 46); g.textAlign = 'left'; } } });
   tcT.needsUpdate = true; }
 // ----- hooks: each wraps a game function, calls it unchanged, and notes what happened -----
 { const f = ptTargets; ptTargets = function () { const L = f(); if (tcPanel.visible) L.push(tcPanel); return L; }; }
 { const f = ptWhat; ptWhat = function (hit) { const m = hit.object, u = hit.uv;
-    if (m === tcPanel) { if (!u) return null; const i = Math.min(TC.rows.length - 1, Math.floor(((1 - u.y) * TC_H - TC_HEAD) / TC_ROW)); if (i < 0) return { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } }; if (TC.min) return null;
-      return { key: 'tc' + i, enter: tcDraw, act: () => { const id = TC.rows[i][0]; tcMark(id, ((TC.s[id] || 0) + 1) % 3); tcDraw(); } }; }
-    const w = f(hit); if (!w || w.tc) return w; const finger = hit.z !== undefined && hit.distance === undefined, act = w.act; w.tc = true;
-    w.act = function () { if (finger) { if (w.row) tcSet('finger'); if (w.fn != null) { TC.fn.add(w.fn); if (TC.fn.size >= FN.length) tcSet('fnrow'); } if (w.key.startsWith('plot')) tcSet('pairs'); if (w.key.startsWith('stat')) { TC.st.add(w.key); if (TC.st.size >= 4) tcSet('tiles'); } }
+    if (m === tcPanel) { if (!u) return null; const rows = TC.pages[TC.page][1], i = Math.floor(((1 - u.y) * TC_H - TC_HEAD) / TC_ROW);
+      if (i < 0) return u.x * TC_W >= TC_BTN ? { key: 'tcP', enter: tcDraw, act: () => { TC.page = 1 - TC.page; TC.min = false; tcDraw(); } } : { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } };
+      if (TC.min || i >= rows.length) return null; return { key: 'tc' + i, enter: tcDraw, act: () => { const id = rows[i][0]; tcMark(id, ((TC.s[id] || 0) + 1) % 3); tcDraw(); } }; }
+    const w = f(hit); if (!w || w.tc) return w; const finger = hit.z !== undefined && hit.distance === undefined, act = w.act, k = w.key; w.tc = true;
+    w.act = function () { if (k === 'rwr') tcSet('mute'); if (k.startsWith('plot')) tcSet('plot');
+      if (finger) { if (w.row) tcSet('row'); if (k.startsWith('listT')) TC.lt = true; if (k.startsWith('listP')) TC.lp = true; if (TC.lt && TC.lp) tcSet('tabs');
+        if (w.fn != null) { TC.fn.add(w.fn); if (TC.fn.size >= FN.length) tcSet('fnrow'); } if (k.startsWith('stat')) { TC.st.add(k); if (TC.st.size >= 4) tcSet('tiles'); } }
       return act.apply(this, arguments); }; return w; }; }
-{ const f = shoot; shoot = function (kind, p, dir, baseVel, owner) { if (owner === 'player') tcSet('guns'); else if (kind === 'shell' || kind === 'beam' || kind === 'pd') TC.fleetShot = true; return f.apply(this, arguments); }; }
-{ const f = hurt; hurt = function (e, dmg, by, at) { const hl = e.hl; f.apply(this, arguments);
-    if (by === 'player' && e.fac === 'mid' && !e.drone) { if (clockT - TC.redT < 2.6) tcSet('lead'); if (e.hl < hl) tcSet('dmg'); } }; }
-{ const f = crash; crash = function (v) { if (crashDmg(v) > 0) tcSet('crash'); return f.apply(this, arguments); }; }
+{ const f = shoot; shoot = function (kind, p, dir, baseVel, owner) { if (owner === 'player') tcSet('guns'); return f.apply(this, arguments); }; }
+{ const f = kbClose; kbClose = function (save) { if (KB.on && save && KB.text.trim()) tcSet('note'); return f.apply(this, arguments); }; }
+{ const f = toggleMatch; toggleMatch = function () { const r = f.apply(this, arguments); if (S.match && S.vel.length() < 15 && tcClr() < 120) TC.park = { t: clockT, sh: S.shield, ar: S.armor }; return r; }; }
 { const f = updateTutor; updateTutor = function (dt) { f(dt); tcUpdate(dt); }; }
 log = function (m) { _tcLog(m); const p = /^frame ([\d.]+) ms cpu, (\d+) draws/.exec(m); if (p && (/VR$/.test(m) || Q.has('debug'))) { const k = raid.active ? 'raid' : 'quiet', ms = +p[1];
     if (!TC[k] || ms > TC[k].ms) TC[k] = { ms, draws: +p[2] }; if (TC.quiet && TC.raid) tcSet('perf'); }
-  if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerfText(TC.quiet) + '; raid ' + tcPerfText(TC.raid)); };
-function tcUpdate(dt) { if (S.aimHit) TC.redT = clockT;
-  if (ZEV.mounts && ZEV.mounts.some(m => m.out)) tcSet('mount');
-  if (raid.active && WING.alert && WING.alert.phase !== 'down') TC.alertUp = true; if (TC.fleetShot && TC.alertUp) tcSet('fleet');
-  if (S.match && target) { TC.trailT = S.followD < 150 ? TC.trailT + dt : 0; if (TC.trailT > 3) tcSet('icept'); if (S.followClr < 140) { TC.clrT += dt; if (TC.clrT > 1) tcSet('hull'); } } else TC.trailT = 0;
+  if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid)); };
+const _tcn = new THREE.Vector3();
+function tcUpdate(dt) { const v = S.vel.length();
+  if (raid.active && LISTV.auto && LISTV.tab === 1) tcSet('raid'); if (RWR.lvl >= 2) tcSet('lock');
+  if (!S.assist) { TC.vmax = Math.max(TC.vmax, v); if (v > 50 && _tcn.set(0, 0, -1).applyQuaternion(S.q).angleTo(S.vel) > 1.05) { TC.coastT += dt; if (TC.coastT > 2) tcSet('coast'); } if (TC.vmax > 150 && v < 20) tcSet('brake'); } else TC.vmax = 0;
+  if (!TC.wasAssist && S.assist && S.match) tcSet('back'); TC.wasAssist = S.assist;
+  if (TC.msl0 != null && S.msl < TC.msl0) tcSet('msl'); TC.msl0 = S.msl;
+  if (S.conv) TC.conv = target; else if (TC.conv && TC.conv === target && S.match && S.followD < 150) tcSet('conv'); if (!S.match) TC.conv = null;
+  if (TC.park) { const p = TC.park; if (S.armor < p.ar - 0.001 || S.shield < p.sh - 0.02) { tcMark('park', 2); TC.park = null; } else if (clockT - p.t > 12 && tcClr() > 200) { tcSet('park'); TC.park = null; } else if (clockT - p.t > 60 || !S.match) TC.park = null; }
   tcDraw(); }
 tcDraw();
-if (Q.has('debug')) window.__tc = { TC, hit: (name, x, y) => { const m = { list: listPanel, fn: fnPanel, stat: SCR.stat.m, tc: tcPanel }[name], w = ptWhat({ object: m, uv: { x, y }, z: 0 }); if (w) w.act(); return w ? w.key : null; },
-  list: () => { if (!listPanel.visible) toggleList(); return LIST_ROWS.length; }, hurtRaider: big => { const e = big ? ZEV.ent : ENTS.find(x => x.fac === 'mid' && !x.dead && !x.drone && x !== ZEV.ent); if (!e) return 'none'; S.aimHit = true; tcUpdate(0); e.sh = 0; hurt(e, 80, 'player', e.obj.position.clone()); return e.kind; },
-  log: m => log(m), crash: () => crash(40, S.pos.clone(), 1, 'test'), state: () => ({ s: { ...TC.s }, fn: TC.fn.size, st: TC.st.size, quiet: TC.quiet, raid: TC.raid, fleetShot: TC.fleetShot, alertUp: TC.alertUp }) };
+if (Q.has('debug')) window.__tc = { TC, hit: (name, x, y, ray) => { const m = { list: listPanel, fn: fnPanel, stat: SCR.stat.m, tc: tcPanel, plot: SCR.scope.m, rwr: rwrM, kb: kbPanel }[name], w = ptWhat(ray ? { object: m, uv: { x, y }, distance: 1 } : { object: m, uv: { x, y }, z: 0 }); if (w) w.act(); return w ? w.key : null; },
+  tick: dt => tcUpdate(dt), log: m => log(m), state: () => ({ s: { ...TC.s }, fn: TC.fn.size, st: TC.st.size, page: TC.page, quiet: TC.quiet, raid: TC.raid }) };
