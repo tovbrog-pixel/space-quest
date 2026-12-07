@@ -2700,8 +2700,8 @@ function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearR
 // SAVE writes the line as a NOTE with the same number as its MARK. The game keeps running throughout.
 const KB = { on: false, text: '', n: 0, id: 0, flash: null, flashT: 0, key: '', rows: ['1234567890', 'QWERTYUIOP', "ASDFGHJKL'", 'ZXCVBNM,.-'], W: 1024, H: 660, top: 130, kh: 100, bot: 536 };
 const kbC = document.createElement('canvas'); kbC.width = KB.W; kbC.height = KB.H; const kbG = kbC.getContext('2d'), kbT = new THREE.CanvasTexture(kbC); kbT.colorSpace = THREE.SRGBColorSpace;
-const kbPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42 * KB.H / KB.W), new THREE.MeshBasicMaterial({ map: kbT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-kbPanel.position.set(0, EYE.y - 0.2, EYE.z - 0.43); kbPanel.rotation.set(-0.55, 0, 0); kbPanel.renderOrder = 31; kbPanel.visible = false; cockpit.add(kbPanel);   /* low and close, tilted up toward you like a desk: 4 cm keys at a comfortable reach */
+const kbPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52 * KB.H / KB.W), new THREE.MeshBasicMaterial({ map: kbT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+kbPanel.position.set(0, EYE.y - 0.24, EYE.z - 0.58); kbPanel.rotation.set(-0.45, 0, 0); kbPanel.renderOrder = 31; kbPanel.visible = false; cockpit.add(kbPanel);   /* 58 cm out and tilted up toward you like a desk, with 5 cm keys. Tov found 43 cm too close to hit keys reliably (7 Dec 2026) */
 const KB_BOT = [['CLEAR', 0, 200], ['SPACE', 200, 560], ['DEL', 560, 760], ['SAVE', 760, 1024]];   /* nothing on the keys closes the keyboard: only the X at its upper right does */
 function kbAt(u, v) { const x = u * KB.W, y = (1 - v) * KB.H; if (y < 48 && x > KB.W - 84) return { id: 'CLOSE', cmd: 'CLOSE' }; if (y >= KB.bot) { const b = KB_BOT.find(b => x >= b[1] && x < b[2]); return b ? { id: b[0], cmd: b[0] } : null; }
   const r = Math.floor((y - KB.top) / KB.kh), c = Math.floor(x / 102.4); return r >= 0 && r < 4 && c >= 0 && c < 10 && y >= KB.top ? { id: KB.rows[r][c], ch: KB.rows[r][c] } : null; }
@@ -2806,16 +2806,21 @@ async function voiceMics() { const devs = (await navigator.mediaDevices.enumerat
   log('voice notes: microphones seen: ' + (devs.map(d => d.label || '(unnamed)').join(' | ') || 'none')); return devs; }
 function micPick(devs) { let saved = ''; try { saved = localStorage.getItem('shofarMic') || ''; } catch (e) {}
   return devs.find(d => saved && d.label === saved) || devs.find(d => MIC_HEADSET.test(d.label)) || devs.find(d => !MIC_BAD.test(d.label)) || devs[0] || null; }
-async function micOpen(dev) { if (VOICE.stream) VOICE.stream.getTracks().forEach(t => t.stop());
-  const s = await navigator.mediaDevices.getUserMedia({ audio: dev ? { deviceId: { exact: dev.deviceId }, echoCancellation: true, noiseSuppression: true } : true });
+async function micOpen(dev) {
+  let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: dev && dev.deviceId ? { deviceId: { exact: dev.deviceId }, echoCancellation: true, noiseSuppression: true } : true }); }
+  catch (e) { log('voice notes: ' + e.name + (e.constraint ? ' on ' + e.constraint : '') + ' opening ' + (dev ? dev.label || 'a microphone' : 'the default') + '; trying it plainly');   /* some drivers refuse the exact form; ask more loosely */
+    s = await navigator.mediaDevices.getUserMedia({ audio: dev && dev.deviceId ? { deviceId: { ideal: dev.deviceId } } : true }); }
+  if (VOICE.stream && VOICE.stream !== s) VOICE.stream.getTracks().forEach(t => t.stop());
   VOICE.stream = s; VOICE.mic = s.getAudioTracks()[0].label || 'microphone'; VOICE.err = ''; micMeter(); return s; }
 async function voiceInit() {
   if (VOICE.stream) return true;
   if (!navigator.mediaDevices || !window.MediaRecorder) { VOICE.err = 'this browser cannot record'; voiceStatus(); return false; }
   try {
     voiceStatus();   /* shows 'Asking for the microphone' until Chrome answers */
-    const s0 = await navigator.mediaDevices.getUserMedia({ audio: true }); s0.getTracks().forEach(t => t.stop());   // the device names are only readable once permission is given
-    const devs = await voiceMics(), dev = micPick(devs); await micOpen(dev); micList(devs);
+    // Chrome shows microphone names only while a microphone is open, so the first stream stays open until the list has been read.
+    // A page opened from a file keeps no permission, and on 7 Dec 2026 stopping that stream first left one unnamed device with no id: OverconstrainedError.
+    const s0 = await navigator.mediaDevices.getUserMedia({ audio: true }); VOICE.stream = s0;
+    const devs = await voiceMics(), dev = micPick(devs); if (dev && dev.deviceId && dev.deviceId !== s0.getAudioTracks()[0].getSettings().deviceId) await micOpen(dev); else { VOICE.mic = s0.getAudioTracks()[0].label || 'microphone'; micMeter(); } micList(devs);
     log('voice notes: microphone ' + VOICE.mic + (MIC_HEADSET.test(VOICE.mic) ? '' : MIC_BAD.test(VOICE.mic) ? ' (a virtual device; it may record silence. Pick another on the start screen)' : ' (no headset microphone found)')); voiceStatus(); return true;
   } catch (e) { VOICE.err = e.name === 'NotAllowedError' ? 'microphone not allowed' : e.name || 'microphone failed'; log('voice notes: ' + VOICE.err); voiceStatus(); return false; } }
 // The start screen lists every microphone, so you can pick the right one and see it hear you on the level bar before flying.
@@ -3037,8 +3042,8 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
 // Touch a row to step it: tick, fault, clear. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, c: {}, cid: null, thrT: -99, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
-  pages: [['COCKPIT', [['klax', 'DUMMY MISSILE: VOICE AND KLAXON', 1], ['plotr', 'ROUND PLOT, RINGS READ WELL', 1], ['fnrow2', 'BUTTONS UNDER PLOT EASY', 1],
-      ['trans', 'GUIDE AND CARD READABLE', 1], ['pseam', 'COCKPIT SEAMS FINE', 1], ['floor', 'FOOT WELL WITHOUT LEGS OK', 1], ['snap', 'SNAPSHOT: HOLD Y, LET GO'], ['mic', 'VOICE NOTE HAS SOUND', 1]]],
+  pages: [['COCKPIT', [['klax', 'THREAT, THEN VOICE AND KLAXON', 1], ['plotr', 'ROUND PLOT, RINGS READ WELL', 1], ['fnrow2', 'BUTTONS UNDER PLOT EASY', 1],
+      ['trans', 'GUIDE AND CARD READABLE', 1], ['pseam', 'COCKPIT SEAMS FINE', 1], ['floor', 'FOOT WELL WITHOUT LEGS OK', 1], ['snap', 'SNAPSHOT: HOLD Y, LET GO'], ['mic', 'VOICE NOTE HAS SOUND', 1], ['kbfar', 'KEYBOARD FARTHER: KEYS EASY', 1], ['stut', 'HANDS AND POINTER SMOOTH', 1]]],
     ['FLYING', [['voice', 'VOICE NOTE: HOLD X'], ['voff', 'X WITH VOICE OFF SAYS SO', 1], ['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'],
       ['conv', 'INTERCEPT: HEAD-ON, ROUND'], ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['perf', 'FRAME TIME']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
@@ -3185,7 +3190,7 @@ const shadowCenter = new THREE.Vector3();
 function frame() { if (glBusy) return; const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
   frames++; ftSum += performance.now() - t0;
   if (renderer.xr.isPresenting) { if (vrFrames++ < 3) log('VR frame ' + vrFrames + ': ' + (performance.now() - t0).toFixed(0) + ' ms, ' + renderer.info.programs.length + ' programs'); } else vrFrames = 0; }
-let listT0 = 0;
+let listT0 = 0; const GAP = { last: 0, max: 0, long: 0 };
 function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
@@ -3208,7 +3213,8 @@ function frameBody() {
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; K controls &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
   updatePod(dt); renderPod(vr ? 3 : 2);
   snapPlace(); renderer.render(scene, camera);
-  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
+  { const now = performance.now(), gap = now - (GAP.last || now); GAP.last = now; if (gap > GAP.max) GAP.max = gap; if (gap > (vr ? 20 : 34)) GAP.long++; }   /* time between frames: in the headset anything over 20 ms is a dropped frame, felt as stutter */
+  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
 const showGidon = buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
