@@ -82,14 +82,17 @@ function emitters() { const out = []; camera.getWorldPosition(_cv); _hq.copy(S.q
     const ph = (clockT % c.sweep) / c.sweep; const blink = ph < 0.12 ? 1 : 0.15; if (ph < 0.12 && !c._chirp && d < 30000 && !paused) { sound.chirp(c.kind, str); } c._chirp = ph < 0.12;
     const e = c.ent || (c === ZEV.contact ? ZEV.ent : null), hostile = !!(c.hostileShip || (e && e.fac === 'mid' && !e.dead && !e.gone)), fr = !hostile && ((c.sq && c.sq.fac === 'Israelite') || !!(e && (e.fac === 'isr' || e.fac === 'player'))); let lock = false;
     if (hostile && e.tgt && e.tgt.isPlayer && d < 3000 && e.obj) { _cv.set(0, 0, -1).applyQuaternion(e.obj.quaternion); lock = _cv.dot(_rwv.copy(S.pos).sub(e.obj.position).normalize()) > 0.94; }   /* its nose is within 20 degrees of you, inside gun range */
-    out.push({ kind: c.kind, brg, str, d, blink, hostile, fr, lock, c }); }
+    out.push({ kind: c.kind, brg, str, rs: clamp(1 - Math.log10(1 + d / 400) / 2.4, 0.06, 1), d, blink, hostile, fr, lock, c }); }
   return out; }
 // ----- warning receiver state and sounds -----
 // Three levels. 1: nothing aimed at you. 2: a hostile has its guns on you; a warble every second. 3: a missile is homing on you; the klaxon.
 // Touching the receiver mutes the sound for 20 seconds. The symbols stay.
-const RWR = { lvl: 0, mute: -99, beep: -99, msl: [] }, _rwv = new THREE.Vector3(), _rwq = new THREE.Quaternion();
+const RWR = { lvl: 0, mute: -99, beep: -99, msl: [], seen: new Map(), newT: -99 }, _rwv = new THREE.Vector3(), _rwq = new THREE.Quaternion();
 function rwrScan(em) { let lvl = 0; RWR.msl.length = 0; _rwq.copy(S.q).invert();
   for (const h of homers) if (h.tgt && h.tgt.isPlayer) { lvl = 3; const l = _rwv.copy(h.p).sub(S.pos).applyQuaternion(_rwq); RWR.msl.push((Math.atan2(l.x, -l.z) / D2R + 360) % 360); }
+  // A red or green strobe beeps once when it first appears, and again if it drops off and comes back or changes colour. One beep per scan, so a sky full of new radars does not stutter.
+  { const now = new Map(); let fresh = false; for (const e of em) { if (!e.hostile && !e.fr) continue; const col = e.hostile ? 'R' : 'G'; now.set(e.c, col); if (RWR.seen.get(e.c) !== col) fresh = true; } RWR.seen = now;
+    if (fresh && !S.docked && !paused && clockT > RWR.mute && clockT - RWR.newT > 0.25) { RWR.newT = clockT; sound.cue('rwrnew'); } }
   if (lvl < 3 && em.some(e => e.lock)) lvl = 2; RWR.lvl = S.dead || S.docked ? 0 : lvl;
   if (RWR.lvl >= 2 && clockT > RWR.mute && !paused && clockT - RWR.beep > (RWR.lvl === 3 ? 0.7 : 1.1)) { RWR.beep = clockT; sound.cue(RWR.lvl === 3 ? 'klaxon' : 'warble'); } }
 function rwrMute() { RWR.mute = clockT + 20; say('Warning sound muted for 20 seconds'); }
