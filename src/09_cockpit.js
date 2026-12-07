@@ -31,9 +31,7 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
   k.add('pit', bbox(1.7, 0.2, 0.3, 0.04), [0, 0.86, -3.1], [-0.5, 0, 0]);                           // coaming behind the screens
   k.add('pit', bbox(1.5, 0.55, 0.06, 0.02), [0, 0.56, -3.25]);                                      // forward bulkhead under the coaming
   k.add('pit', cylZ(0.04, 0.04, 0.05, 12), [0.6, CON, -2.25], [Math.PI / 2, 0, 0]);                 // side-stick base on the right console
-  // no pilot's legs in the cockpit: Tov found them distracting (7 December 2026)
-  k.add('suit', bbox(0.4, 0.2, 0.32, 0.06), [0, PAN + 0.1, -1.72]);                                 // lap and harness buckle
-  k.add('gunDark', bbox(0.07, 0.03, 0.07, 0.01), [0, PAN + 0.21, -1.8]);
+  // no pilot's legs or lap in the cockpit: Tov found them distracting (7 December 2026)
   // ----- canopy structure, kept light: one slim bow just ahead of your head, one hoop behind it, nothing along the centreline -----
   // The glass is the half-ellipsoid built in 06_fighters.js: centre (0, 0.86, -2.2), radii 0.98 x 0.62 x 2.1. The frames follow its inside face.
   MATS.frame ||= new THREE.MeshStandardMaterial({ color: 0x2b3037, roughness: 0.48, metalness: 0.65, envMapIntensity: 1.2 });   // painted canopy frame, plain so no hull plating shows on it
