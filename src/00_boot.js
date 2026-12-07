@@ -5,10 +5,16 @@ const $ = id => document.getElementById(id);
 await Promise.all(['500 16px Oxanium', '600 16px Oxanium', '700 16px Oxanium', '16px Exo2', '600 16px Exo2', '700 16px Exo2'].map(f => document.fonts.load(f))).catch(() => {});
 const Q = new URLSearchParams(location.search);
 const SHOT = Q.get('shot');            // still-render mode for concept renders
+// Replay mode (?replay=<seed>) runs the game deterministically for regression checks: seeded random numbers, a fixed time step stepped by the test,
+// no rendering, and log times taken from the game clock. Two random streams, so model building and the simulation cannot shift each other:
+// grnd for building ships and stations, srnd for everything that happens in flight. Outside replay mode both are plain Math.random.
+const REP = { on: Q.has('replay'), t: 0, dt: 1 / 72 };
+function mulberry(s) { s >>>= 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const srnd = REP.on ? mulberry(+Q.get('replay') || 1) : Math.random, grnd = REP.on ? mulberry((+Q.get('replay') || 1) ^ 0x9E3779B9) : Math.random;
 const LOG = [];
 // every log line is saved at once, so the log survives a frozen page; the next load shows the previous run under the menu
 let PREV_LOG = ''; try { PREV_LOG = localStorage.getItem('shofarLog') || ''; } catch (e) {}
-function log(m) { const t = (performance.now() / 1000).toFixed(1); LOG.push(t + ' s  ' + m); try { localStorage.setItem('shofarLog', LOG.join('\n')); } catch (e) {} const el = $('vrlog'); if (el) el.textContent = LOG.slice(-80).join('\n'); }
+function log(m) { const t = (REP.on ? REP.t : performance.now() / 1000).toFixed(1); LOG.push(t + ' s  ' + m); try { localStorage.setItem('shofarLog', LOG.join('\n')); } catch (e) {} const el = $('vrlog'); if (el) el.textContent = LOG.slice(-80).join('\n'); }
 addEventListener('error', e => log('error: ' + e.message));
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 let quality = +(Q.get('q') ?? (() => { try { return localStorage.getItem('shofarQ') ?? 1; } catch (e) { return 1; } })());

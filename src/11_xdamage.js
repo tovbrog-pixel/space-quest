@@ -23,7 +23,7 @@ function wreckMount(e, m, n) { const s = m.s || 1, g = new THREE.Group(), base =
 function damageFx(e, shield, hull, by, at) { if (!at || !e.obj.visible) return; flashAt(at, hull > 0 ? clamp(e.r * 0.3, 4, 26) : clamp(e.r * 0.16, 2.5, 12)); if (hull <= 0) return;
   spark(at, 5, 34, 0x9aa0a8, 1.5); spark(at, 3, 16, 0x4a4a4a, 2.2);                                       // metal fragments, and darker scraps that drift
   const big = e.kind !== 'fighter' && e.kind !== 'shuttle', cap = big ? 14 : 3; let hp = null;
-  if ((e.scars ? e.scars.length : 0) < cap && (big || hull > 20) && clockT - (e.scarT || -9) > (big ? 0.35 : 0.8)) { e.scarT = clockT; hp = hullPoint(e, at); if (hp) addScar(e, hp, big ? clamp(e.r * 0.05, 2.5, 6) * (0.7 + Math.random() * 0.7) : 0.55 + Math.random() * 0.4); }
+  if ((e.scars ? e.scars.length : 0) < cap && (big || hull > 20) && clockT - (e.scarT || -9) > (big ? 0.35 : 0.8)) { e.scarT = clockT; hp = hullPoint(e, at); if (hp) addScar(e, hp, big ? clamp(e.r * 0.05, 2.5, 6) * (0.7 + srnd() * 0.7) : 0.55 + srnd() * 0.4); }
   if (e === ZEV.ent && ZEV.mounts) { const loc = hp ? hp.p : e.obj.worldToLocal(world.localToWorld(_dm1.copy(at))); let bm = null, bd = 1e9; for (const m of ZEV.mounts) { if (m.out) continue; const d = _dm2.set(...m.p).distanceTo(loc); if (d < bd) { bd = d; bm = m; } }
     if (bm && bd < 30) { bm.hp = (bm.hp ?? DMG.MOUNT_HP) - hull - shield * 0.25; if (bm.hp <= 0) { bm.out = true; wreckMount(e, bm); spark(at, 26, 70, 0xffb060, 1.4); sound.cue('boom', at); const left = ZEV.mounts.filter(x => !x.out).length;
         if (by === 'player') say('Zevach gun mount knocked out. ' + (left ? left + ' still firing.' : 'Her guns are silent.')); } } } }
@@ -31,5 +31,5 @@ function damageReset(e) { if (e.scars) { for (const g of e.scars) e.obj.remove(g
 function updateDamage(dt) { for (const f of DMG.flash) if (f.t > 0) { f.t -= dt; const k = Math.max(0, f.t / f.life); f.s.scale.setScalar(f.size * (2.2 - k * 1.2)); f.s.material.opacity = k; if (f.t <= 0) f.s.visible = false; }
   if ((DMG.t -= dt) > 0) return; DMG.t = 0.22;
   for (const e of ENTS) { if (!e.scars || !e.scars.length) continue; if (!e.dead && e.hl >= e.hlMax && e !== ZEV.ent) { damageReset(e); continue; } if (e.dead || !e.obj.visible) continue;
-    for (const g of e.scars) if (g.userData.ember) g.userData.ember.material.opacity = 0.55 + Math.random() * 0.45;                // embers flicker
-    if (e.hl < e.hlMax * 0.5) { const g = e.scars[(Math.random() * e.scars.length) | 0], p = world.worldToLocal(g.getWorldPosition(_dm1)); spark(p, 2, 9, 0xff8030, 1.0); spark(p, 1, 5, 0x2a2a2a, 2.4); } } }
+    for (const g of e.scars) if (g.userData.ember) g.userData.ember.material.opacity = 0.55 + srnd() * 0.45;                // embers flicker
+    if (e.hl < e.hlMax * 0.5) { const g = e.scars[(srnd() * e.scars.length) | 0], p = world.worldToLocal(g.getWorldPosition(_dm1)); spark(p, 2, 9, 0xff8030, 1.0); spark(p, 1, 5, 0x2a2a2a, 2.4); } } }

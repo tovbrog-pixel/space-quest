@@ -127,7 +127,7 @@ function buildOrev() {
   k.add('orevDark', bbox(1.5, 1.0, 9.0, 0.15), [0, 0.3, -0.4]);
   k.add('orev', cylZ(1.05, 1.0, 3.4, 20), [0, 0.1, 5.0]); k.add('nozzle', cylZ(0.8, 1.0, 1.0, 20, true), [0, 0.1, 7.1]);
   for (const s of [-1, 1]) { k.add('orevDark', cylZ(0.09, 0.11, 2.4, 8), [s * 0.45, -0.25, -5.6]); k.add('orev', bbox(0.9, 0.5, 2.2, 0.1), [s * 4.2, 0.1, -1.6], [0, -s * 0.5, 0]); }
-  for (let i = 0; i < 14; i++) k.add('orevDark', box(0.2 + Math.random() * 0.5, 0.1, 0.3 + Math.random() * 0.8), [(Math.random() - 0.5) * 7, 0.3, (Math.random() - 0.3) * 6]);
+  for (let i = 0; i < 14; i++) k.add('orevDark', box(0.2 + grnd() * 0.5, 0.1, 0.3 + grnd() * 0.8), [(grnd() - 0.5) * 7, 0.3, (grnd() - 0.3) * 6]);
   const cg = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2); cg.scale(0.55, 0.45, 1.1); k.add('glass', cg, [0, 0.8, -2.4]);
   // the raider's pilot: black helmet, red visor, under a framed canopy with a dark cockpit floor so the figure reads against the hull
   k.add('black', box(0.86, 0.03, 1.8), [0, 0.815, -2.4]); const rim = new THREE.TorusGeometry(1, 0.045, 6, 36); rim.scale(0.55, 1.1, 1); rim.rotateX(Math.PI / 2); k.add('orevDark', rim, [0, 0.82, -2.4]);

@@ -13,7 +13,7 @@ function navLights(obj, hw, hl, top, bot, sz) {
   glowS(0xff2a1e, sz, [-hw, 0, -hl * 0.15], obj); glowS(0xff2a1e, sz * 0.7, [-hw * 0.9, 0, hl * 0.6], obj);
   glowS(0x30ff5a, sz, [hw, 0, -hl * 0.15], obj); glowS(0x30ff5a, sz * 0.7, [hw * 0.9, 0, hl * 0.6], obj);
   glowS(0xffffff, sz * 0.8, [0, top * 0.5, hl], obj, 0.8);
-  LIFE.strobes.push({ s: glow(0xffffff, sz * 1.5, [0, top, -hl * 0.2], obj, 0), ph: Math.random() * 1.6, per: 1.6 }, { s: glow(0xff4030, sz * 1.3, [0, bot, hl * 0.2], obj, 0), ph: Math.random() * 2.2, per: 2.2 }); }
+  LIFE.strobes.push({ s: glow(0xffffff, sz * 1.5, [0, top, -hl * 0.2], obj, 0), ph: srnd() * 1.6, per: 1.6 }, { s: glow(0xff4030, sz * 1.3, [0, bot, hl * 0.2], obj, 0), ph: srnd() * 2.2, per: 2.2 }); }
 for (const ship of [benayahu, yoav, yehoshua]) { const u = ship.userData, L = u.L;
   navLights(ship, u.hw + L * 0.012, L * 0.5, u.bridge[1] + u.H * 0.9, -u.H * 0.62, L * 0.045); }
 for (const F of freighters) navLights(F.obj, 15.5, 66, 14, -13, 7);
@@ -28,7 +28,7 @@ for (const F of freighters) navLights(F.obj, 15.5, 66, 14, -13, 7);
   // welding parties: a hard blue-white point that stutters, with two suited figures and their helmet lamps
   const k = new Kit(); MATS.eva ||= new THREE.MeshStandardMaterial({ color: 0xd9dcdf, roughness: 0.7, metalness: 0.1 });
   for (const [x, y, z] of [[-1840, 58, 58], [620, -58, 58], [1420, 58, -58], [-320, 292, 40], [2300, 58, 30]]) {
-    LIFE.welds.push({ s: glow(0xbfe0ff, 26, [x, y, z], station, 0), t: Math.random() * 4, on: 0 });
+    LIFE.welds.push({ s: glow(0xbfe0ff, 26, [x, y, z], station, 0), t: srnd() * 4, on: 0 });
     for (const dx of [-3.2, 3.6]) { const up = Math.sign(y) || 1; k.add('eva', bbox(0.9, 1.9, 0.7, 0.2), [x + dx, y + up * 1.3, z + 1.2]); k.add('eva', new THREE.SphereGeometry(0.42, 10, 8), [x + dx, y + up * 2.5, z + 1.2]);
       glowS(0xfff4d8, 3.2, [x + dx * 0.8, y + up * 2.5, z + 0.6], station, 0.9); } }
   station.add(k.build(false));
@@ -89,7 +89,7 @@ function buildShuttle(kind) { const k = new Kit(), grp = new THREE.Group(), body
   grp.userData.glows = [-1, 1].map(s => glow(0x8fc8ff, 5, [s * xN, kind === 'tug' ? 0 : 0.2, zN], grp, 0.8));
   glowS(0xff2a1e, 2.2, [-(kind === 'tug' ? 3.7 : 2.5), 0.4, 0], grp); glowS(0x30ff5a, 2.2, [kind === 'tug' ? 3.7 : 2.5, 0.4, 0], grp);
   glowS(0xfff4d8, kind === 'tug' ? 9 : 6, [0, -0.6, kind === 'tug' ? -5 : -9], grp, 0.85);                                              // work lamp forward
-  LIFE.strobes.push({ s: glow(kind === 'med' ? 0xff4030 : 0xffffff, 4.5, [0, kind === 'tug' ? 3.2 : 2.2, 1], grp, 0), ph: Math.random(), per: kind === 'med' ? 0.7 : 1.3 });
+  LIFE.strobes.push({ s: glow(kind === 'med' ? 0xff4030 : 0xffffff, 4.5, [0, kind === 'tug' ? 3.2 : 2.2, 1], grp, 0), ph: srnd(), per: kind === 'med' ? 0.7 : 1.3 });
   return grp; }
 // pads: where a craft stands (p), and which way it leaves (n). lift is how far it backs out along n before turning.
 const PADS = {
@@ -108,7 +108,7 @@ const VIA = { 'drumLow>arm': [[1100, -640, -620], [1900, -700, -520]], 'arm>drum
   'bay>drumD': [[1360, -430, 520], [600, -560, -300]], 'drumD>bay': [[600, -560, -300], [1360, -430, 560]], 'bay>drumB': [[1360, -430, 520], [640, -560, -300]], 'drumB>bay': [[640, -560, -300], [1360, -430, 560]] };
 function route(a, b) { const A = PADS[a], B = PADS[b], pts = [A.p.clone().addScaledVector(A.n, A.lift)]; for (const v of VIA[a + '>' + b] || []) pts.push(new THREE.Vector3(...v)); pts.push(B.p.clone().addScaledVector(B.n, B.lift), B.p.clone()); return pts; }
 function makeCraft(kind, name, code, pad, o = {}) { const obj = buildShuttle(kind); world.add(obj); const P = PADS[pad];
-  const c = { kind, obj, pad, pos: P.p.clone(), dir: P.n.clone(), spd: 0, path: null, i: 0, idle: 5 + Math.random() * 30, vmax: kind === 'tug' ? 45 : 85, acc: kind === 'tug' ? 6 : 9, turn: 0.9, note: 'On the pad', ...o };
+  const c = { kind, obj, pad, pos: P.p.clone(), dir: P.n.clone(), spd: 0, path: null, i: 0, idle: 5 + srnd() * 30, vmax: kind === 'tug' ? 45 : 85, acc: kind === 'tug' ? 6 : 9, turn: 0.9, note: 'On the pad', ...o };
   c.contact = { name, he: kind === 'tug' ? 'גוררת' : 'מעבורת', cls: kind === 'tug' ? 'Tug, 20 m' : kind === 'med' ? 'Medical shuttle, 17 m' : 'Shuttle, 17 m', minor: true, life: c,
     sq: { code, call: name.toUpperCase(), type: kind === 'tug' ? 'Tug' : 'Shuttle', fac: kind === 'navy' ? 'Israelite' : 'Shilo traffic' }, obj, kind: null, r: 11, plan: 'fighter' };
   CONTACTS.push(c.contact); obj.position.copy(c.pos); LIFE.craft.push(c); return c; }
@@ -136,7 +136,7 @@ const RUNS = [
   { id: null, go: () => sendCraft(CRAFT.cargo, CRAFT.cargo.pad === 'tanks' ? 'ring' : 'tanks', 'Stores run') },
   { id: null, go: () => sendCraft(CRAFT.yoav2, CRAFT.yoav2.pad === 'yoav' ? 'yeh' : 'yoav', CRAFT.yoav2.pad === 'yoav' ? 'Staff transfer, Yoav to Yehoshua' : 'Staff transfer, Yehoshua to Yoav') },
   { id: null, go: () => sendCraft(CRAFT.gil1, CRAFT.gil1.pad === 'tanks' ? 'gilad' : 'tanks', CRAFT.gil1.pad === 'tanks' ? 'Down to Gilad' : 'Up from Gilad with stores for Shilo') },
-  { id: null, go: () => { const c = CRAFT.gil2; if (c.pad === 'gilad') { const to = Math.random() < 0.5 ? 'yeh' : 'yoav'; return sendCraft(c, to, 'Up from Gilad for ' + (to === 'yeh' ? 'Yehoshua' : 'Yoav')); } return sendCraft(c, 'gilad', 'Down to Gilad'); } } ];
+  { id: null, go: () => { const c = CRAFT.gil2; if (c.pad === 'gilad') { const to = srnd() < 0.5 ? 'yeh' : 'yoav'; return sendCraft(c, to, 'Up from Gilad for ' + (to === 'yeh' ? 'Yehoshua' : 'Yoav')); } return sendCraft(c, 'gilad', 'Down to Gilad'); } } ];
 const RUN_IDS = RUNS.map(r => r.id).filter(Boolean);
 // the ambient picker in 11_sim.js calls this when it chooses one of the shuttle exchanges; false means "not now", and the call is skipped
 function lifeRadio(id) { const r = RUNS.find(x => x.id === id); return r ? !!r.go() : true; }
@@ -156,7 +156,7 @@ function stepCraft(c, dt) {
   const vWant = Math.min(c.vmax * (backing ? 0.3 : 1) * far, last ? Math.sqrt(2 * c.acc * 0.6 * Math.max(0, dist - 1)) + 1.5 : far > 1 ? Math.sqrt(2 * c.acc * far * 0.5 * dist) + c.vmax : c.vmax, 12 + (vm - 15) * Math.max(0, backing ? 1 : c.dir.dot(d)));
   c.spd += clamp(vWant - c.spd, -c.acc * far * dt, c.acc * far * dt);
   if (backing) c.pos.addScaledVector(d, c.spd * dt); else c.pos.addScaledVector(c.dir, c.spd * dt * (dist < 60 && last ? 0.4 : 1)).addScaledVector(d, dist < 60 && last ? c.spd * dt * 0.6 : 0);
-  if (!c.tow && dist < (last ? 2 : Math.max(30, c.spd * 1.1))) { if (last) { c.pad = c.to; c.path = null; c.spd = 0; c.idle = 25 + Math.random() * 40; c.note = 'On the pad'; if (c.pad === 'gilad') { c.obj.visible = false; c.note = 'On the surface at Gilad'; } } else c.i++; }
+  if (!c.tow && dist < (last ? 2 : Math.max(30, c.spd * 1.1))) { if (last) { c.pad = c.to; c.path = null; c.spd = 0; c.idle = 25 + srnd() * 40; c.note = 'On the pad'; if (c.pad === 'gilad') { c.obj.visible = false; c.note = 'On the surface at Gilad'; } } else c.i++; }
   c.obj.position.copy(c.pos); _lm.lookAt(_lv.set(0, 0, 0), c.dir, _up); c.obj.quaternion.slerp(_lq2.setFromRotationMatrix(_lm), Math.min(1, dt * 3));
   for (const g of c.obj.userData.glows) g.material.opacity = 0.25 + 0.6 * Math.min(1, c.spd / 40);
   if (c.ent) c.ent.vel.copy(c.dir).multiplyScalar(c.spd); }
@@ -192,7 +192,7 @@ function lifeInit() { LIFE.ready = true;
   for (const f of FLIGHTS) f.contact.ent = makeFighter(f.g, 'isr', { contact: f.contact, wp: f.wp, spd: 190, loop: f.loop, leash: f.leash, home: f.ship }); }
 function updateLife(dt) { if (!LIFE.ready) lifeInit(); LIFE.t += dt; const t = LIFE.t;
   for (const s of LIFE.strobes) { const p = (t + s.ph) % s.per; s.s.material.opacity = p < 0.07 || (p > 0.18 && p < 0.24) ? 1 : 0; }
-  for (const w of LIFE.welds) { w.t -= dt; if (w.t < 0) { w.on = w.on ? 0 : 1; w.t = w.on ? 0.6 + Math.random() * 2.2 : 1.5 + Math.random() * 7; } w.s.material.opacity = w.on ? (Math.random() < 0.7 ? 0.6 + Math.random() * 0.4 : 0.05) : 0; if (w.on) w.s.scale.setScalar(18 + Math.random() * 22); }
+  for (const w of LIFE.welds) { w.t -= dt; if (w.t < 0) { w.on = w.on ? 0 : 1; w.t = w.on ? 0.6 + srnd() * 2.2 : 1.5 + srnd() * 7; } w.s.material.opacity = w.on ? (srnd() < 0.7 ? 0.6 + srnd() * 0.4 : 0.05) : 0; if (w.on) w.s.scale.setScalar(18 + srnd() * 22); }
   for (const p of LIFE.pods) { p.u += p.v * dt; if (p.u > 1 || p.u < 0) { p.v = -p.v; p.u = clamp(p.u, 0, 1); } p.m.position.set(lerp(p.x0, p.x1, p.u), p.y, p.z); }
   // lead-in lights: red and steady while closed; green and running toward the mouth once cleared
   LIFE.leadIn.forEach((g, i) => { if (BAY.cleared || S.docked) { g.material.color.setHex(0x30ff5a); g.material.opacity = ((t * 9 + i) % 16) < 4 ? 1 : 0.18; } else { g.material.color.setHex(0xff3020); g.material.opacity = i < 3 ? 0.5 : 0; } });
@@ -200,7 +200,7 @@ function updateLife(dt) { if (!LIFE.ready) lifeInit(); LIFE.t += dt; const t = L
   // tugs go out to a freighter that is berthing or leaving and ride its bow quarters
   for (const tg of [CRAFT.tug1, CRAFT.tug2]) if (!tg.tow && !tg.path && !tg.dead) { const F = freighters.find(F => ['final', 'turn', 'depart'].includes(F.state) && F.obj.visible && F.pos.distanceTo(PADS.ring.p) < 2600); if (F) { tg.tow = F; tg.note = 'Handling Zevulun ' + F.num; } }
   // other runs start on their own every half minute or so; a run that has a radio exchange also puts it on the air
-  LIFE.next -= dt; if (LIFE.next < 0) { LIFE.next = 22 + Math.random() * 26; const r = RUNS[(Math.random() * RUNS.length) | 0], quiet = !radioQ.length && !radioCur;
+  LIFE.next -= dt; if (LIFE.next < 0) { LIFE.next = 22 + srnd() * 26; const r = RUNS[(srnd() * RUNS.length) | 0], quiet = !radioQ.length && !radioCur;
     if (r.go() && r.id && quiet && !(clockT - (LIFE.last[r.id] || -999) < 150)) { LIFE.last[r.id] = clockT; (AMBIENT.find(x => x[0] === r.id) || [r.id]).forEach(radioId); } }
   if (LIFE.later && (LIFE.later.t -= dt) < 0) { const f = LIFE.later.f; LIFE.later = null; f(); }
   for (const c of LIFE.craft) stepCraft(c, dt);

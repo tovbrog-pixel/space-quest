@@ -27,15 +27,15 @@ function wingGidon(call, he, n, num, code) { const g = buildGidon({ name: 'גד�
 function flightOnStation(F, frac, vulLeft) { const P = 2 * F.leg + 2 * Math.PI * WING.R; F.phase = 'cap'; F.vulT = vulLeft; const L = F.lead; L.s = P * frac; trackAt(F, L.s, L.obj.position, _wga);
   L.obj.lookAt(_wgb.copy(L.obj.position).sub(_wga)); L.vel.copy(_wga).multiplyScalar(WING.CAP); L.spd = WING.CAP; L.down = false; L.obj.visible = true; L.st = 'patrol'; L.tgt = null;
   if (F.wing) { const W = F.wing; W.obj.quaternion.copy(L.obj.quaternion); W.obj.position.copy(_wgb.set(170, 0, 100).applyQuaternion(L.obj.quaternion).add(L.obj.position)); W.vel.copy(L.vel); W.spd = WING.CAP; W.down = false; W.obj.visible = true; W.st = 'patrol'; W.tgt = null; } }
-function flightDown(F, rest) { F.phase = 'down'; F.t = F.single && WING.ready2 ? 40 + Math.random() * 520 : rest; F.go = false; F.ferry = null; for (const e of F.members) if (!e.dead) wingPark(F, e); }
+function flightDown(F, rest) { F.phase = 'down'; F.t = F.single && WING.ready2 ? 40 + srnd() * 520 : rest; F.go = false; F.ferry = null; for (const e of F.members) if (!e.dead) wingPark(F, e); }
 function wingPark(F, e) { e.down = true; e.tgt = null; e.st = 'patrol'; e.vel.set(0, 0, 0); e.spd = 0; e.w.set(0, 0, 0); e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = !!F.alert;
   if (F.alert) { const i = F.members.indexOf(e); e.obj.position.copy(BAY.pads[i ? 2 : 0]).add(_wga.set(0, 2.2, 0)); e.obj.rotation.set(0, Math.PI, 0); } }
 // a single ship picks its own errand each time it goes out: a training racetrack somewhere in the sector, or a ferry run to another deck
 function singleErrand(F) { const others = WING.homes.filter(h => h !== F.home);
-  if (Math.random() < 0.45) { F.ferry = others[Math.floor(Math.random() * others.length)]; F.note = 'Ferry flight to ' + F.ferry.name + ', single ship'; return; }
-  const a = Math.random() * Math.PI * 2, r = 7000 + Math.random() * 16000, door = F.home.door(_wga); F.ferry = null; F.note = 'Training flight, single ship';
-  F.c = new THREE.Vector3(door.x + Math.cos(a) * r, door.y + (Math.random() - 0.3) * 4000, door.z + Math.sin(a) * r); const ax = Math.random() * Math.PI; F.a.set(Math.cos(ax), 0, Math.sin(ax)); F.b.crossVectors(_wUp, F.a).normalize();
-  F.leg = 8000 + Math.random() * 14000; F.vul = 240 + Math.random() * 480; }
+  if (srnd() < 0.45) { F.ferry = others[Math.floor(srnd() * others.length)]; F.note = 'Ferry flight to ' + F.ferry.name + ', single ship'; return; }
+  const a = srnd() * Math.PI * 2, r = 7000 + srnd() * 16000, door = F.home.door(_wga); F.ferry = null; F.note = 'Training flight, single ship';
+  F.c = new THREE.Vector3(door.x + Math.cos(a) * r, door.y + (srnd() - 0.3) * 4000, door.z + Math.sin(a) * r); const ax = srnd() * Math.PI; F.a.set(Math.cos(ax), 0, Math.sin(ax)); F.b.crossVectors(_wUp, F.a).normalize();
+  F.leg = 8000 + srnd() * 14000; F.vul = 240 + srnd() * 480; }
 function flightLaunch(F) { if (F.single) singleErrand(F); const door = F.home.door(_wga).clone(), out = F.home.out(_wgb).clone().sub(door).normalize(); F.phase = 'out'; F.go = false; let k = 0;
   for (const e of F.members) { if (e.dead) continue; e.down = false; e.obj.visible = true; e.st = 'patrol'; e.tgt = null; e.s = 0;
     if (!F.alert) { e.obj.position.copy(door).addScaledVector(out, -70 * k); e.obj.lookAt(_wgc.copy(e.obj.position).sub(out)); }
@@ -63,7 +63,7 @@ function wingInit() { WING.ready = true; const gate = gates[2].position, toGate 
     const F = makeFlight({ name: call, lead: f[0], wing: f[1], c: ship.position.clone().add(new THREE.Vector3(0, 900, 0)).addScaledVector(new THREE.Vector3().crossVectors(_wUp, ax), 4000), axis: ax, home: sh, vul: 960, rest: 200, note: 'Patrol, ' + CONTACTS.find(c => c.obj === ship).name });
     flightOnStation(F, frac, vul); }
   // two single ships: each goes out at a time of its own choosing, on an errand picked at random (see singleErrand)
-  for (const [n, num, code, first] of [[7, 52, 2057, 30 + Math.random() * 90], [9, 53, 2059, 150 + Math.random() * 300]]) { const d = wingGidon('Dror', 'דרור', n, num, code), S1 = makeFlight({ name: 'Dror', lead: d, c: station.position.clone(), axis: across, leg: 12000, home: bayHome, single: true, note: 'Single ship' }); flightDown(S1, first); }
+  for (const [n, num, code, first] of [[7, 52, 2057, 30 + srnd() * 90], [9, 53, 2059, 150 + srnd() * 300]]) { const d = wingGidon('Dror', 'דרור', n, num, code), S1 = makeFlight({ name: 'Dror', lead: d, c: station.position.clone(), axis: across, leg: 12000, home: bayHome, single: true, note: 'Single ship' }); flightDown(S1, first); }
   WING.ready2 = true; }
 function wingNote(c) { const F = c.wing, e = c.ent, own = F.lead === e ? 'lead' : 'wingman'; if (!e || e.dead) return '';
   const ph = e.st !== 'patrol' && e.tgt ? 'Engaged' : F.phase === 'out' ? 'Outbound to station' : F.phase === 'cap' ? (F.alert ? 'Scrambled' : 'On station') : F.phase === 'rtb' ? 'Returning to base' : 'On alert in the bay';

@@ -280,7 +280,7 @@ function updateTraffic(dt) {
       case 'lineUp': { fly(F, dt, toward(F, LANE_S), 170); if (_a.copy(F.pos).sub(LANE_S).dot(LANE_D) > -60) { F.state = 'laneOut'; radioId(F.num + '_lane'); } break; }
       case 'laneOut': { const along = _a.copy(F.pos).sub(LANE_S).dot(LANE_D); const onLine = LANE_S.clone().addScaledVector(LANE_D, along + 400);
         fly(F, dt, toward(F, onLine), 3000, 320);
-        if (along > 30000) { F.state = 'away'; F.t = 50 + Math.random() * 40; o.visible = false; } break; }
+        if (along > 30000) { F.state = 'away'; F.t = 50 + srnd() * 40; o.visible = false; } break; }
       case 'away': if (F.t < 0) { F.state = 'laneIn'; o.visible = true; F.pos.copy(LANE_S).addScaledVector(LANE_D, 30000); F.q.setFromUnitVectors(FWD, LANE_D.clone().negate());
         F.spd = 3000; F.acc = 0; F.w.set(0, 0, 0); } break;
       case 'laneIn': { const d = F.pos.distanceTo(LANE_S); const onLine = LANE_S.clone().addScaledVector(LANE_D, Math.max(0, d - 400));
@@ -292,7 +292,7 @@ function updateTraffic(dt) {
         if (ang < 0.03 && F.w.length() < 0.004 && Math.abs(F.spd) < 0.6) F.state = 'final'; break; }
       case 'final': { const d = F.pos.distanceTo(F.berth);                                              // back in, nose pointed away from the berth
         fly(F, dt, F.pos.clone().sub(F.berth).normalize(), -Math.min(12, Math.sqrt(0.8 * d) * 0.8), 0.8);
-        if (d < 2.5) { F.state = 'docked'; F.t = 45 + Math.random() * 40; radioId(F.num + '_dock'); } break; } }
+        if (d < 2.5) { F.state = 'docked'; F.t = 45 + srnd() * 40; radioId(F.num + '_dock'); } break; } }
     o.position.copy(F.pos); o.quaternion.copy(F.q);
     const thrust = Math.abs(F.acc) > 0.2 || Math.abs(F.spd) > 30 ? 1 : 0.15; for (const gl of o.userData.glows) gl.material.opacity += ((0.25 + 0.7 * thrust) - gl.material.opacity) * Math.min(1, dt * 2); }
   // the Kinor patrol is flown by the fighter AI in 11_war.js
@@ -303,8 +303,8 @@ const radioQ = [], heard = []; let radioCur = null, radioT = 0, radioGap = 0, ca
 function radioId(id) { const L = LINES[id]; if (L && radioQ.length < 12) radioQ.push({ id, voice: L.v, who: L.who, text: L.t }); }
 // ambient exchanges keep the place alive: one every half minute or so, never the same one twice in a short while
 let ambT = 20, ambLast = []; const callT = {};
-function updateAmbient(dt) { if (TUT.on) return; ambT -= dt; if (ambT > 0 || radioQ.length || radioCur) return; ambT = 28 + Math.random() * 30;
-  const pool = AMBIENT.filter(x => !ambLast.includes(x[0])); const pick = pool[(Math.random() * pool.length) | 0]; if (!pick) return;
+function updateAmbient(dt) { if (TUT.on) return; ambT -= dt; if (ambT > 0 || radioQ.length || radioCur) return; ambT = 28 + srnd() * 30;
+  const pool = AMBIENT.filter(x => !ambLast.includes(x[0])); const pick = pool[(srnd() * pool.length) | 0]; if (!pick) return;
   if (RUN_IDS.includes(pick[0])) { if (clockT - (LIFE.last[pick[0]] || -999) < 150 || !lifeRadio(pick[0])) return; LIFE.last[pick[0]] = clockT; }   // a call about shuttles goes out only with the shuttles it describes
   ambLast.push(pick[0]); if (ambLast.length > 12) ambLast.shift(); pick.forEach(radioId); }
 // paint a capital ship with your radar and it answers

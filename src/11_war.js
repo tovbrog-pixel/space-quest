@@ -16,8 +16,8 @@ const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THR
 const sparks = new THREE.Points(spGeo, new THREE.PointsMaterial({ size: 1.6, vertexColors: true, map: glowTex(0xffffff), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
 sparks.frustumCulled = false; world.add(sparks); let spNext = 0;
 function spark(p, n, speed, col, life = 0.8) { const c = new THREE.Color(col); for (let i = 0; i < n; i++) { const j = spNext = (spNext + 1) % SPARKS;
-  spPos[j * 3] = p.x; spPos[j * 3 + 1] = p.y; spPos[j * 3 + 2] = p.z; const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.3 + Math.random()));
-  spVel[j * 3] = v.x; spVel[j * 3 + 1] = v.y; spVel[j * 3 + 2] = v.z; spLife[j] = life * (0.5 + Math.random() * 0.8); spCol[j * 3] = c.r * 3; spCol[j * 3 + 1] = c.g * 3; spCol[j * 3 + 2] = c.b * 3; } }
+  spPos[j * 3] = p.x; spPos[j * 3 + 1] = p.y; spPos[j * 3 + 2] = p.z; const v = new THREE.Vector3(srnd() - 0.5, srnd() - 0.5, srnd() - 0.5).normalize().multiplyScalar(speed * (0.3 + srnd()));
+  spVel[j * 3] = v.x; spVel[j * 3 + 1] = v.y; spVel[j * 3 + 2] = v.z; spLife[j] = life * (0.5 + srnd() * 0.8); spCol[j * 3] = c.r * 3; spCol[j * 3 + 1] = c.g * 3; spCol[j * 3 + 2] = c.b * 3; } }
 const flashes = [];
 function flash(p, size, col, life) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(col), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
   s.position.copy(p); s.scale.setScalar(size * 0.3); world.add(s); flashes.push({ s, t: 0, life, size }); }
@@ -81,14 +81,14 @@ function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0x
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
 function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
-  for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3000, (Math.random() - 0.5) * 1200, (Math.random() - 0.5) * 3000));
+  for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((srnd() - 0.5) * 3000, (srnd() - 0.5) * 1200, (srnd() - 0.5) * 3000));
     o.position.copy(p); o.lookAt(station.position); o.rotateY(Math.PI);
     const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
     CONTACTS.push(c); const e = makeFighter(o, 'mid', { contact: c, spd: 240, st: 'hunt' }); c.ent = e; raid.list.push(e); } }
 function raidCalls() { radioQ.length = 0; radioId('w_raid'); setTimeout(() => radioId('w_kinor'), 200); }
 function updateRaid(dt) { if (paused || SHOT) return;
   if (!raid.active) { if (!TUT.on) raid.next -= dt; if (raid.next <= 0) spawnRaid(); return; }
-  if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; listRaid(false); radioId('w_clear');
+  if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + srnd() * 120; listRaid(false); radioId('w_clear');
     raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (raid.list.includes(ENTS[i])) ENTS.splice(i, 1); } }   /* only this raid's own ships: clearing every Midianite here used to drop the Zevach from play, so nothing could hit her */
 // ----- AI brain -----
 const _ap = new THREE.Vector3(), _ad = new THREE.Vector3();
@@ -122,10 +122,10 @@ function aiFighter(e, dt) {
     if (e.burst > 0) { e.burst -= dt; if (e.fireT <= 0) { e.fireT = e.fac === 'mid' ? 0.13 : 0.16; e.gun = 1 - e.gun;
       const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 5.25 : -5.25, -0.73, -2.6];
       const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = e.fac === 'mid' ? 0.016 : 0.01;
-      const dir = want.clone().add(new THREE.Vector3((Math.random() - 0.5) * err, (Math.random() - 0.5) * err, (Math.random() - 0.5) * err)).normalize();
+      const dir = want.clone().add(new THREE.Vector3((srnd() - 0.5) * err, (srnd() - 0.5) * err, (srnd() - 0.5) * err)).normalize();
       shoot(e.fac === 'mid' ? 'tracer' : 'laser', p, dir, e.vel, e); sound.cue(e.fac === 'mid' ? 'tracer' : 'laser', p); }
-      if (e.burst <= 0) e.fireT = 0.5 + Math.random() * 0.5; }
-    if (d < 260 || (clockT - e.lastHit < 0.6 && Math.random() < dt * 2)) { e.st = 'break'; e.t = 0; const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+      if (e.burst <= 0) e.fireT = 0.5 + srnd() * 0.5; }
+    if (d < 260 || (clockT - e.lastHit < 0.6 && srnd() < dt * 2)) { e.st = 'break'; e.t = 0; const r = new THREE.Vector3(srnd() - 0.5, srnd() - 0.5, srnd() - 0.5);
       e.breakDir = r.addScaledVector(want, -r.dot(want)).normalize().addScaledVector(want, 0.3).normalize(); } }
   flyFighter(e, dt, want, spd);
   // keep fighters out of the big hulls

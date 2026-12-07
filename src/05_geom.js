@@ -81,7 +81,7 @@ function hullTex(he, en, num, o = {}) { const key = he + en + num + (o.color || 
 function windowsInst(positions, normals, size, col, parent) { // lit ports as one instanced mesh
   const geo = new THREE.PlaneGeometry(size[0], size[1]); const im = new THREE.InstancedMesh(geo, emissive(0xffffff, 1), positions.length);
   const up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(0, 0, 1), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-  positions.forEach((p, i) => { q.setFromUnitVectors(z, normals[i]); m.compose(p, q, _s.set(1, 1, 1)); im.setMatrixAt(i, m); const k = 0.55 + Math.random() * 0.6; im.setColorAt(i, c.set(col).multiplyScalar(k * 1.6)); });
+  positions.forEach((p, i) => { q.setFromUnitVectors(z, normals[i]); m.compose(p, q, _s.set(1, 1, 1)); im.setMatrixAt(i, m); const k = 0.55 + grnd() * 0.6; im.setColorAt(i, c.set(col).multiplyScalar(k * 1.6)); });
   im.frustumCulled = false; parent.add(im); return im; }
 // a lit bridge: one wide window band showing the deck inside (warm light, frames, consoles, a few of the watch standing at them), plus the glow it throws
 let _bridgeTex = null;

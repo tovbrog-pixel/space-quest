@@ -27,7 +27,7 @@ function updateHomers(dt) {
     h.spd = Math.min(K.vmax, h.spd + K.acc * dt); h.p.addScaledVector(h.d, h.spd * dt);
     if (boom || h.life <= 0) { if (boom) { flash(h.p, K.fuse * 5, 0xffb060, 0.9); flash(h.p, K.fuse * 2, 0xffffff, 0.3); spark(h.p, 40, K.fuse * 4, 0xff9a4a, 1.2); sound.cue('boom', h.p); }
       h.mesh.visible = false; world.remove(h.mesh); homerPool[h.kind].push(h.mesh); homers.splice(i, 1); continue; }
-    h.mesh.position.copy(h.p); h.mesh.lookAt(_fhv.copy(h.p).addScaledVector(h.d, -10)); h.mesh.userData.flame.material.opacity = 0.7 + Math.random() * 0.3;
+    h.mesh.position.copy(h.p); h.mesh.lookAt(_fhv.copy(h.p).addScaledVector(h.d, -10)); h.mesh.userData.flame.material.opacity = 0.7 + srnd() * 0.3;
     if ((h.smoke -= dt) < 0) { h.smoke = 0.05; spark(_fhv.copy(h.p).addScaledVector(h.d, -K.len), 1, 5, h.kind === 'torp' ? 0x7fb8ff : 0xffb070, 0.7); } } }
 
 // ----- your missiles: two on the inboard rails, re-hung whenever you dock -----
@@ -48,7 +48,7 @@ addEventListener('keydown', e => { if (!e.repeat && (e.code === 'KeyQ' || e.code
 // ----- warship gunnery -----
 // Mounts come from each ship's userData.guns. Turrets are fixed models, so a mount fires only at what lies inside its arc.
 const _fgm = new THREE.Vector3(), _fgt = new THREE.Vector3(), _fgl = new THREE.Vector3(), _fgq = new THREE.Quaternion(), _fgy = new THREE.Vector3(0, 1, 0);
-const GUNNERY = [benayahu, yoav, yehoshua].map(ship => ({ ship, ent: CONTACTS.find(c => c.obj === ship).ent, mounts: (ship.userData.guns || []).map(g => ({ ...g, t: 2 + Math.random() * 4, left: g.kind === 'torp' ? g.n : g.kind === 'smsl' ? 8 : 0, b: 0 })) }));
+const GUNNERY = [benayahu, yoav, yehoshua].map(ship => ({ ship, ent: CONTACTS.find(c => c.obj === ship).ent, mounts: (ship.userData.guns || []).map(g => ({ ...g, t: 2 + srnd() * 4, left: g.kind === 'torp' ? g.n : g.kind === 'smsl' ? 8 : 0, b: 0 })) }));
 const ARC = { heavy: 0.5, twin: 1.0, pd: 2.4, torp: 1.3, smsl: 3.2 }, RANGE = { heavy: 11500, twin: 4500, pd: 1500, torp: 9500, smsl: 9500 };
 function muzzle(G, m, lx, ly, lz) { _fgm.set(lx, ly, lz).applyAxisAngle(_fgy, m.yaw || 0).add(_fgl.set(...m.p)); return G.ship.localToWorld(_fgm).sub(world.position); }
 function fleetFire(dt) { const foes = ENTS.filter(e => e.fac === 'mid' && !e.dead && !e.gone && !e.drone && e.obj.visible); if (!foes.length) return;
@@ -59,15 +59,15 @@ function fleetFire(dt) { const foes = ENTS.filter(e => e.fac === 'mid' && !e.dea
       for (const e of foes) { if (big && e.kind !== 'corvette') continue; const d = e.obj.position.distanceTo(base); if (d > best) continue;
         _fgt.copy(e.obj.position).sub(base).applyQuaternion(_fgq).normalize(); const fwd = m.kind === 'torp' ? _fgm.set(m.side * 0.66, 0, -0.75) : m.kind === 'pd' ? _fgm.set(0, m.down ? -1 : 1, 0) : _fgm.set(0, 0, -1).applyAxisAngle(_fgy, m.yaw || 0);
         if (Math.acos(clamp(_fgt.dot(fwd), -1, 1)) > ARC[m.kind]) continue; best = d; T = e; }
-      if (!T) { m.t = 0.4 + Math.random() * 0.6; continue; }
-      const tp = T.obj.position, tv = T.vel || new THREE.Vector3(), aimAt = (from, speed, err) => { const tof = from.distanceTo(tp) / speed; return _fgt.copy(tp).addScaledVector(tv, tof).sub(from).normalize().add(_fgl.set((Math.random() - 0.5) * err, (Math.random() - 0.5) * err, (Math.random() - 0.5) * err)).normalize().clone(); };
-      if (m.kind === 'heavy') { for (const x of [-0.62, 0, 0.62]) { const p = muzzle(G, m, x * m.s, 1.35 * m.s, -8.9 * m.s).clone(); shoot('shell', p, aimAt(p, BOLT.shell.speed, 0.006), new THREE.Vector3(), G.ent); flash(p, m.s * 6, 0xffd9a0, 0.25); } sound.cue('boom', base); m.t = 6.5 + Math.random() * 2.5; }
-      else if (m.kind === 'twin') { for (const x of [-0.32, 0.32]) { const p = muzzle(G, m, x * m.s, m.s, -4.6 * m.s).clone(); shoot('beam', p, aimAt(p, BOLT.beam.speed, 0.014), new THREE.Vector3(), G.ent); } sound.cue('laser', base); m.t = 1.0 + Math.random() * 0.8; }
-      else if (m.kind === 'pd') { const p = muzzle(G, m, 0, (m.down ? -1 : 1) * 0.75 * m.s, -1.8 * m.s).clone(); shoot('pd', p, aimAt(p, BOLT.pd.speed, 0.035), new THREE.Vector3(), G.ent); m.b = (m.b + 1) % 14; m.t = m.b ? 0.07 : 0.9 + Math.random(); }
+      if (!T) { m.t = 0.4 + srnd() * 0.6; continue; }
+      const tp = T.obj.position, tv = T.vel || new THREE.Vector3(), aimAt = (from, speed, err) => { const tof = from.distanceTo(tp) / speed; return _fgt.copy(tp).addScaledVector(tv, tof).sub(from).normalize().add(_fgl.set((srnd() - 0.5) * err, (srnd() - 0.5) * err, (srnd() - 0.5) * err)).normalize().clone(); };
+      if (m.kind === 'heavy') { for (const x of [-0.62, 0, 0.62]) { const p = muzzle(G, m, x * m.s, 1.35 * m.s, -8.9 * m.s).clone(); shoot('shell', p, aimAt(p, BOLT.shell.speed, 0.006), new THREE.Vector3(), G.ent); flash(p, m.s * 6, 0xffd9a0, 0.25); } sound.cue('boom', base); m.t = 6.5 + srnd() * 2.5; }
+      else if (m.kind === 'twin') { for (const x of [-0.32, 0.32]) { const p = muzzle(G, m, x * m.s, m.s, -4.6 * m.s).clone(); shoot('beam', p, aimAt(p, BOLT.beam.speed, 0.014), new THREE.Vector3(), G.ent); } sound.cue('laser', base); m.t = 1.0 + srnd() * 0.8; }
+      else if (m.kind === 'pd') { const p = muzzle(G, m, 0, (m.down ? -1 : 1) * 0.75 * m.s, -1.8 * m.s).clone(); shoot('pd', p, aimAt(p, BOLT.pd.speed, 0.035), new THREE.Vector3(), G.ent); m.b = (m.b + 1) % 14; m.t = m.b ? 0.07 : 0.9 + srnd(); }
       else if (m.kind === 'torp') { const dir = _fgm.set(m.side * 0.66, 0, -0.75).applyQuaternion(G.ship.quaternion).clone(), p = base.clone().addScaledVector(dir, m.s * 5); launch('torp', p, dir, new THREE.Vector3(), T, G.ent); sound.cue('spool', p);
-        if (--m.left > 0) m.t = 2.2 + Math.random(); else { m.left = m.n; m.t = 55 + Math.random() * 15; } if (ZEV.active && !ZEV.called) { ZEV.called = true; radioId('w_zevY'); } }
+        if (--m.left > 0) m.t = 2.2 + srnd(); else { m.left = m.n; m.t = 55 + srnd() * 15; } if (ZEV.active && !ZEV.called) { ZEV.called = true; radioId('w_zevY'); } }
       else { const dir = _fgm.set(0, 0.5, -0.87).applyAxisAngle(_fgy, m.yaw || 0).applyQuaternion(G.ship.quaternion).clone(), p = base.clone().addScaledVector(dir, m.s * 3); launch('smsl', p, dir, new THREE.Vector3(), T, G.ent);
-        if (--m.left > 0) m.t = 3 + Math.random() * 2; else { m.left = 8; m.t = 45 + Math.random() * 15; } } } } }
+        if (--m.left > 0) m.t = 3 + srnd() * 2; else { m.left = 8; m.t = 45 + srnd() * 15; } } } } }
 
 // ----- Zevach: a Midianite raider frigate that comes in against the gun line every so often -----
 // Zevach was a king of Midian (Judges 8). The hull is the frigate pattern in Midianite rust.
@@ -76,8 +76,8 @@ const ZEV = { active: false, next: 240, obj: null, ent: null, called: false, hol
 { const o = ZEV.obj = buildCapital('frigate', 200, 'זבח', '7'); o.traverse(x => { if (x.material === M.capHull || x.material === M.capTek) x.material = M.orev; else if (x.material === M.capDark) x.material = M.orevDark; });
   for (const g of o.userData.glows) g.material.color.set(0xffa060); o.visible = false; o.position.copy(ZEV.from); world.add(o);
   ZEV.contact = { name: 'Zevach', he: 'זבח', cls: 'Midianite raider frigate, 200 m', hostileShip: true, sq: { mode: 'silent', code: '', call: 'ZEVACH', type: 'Frigate', fac: 'Midian' }, obj: o, kind: 'W', emit: 0.75, sweep: 3.4, r: 110, plan: 'frigate' };
-  ZEV.ent = ZEV.contact.ent = addEnt(o, { fac: 'mid', kind: 'corvette', contact: ZEV.contact, shMax: 30000, hlMax: 140000, r: 80, dead: true, onKill: by => { ZEV.active = false; ZEV.next = 480 + Math.random() * 240;
-    for (let i = 0; i < 5; i++) { const p = o.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 160, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 60)); flash(p, 500 + Math.random() * 500, 0xffb060, 1.6 + Math.random()); spark(p, 120, 220, 0xff8a3a, 2.4); }
+  ZEV.ent = ZEV.contact.ent = addEnt(o, { fac: 'mid', kind: 'corvette', contact: ZEV.contact, shMax: 30000, hlMax: 140000, r: 80, dead: true, onKill: by => { ZEV.active = false; ZEV.next = 480 + srnd() * 240;
+    for (let i = 0; i < 5; i++) { const p = o.position.clone().add(new THREE.Vector3((srnd() - 0.5) * 160, (srnd() - 0.5) * 50, (srnd() - 0.5) * 60)); flash(p, 500 + srnd() * 500, 0xffb060, 1.6 + srnd()); spark(p, 120, 220, 0xff8a3a, 2.4); }
     radioQ.length = 0; radioId('w_zevD'); if ((ZEV.ent.byPlayer || 0) > 600) { S.money += 1500; say('Zevach destroyed. Assist bounty +1,500 shekels'); } else say('Zevach destroyed by the fleet'); } }); }
 function spawnZevach() { if (ZEV.active) return; const o = ZEV.obj, e = ZEV.ent; ZEV.mounts ||= (o.userData.guns || []).filter(m => m.kind === 'heavy' || m.kind === 'twin').slice(0, 4).map(m => ({ p: m.p, s: m.s, yaw: m.yaw })); damageReset(e);
   o.visible = true; o.position.copy(ZEV.from); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), ZEV.hold.clone().sub(ZEV.from).normalize());
@@ -93,6 +93,6 @@ function updateZevach(dt) { if (paused || SHOT) return;
     const pd = S.pos.distanceTo(o.position); let tp = T && T.obj.position, tv = T && T.vel; if (!S.dead && pd < best) { tp = S.pos; tv = S.vel; best = pd; }
     const live = ZEV.mounts.filter(m => !m.out); if (tp && !live.length) { ZEV.fireT = 1; tp = null; }   // every mount knocked out: she cannot shoot
     if (tp) { ZEV.gun = (ZEV.gun + 1) % live.length; const gm = live[ZEV.gun], p = _fgm.set(gm.p[0], gm.p[1] + 3, gm.p[2]).applyQuaternion(o.quaternion).add(o.position).clone(), tof = best / BOLT.tracer.speed;
-      const dir = _fgt.copy(tp).addScaledVector(tv || _fgl.set(0, 0, 0), tof).sub(p).normalize().add(_fgl.set((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03)).normalize().clone();
-      shoot('tracer', p, dir, new THREE.Vector3(), e); sound.cue('tracer', p); ZEV.fireT = 0.12 + (Math.random() < 0.12 ? 0.9 : 0); } else ZEV.fireT = 0.5; } }
+      const dir = _fgt.copy(tp).addScaledVector(tv || _fgl.set(0, 0, 0), tof).sub(p).normalize().add(_fgl.set((srnd() - 0.5) * 0.03, (srnd() - 0.5) * 0.03, (srnd() - 0.5) * 0.03)).normalize().clone();
+      shoot('tracer', p, dir, new THREE.Vector3(), e); sound.cue('tracer', p); ZEV.fireT = 0.12 + (srnd() < 0.12 ? 0.9 : 0); } else ZEV.fireT = 0.5; } }
 function updateFleet(dt) { updateLock(dt); updateHomers(dt); fleetFire(dt); updateZevach(dt); }

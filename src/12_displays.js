@@ -239,7 +239,7 @@ function updatePod(dt) {
   podMat.uniforms.uLost.value = pod.lost; podMat.uniforms.uTime.value = performance.now() / 1000;
   // aim the camera: the gimbal line plus a little stabiliser jitter while tracking
   const j = pod.state === 'track' ? pod.fov * D2R * 0.012 : 0;
-  _pd.copy(pod.loc).add(new THREE.Vector3((Math.random() - 0.5) * j, (Math.random() - 0.5) * j, 0)).normalize().applyQuaternion(S.q);
+  _pd.copy(pod.loc).add(new THREE.Vector3((srnd() - 0.5) * j, (srnd() - 0.5) * j, 0)).normalize().applyQuaternion(S.q);
   podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
   if ((!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
