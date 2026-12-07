@@ -31,14 +31,7 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
   k.add('pit', bbox(1.7, 0.2, 0.3, 0.04), [0, 0.86, -3.1], [-0.5, 0, 0]);                           // coaming behind the screens
   k.add('pit', bbox(1.5, 0.55, 0.06, 0.02), [0, 0.56, -3.25]);                                      // forward bulkhead under the coaming
   k.add('pit', cylZ(0.04, 0.04, 0.05, 12), [0.6, CON, -2.25], [Math.PI / 2, 0, 0]);                 // side-stick base on the right console
-  // the pilot: flight-suit legs and boots, so looking down shows a body sitting in the seat with his feet on the rests
-  for (const s of [-1, 1]) { const hip = [s * 0.13, PAN + 0.09, -1.82], knee = [s * 0.2, PAN + 0.2, -2.32], ankle = [s * 0.3, FLOOR + 0.12, -2.92];
-    const limb = (a, b, r1, r2, mat) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), len = A.distanceTo(B), g = new THREE.CylinderGeometry(r2, r1, len, 12);
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()), e = new THREE.Euler().setFromQuaternion(q);
-      k.add(mat, g, A.clone().lerp(B, 0.5).toArray(), [e.x, e.y, e.z]); };
-    limb(hip, knee, 0.095, 0.075, 'suit'); limb(knee, ankle, 0.07, 0.055, 'suit'); k.add('suit', new THREE.SphereGeometry(0.08, 12, 8), knee);
-    k.add('black', bbox(0.11, 0.1, 0.29, 0.03), [s * 0.31, FLOOR + 0.09, -3.02], [0.3, 0, 0]);       // boots on the rests
-    k.add('gunDark', box(0.1, 0.022, 0.06), [s * 0.165, PAN + 0.21, -2.08], [0.2, 0, 0]); }          // kneeboard straps
+  // no pilot's legs in the cockpit: Tov found them distracting (7 December 2026)
   k.add('suit', bbox(0.4, 0.2, 0.32, 0.06), [0, PAN + 0.1, -1.72]);                                 // lap and harness buckle
   k.add('gunDark', bbox(0.07, 0.03, 0.07, 0.01), [0, PAN + 0.21, -1.8]);
   // ----- canopy structure, kept light: one slim bow just ahead of your head, one hoop behind it, nothing along the centreline -----
