@@ -150,20 +150,21 @@ function hullTextures(N, seed, opt = {}) {
   }
   const alb = new Uint8Array(N * N * 4), det = new Uint8Array(N * N * 4);
   const P = 8, gs = opt.grime ?? 1, cs = opt.chips ?? 1, rv = 18;   // rivet spacing in px
+  const sd = opt.seam ?? 1;   // seam strength: groove depth, dark line and seam dirt all scale with it. 1 for the hulls; the cockpit uses a fainter set
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = j * N + i, u = i / N * P, v = j / N * P, pid = plate[k], e = edge[k];
-    let hgt = 0.45 + 0.55 * sstep(0, 1.0, e);                                   // seams: a fine scribed line. Before 6 Dec 2026 the groove was 3.2 px a side, two and a half times this.
-    const hc = hatch[pid]; if (hc) { const hx = ((i - hc[0]) % N + N) % N, hy = j - hc[1]; const he = Math.min(hx, hc[2] - hx, hy, hc[3] - hy); if (he > -1 && he < 1.6 && hx < hc[2] + 1 && hy < hc[3] + 1) hgt *= 0.35; }
+    let hgt = 1 - 0.55 * sd * (1 - sstep(0, 1.0, e));                                   // seams: a fine scribed line. Before 6 Dec 2026 the groove was 3.2 px a side, two and a half times this.
+    const hc = hatch[pid]; if (hc) { const hx = ((i - hc[0]) % N + N) % N, hy = j - hc[1]; const he = Math.min(hx, hc[2] - hx, hy, hc[3] - hy); if (he > -1 && he < 1.6 && hx < hc[2] + 1 && hy < hc[3] + 1) hgt *= 1 - 0.65 * sd; }
     if (e > 2.4 && e < 3.6 && ((i + j) % rv) < 1) hgt += 0.14; // rivet heads: single dots, half as proud
     const big = pfbm(u * 0.5, v * 0.5, P * 0.5, P * 0.5, 3, seed + 3);
     const streak = pfbm(u * 3, v * 0.75, 24, 6, 4, seed + 9);
     const fine = pfbm(u * 6, v * 6, P * 6, P * 6, 3, seed + 21);
     const seamG = 1 - sstep(0, 2.5, e);   /* dirt hugs the seam in a narrow line; it used to spread 9 px either side and made every joint a dark band */
-    let grime = clamp((sstep(0.52, 0.8, streak) * 0.6 + seamG * 0.12 + sstep(0.62, 0.9, big) * 0.2) * gs, 0, 1);
+    let grime = clamp((sstep(0.52, 0.8, streak) * 0.6 + seamG * 0.12 * sd + sstep(0.62, 0.9, big) * 0.2) * gs, 0, 1);
     const chipN = pfbm(u * 3, v * 3, P * 3, P * 3, 4, seed + 31);
     const nearE = 1 - sstep(1, 3.5, e); let chip = cs > 0 ? sstep(0.6, 0.7, chipN) * nearE * cs + sstep(0.8, 0.84, chipN) * 0.5 * cs : 0;
     let a = plateVal[pid] * (0.97 + 0.06 * fine) * (0.93 + 0.14 * big);
-    if (e < 0.6) a *= 0.8;   /* the seam's dark line: thinner and lighter */
+    if (e < 0.6) a *= 1 - 0.2 * sd;   /* the seam's dark line: thinner and lighter */
     const rough = clamp(plateRough[pid] + (fine - 0.5) * 0.12 + grime * 0.18 - chip * 0.22, 0.12, 1);
     const p = k * 4; const g = clamp(a, 0, 1) * 255;
     alb[p] = g; alb[p + 1] = g * 0.99; alb[p + 2] = g * 0.97; alb[p + 3] = 255;
@@ -188,6 +189,7 @@ progress(0.05, 'Forging hull plates...');
 await nextFrame();
 const HT = hullTextures(TEX, 3);                                 // one seamless plate set shared by every hull
 const HT2 = hullTextures(TEX, 11, { rowsMin: 3, rowsMax: 6, grime: 1.2, chips: 1.3 }); // larger, rougher plates
+const HTP = hullTextures(TEX, 3, { seam: 0.35 });   // the cockpit: the same plates with seams a third as strong, since they are seen from arm's length
 const TRI_VS_PARS = 'varying vec3 vObjP; varying vec3 vObjN;';
 const TRI_VS = '#include <begin_vertex>\n vObjP = position; vObjN = normal;';
 const TRI_FS_PARS = `varying vec3 vObjP; varying vec3 vObjN;
@@ -205,7 +207,7 @@ float tH = tD.g;
 `;
 function hullMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 1, envMapIntensity: o.env ?? 0.9 });
-  const set = o.big ? HT2 : HT;
+  const set = o.big ? HT2 : o.set || HT;
   const U = { tAlb: { value: set.alb }, tDet: { value: set.det }, uScale: { value: o.scale ?? 3 }, uMacro: { value: o.macro ?? 0.13 },
     uPaint: { value: new THREE.Color(o.paint ?? 0x5d646b) }, uBare: { value: new THREE.Color(o.bare ?? 0x9aa0a6) }, uGrimeCol: { value: new THREE.Color(o.grimeCol ?? 0x231d16) },
     uGrime: { value: o.grime ?? 0.8 }, uChip: { value: o.chip ?? 0.8 }, uMetal: { value: o.metal ?? 0.06 }, uRough: { value: o.rough ?? 1 }, uBump: { value: o.bump ?? 0.0035 } };
@@ -234,7 +236,7 @@ const TEKHELET = 0x3a6fb4;
 const M = {
   gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.5, rough: 0.7, env: 1.2 }),                                  // fighter gunmetal
   gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.6, rough: 0.64, grime: 0.5, env: 1.2 }),
-  pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.004, env: 0.5 }),
+  pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.0015, env: 0.5, set: HTP }),   /* finer seams and a shallower bump than the hulls (bump was 0.004) */
   tek: hullMat({ paint: TEKHELET, scale: 5.5, grime: 0.5, chip: 1.0, metal: 0.45, rough: 0.7 }),
   orev: hullMat({ paint: 0x5b5048, scale: 4.5, grime: 1.7, chip: 1.6, grimeCol: 0x5a2810, bare: 0x8a8a86, }),
   orevDark: hullMat({ paint: 0x463a31, scale: 4.5, grime: 1.2, chip: 1.2, grimeCol: 0x22140a }),
@@ -1143,10 +1145,13 @@ const tilt = [-0.7, 0, 0];
 const ARC_R = 0.84, ARC_DOWN = 0.36;   // metres from the eye; radians below the horizon to the screen centres
 function arcPlace(m, yawDeg, down = ARC_DOWN, R = ARC_R) { const a = yawDeg * D2R, hd = R * Math.cos(down); m.position.set(EYE.x + Math.sin(a) * hd, EYE.y - R * Math.sin(down), EYE.z - Math.cos(a) * hd); m.lookAt(EYE); return m; }
 function arcScreen(w, h, cw, ch, yawDeg, down = ARC_DOWN) { const s = screen(w, h, cw, ch, [0, 0, 0], [0, 0, 0]), bez = cockpit.children[cockpit.children.length - 1]; arcPlace(s.m, yawDeg, down);
-  bez.quaternion.copy(s.m.quaternion); bez.position.copy(s.m.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(s.m.quaternion), 0.012); return s; }
+  bez.quaternion.copy(s.m.quaternion); bez.position.copy(s.m.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(s.m.quaternion), 0.012); s.bez = bez; return s; }
 // Left to right from 6 Dec 2026: navigation (outboard), the traffic list on its own tall screen, the fused tactical plot (centre), target camera, status.
 // The old left radar screen is gone: its picture and the warning scope's were merged into the centre plot, and the warning job moved to a small receiver on the coaming.
 const SCR = { nav: arcScreen(0.408, 0.336, 400, 330, -54.5), scope: arcScreen(0.36, 0.36, 512, 512, 0), tgt: arcScreen(0.324, 0.264, 400, 330, 25.5), stat: arcScreen(0.408, 0.324, 512, 410, 53.5) };
+// The centre plot is round (Tov, 7 Dec 2026): a disc screen in a round bezel, 36 cm across as before. Its square canvas maps onto the disc,
+// so touch positions on the plot are unchanged; the canvas corners simply fall outside the glass.
+SCR.scope.m.geometry.dispose(); SCR.scope.m.geometry = new THREE.CircleGeometry(0.18, 96); SCR.scope.bez.geometry.dispose(); SCR.scope.bez.geometry = new THREE.CylinderGeometry(0.196, 0.196, 0.02, 96).rotateX(Math.PI / 2);
 // warning receiver: a 9 cm round scope high on the coaming, right of the centre screen and close to the eye line, so a glance costs nothing
 const rwrC = document.createElement('canvas'); rwrC.width = 256; rwrC.height = 256; const rwrG = rwrC.getContext('2d'), rwrT = new THREE.CanvasTexture(rwrC); rwrT.colorSpace = THREE.SRGBColorSpace;
 const rwrM = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.094, 0.094), new THREE.MeshBasicMaterial({ map: rwrT, transparent: true, toneMapped: false })), 16.5, 0.092, 0.8); rwrM.renderOrder = 5; cockpit.add(rwrM);
@@ -1532,7 +1537,7 @@ const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Rig
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Mouse steering', 'M', '', ''], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false, guideFit = 29;
-function drawGuide() { const g = guideG, W = 1024, vr = renderer.xr.isPresenting; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.93)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
+function drawGuide() { const g = guideG, W = 1024, vr = renderer.xr.isPresenting; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.55)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
   g.fillStyle = CY; g.font = "700 44px Oxanium, sans-serif"; g.textAlign = 'left'; g.fillText('CONTROLS', 36, 62); g.font = "500 26px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText(vr ? 'Headset   R right hand, L left hand' : 'Keyboard and mouse', 300, 60);
   const rows = GUIDE.map(r => [r[0], vr ? r[3] : r[1]]).filter(r => r[1]); let y = 112; const dy = Math.min(44, 720 / rows.length);
   /* each text is drawn in its own column and shrinks to fit it, so a long name can never run under the control beside it */
@@ -2516,8 +2521,9 @@ function drawScreens() {
     // names go on in order of importance; a name that would land on one already drawn is left off, so the plot stays readable
     { g.font = '600 18px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
       for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 20)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
-    const link = fleetLink(); g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', 14, 28); g.fillStyle = link ? '#9fe0a0' : RD; g.fillText(link ? 'LINK UP' : 'LINK LOST', 14, 52);
-    g.fillStyle = DIM; g.textAlign = 'right'; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W - 14, 28); if (LISTV.tab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W - 14, 52); } g.textAlign = 'left'; t.needsUpdate = true; }
+    const link = fleetLink(); g.textAlign = 'center';   /* the screen is round: titles sit centred at the top and bottom, inside the disc */
+    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W / 2, 66);
+    g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = link ? '#9fe0a0' : RD; g.fillText(link ? 'LINK UP' : 'LINK LOST', W / 2, 458); if (LISTV.tab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
   { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const sc = 0.0011, ox = W * 0.32, oy = H * 0.3;
     const P = v => [ox + v.x * sc, oy + v.z * sc];
     g.strokeStyle = '#5a7a8a'; g.beginPath(); const pc = P(PC); g.arc(pc[0], pc[1], PR * sc, 0, 7); g.stroke(); g.fillStyle = DIM; g.font = '15px Exo2'; g.fillText('Gilad', pc[0] - 18, pc[1]);
@@ -2675,7 +2681,7 @@ function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H
   g.font = '700 22px Oxanium'; g.fillStyle = target ? '#bfe6ff' : DIM; g.fillText(target ? 'TRACKING  ' + known(target).name.toUpperCase() : 'NO SHIP TRACKED', W / 2, LIST_FOOT + 122); g.textAlign = 'left';
   listT.needsUpdate = true; }
 
-function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.8)'; g.fillRect(0, 0, W, H);
+function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.55)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.45)'; g.lineWidth = 3; g.strokeRect(2, 2, W - 4, H - 4);
   g.font = "700 30px Oxanium"; g.fillStyle = DIM; g.fillText('COMM', 22, 44); g.fillStyle = TXT; g.fillText(o.who, 120, 44);
   o.list.forEach((x, i) => { const y = 100 + i * 66, on = i === comm.sel;
@@ -2995,7 +3001,7 @@ function tcDetail(id) { if (id === 'fnrow') return TC.fn.size + '/' + FN.length;
   if (id === 'perf') return 'Q ' + tcPerf(TC.quiet) + '  R ' + tcPerf(TC.raid); if (id === 'brake' && !S.assist) return Math.round(S.vel.length()) + ' M/S'; return ''; }
 function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /^tc\d/.test(k) ? +k.slice(2) : -1).find(i => i >= 0) ?? -1, hh = hv.includes('tcH'), hp = hv.includes('tcP'), rows = TC.pages[TC.page][1];
   const hc = hv.map(k => k && /^tcC\d/.test(k) ? +k.slice(3) : -1).find(i => i >= 0) ?? -1, key = (tcNow() - TC.thrT < 12) + '' + hv.includes('tcT') + TC.page + rows.map(r => (TC.s[r[0]] || 0) + tcDetail(r[0]) + (TC.c[r[0]] || '')).join('|') + hov + hc + hh + hp + TC.min + TC.cid; if (key === TC.key) return; TC.key = key;
-  const g = tcG, bh = TC.min ? TC_HEAD : TC_H; g.clearRect(0, 0, TC_W, TC_H); g.fillStyle = 'rgba(6,14,20,0.9)'; g.fillRect(0, 0, TC_W, bh); g.strokeStyle = hh ? '#ffffff' : '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, TC_W - 4, bh - 4);
+  const g = tcG, bh = TC.min ? TC_HEAD : TC_H; g.clearRect(0, 0, TC_W, TC_H); g.fillStyle = 'rgba(6,14,20,0.55)'; g.fillRect(0, 0, TC_W, bh); g.strokeStyle = hh ? '#ffffff' : '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, TC_W - 4, bh - 4);
   const done = TC.rows.filter(r => TC.s[r[0]] === 1).length, bad = TC.rows.filter(r => TC.s[r[0]] === 2).length; g.textAlign = 'left';
   g.fillStyle = '#ffb347'; g.font = '700 34px Oxanium, sans-serif'; g.fillText('TEST ' + done + '/' + TC.rows.length + (bad ? '  ' + bad + ' FLT' : ''), 24, 50);
   { const ht = hv.includes('tcT'), arm = tcNow() - TC.thrT < 12, cx = (TC_THR + TC_BTN - 10) / 2; g.fillStyle = arm ? 'rgba(255,90,74,0.45)' : 'rgba(255,90,74,0.18)'; g.fillRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80); g.strokeStyle = ht ? '#ffffff' : '#ff8a7a'; g.lineWidth = ht ? 5 : 3; g.strokeRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80);
