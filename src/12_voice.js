@@ -48,7 +48,8 @@ async function zipFiles(files) { const parts = [], central = []; let off = 0; co
     central.push(c.buffer, nm); off += 30 + nm.length + data.length; }
   const cs = central.reduce((a, b) => a + b.byteLength, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
   return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' }); }
-function voiceZipBlob(lines, clips) { return zipFiles([{ name: 'log.txt', data: new TextEncoder().encode(lines.join('\r\n')) }, ...clips.map(c => ({ name: c.name, data: c.blob }))]); }
+function voiceZipBlob(lines, clips) { const ev = lines === LOG && EVENTS.length ? [{ name: 'events.json', data: new TextEncoder().encode(JSON.stringify(EVENTS)) }] : [];   /* this flight's world events (hits, kills, launches, losses) for the debrief; a record recovered after a crash has only its log */
+  return zipFiles([{ name: 'log.txt', data: new TextEncoder().encode(lines.join('\r\n')) }, ...ev, ...clips.map(c => ({ name: c.name, data: c.blob }))]); }
 function voiceDownload(blob, d, tag) { const p = n => String(n).padStart(2, '0'), stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + p(d.getMinutes()) + (tag ? ' ' + tag : '');
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Shofar flight ' + stamp + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 async function voiceZip(lines, clips, d, tag) { voiceDownload(await voiceZipBlob(lines, clips), d, tag); }
