@@ -4,13 +4,13 @@
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Touch a row to step it: tick, fault, clear. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
-const TC = { s: {}, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
+const TC = { s: {}, c: {}, cid: null, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
   pages: [['COCKPIT', [['row', 'LIST: PICK A ROW BY FINGER'], ['tabs', 'LIST: A TAB AND A PAGE'], ['reach', 'LIST SCREEN EASY TO REACH', 1], ['plot', 'PLOT: TOUCH A SYMBOL'], ['read', 'PLOT READS CLEARLY', 1], ['raid', 'RAID: LIST, PLOT GO HOSTILE'],
       ['lock', 'RECEIVER: LOCK AND WARBLE'], ['mute', 'RECEIVER: TOUCH TO MUTE'], ['tiles', 'STATUS TILES BY FINGER'], ['fnrow', 'FUNCTION ROW BY FINGER'], ['note', 'NOTE: TYPED AND SAVED'], ['hud', 'TEXT ABOVE LADDER SEEN', 1]]],
     ['FLYING', [['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'], ['msl', 'MISSILE: LOCK LINE, LAUNCH'], ['guns', 'GUNS: SOUND AND SHUDDER'], ['conv', 'INTERCEPT: HEAD-ON, ROUND'],
       ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['perf', 'FRAME TIME']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
-const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 500;
+const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 500, TC_CX = 676;   /* TC_CX: left edge of each row's comment button */
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
 const tcPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: tcT, transparent: true, depthWrite: false, toneMapped: false }));
 tcPanel.position.set(0.38, 1.235, -2.5); tcPanel.rotation.set(-0.15, -0.62, 0); tcPanel.scale.setScalar(0.8); tcPanel.renderOrder = 6; cockpit.add(tcPanel);
@@ -22,7 +22,7 @@ function tcPerf(p) { return p ? p.ms.toFixed(1) + ' ms ' + p.draws + ' d' : '...
 function tcDetail(id) { if (id === 'fnrow') return TC.fn.size + '/' + FN.length; if (id === 'tiles') return TC.st.size + '/4'; if (id === 'tabs') return (TC.lt ? 'TAB ' : '') + (TC.lp ? 'PAGE' : '');
   if (id === 'perf') return 'Q ' + tcPerf(TC.quiet) + '  R ' + tcPerf(TC.raid); if (id === 'brake' && !S.assist) return Math.round(S.vel.length()) + ' M/S'; return ''; }
 function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /^tc\d/.test(k) ? +k.slice(2) : -1).find(i => i >= 0) ?? -1, hh = hv.includes('tcH'), hp = hv.includes('tcP'), rows = TC.pages[TC.page][1];
-  const key = TC.page + rows.map(r => (TC.s[r[0]] || 0) + tcDetail(r[0])).join('|') + hov + hh + hp + TC.min; if (key === TC.key) return; TC.key = key;
+  const hc = hv.map(k => k && /^tcC\d/.test(k) ? +k.slice(3) : -1).find(i => i >= 0) ?? -1, key = TC.page + rows.map(r => (TC.s[r[0]] || 0) + tcDetail(r[0]) + (TC.c[r[0]] || '')).join('|') + hov + hc + hh + hp + TC.min + TC.cid; if (key === TC.key) return; TC.key = key;
   const g = tcG, bh = TC.min ? TC_HEAD : TC_H; g.clearRect(0, 0, TC_W, TC_H); g.fillStyle = 'rgba(6,14,20,0.9)'; g.fillRect(0, 0, TC_W, bh); g.strokeStyle = hh ? '#ffffff' : '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, TC_W - 4, bh - 4);
   const done = TC.rows.filter(r => TC.s[r[0]] === 1).length, bad = TC.rows.filter(r => TC.s[r[0]] === 2).length; g.textAlign = 'left';
   g.fillStyle = '#ffb347'; g.font = '700 40px Oxanium, sans-serif'; g.fillText('TEST  ' + done + '/' + TC.rows.length + (bad ? '  ' + bad + ' FAULT' : ''), 24, 50);
@@ -34,27 +34,32 @@ function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /
     g.strokeStyle = st === 1 ? '#5fe08a' : st === 2 ? '#ff5a4a' : '#6f8394'; g.lineWidth = 4; g.strokeRect(24, y + 16, 40, 40);
     if (st === 1) { g.lineWidth = 7; g.beginPath(); g.moveTo(30, y + 37); g.lineTo(42, y + 49); g.lineTo(60, y + 21); g.stroke(); }
     if (st === 2) { g.lineWidth = 7; g.beginPath(); g.moveTo(31, y + 23); g.lineTo(57, y + 49); g.moveTo(57, y + 23); g.lineTo(31, y + 49); g.stroke(); }
-    const d = tcDetail(r[0]) || (r[2] && !st ? 'TOUCH' : ''); g.fillStyle = st === 1 ? '#bfeccd' : st === 2 ? '#ffb0a6' : '#e3eef6'; g.font = '600 31px Exo2, sans-serif'; g.fillText(r[1], 82, y + (d && r[0] === 'perf' ? 38 : 47));
-    if (d) { if (r[0] === 'perf') { g.fillStyle = '#8fd0f5'; g.font = '600 23px Exo2, sans-serif'; g.fillText(d, 82, y + 66); } else { g.textAlign = 'right'; g.fillStyle = r[2] && !st ? '#ffb347' : '#8fd0f5'; g.font = '700 25px Oxanium, sans-serif'; g.fillText(d, TC_W - 20, y + 46); g.textAlign = 'left'; } } });
+    const d = tcDetail(r[0]) || (r[2] && !st ? 'TOUCH' : ''), cm = TC.c[r[0]], two = cm || (d && r[0] === 'perf'); g.fillStyle = st === 1 ? '#bfeccd' : st === 2 ? '#ffb0a6' : '#e3eef6'; g.font = '600 31px Exo2, sans-serif'; g.fillText(r[1], 82, y + (two ? 36 : 47));
+    if (cm) { g.fillStyle = '#ffd98a'; g.font = '500 22px Exo2, sans-serif'; let t = cm; while (t.length > 4 && g.measureText(t).width > TC_CX - 96) t = t.slice(0, -2); g.fillText(t === cm ? t : t + '...', 82, y + 64); }   /* your comment, under the row's name */
+    { const hot = i === hc, open = TC.cid === r[0]; g.fillStyle = open ? 'rgba(255,179,71,0.4)' : cm ? 'rgba(255,217,138,0.22)' : 'rgba(111,200,255,0.1)'; g.fillRect(TC_CX, y + 10, 76, 54); g.strokeStyle = hot ? '#ffffff' : cm ? '#ffd98a' : '#6fc8ff'; g.lineWidth = hot ? 5 : 3; g.strokeRect(TC_CX, y + 10, 76, 54);
+      g.strokeStyle = cm ? '#ffd98a' : '#cfe6f5'; g.lineWidth = 4; g.beginPath(); g.moveTo(TC_CX + 22, y + 50); g.lineTo(TC_CX + 26, y + 38); g.lineTo(TC_CX + 48, y + 20); g.lineTo(TC_CX + 56, y + 28); g.lineTo(TC_CX + 34, y + 46); g.closePath(); g.stroke(); }   /* a pencil: touch it to write a comment on this row */
+    if (d) { if (r[0] === 'perf') { if (!cm) { g.fillStyle = '#8fd0f5'; g.font = '600 23px Exo2, sans-serif'; g.fillText(d, 82, y + 66); } } else { g.textAlign = 'right'; g.fillStyle = r[2] && !st ? '#ffb347' : '#8fd0f5'; g.font = '700 23px Oxanium, sans-serif'; g.fillText(d, TC_CX - 10, y + (cm ? 34 : 46)); g.textAlign = 'left'; } } });
   tcT.needsUpdate = true; }
 // ----- hooks: each wraps a game function, calls it unchanged, and notes what happened -----
 { const f = ptTargets; ptTargets = function () { const L = f(); if (tcPanel.visible) L.push(tcPanel); return L; }; }
 { const f = ptWhat; ptWhat = function (hit) { const m = hit.object, u = hit.uv;
     if (m === tcPanel) { if (!u) return null; const rows = TC.pages[TC.page][1], i = Math.floor(((1 - u.y) * TC_H - TC_HEAD) / TC_ROW);
       if (i < 0) return u.x * TC_W >= TC_BTN ? { key: 'tcP', enter: tcDraw, act: () => { TC.page = 1 - TC.page; TC.min = false; tcDraw(); } } : { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } };
-      if (TC.min || i >= rows.length) return null; return { key: 'tc' + i, enter: tcDraw, act: () => { const id = rows[i][0]; tcMark(id, ((TC.s[id] || 0) + 1) % 3); tcDraw(); } }; }
+      if (TC.min || i >= rows.length) return null;
+      if (u.x * TC_W >= TC_CX - 6) return { key: 'tcC' + i, enter: tcDraw, act: () => { const r = rows[i]; if (KB.on) kbClose(false); TC.cid = r[0]; kbOpen(r[1], TC.c[r[0]] || ''); tcDraw(); } };   /* the pencil: open the keyboard for a comment on this row, starting from any comment already there */
+      return { key: 'tc' + i, enter: tcDraw, act: () => { const id = rows[i][0]; tcMark(id, ((TC.s[id] || 0) + 1) % 3); tcDraw(); } }; }
     const w = f(hit); if (!w || w.tc) return w; const finger = hit.z !== undefined && hit.distance === undefined, act = w.act, k = w.key; w.tc = true;
     w.act = function () { if (k === 'rwr') tcSet('mute'); if (k.startsWith('plot')) tcSet('plot');
       if (finger) { if (w.row) tcSet('row'); if (k.startsWith('listT')) TC.lt = true; if (k.startsWith('listP')) TC.lp = true; if (TC.lt && TC.lp) tcSet('tabs');
         if (w.fn != null) { TC.fn.add(w.fn); if (TC.fn.size >= FN.length) tcSet('fnrow'); } if (k.startsWith('stat')) { TC.st.add(k); if (TC.st.size >= 4) tcSet('tiles'); } }
       return act.apply(this, arguments); }; return w; }; }
 { const f = shoot; shoot = function (kind, p, dir, baseVel, owner) { if (owner === 'player') tcSet('guns'); return f.apply(this, arguments); }; }
-{ const f = kbClose; kbClose = function (save) { if (KB.on && save && KB.text.trim()) tcSet('note'); return f.apply(this, arguments); }; }
+{ const f = kbClose; kbClose = function (save) { if (KB.on) { if (TC.cid) { if (save) { const t = KB.text.trim(); if (t) TC.c[TC.cid] = t; else delete TC.c[TC.cid]; } TC.cid = null; TC.key = ''; } else if (save && KB.text.trim()) tcSet('note'); } return f.apply(this, arguments); }; }
 { const f = toggleMatch; toggleMatch = function () { const r = f.apply(this, arguments); if (S.match && S.vel.length() < 15 && tcClr() < 120) TC.park = { t: clockT, sh: S.shield, ar: S.armor }; return r; }; }
 { const f = updateTutor; updateTutor = function (dt) { f(dt); tcUpdate(dt); }; }
 log = function (m) { _tcLog(m); const p = /^frame ([\d.]+) ms cpu, (\d+) draws/.exec(m); if (p && (/VR$/.test(m) || Q.has('debug'))) { const k = raid.active ? 'raid' : 'quiet', ms = +p[1];
     if (!TC[k] || ms > TC[k].ms) TC[k] = { ms, draws: +p[2] }; if (TC.quiet && TC.raid) tcSet('perf'); }
-  if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid)); };
+  if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid) + (Object.keys(TC.c).length ? '; COMMENTS: ' + TC.rows.filter(r => TC.c[r[0]]).map(r => r[1] + ' = "' + TC.c[r[0]] + '"').join('; ') : '')); };
 const _tcn = new THREE.Vector3();
 function tcUpdate(dt) { const v = S.vel.length();
   if (raid.active && LISTV.auto && LISTV.tab === 1) tcSet('raid'); if (RWR.lvl >= 2) tcSet('lock');
@@ -66,4 +71,4 @@ function tcUpdate(dt) { const v = S.vel.length();
   tcDraw(); }
 tcDraw();
 if (Q.has('debug')) window.__tc = { TC, hit: (name, x, y, ray) => { const m = { list: listPanel, fn: fnPanel, stat: SCR.stat.m, tc: tcPanel, plot: SCR.scope.m, rwr: rwrM, kb: kbPanel }[name], w = ptWhat(ray ? { object: m, uv: { x, y }, distance: 1 } : { object: m, uv: { x, y }, z: 0 }); if (w) w.act(); return w ? w.key : null; },
-  tick: dt => tcUpdate(dt), log: m => log(m), state: () => ({ s: { ...TC.s }, fn: TC.fn.size, st: TC.st.size, page: TC.page, quiet: TC.quiet, raid: TC.raid }) };
+  tick: dt => tcUpdate(dt), type: str => { for (const ch of str.toUpperCase()) kbPress(ch === ' ' ? { id: 'SPACE', cmd: 'SPACE' } : { id: ch, ch }); return KB.text; }, log: m => log(m), state: () => ({ s: { ...TC.s }, fn: TC.fn.size, st: TC.st.size, page: TC.page, quiet: TC.quiet, raid: TC.raid }) };
