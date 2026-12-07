@@ -128,6 +128,28 @@ function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode ===
       ds.sort((a, b) => a - b); need = h < 1e9 ? h * 1.2 : (ds[Math.min(3, ds.length - 1)] || cap) * 1.1; }
     let j = RSTEPS.findIndex(s => s >= need); if (j < 0) j = RSTEPS.length - 1; if (j === radarZ.i - 1 && need > RSTEPS[j] * 0.85) j = radarZ.i; radarZ.i = j; }
   return Math.min(RSTEPS[radarZ.i], cap); }
+// FLEET: one row per friendly flight. Line one: callsign and what the flight is doing (red when any member is fighting).
+// Line two: a bar per aircraft (shield over hull, LOST when shot down) and, on the right, time left on station or range to the lead.
+const FLEET_PH = { down: 'IN BAY', out: 'OUTBOUND', cap: 'ON STATION', rtb: 'RETURNING' };
+function drawFleet() { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H);
+  const L = WING.list, up = L.reduce((n, F) => n + F.members.filter(e => wingUp(e)).length, 0);
+  g.textAlign = 'left'; g.font = '700 18px Oxanium'; g.fillStyle = DIM; g.fillText('FLEET', 12, 24); g.textAlign = 'right'; g.fillText(up + ' AIRBORNE', W - 12, 24);
+  const rh = Math.min(44, (H - 40) / Math.max(1, L.length));
+  L.forEach((F, i) => { const y = 36 + i * rh, M = F.members, nums = M.map(e => e.contact.name.split(' ').pop()), fight = M.some(e => wingUp(e) && (e.st === 'attack' || e.st === 'break'));
+    const ph = fight ? 'ENGAGED' : F.phase === 'down' && F.alert ? 'ALERT' : FLEET_PH[F.phase] || F.phase.toUpperCase(), allLost = M.every(e => e.dead);
+    g.textAlign = 'left'; g.font = '700 17px Oxanium'; g.fillStyle = allLost ? DIM : TXT; g.fillText((F.name + ' ' + nums.join('-')).toUpperCase(), 12, y + 15);
+    g.textAlign = 'right'; g.fillStyle = fight ? RD : F.phase === 'cap' ? '#5fe08a' : F.phase === 'down' ? DIM : CY; g.fillText(ph, W - 12, y + 15);
+    M.forEach((e, k) => { const x = 12 + k * 128, bw = 104;
+      if (e.dead) { g.textAlign = 'left'; g.fillStyle = RD; g.font = '700 14px Oxanium'; g.fillText(nums[k] + ' LOST', x, y + 33); return; }
+      const sf = clamp(e.sh / e.shMax, 0, 1), hf = clamp(e.hl / e.hlMax, 0, 1), dim = e.down; g.textAlign = 'left'; g.fillStyle = DIM; g.font = '600 13px Oxanium'; g.fillText(nums[k], x, y + 34);
+      const bx = x + 18; g.fillStyle = '#16232c'; g.fillRect(bx, y + 23, bw, 11); g.fillStyle = dim ? '#3a5566' : CY; g.fillRect(bx, y + 23, bw * sf, 4);
+      g.fillStyle = dim ? '#4a5a4f' : hf > 0.6 ? '#5fe08a' : hf > 0.3 ? AM : RD; g.fillRect(bx, y + 28, bw * hf, 6); });
+    const lead = M.find(e => wingUp(e)); let r = '';
+    if (F.phase === 'cap' && F.vulT > 0) { const s = Math.ceil(F.vulT); r = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' LEFT'; }
+    else if (lead) { const d = lead.obj.position.distanceTo(S.pos); r = (d < 9950 ? (d / 1000).toFixed(1) : Math.round(d / 1000)) + ' KM'; }
+    g.textAlign = 'right'; g.font = '600 14px Oxanium'; g.fillStyle = DIM; g.fillText(r, W - 12, y + 34); });
+  if (!L.length) { g.textAlign = 'left'; g.fillStyle = DIM; g.font = '600 16px Exo2'; g.fillText('No flights yet', 12, 60); }
+  g.textAlign = 'left'; t.needsUpdate = true; }
 function drawScreens() {
   { const em = emitters(); rwrScan(em); drawRwr(em, RWR); }
   // The tactical plot: a flat plan view, you at the centre, nose up the screen, rings as true circles. Every contact is drawn from the best source that holds it:
@@ -160,13 +182,7 @@ function drawScreens() {
     const link = fleetLink(); g.textAlign = 'center';   /* the screen is round: titles sit centred at the top and bottom, inside the disc */
     g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W / 2, 66);
     g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = link ? '#9fe0a0' : RD; g.fillText(link ? 'LINK UP' : 'LINK LOST', W / 2, 458); if (LISTV.tab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
-  { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const sc = 0.0011, ox = W * 0.32, oy = H * 0.3;
-    const P = v => [ox + v.x * sc, oy + v.z * sc];
-    g.strokeStyle = '#5a7a8a'; g.beginPath(); const pc = P(PC); g.arc(pc[0], pc[1], PR * sc, 0, 7); g.stroke(); g.fillStyle = DIM; g.font = '15px Exo2'; g.fillText('Gilad', pc[0] - 18, pc[1]);
-    g.strokeStyle = CY; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(...P(LANE_S)); g.lineTo(...P(LANE_E)); g.stroke(); g.setLineDash([]);
-    g.strokeStyle = TXT; const sp = P(new THREE.Vector3()); g.strokeRect(sp[0] - 5, sp[1] - 5, 10, 10); g.fillStyle = TXT; g.fillText('Shilo', sp[0] + 8, sp[1] - 6);
-    const me = P(S.pos), f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q); g.fillStyle = AM; g.save(); g.translate(me[0], me[1]); g.rotate(Math.atan2(f.x, -f.z)); g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 6); g.lineTo(-6, 6); g.fill(); g.restore();
-    g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText('NAV  LANE 1', 12, 24); t.needsUpdate = true; }
+  drawFleet();   /* the left screen: fleet status (7 Dec 2026), in place of the fixed lane map */
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
     const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
     band(0, 34); g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText(pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);

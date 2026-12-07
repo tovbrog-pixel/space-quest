@@ -2495,6 +2495,28 @@ function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode ===
       ds.sort((a, b) => a - b); need = h < 1e9 ? h * 1.2 : (ds[Math.min(3, ds.length - 1)] || cap) * 1.1; }
     let j = RSTEPS.findIndex(s => s >= need); if (j < 0) j = RSTEPS.length - 1; if (j === radarZ.i - 1 && need > RSTEPS[j] * 0.85) j = radarZ.i; radarZ.i = j; }
   return Math.min(RSTEPS[radarZ.i], cap); }
+// FLEET: one row per friendly flight. Line one: callsign and what the flight is doing (red when any member is fighting).
+// Line two: a bar per aircraft (shield over hull, LOST when shot down) and, on the right, time left on station or range to the lead.
+const FLEET_PH = { down: 'IN BAY', out: 'OUTBOUND', cap: 'ON STATION', rtb: 'RETURNING' };
+function drawFleet() { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H);
+  const L = WING.list, up = L.reduce((n, F) => n + F.members.filter(e => wingUp(e)).length, 0);
+  g.textAlign = 'left'; g.font = '700 18px Oxanium'; g.fillStyle = DIM; g.fillText('FLEET', 12, 24); g.textAlign = 'right'; g.fillText(up + ' AIRBORNE', W - 12, 24);
+  const rh = Math.min(44, (H - 40) / Math.max(1, L.length));
+  L.forEach((F, i) => { const y = 36 + i * rh, M = F.members, nums = M.map(e => e.contact.name.split(' ').pop()), fight = M.some(e => wingUp(e) && (e.st === 'attack' || e.st === 'break'));
+    const ph = fight ? 'ENGAGED' : F.phase === 'down' && F.alert ? 'ALERT' : FLEET_PH[F.phase] || F.phase.toUpperCase(), allLost = M.every(e => e.dead);
+    g.textAlign = 'left'; g.font = '700 17px Oxanium'; g.fillStyle = allLost ? DIM : TXT; g.fillText((F.name + ' ' + nums.join('-')).toUpperCase(), 12, y + 15);
+    g.textAlign = 'right'; g.fillStyle = fight ? RD : F.phase === 'cap' ? '#5fe08a' : F.phase === 'down' ? DIM : CY; g.fillText(ph, W - 12, y + 15);
+    M.forEach((e, k) => { const x = 12 + k * 128, bw = 104;
+      if (e.dead) { g.textAlign = 'left'; g.fillStyle = RD; g.font = '700 14px Oxanium'; g.fillText(nums[k] + ' LOST', x, y + 33); return; }
+      const sf = clamp(e.sh / e.shMax, 0, 1), hf = clamp(e.hl / e.hlMax, 0, 1), dim = e.down; g.textAlign = 'left'; g.fillStyle = DIM; g.font = '600 13px Oxanium'; g.fillText(nums[k], x, y + 34);
+      const bx = x + 18; g.fillStyle = '#16232c'; g.fillRect(bx, y + 23, bw, 11); g.fillStyle = dim ? '#3a5566' : CY; g.fillRect(bx, y + 23, bw * sf, 4);
+      g.fillStyle = dim ? '#4a5a4f' : hf > 0.6 ? '#5fe08a' : hf > 0.3 ? AM : RD; g.fillRect(bx, y + 28, bw * hf, 6); });
+    const lead = M.find(e => wingUp(e)); let r = '';
+    if (F.phase === 'cap' && F.vulT > 0) { const s = Math.ceil(F.vulT); r = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' LEFT'; }
+    else if (lead) { const d = lead.obj.position.distanceTo(S.pos); r = (d < 9950 ? (d / 1000).toFixed(1) : Math.round(d / 1000)) + ' KM'; }
+    g.textAlign = 'right'; g.font = '600 14px Oxanium'; g.fillStyle = DIM; g.fillText(r, W - 12, y + 34); });
+  if (!L.length) { g.textAlign = 'left'; g.fillStyle = DIM; g.font = '600 16px Exo2'; g.fillText('No flights yet', 12, 60); }
+  g.textAlign = 'left'; t.needsUpdate = true; }
 function drawScreens() {
   { const em = emitters(); rwrScan(em); drawRwr(em, RWR); }
   // The tactical plot: a flat plan view, you at the centre, nose up the screen, rings as true circles. Every contact is drawn from the best source that holds it:
@@ -2527,13 +2549,7 @@ function drawScreens() {
     const link = fleetLink(); g.textAlign = 'center';   /* the screen is round: titles sit centred at the top and bottom, inside the disc */
     g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W / 2, 66);
     g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = link ? '#9fe0a0' : RD; g.fillText(link ? 'LINK UP' : 'LINK LOST', W / 2, 458); if (LISTV.tab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
-  { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const sc = 0.0011, ox = W * 0.32, oy = H * 0.3;
-    const P = v => [ox + v.x * sc, oy + v.z * sc];
-    g.strokeStyle = '#5a7a8a'; g.beginPath(); const pc = P(PC); g.arc(pc[0], pc[1], PR * sc, 0, 7); g.stroke(); g.fillStyle = DIM; g.font = '15px Exo2'; g.fillText('Gilad', pc[0] - 18, pc[1]);
-    g.strokeStyle = CY; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(...P(LANE_S)); g.lineTo(...P(LANE_E)); g.stroke(); g.setLineDash([]);
-    g.strokeStyle = TXT; const sp = P(new THREE.Vector3()); g.strokeRect(sp[0] - 5, sp[1] - 5, 10, 10); g.fillStyle = TXT; g.fillText('Shilo', sp[0] + 8, sp[1] - 6);
-    const me = P(S.pos), f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q); g.fillStyle = AM; g.save(); g.translate(me[0], me[1]); g.rotate(Math.atan2(f.x, -f.z)); g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 6); g.lineTo(-6, 6); g.fill(); g.restore();
-    g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText('NAV  LANE 1', 12, 24); t.needsUpdate = true; }
+  drawFleet();   /* the left screen: fleet status (7 Dec 2026), in place of the fixed lane map */
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
     const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
     band(0, 34); g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText(pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);
@@ -2700,8 +2716,8 @@ function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearR
 // SAVE writes the line as a NOTE with the same number as its MARK. The game keeps running throughout.
 const KB = { on: false, text: '', n: 0, id: 0, flash: null, flashT: 0, key: '', rows: ['1234567890', 'QWERTYUIOP', "ASDFGHJKL'", 'ZXCVBNM,.-'], W: 1024, H: 660, top: 130, kh: 100, bot: 536 };
 const kbC = document.createElement('canvas'); kbC.width = KB.W; kbC.height = KB.H; const kbG = kbC.getContext('2d'), kbT = new THREE.CanvasTexture(kbC); kbT.colorSpace = THREE.SRGBColorSpace;
-const kbPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42 * KB.H / KB.W), new THREE.MeshBasicMaterial({ map: kbT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-kbPanel.position.set(0, EYE.y - 0.2, EYE.z - 0.43); kbPanel.rotation.set(-0.55, 0, 0); kbPanel.renderOrder = 31; kbPanel.visible = false; cockpit.add(kbPanel);   /* low and close, tilted up toward you like a desk: 4 cm keys at a comfortable reach */
+const kbPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52 * KB.H / KB.W), new THREE.MeshBasicMaterial({ map: kbT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+kbPanel.position.set(0, EYE.y - 0.24, EYE.z - 0.58); kbPanel.rotation.set(-0.45, 0, 0); kbPanel.renderOrder = 31; kbPanel.visible = false; cockpit.add(kbPanel);   /* 58 cm out and tilted up toward you like a desk, with 5 cm keys. Tov found 43 cm too close to hit keys reliably (7 Dec 2026) */
 const KB_BOT = [['CLEAR', 0, 200], ['SPACE', 200, 560], ['DEL', 560, 760], ['SAVE', 760, 1024]];   /* nothing on the keys closes the keyboard: only the X at its upper right does */
 function kbAt(u, v) { const x = u * KB.W, y = (1 - v) * KB.H; if (y < 48 && x > KB.W - 84) return { id: 'CLOSE', cmd: 'CLOSE' }; if (y >= KB.bot) { const b = KB_BOT.find(b => x >= b[1] && x < b[2]); return b ? { id: b[0], cmd: b[0] } : null; }
   const r = Math.floor((y - KB.top) / KB.kh), c = Math.floor(x / 102.4); return r >= 0 && r < 4 && c >= 0 && c < 10 && y >= KB.top ? { id: KB.rows[r][c], ch: KB.rows[r][c] } : null; }
@@ -2806,16 +2822,21 @@ async function voiceMics() { const devs = (await navigator.mediaDevices.enumerat
   log('voice notes: microphones seen: ' + (devs.map(d => d.label || '(unnamed)').join(' | ') || 'none')); return devs; }
 function micPick(devs) { let saved = ''; try { saved = localStorage.getItem('shofarMic') || ''; } catch (e) {}
   return devs.find(d => saved && d.label === saved) || devs.find(d => MIC_HEADSET.test(d.label)) || devs.find(d => !MIC_BAD.test(d.label)) || devs[0] || null; }
-async function micOpen(dev) { if (VOICE.stream) VOICE.stream.getTracks().forEach(t => t.stop());
-  const s = await navigator.mediaDevices.getUserMedia({ audio: dev ? { deviceId: { exact: dev.deviceId }, echoCancellation: true, noiseSuppression: true } : true });
+async function micOpen(dev) {
+  let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: dev && dev.deviceId ? { deviceId: { exact: dev.deviceId }, echoCancellation: true, noiseSuppression: true } : true }); }
+  catch (e) { log('voice notes: ' + e.name + (e.constraint ? ' on ' + e.constraint : '') + ' opening ' + (dev ? dev.label || 'a microphone' : 'the default') + '; trying it plainly');   /* some drivers refuse the exact form; ask more loosely */
+    s = await navigator.mediaDevices.getUserMedia({ audio: dev && dev.deviceId ? { deviceId: { ideal: dev.deviceId } } : true }); }
+  if (VOICE.stream && VOICE.stream !== s) VOICE.stream.getTracks().forEach(t => t.stop());
   VOICE.stream = s; VOICE.mic = s.getAudioTracks()[0].label || 'microphone'; VOICE.err = ''; micMeter(); return s; }
 async function voiceInit() {
   if (VOICE.stream) return true;
   if (!navigator.mediaDevices || !window.MediaRecorder) { VOICE.err = 'this browser cannot record'; voiceStatus(); return false; }
   try {
     voiceStatus();   /* shows 'Asking for the microphone' until Chrome answers */
-    const s0 = await navigator.mediaDevices.getUserMedia({ audio: true }); s0.getTracks().forEach(t => t.stop());   // the device names are only readable once permission is given
-    const devs = await voiceMics(), dev = micPick(devs); await micOpen(dev); micList(devs);
+    // Chrome shows microphone names only while a microphone is open, so the first stream stays open until the list has been read.
+    // A page opened from a file keeps no permission, and on 7 Dec 2026 stopping that stream first left one unnamed device with no id: OverconstrainedError.
+    const s0 = await navigator.mediaDevices.getUserMedia({ audio: true }); VOICE.stream = s0;
+    const devs = await voiceMics(), dev = micPick(devs); if (dev && dev.deviceId && dev.deviceId !== s0.getAudioTracks()[0].getSettings().deviceId) await micOpen(dev); else { VOICE.mic = s0.getAudioTracks()[0].label || 'microphone'; micMeter(); } micList(devs);
     log('voice notes: microphone ' + VOICE.mic + (MIC_HEADSET.test(VOICE.mic) ? '' : MIC_BAD.test(VOICE.mic) ? ' (a virtual device; it may record silence. Pick another on the start screen)' : ' (no headset microphone found)')); voiceStatus(); return true;
   } catch (e) { VOICE.err = e.name === 'NotAllowedError' ? 'microphone not allowed' : e.name || 'microphone failed'; log('voice notes: ' + VOICE.err); voiceStatus(); return false; } }
 // The start screen lists every microphone, so you can pick the right one and see it hear you on the level bar before flying.
@@ -3098,7 +3119,7 @@ const shadowCenter = new THREE.Vector3();
 function frame() { if (glBusy) return; const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
   frames++; ftSum += performance.now() - t0;
   if (renderer.xr.isPresenting) { if (vrFrames++ < 3) log('VR frame ' + vrFrames + ': ' + (performance.now() - t0).toFixed(0) + ' ms, ' + renderer.info.programs.length + ' programs'); } else vrFrames = 0; }
-let listT0 = 0;
+let listT0 = 0; const GAP = { last: 0, max: 0, long: 0 };
 function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
@@ -3121,7 +3142,8 @@ function frameBody() {
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; K controls &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
   updatePod(dt); renderPod(vr ? 3 : 2);
   snapPlace(); renderer.render(scene, camera);
-  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}`); perfT = 0; frames = 0; ftSum = 0; }
+  { const now = performance.now(), gap = now - (GAP.last || now); GAP.last = now; if (gap > GAP.max) GAP.max = gap; if (gap > (vr ? 20 : 34)) GAP.long++; }   /* time between frames: in the headset anything over 20 ms is a dropped frame, felt as stutter */
+  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
 const showGidon = buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
