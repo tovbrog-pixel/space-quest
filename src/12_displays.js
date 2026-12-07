@@ -128,8 +128,8 @@ function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode ===
   return Math.min(RSTEPS[radarZ.i], cap); }
 function drawScreens() {
   { const em = emitters(); rwrScan(em); drawRwr(em, RWR); }
-  // The tactical plot. A tilted disc in your wing plane, you at the centre, nose up the screen. Every contact is drawn from the best source that holds it:
-  // The tactical plot: a flat plan view, you at the centre, nose up the screen, rings as true circles. A known position is a symbol, solid above your wing plane and hollow below;
+  // The tactical plot: a flat plan view, you at the centre, nose up the screen, rings as true circles. Every contact is drawn from the best source that holds it:
+  // a known position is a symbol, solid above your wing plane and hollow below; a bearing with no range is a dashed strobe in from the rim.
   // Red hostile, green friendly fighter, blue other traffic, sand unknown, amber the ship you track. A hostile with you as its target wears a flashing ring.
   { const { g, c, t } = SCR.scope, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H / 2, R = W * 0.35, TILT = 1, RNG = radarRange(),   /* a flat plan view, so the range rings are true circles (Tov, 7 Dec 2026); it was a disc tilted to 0.62 */ labels = [], rows = tracks(), fl = (clockT * 4 | 0) % 2 === 0;
     PLOT.pts.length = 0; if (!Object.values(PT.hover).some(k => k && k.startsWith('plot'))) PLOT.hov = null;
