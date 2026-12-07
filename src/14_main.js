@@ -16,9 +16,9 @@ $('fly').onclick = () => { startAudio(); paused = false; showMenu(false); if ($(
 $('vrbtn').onclick = () => enterVR();
 { const lb = document.createElement('label'); lb.innerHTML = '<input type="checkbox" id="capsbox"> Radio captions'; $('quality').parentNode.parentNode.appendChild(lb); $('capsbox').onchange = () => toggleCaps();
   const tb = document.createElement('label'); tb.innerHTML = '<input type="checkbox" id="tutbox"> Start with the tutorial (check ride with Shofar Lead). Untick to fly without it.'; tb.style.cssText = 'display:block;margin-top:8px;padding:6px 8px;border:1px solid #2f6f96;border-radius:4px'; lb.parentNode.appendChild(tb);
-  const vb = document.createElement('label'); vb.innerHTML = '<input type="checkbox" id="voicebox"> Voice notes: hold X (or P) to record from the headset mic. The log and recordings are saved to Downloads when you leave the headset. <span id="voicestat" style="display:block"></span>'; vb.style.cssText = tb.style.cssText; lb.parentNode.appendChild(vb);
-  $('voicebox').onchange = () => { VOICE.on = $('voicebox').checked; try { localStorage.setItem('shofarVoice', VOICE.on ? '1' : ''); } catch (e) {} voiceStatus(); if (VOICE.on) voiceInit(); };
-  try { if (localStorage.getItem('shofarVoice') === '1' && !SHOT) { $('voicebox').checked = true; VOICE.on = true; voiceInit(); } } catch (e) {}
+  const vb = document.createElement('label'); vb.innerHTML = '<input type="checkbox" id="voicebox"> Voice notes: hold X (or P) to record from the headset mic. Every flight record (the log and any recordings) saves to Downloads when the flight ends. <span id="voicestat" style="display:block"></span>'; vb.style.cssText = tb.style.cssText; lb.parentNode.appendChild(vb);
+  $('voicebox').onchange = () => { VOICE.on = $('voicebox').checked; try { localStorage.setItem('shofarVoice', VOICE.on ? '1' : '0'); } catch (e) {} voiceStatus(); if (VOICE.on) voiceInit(); };
+  try { if (localStorage.getItem('shofarVoice') !== '0' && !SHOT) { $('voicebox').checked = true; VOICE.on = true; voiceInit(); } } catch (e) {}   /* on unless you have unticked it */
   if (!SHOT) { const fr = document.createElement('div'); lb.parentNode.appendChild(fr); frecCheck(fr); }
   let done = false; try { done = localStorage.getItem('shofarTut') === 'done'; } catch (e) {} $('tutbox').checked = !done && !SHOT && !Q.has('debug'); }
 $('copylog').onclick = () => { navigator.clipboard?.writeText(LOG.join('\n')).catch(() => {}); };
