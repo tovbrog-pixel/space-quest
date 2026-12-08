@@ -2,6 +2,20 @@
 const _hv = new THREE.Vector3(), _hq = new THREE.Quaternion();
 function hudPt(dirCraft) { // where a direction in craft space lands on the glass display, in canvas pixels
   const d = dirCraft.clone(); if (d.z > -0.05) return null; const t = 1.6 / -d.z; return [512 + d.x * t / 1.3 * 1024, 512 - d.y * t / 1.3 * 1024]; }
+// Ground diagnostic (7 Dec 2026): while the diagnostic cart is hooked to your nose the four dash screens flash, then each steps through its own four systems,
+// TESTING with a filling bar, then OK, and all show ALL SYSTEMS GO at the end. The hull reads REPAIR in amber while the repair cart still works on it.
+const DIAG_SYS = [['FLEET LINK', 'DATA LINK', 'IFF', 'RADIO'], ['RADAR', 'WARNING RECEIVER', 'PLOT', 'JAMMER'], ['TARGET CAMERA', 'REAR CAMERA', 'GUNSIGHT', 'RANGER'], ['ENGINES', 'SHIELDS', 'GUNS', 'HULL']];
+function drawDiag() { const d = CREW.diag; [SCR.nav, SCR.scope, SCR.tgt, SCR.stat].forEach((s, k) => { const { g, c, t } = s, W = c.width, H = c.height;
+    if (d.t < 1.4) { g.fillStyle = ((d.t * 7) | 0) % 2 ? '#bfe2ff' : '#000000'; g.fillRect(0, 0, W, H); t.needsUpdate = true; return; }
+    g.fillStyle = '#02070b'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(111,200,255,0.05)'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
+    const x0 = W / 2, top = k === 1 ? H * 0.22 : 30, run = d.t - 1.4; g.textAlign = 'center'; g.fillStyle = CY; g.font = '700 22px Oxanium'; g.fillText('DIAGNOSTIC', x0, top + 14); g.fillStyle = DIM; g.font = '500 15px Exo2'; g.fillText('Shilo ground link', x0, top + 34);
+    if (d.t > d.end - 2.2) { g.fillStyle = '#5fe08a'; g.font = '700 30px Oxanium'; g.fillText('ALL SYSTEMS GO', x0, H / 2 + 20); t.needsUpdate = true; return; }
+    DIAG_SYS[k].forEach((name, i) => { const y = top + 70 + i * (k === 1 ? 46 : 52), t0 = (i * 4 + k) * 0.65 * 0.75, len = 2.0, f = clamp((run - t0) / len, 0, 1);
+      g.textAlign = 'left'; g.fillStyle = TXT; g.font = '600 17px Oxanium'; const lx = k === 1 ? x0 - 130 : 24; g.fillText(name, lx, y);
+      g.textAlign = 'right'; const rx = k === 1 ? x0 + 130 : W - 24, hull = name === 'HULL' && S.armor < 0.999;
+      if (f >= 1) { g.fillStyle = hull ? AM : '#5fe08a'; g.fillText(hull ? 'REPAIR ' + Math.round(S.armor * 100) + '%' : 'OK', rx, y); }
+      else if (f > 0) { g.fillStyle = AM; g.fillText('TESTING', rx, y); g.fillStyle = '#16232c'; g.fillRect(lx, y + 6, rx - lx, 5); g.fillStyle = CY; g.fillRect(lx, y + 6, (rx - lx) * f, 5); } });
+    t.needsUpdate = true; }); }
 // Docking cue (7 Dec 2026): once you are cleared to the bay, a diamond on the glass marks where to fly, the bay mouth from outside and pad two once you are in,
 // with the distance, your speed and the speed allowed there (100 m/s to the mouth, 10 m/s over the pad). Green within the limit, amber up to half again over, red beyond.
 const _dk1 = new THREE.Vector3(), _dk2 = new THREE.Vector3();
@@ -183,6 +197,7 @@ function drawScreens() {
     [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? 'NOISE' : 'OFF', S.jam], ['ASSIST', S.assist ? 'ON' : 'OFF: COAST', !S.assist], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
       if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24); }); g.lineWidth = 1;
     t.needsUpdate = true; }
+  if (CREW.diag) drawDiag();
 }
 
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
