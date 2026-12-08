@@ -1,14 +1,13 @@
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build AD of 7 December 2026 (the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
+// This set: build AE of 7 December 2026 (stick layout, invert pitch, the CHASE button; earlier: the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Hold a row for TC_HOLD seconds to step it: tick, fault, clear. A ring fills as you hold; a brush past changes nothing. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, c: {}, hold: null, cid: null, thrT: -99, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
-  pages: [['COCKPIT', [['klax', 'THREAT, THEN VOICE AND KLAXON', 1], ['plotr', 'ROUND PLOT, RINGS READ WELL', 1], ['fnrow2', 'BUTTONS UNDER PLOT EASY', 1],
-      ['trans', 'GUIDE AND CARD READABLE', 1], ['pseam', 'COCKPIT SEAMS FINE', 1], ['floor', 'FOOT WELL WITHOUT LEGS OK', 1], ['snap', 'SNAPSHOT: HOLD Y, LET GO'], ['mic', 'VOICE NOTE HAS SOUND', 1], ['kbfar', 'KEYBOARD FARTHER: KEYS EASY', 1], ['stut', 'HANDS AND POINTER SMOOTH', 1], ['fleet', 'FLEET SCREEN READS WELL', 1], ['gred', 'GUNS: RED RING COMES OFTEN', 1]]],
-    ['FLYING', [['voice', 'VOICE NOTE: HOLD X'], ['voff', 'X WITH VOICE OFF SAYS SO', 1], ['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'],
-      ['conv', 'INTERCEPT: HEAD-ON, ROUND'], ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT'], ['perf', 'FRAME TIME']]]] };
+  pages: [['CONTROLS', [['rstick', 'RIGHT STICK: PITCH AND YAW', 1], ['lroll', 'LEFT STICK: ROLL', 1], ['inv', 'INVERT PITCH (START PAGE)', 1], ['stut', 'HANDS AND POINTER SMOOTH', 1]]],
+    ['FLYING', [['chase', 'CHASE: RAIDER AHEAD, GUNS', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT'], ['voff', 'X WITH VOICE OFF SAYS SO', 1], ['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'],
+      ['conv', 'INTERCEPT: HEAD-ON, ROUND'], ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['perf', 'FRAME TIME']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 562, TC_THR = 376, TC_CX = 676, TC_HOLD = 0.4;   /* TC_CX: left edge of each row's comment button. TC_THR to TC_BTN: the THREAT button */
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
@@ -32,7 +31,7 @@ function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /
   const done = TC.rows.filter(r => TC.s[r[0]] === 1).length, bad = TC.rows.filter(r => TC.s[r[0]] === 2).length; g.textAlign = 'left';
   g.fillStyle = '#ffb347'; g.font = '700 34px Oxanium, sans-serif'; g.fillText('TEST ' + done + '/' + TC.rows.length + (bad ? '  ' + bad + ' FLT' : ''), 24, 50);
   { const ht = hv.includes('tcT'), arm = tcNow() - TC.thrT < 12, cx = (TC_THR + TC_BTN - 10) / 2; g.fillStyle = arm ? 'rgba(255,90,74,0.45)' : 'rgba(255,90,74,0.18)'; g.fillRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80); g.strokeStyle = ht ? '#ffffff' : '#ff8a7a'; g.lineWidth = ht ? 5 : 3; g.strokeRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80);
-    g.fillStyle = '#ffd0c8'; g.textAlign = 'center'; g.font = '700 28px Oxanium, sans-serif'; g.fillText('THREAT', cx, 46); g.font = '600 17px Exo2, sans-serif'; g.fillText(arm ? 'STAGED' : 'LOCK + MISSILE', cx, 74); g.textAlign = 'left'; }
+    g.fillStyle = '#ffd0c8'; g.textAlign = 'center'; g.font = '700 28px Oxanium, sans-serif'; g.fillText(TC.page ? 'CHASE' : 'THREAT', cx, 46); g.font = '600 17px Exo2, sans-serif'; g.fillText(arm ? 'STAGED' : TC.page ? 'RAIDER AHEAD' : 'LOCK + MISSILE', cx, 74); g.textAlign = 'left'; }
   g.fillStyle = '#8fa2b4'; g.font = '500 24px Exo2, sans-serif'; g.fillText(TC.min ? 'Touch to open' : TC.pages[TC.page][0], 24, 84);
   g.fillStyle = 'rgba(111,200,255,0.15)'; g.fillRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.strokeStyle = hp ? '#ffffff' : '#6fc8ff'; g.lineWidth = hp ? 5 : 3; g.strokeRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.fillStyle = '#e3eef6'; g.textAlign = 'center'; g.font = '700 32px Oxanium, sans-serif'; g.fillText('PAGE ' + (TC.page + 1) + ' OF 2', (TC_BTN + TC_W - 12) / 2, 60); g.textAlign = 'left';
   if (TC.min) { tcT.needsUpdate = true; return; }
@@ -54,11 +53,20 @@ function tcThreat() { const live = () => ENTS.find(x => x.fac === 'mid' && !x.de
   TC.thrT = tcNow(); e.tgt = PLAYER; e.obj.position.copy(S.pos).add(new THREE.Vector3(0, 0, -1500).applyQuaternion(S.q)); e.obj.lookAt(S.pos); e.obj.rotateY(Math.PI); e.obj.updateMatrixWorld(true);
   say('Threat staged: raider locking on. Dummy missile in four seconds'); _tcLog('test card: THREAT staged');
   setTimeout(() => { const from = S.pos.clone().add(new THREE.Vector3(2500, 600, -5400).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai'); homers[homers.length - 1].life = 6; _tcLog('test card: dummy missile fired'); }, 4000); TC.key = ''; tcDraw(); }
+// CHASE (page 2) puts a raider 800 m ahead on your heading, flying away at about your speed, and makes it your target: a gun chase from behind.
+// For its first 40 seconds it weaves gently (about 7 g at most) instead of turning on you; your first hit on it, or the 40 s, hands it back to the raider AI, and it fights.
+function tcChase() { const live = () => ENTS.find(x => x.fac === 'mid' && !x.dead && !x.gone && x.kind === 'fighter'); let e = live(); if (!e) { spawnRaid(); e = live(); } if (!e) { say('No raider available to stage'); return; }
+  TC.thrT = tcNow(); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), sp = clamp(S.vel.length(), 150, 230); e.tgt = null; e.st = 'patrol'; e.aggro = -99;
+  e.obj.position.copy(S.pos).addScaledVector(f, 800); e.obj.quaternion.copy(S.q); e.obj.updateMatrixWorld(true); e.vel.copy(f).multiplyScalar(sp); e.spd = sp; e.tcChase = { t0: clockT, sp, bp: e.byPlayer || 0 };
+  target = e.contact; say('Chase staged: raider 800 metres ahead. Guns.'); _tcLog('test card: CHASE staged, raider ' + ((e.contact && e.contact.name) || '') + ' 800 m ahead at ' + Math.round(sp) + ' m/s'); TC.key = ''; tcDraw(); }
 // ----- hooks: each wraps a game function, calls it unchanged, and notes what happened -----
+{ const f = aiFighter; aiFighter = function (e, dt) { const c = e.tcChase; if (!c || e.dead || (e.byPlayer || 0) > c.bp || clockT - c.t0 > 40) { if (c) { e.tcChase = null; _tcLog('test card: CHASE raider released to the AI after ' + (clockT - c.t0).toFixed(1) + ' s'); } return f.apply(this, arguments); }
+    const t = clockT - c.t0; e.obj.rotateY(0.35 * Math.sin(t * Math.PI / 3) * dt); e.obj.rotateX(0.2 * Math.sin(t * Math.PI / 4.5) * dt); e.obj.updateMatrixWorld(true);
+    e.vel.set(0, 0, -1).applyQuaternion(e.obj.quaternion).multiplyScalar(c.sp); e.obj.position.addScaledVector(e.vel, dt); e.st = 'patrol'; e.tgt = null; }; }   /* CHASE: the weave stands in for the AI until the first hit */
 { const f = ptTargets; ptTargets = function () { const L = f(); if (tcPanel.visible) L.push(tcPanel); return L; }; }
 { const f = ptWhat; ptWhat = function (hit) { const m = hit.object, u = hit.uv;
     if (m === tcPanel) { if (!u) return null; const rows = TC.pages[TC.page][1], i = Math.floor(((1 - u.y) * TC_H - TC_HEAD) / TC_ROW);
-      if (i < 0 && u.x * TC_W >= TC_THR && u.x * TC_W < TC_BTN - 10) return { key: 'tcT', enter: tcDraw, act: tcThreat };
+      if (i < 0 && u.x * TC_W >= TC_THR && u.x * TC_W < TC_BTN - 10) return { key: 'tcT', enter: tcDraw, act: () => TC.page ? tcChase() : tcThreat() };
       if (i < 0) return u.x * TC_W >= TC_BTN ? { key: 'tcP', enter: tcDraw, act: () => { TC.page = 1 - TC.page; TC.min = false; tcDraw(); } } : { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } };
       if (TC.min || i >= rows.length) return null;
       if (u.x * TC_W >= TC_CX - 6) return { key: 'tcC' + i, enter: tcDraw, act: () => { const r = rows[i]; if (KB.on) kbClose(true); TC.cid = r[0]; kbOpen(r[1], TC.c[r[0]] || ''); tcDraw(); } };   /* the pencil: open the keyboard for a comment on this row, starting from any comment already there */
