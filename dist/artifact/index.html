@@ -3084,7 +3084,7 @@ $('vrbtn').onclick = () => enterVR();
   $('voicebox').onchange = () => { VOICE.on = $('voicebox').checked; try { localStorage.setItem('shofarVoice', VOICE.on ? '1' : '0'); } catch (e) {} voiceStatus(); if (VOICE.on) voiceInit(); };
   try { if (localStorage.getItem('shofarVoice') !== '0' && !SHOT) { $('voicebox').checked = true; VOICE.on = true; voiceInit(); } } catch (e) {}   /* on unless you have unticked it */
   if (!SHOT) { const fr = document.createElement('div'); lb.parentNode.appendChild(fr); frecCheck(fr); }
-  let done = false; try { done = localStorage.getItem('shofarTut') === 'done'; } catch (e) {} $('tutbox').checked = !done && !SHOT && !Q.has('debug'); }
+  $('tutbox').checked = false; }   /* the tutorial starts unticked (7 Dec 2026); tick it to fly the check ride */
 $('copylog').onclick = () => { navigator.clipboard?.writeText(LOG.join('\n')).catch(() => {}); };
 { const b = document.createElement('button'); b.textContent = 'Save flight record'; b.title = 'Saves the log and any voice notes to Downloads as one file'; b.onclick = () => voiceSave('saved by hand'); $('copylog').after(b); }
 if (PREV_LOG) { const d = document.createElement('details'); d.innerHTML = '<summary>Log of the previous run</summary><pre id="prevlog"></pre>'; $('copylog').parentNode.after(d); $('prevlog').textContent = PREV_LOG; }
