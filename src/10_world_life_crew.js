@@ -64,7 +64,7 @@ function updateCrew(dt) { if (!CREW.carts.length) { if (!LIFE.ready) return; cre
     if (c.kind === 'fix') { const need = S.armor < 0.999; if (need) { S.armor = Math.min(1, S.armor + dt / 14); if (Math.random() < dt * 9) spark(c.g.position.clone().add(_cw1.set(0.7, 3.4, -0.6).applyQuaternion(c.g.quaternion)).applyMatrix4(station.matrix), 6, 4, 0xffe0a0, 0.4); }
       if ((!need && c.t > 4) || S.armor >= 0.999 && c.t > 4) { sv.done.fix = true; c.task = 'wait'; } }
     if (c.kind === 'diag') { if (!CREW.diag) diagStart(c); const d = CREW.diag; d.t += dt; diagScreen(c, d.t);
-      const ok = Math.floor(Math.max(0, d.t - 1.4) / 0.65); if (ok > d.ok && ok <= 16) { d.ok = ok; sound.cue('diag'); }
+      const ok = Math.floor(Math.max(0, d.t - DIAG_RUN) / 0.65); if (ok > d.ok && ok <= 16) { d.ok = ok; sound.cue('diag'); }
       if (d.t > d.end) { sv.done.diag = true; c.task = 'wait'; say('Diagnostic complete: all systems go' + (S.armor < 0.999 ? ', hull repair still running' : '') + '.'); log('diagnostic complete: all systems go, hull ' + Math.round(S.armor * 100) + '%'); sound.cue('diagOk'); diagStop(); } } }
   if (sv && sv.done.msl && sv.done.fuel && sv.done.fix && sv.done.diag) serviceEnd(false);
   // the crate hauler: out to pad three and back, a crate on the way out, empty on the way home
@@ -75,10 +75,10 @@ function updateCrew(dt) { if (!CREW.carts.length) { if (!LIFE.ready) return; cre
 function diagStart(c) { const pad = BAY.pads[1], nose = _cw1.set(0, 0, -7).applyQuaternion(DOCK_Q).add(pad); nose.y = pad.y + 2.5; const n = nose.clone();
   c.g.rotation.y = Math.atan2(-(n.x - c.g.position.x), -(n.z - c.g.position.z)); c.g.updateMatrixWorld(true); const a = c.g.localToWorld(new THREE.Vector3(0, 1.6, -2.9)); station.worldToLocal(a);
   const mid = a.clone().lerp(n, 0.5); mid.y = Math.min(a.y, n.y) - 1.2; CREW.cable.geometry.dispose(); CREW.cable.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, mid, n]), 24, 0.07, 6); CREW.cable.visible = true;
-  CREW.diag = { t: 0, end: 15.5, ok: 0 }; sound.cue('diagOn'); say('Diagnostic cart connected. Running a full systems check.'); log('diagnostic started'); }
-function diagStop() { CREW.diag = null; if (CREW.cable) CREW.cable.visible = false; const c = CREW.carts.find(x => x.kind === 'diag'); if (c) diagScreen(c, 0); }
+  CREW.diag = { t: 0, end: 17.5, ok: 0 }; sound.cue('diagOn'); say('Diagnostic cart connected. Running a full systems check.'); log('diagnostic started'); }
+function diagStop() { CREW.diag = null; if (CREW.cable) CREW.cable.visible = false; drawList(); const c = CREW.carts.find(x => x.kind === 'diag'); if (c) diagScreen(c, 0); }
 function diagScreen(c, t) { if (!c) return; const s = c.g.userData.screen, k = CREW.diag ? 'r' + Math.floor(t * 6) : 'idle'; if (k === s.k) return; s.k = k; const g = s.g;
   g.fillStyle = '#04111c'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#5ab8ff'; g.font = '700 22px Oxanium, sans-serif'; g.textAlign = 'left'; g.fillText(CREW.diag ? 'SYSTEM TEST' : 'DIAG READY', 12, 28);
   if (CREW.diag) { for (let i = 0; i < 6; i++) { const w = 40 + ((Math.sin(t * 3 + i * 1.7) + 1) * 0.5) * 180; g.fillStyle = i % 2 ? '#2a6f9e' : '#5ab8ff'; g.fillRect(12, 42 + i * 13, w, 8); }
-    g.fillStyle = '#5fe08a'; g.font = '700 18px Oxanium, sans-serif'; g.textAlign = 'right'; g.fillText(Math.min(100, Math.round(t / 15.5 * 100)) + '%', 244, 28); }
+    g.fillStyle = '#5fe08a'; g.font = '700 18px Oxanium, sans-serif'; g.textAlign = 'right'; g.fillText(Math.min(100, Math.round(t / 17.5 * 100)) + '%', 244, 28); }
   s.t.needsUpdate = true; }

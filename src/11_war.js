@@ -72,7 +72,7 @@ function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = 
 function kill(e, by) { if (by === 'player' && hurtSrc === 'msl') log('missile kill: ' + ((e.contact && e.contact.name) || e.kind) + (e.gHits ? ', after ' + e.gHits + ' gun hits' : '')); else if (by === 'player' && e.gT0 != null) log('gun kill: ' + ((e.contact && e.contact.name) || e.kind) + ' in ' + (clockT - e.gT0).toFixed(1) + ' s from first hit, ' + e.gHits + ' hits of ' + ((S.shots || 0) - e.gS0) + ' shots'); e.gT0 = null; e.gHits = 0; e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
   sound.cue('boom', p); e.obj.visible = false; if (e.F) { e.F.state = 'away'; e.F.t = 120; e.hl = e.hlMax; e.sh = e.shMax; e.dead = false; }
   if (e.contact) { const i = CONTACTS.indexOf(e.contact); if (e.fac === 'mid' && i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; }
-  if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter') { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
+  if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter' && !e.drone) { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
   if (e.onKill) e.onKill(by);
   if (e.fac === 'isr' && e.kind === 'fighter') { e.respawn = clockT + 90; } }
 function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, s = Math.min(sh, dmg); S.shield = (sh - s) / 600; dmg -= s;
