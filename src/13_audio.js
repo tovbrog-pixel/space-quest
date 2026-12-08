@@ -4,7 +4,7 @@
 function audioCheck(why) { const C = sound.ctx; if (!C) { log('audio ' + why + ': not started'); return; } if (C.state !== 'running') C.resume(); log('audio ' + why + ': ' + C.state + ', ' + C.sampleRate + ' Hz, output ' + (C.sinkId && typeof C.sinkId === 'string' ? C.sinkId : 'system default')); }
 function restartAudio(why) { const old = sound.ctx; if (!old) return; sound.ctx = null; startAudio(); try { old.close(); } catch (e) {} audioCheck('rebuilt, ' + why); }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) { let t = 0; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(t); t = setTimeout(() => restartAudio('sound devices changed'), 1200); }); }
-const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; } };
+const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; }, bay() {} };
 function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const C = new (window.AudioContext || window.webkitAudioContext)(); sound.ctx = C;
   const comp = C.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(C.destination);
@@ -61,6 +61,31 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     tg.gain.setTargetAtTime(paused ? 0 : 0.02 + 0.05 * S.thr, t, 0.2); tur.frequency.setTargetAtTime(70 + 90 * S.thr + (S.boosting ? 60 : 0), t, 0.2);
     wg.gain.setTargetAtTime(paused ? 0 : 0.03 * S.cruise, t, 0.3); whine.frequency.setTargetAtTime(300 + 900 * S.cruise, t, 0.3);
     rsg.gain.setTargetAtTime(paused ? 0 : (S.lane ? 0.35 : 0.04 * sp), t, 0.3); };
+  // ----- fighter bay ambience (7 Dec 2026). The bay holds air, so it carries sound: a hall echo over air handling, the PA, cart motors, clanks and tools.
+  // Only heard inside the bay or docked; sound.bay() is called each frame with how many carts move and how many are working.
+  const bayG = C.createGain(); bayG.gain.value = 0; bayG.connect(master); const hall = C.createGain(); hall.connect(bayG);
+  { const wet = C.createGain(), wlp = C.createBiquadFilter(); wlp.type = 'lowpass'; wlp.frequency.value = 2200; wet.gain.value = 0.5; wlp.connect(wet); wet.connect(bayG);
+    for (const [dt0, fb0] of [[0.13, 0.45], [0.23, 0.4], [0.37, 0.3]]) { const d = C.createDelay(1), fb = C.createGain(); d.delayTime.value = dt0; fb.gain.value = fb0; hall.connect(d); d.connect(fb); fb.connect(d); d.connect(wlp); } }
+  { const hum = noise(), hlp = C.createBiquadFilter(), hg = C.createGain(); hlp.type = 'lowpass'; hlp.frequency.value = 110; hg.gain.value = 0.3; hum.connect(hlp); hlp.connect(hg); hg.connect(bayG);
+    const mains = C.createOscillator(), mg = C.createGain(); mains.frequency.value = 60; mg.gain.value = 0.03; mains.connect(mg); mg.connect(bayG); mains.start(); }
+  const motor = C.createOscillator(), mlp = C.createBiquadFilter(), motG = C.createGain(); motor.type = 'sawtooth'; motor.frequency.value = 140; mlp.type = 'lowpass'; mlp.frequency.value = 650; motG.gain.value = 0; motor.connect(mlp); mlp.connect(motG); motG.connect(hall); motor.start();
+  const pan = () => { const p = C.createStereoPanner(); p.pan.value = Math.random() * 1.4 - 0.7; p.connect(hall); return p; };
+  const nhit = (t, len, f, q, g0, out) => { const s = C.createBufferSource(); s.buffer = nb; const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const g = C.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(bp); bp.connect(g); g.connect(out); s.start(t, Math.random() * 1.5); s.stop(t + len + 0.05); };
+  const clank = () => { const out = pan(), t = C.currentTime, f = 300 + Math.random() * 700; nhit(t, 0.12, 1800 + Math.random() * 1500, 5, 0.18, out); tone(f, f * 0.97, 0.35, 0.05, 'triangle', out); if (Math.random() < 0.5) tone(f * 2.7, f * 2.6, 0.2, 0.025, 'square', out); };
+  const tool = () => { const out = pan(), t = C.currentTime, k = Math.random();
+    if (k < 0.4) { const n = 8 + (Math.random() * 10 | 0); for (let i = 0; i < n; i++) { nhit(t + i * 0.045, 0.03, 2600, 3, 0.12, out); } tone(120, 110, n * 0.045, 0.03, 'square', out); }   // impact wrench
+    else if (k < 0.75) { for (let i = 0; i < 10; i++) nhit(t + i * 0.08, 0.012, 3800, 8, 0.1, out); }   // ratchet
+    else nhit(t, 1.0 + Math.random(), 4200, 0.9, 0.05, out); };   // air hiss
+  const babble = () => { const ids = Object.keys(bufs).filter(id => LINES[id] && /^ctl/.test(LINES[id].v));   /* Shilo's own controllers, slowed and muffled */ const pool = ids.length ? ids : Object.keys(bufs); if (!pool.length) return; const t = C.currentTime + 0.9, out = pan();
+    tone(660, 660, 0.3, 0.04, 'sine', out); setTimeout(() => tone(520, 520, 0.4, 0.04, 'sine', out), 330);   // the PA chime, then a voice too muffled to make out
+    for (const [rate, off] of [[0.9, 0], [0.84, 0.35]]) { const b = bufs[pool[(Math.random() * pool.length) | 0]]; const s = C.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+      const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = 0.9; const lp2 = C.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 850; const g = C.createGain(); g.gain.value = 0.55;
+      s.connect(bp); bp.connect(lp2); lp2.connect(g); g.connect(out); s.start(t + off); s.stop(t + off + Math.min(3.5, b.duration)); } };
+  const BAYT = { pa: 6, clank: 2, tool: 3 };
+  sound.bay = (level, moving, work, dt) => { const t = C.currentTime; bayG.gain.setTargetAtTime(paused ? 0 : level * 0.8, t, 0.6); motG.gain.setTargetAtTime(level * Math.min(2, moving) * 0.035, t, 0.3); motor.frequency.setTargetAtTime(120 + moving * 25, t, 0.4);
+    if (!level || paused) return; if ((BAYT.pa -= dt) < 0) { BAYT.pa = 14 + Math.random() * 18; babble(); } if ((BAYT.clank -= dt) < 0) { BAYT.clank = 1.5 + Math.random() * 4; clank(); }
+    if ((BAYT.tool -= dt) < 0) { BAYT.tool = work ? 0.8 + Math.random() * 1.8 : 6 + Math.random() * 7; tool(); } };
   // recorded radio voices: decoded once, each played from the direction of the ship or station that speaks it
   const bufs = {}, t0 = performance.now(); let pending = 0;
   const b64 = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
