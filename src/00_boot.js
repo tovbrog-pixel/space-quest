@@ -18,6 +18,7 @@ const TEX = [512, 1024, 2048][quality] || 1024;
 const glCanvas = document.createElement('canvas');
 let glCtx = null; try { glCtx = glCanvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: !!SHOT, powerPreference: 'high-performance', xrCompatible: true }); } catch (e) {}
 const renderer = new THREE.WebGLRenderer(Object.assign({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!SHOT }, glCtx ? { canvas: glCanvas, context: glCtx } : {}));
+{ const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); log('graphics card: ' + (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))); }   /* names the GPU the browser picked: the laptop's NVIDIA or its Intel */
 log('graphics context: ' + (glCtx ? 'headset-compatible requested, got ' + !!(glCtx.getContextAttributes() || {}).xrCompatible : 'default'));
 let glBusy = false, glLostAt = 0;   // true while the scene is rebuilt after the browser replaces the graphics context
 renderer.setPixelRatio(SHOT ? 1 : Math.min(devicePixelRatio, 1.5));
