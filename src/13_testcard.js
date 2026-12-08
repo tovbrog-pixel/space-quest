@@ -1,14 +1,14 @@
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build AC of 7 December 2026 (hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
+// This set: build AD of 7 December 2026 (the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Hold a row for TC_HOLD seconds to step it: tick, fault, clear. A ring fills as you hold; a brush past changes nothing. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, c: {}, hold: null, cid: null, thrT: -99, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
   pages: [['COCKPIT', [['klax', 'THREAT, THEN VOICE AND KLAXON', 1], ['plotr', 'ROUND PLOT, RINGS READ WELL', 1], ['fnrow2', 'BUTTONS UNDER PLOT EASY', 1],
-      ['trans', 'GUIDE AND CARD READABLE', 1], ['pseam', 'COCKPIT SEAMS FINE', 1], ['floor', 'FOOT WELL WITHOUT LEGS OK', 1], ['snap', 'SNAPSHOT: HOLD Y, LET GO'], ['mic', 'VOICE NOTE HAS SOUND', 1], ['kbfar', 'KEYBOARD FARTHER: KEYS EASY', 1], ['stut', 'HANDS AND POINTER SMOOTH', 1], ['fleet', 'FLEET SCREEN READS WELL', 1]]],
+      ['trans', 'GUIDE AND CARD READABLE', 1], ['pseam', 'COCKPIT SEAMS FINE', 1], ['floor', 'FOOT WELL WITHOUT LEGS OK', 1], ['snap', 'SNAPSHOT: HOLD Y, LET GO'], ['mic', 'VOICE NOTE HAS SOUND', 1], ['kbfar', 'KEYBOARD FARTHER: KEYS EASY', 1], ['stut', 'HANDS AND POINTER SMOOTH', 1], ['fleet', 'FLEET SCREEN READS WELL', 1], ['gred', 'GUNS: RED RING COMES OFTEN', 1]]],
     ['FLYING', [['voice', 'VOICE NOTE: HOLD X'], ['voff', 'X WITH VOICE OFF SAYS SO', 1], ['coast', 'ASSIST OFF: COAST, TURN NOSE'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['back', 'INTERCEPT RESTORES ASSIST'],
-      ['conv', 'INTERCEPT: HEAD-ON, ROUND'], ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['perf', 'FRAME TIME']]]] };
+      ['conv', 'INTERCEPT: HEAD-ON, ROUND'], ['park', 'INTERCEPT: FROM BESIDE SHILO'], ['solid', 'FIGHTERS WHOLE, WITH PILOTS', 1], ['wing', 'WING GUNS JOINED TO WING', 1], ['seam', 'HULL SEAMS FINE', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT'], ['perf', 'FRAME TIME']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 562, TC_THR = 376, TC_CX = 676, TC_HOLD = 0.4;   /* TC_CX: left edge of each row's comment button. TC_THR to TC_BTN: the THREAT button */
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
@@ -25,7 +25,7 @@ function tcHoldStep() { const h = TC.hold; if (!h) return; const on = Object.key
 function tcClr() { let m = 1e9; for (const so of SOLIDS) if (so.o.visible) m = Math.min(m, hullSd(so, S.pos)); return m; }
 function tcPerf(p) { return p ? p.ms.toFixed(1) + ' ms ' + p.draws + ' d' : '...'; }
 function tcDetail(id) { if (id === 'fnrow') return TC.fn.size + '/' + FN.length; if (id === 'tiles') return TC.st.size + '/4'; if (id === 'tabs') return (TC.lt ? 'TAB ' : '') + (TC.lp ? 'PAGE' : '');
-  if (id === 'perf') return 'Q ' + tcPerf(TC.quiet) + '  R ' + tcPerf(TC.raid); if (id === 'brake' && !S.assist) return Math.round(S.vel.length()) + ' M/S'; return ''; }
+  if (id === 'gkill' && TC.gk) return TC.gk + ' S'; if (id === 'perf') return 'Q ' + tcPerf(TC.quiet) + '  R ' + tcPerf(TC.raid); if (id === 'brake' && !S.assist) return Math.round(S.vel.length()) + ' M/S'; return ''; }
 function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /^tc\d/.test(k) ? +k.slice(2) : -1).find(i => i >= 0) ?? -1, hh = hv.includes('tcH'), hp = hv.includes('tcP'), rows = TC.pages[TC.page][1];
   const hc = hv.map(k => k && /^tcC\d/.test(k) ? +k.slice(3) : -1).find(i => i >= 0) ?? -1, key = (tcNow() - TC.thrT < 12) + '' + hv.includes('tcT') + TC.page + rows.map(r => (TC.s[r[0]] || 0) + tcDetail(r[0]) + (TC.c[r[0]] || '')).join('|') + hov + hc + hh + hp + TC.min + TC.cid + (TC.hold ? 'h' + TC.hold.i + Math.round(tcHoldP() * 12) : ''); if (key === TC.key) return; TC.key = key;
   const g = tcG, bh = TC.min ? TC_HEAD : TC_H; g.clearRect(0, 0, TC_W, TC_H); g.fillStyle = 'rgba(6,14,20,0.55)'; g.fillRect(0, 0, TC_W, bh); g.strokeStyle = hh ? '#ffffff' : '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, TC_W - 4, bh - 4);
@@ -74,7 +74,7 @@ function tcThreat() { const live = () => ENTS.find(x => x.fac === 'mid' && !x.de
 { const f = kbClose; kbClose = function (save) { const r = f.apply(this, arguments); TC.cid = null; TC.key = ''; return r; }; }
 { const f = toggleMatch; toggleMatch = function () { const r = f.apply(this, arguments); if (S.match && S.vel.length() < 15 && tcClr() < 120) TC.park = { t: clockT, sh: S.shield, ar: S.armor }; return r; }; }
 { const f = updateTutor; updateTutor = function (dt) { f(dt); tcUpdate(dt); }; }
-log = function (m) { _tcLog(m); const p = /^frame ([\d.]+) ms cpu, (\d+) draws/.exec(m); if (p && (/VR$/.test(m) || Q.has('debug'))) { const k = raid.active ? 'raid' : 'quiet', ms = +p[1];
+log = function (m) { _tcLog(m); { const k = /^gun kill: .* in ([\d.]+) s from first hit/.exec(m); if (k) { TC.gk = k[1]; tcSet('gkill'); } } const p = /^frame ([\d.]+) ms cpu, (\d+) draws/.exec(m); if (p && (/VR$/.test(m) || Q.has('debug'))) { const k = raid.active ? 'raid' : 'quiet', ms = +p[1];
     if (!TC[k] || ms > TC[k].ms) TC[k] = { ms, draws: +p[2] }; if (TC.quiet && TC.raid) tcSet('perf'); }
   if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid) + (Object.keys(TC.c).length ? '; COMMENTS: ' + TC.rows.filter(r => TC.c[r[0]]).map(r => r[1] + ' = "' + TC.c[r[0]] + '"').join('; ') : '')); };
 const _tcn = new THREE.Vector3();
