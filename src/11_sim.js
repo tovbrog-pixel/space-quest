@@ -7,6 +7,7 @@ const START = [
   { id: 'bs', name: 'Beside the Yehoshua', pos: [800, 1650, -4700], look: [2600, 1500, -5400], thr: 0.4 },
   { id: 'gate', name: 'Lane gate one', pos: [LANE_S.x - LANE_D.x * 1500, LANE_S.y - LANE_D.y * 1500 + 60, LANE_S.z - LANE_D.z * 1500], look: [LANE_S.x, LANE_S.y, LANE_S.z], thr: 0.5 },
   { id: 'gilad', name: 'Above Gilad, lane end', pos: [LANE_E.x, LANE_E.y, LANE_E.z], look: [PC.x, PC.y, PC.z], thr: 0.4 } ];
+let pitchInv = (() => { try { return localStorage.getItem('shofarInv') === '1'; } catch (e) { return false; } })();   /* INVERT PITCH, right stick only */
 let startId = (() => { try { return localStorage.getItem('shofarStart') || 'off'; } catch (e) { return 'off'; } })();
 function reset() { const st = START.find(s => s.id === startId) || START[0]; S.pos.set(...st.pos); const m = new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...st.look), new THREE.Vector3(0, 1, 0));
   S.q.setFromRotationMatrix(m); S.thr = st.thr; S.spd = st.thr * 260; S.vel.set(0, 0, -1).applyQuaternion(S.q).multiplyScalar(S.spd); S.w.set(0, 0, 0); S.assist = true; S.lane = null; S.cruiseOn = false; S.cruise = 0; S.boost = 1; }
@@ -34,7 +35,7 @@ function toggleList() { listAct({ tab: (LISTV.tab + 1) % LIST_TABS.length }); } 
 function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); const cb = $('capsbox'); if (cb) cb.checked = capsOn; }
 // ----- control guide -----
 // [function, keyboard, gamepad, headset]. R and L are the right and left controllers.
-const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Right stick', 'R grip and move, or R stick'], ['Yaw', 'Mouse, or left and right arrows', 'Left stick', 'L stick sideways'],
+const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Right stick', 'Pitch: R stick up and down. Roll: L stick sideways'], ['Yaw', 'Mouse, or left and right arrows', 'Left stick', 'R stick sideways, or R grip and move'],
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger'],
   ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Touch a list row or a plot symbol'], ['Intercept the target', 'X', 'Y', 'INTERCEPT button'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
   ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'COMMS button, then touch an option'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Touch the JAMMER tile'],
@@ -88,14 +89,16 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
   for (const src of srcs) { const gp = src.gamepad; if (!gp) continue; const grip = xrObj(grips, src.handedness, srcs.indexOf(src)); const ax = gp.axes, btn = gp.buttons, h = src.handedness, sx = ax[2] || 0, sy = ax[3] || 0, dz = v => { const a = Math.abs(v); if (a < 0.1) return 0; const t = (a - 0.1) / 0.9; return Math.sign(v) * (0.35 * t + 0.65 * t * t * t); };   // thumbsticks: dead zone plus a curve, fine near centre, full at the stops
     const pressed = k => btn[k] && btn[k].pressed, edge = k => { const id = h + k, p = !!pressed(k), was = lastBtn[id]; lastBtn[id] = p; return p && !was; };
     const pt = pointHand(h, xrObj(ctrls, h, srcs.indexOf(src)), !!pressed(0), gp);   // this hand is aimed at a panel: its trigger selects there
-    if (h === 'right') { out.pitch += dz(sy); out.roll += dz(sx);
-      if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.roll += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
+    // Since 7 Dec 2026: the right stick flies pitch (up and down) and yaw (sideways); the left stick rolls (sideways) and sets the throttle (up and down).
+    // INVERT PITCH on the start page reverses the right stick's pitch only; the right grip, held and moved, still pitches like a real stick.
+    if (h === 'right') { out.pitch += (pitchInv ? -1 : 1) * dz(sy); out.yaw += dz(sx);
+      if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.yaw += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
       if (edge(3)) fireMissile(); if (pt) { lastBtn[h + 0] = !!pressed(0); if (pressed(0)) trigLock = true; } if (!pressed(0)) trigLock = false; out.fire = pressed(0) && !trigLock && !pt;   /* the trigger fires, unless the hand is pointed at a panel; comms options are sent by touch */
       if (pressed(4)) { if (aHold.t0 == null) { aHold.t0 = performance.now(); aHold.fired = false; } else if (!aHold.fired && performance.now() - aHold.t0 > 1500) { aHold.fired = true; recenter(); say('Seat recentred'); } }
       else aHold.t0 = null;   /* A: hold to recentre the seat. Targeting moved to touch (list rows and plot symbols) on 7 Dec 2026. */
       if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
       else bHold.t0 = null; }   /* B: hold to restart. Comms moved to the COMMS button and touch. */
-    if (h === 'left') { out.yaw += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
+    if (h === 'left') { out.roll += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise();
       { const px = !!pressed(4), wx = !!lastBtn.leftXv; lastBtn.leftXv = px; if (px && !wx) voiceStart(); else if (!px && wx) voiceStop(); else if (px && VOICE.rec && (performance.now() - VOICE.t0) / 1000 > VOICE_MAX) voiceStop(); }   /* X: hold to record a voice note, let go to stop */
