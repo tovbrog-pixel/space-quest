@@ -1,7 +1,8 @@
 // ---------- combat: guns and bolts, damage, explosions, fighter AI for the Kinor patrol and Midianite Orev raiders ----------
 // Everything that can be shot is an entity: { obj, fac: 'isr' | 'mid', kind, sh, shMax, hl, hlMax, r, ... }. The player is S.
 // Positions are world coordinates (the world group is shifted by -S.pos), so bolts live in the world group too.
-const BOLT = { laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a } };
+// gun: the player's guns, faster than the AI lasers since 7 Dec 2026 (1600 m/s, 3.5 km reach) and lighter per shot, so a raider takes 5 to 10 s of good shooting
+const BOLT = { gun: { speed: 1600, life: 2.2, dmg: 45, len: 26, col: 0x7fd4ff }, laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a } };
 const bolts = []; const boltMesh = {};
 const boltHalo = {};
 function boltKind(k) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(5), toneMapped: false }), 400);
@@ -56,18 +57,18 @@ function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + d
   const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
   for (const i of [pair, pair + 1]) { const p = new THREE.Vector3(...mounts[i]).applyQuaternion(S.q).add(S.pos);
-    // the guns converge 700 m ahead
-    const aim = S.pos.clone().addScaledVector(f, 700).sub(p).normalize(); shoot('laser', p, aim, S.vel, 'player'); MUZZLES[i].material.opacity = 1; }
+    // the guns cross at the tracked target's lead range, or 700 m ahead with no target in reach
+    const aim = S.pos.clone().addScaledVector(f, S.aimD || 700).sub(p).normalize(); shoot('gun', p, aim, S.vel, 'player'); S.shots = (S.shots || 0) + 1; MUZZLES[i].material.opacity = 1; }
   sound.cue('cannon'); }
 function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
 // ----- damage -----
-function hurt(e, dmg, by, at) { if (e.dead) return; worldEvent('hit', { on: evName(e), by: typeof by === 'string' ? by : evName(by), dmg: +dmg.toFixed(1) }); e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; }
+function hurt(e, dmg, by, at) { if (e.dead) return; worldEvent('hit', { on: evName(e), by: typeof by === 'string' ? by : evName(by), dmg: +dmg.toFixed(1) }); e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; if (e.gT0 == null) { e.gT0 = clockT; e.gS0 = (S.shots || 0) - 1; } e.gHits = (e.gHits || 0) + 1; }   /* gT0, gS0, gHits: the kill-time line in the log */
   const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
   if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
   if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
 function friendlyFire(e, dmg) { worldEvent('ff', { on: evName(e), dmg: +dmg.toFixed(1) }); S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
   if (!S.rogue && (S.ff > 1500 || e.hl <= 0)) { S.rogue = true; radioId('w_rogue'); say('You are now hostile to the Israelite fleet'); } }
-function kill(e, by) { worldEvent('kill', { on: evName(e), by: typeof by === 'string' ? by : evName(by) }); e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
+function kill(e, by) { if (by === 'player' && e.gT0 != null) log('gun kill: ' + ((e.contact && e.contact.name) || e.kind) + ' in ' + (clockT - e.gT0).toFixed(1) + ' s from first hit, ' + e.gHits + ' hits of ' + ((S.shots || 0) - e.gS0) + ' shots'); e.gT0 = null; e.gHits = 0; worldEvent('kill', { on: evName(e), by: typeof by === 'string' ? by : evName(by) }); e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
   sound.cue('boom', p); e.obj.visible = false; if (e.F) { e.F.state = 'away'; e.F.t = 120; e.hl = e.hlMax; e.sh = e.shMax; e.dead = false; }
   if (e.contact) { const i = CONTACTS.indexOf(e.contact); if (e.fac === 'mid' && i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; }
   if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter') { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
@@ -159,5 +160,5 @@ function updateWar(dt) {
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / f.life; if (k >= 1) { world.remove(f.s); flashes.splice(i, 1); continue; }
     f.s.scale.setScalar(f.size * (0.3 + 0.7 * Math.sqrt(k))); f.s.material.opacity = 1 - k; } }
 // lead pipper for the HUD: where to aim so the lasers meet the target
-function leadPoint(c) { const e = c && (c.ent || c.obj.userData.ent); if (!e) return null; const tp = c.obj.position, d = tp.distanceTo(S.pos); if (d > 3000) return null;
-  const tof = d / BOLT.laser.speed; return tp.clone().addScaledVector(e.vel || new THREE.Vector3(), tof).addScaledVector(S.vel, -tof); }
+function leadPoint(c) { const e = c && (c.ent || c.obj.userData.ent); if (!e) return null; const tp = c.obj.position, d = tp.distanceTo(S.pos); if (d > BOLT.gun.speed * BOLT.gun.life) return null;
+  const tof = d / BOLT.gun.speed; return tp.clone().addScaledVector(e.vel || new THREE.Vector3(), tof).addScaledVector(S.vel, -tof).addScaledVector(e._ac || new THREE.Vector3(), 0.5 * tof * tof); }   /* e._ac: the target's turn, from updateLead */

@@ -65,12 +65,16 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   hudT.needsUpdate = true; }
 // Lead sight. Solves where a laser bolt fired now would meet the target, from the target's velocity relative to yours. The ring sits on that point.
 // It turns red when your guns are pointing close enough that the bolts would pass inside 60 percent of the target's radius, and the range is inside laser reach.
-const _ld1 = new THREE.Vector3(), _ld2 = new THREE.Vector3(), _ldq = new THREE.Quaternion();
-function updateLead() { const e = target && (target.ent || target.obj.userData.ent); if (!e || e.dead || !target.obj.visible || S.docked || S.dead || !e.vel) { leadRing.visible = false; S.aimHit = false; return; }
-  const rel = world.worldToLocal(worldPos(target.obj, _ld1)).sub(S.pos), dist = rel.length(), reach = BOLT.laser.speed * BOLT.laser.life * 0.95; if (dist > reach * 1.5) { leadRing.visible = false; S.aimHit = false; return; }
-  const vr = _ld2.copy(e.vel).sub(S.vel), a = vr.lengthSq() - BOLT.laser.speed ** 2, b = 2 * rel.dot(vr), c = dist * dist, disc = b * b - 4 * a * c; let t = disc > 0 ? (-b - Math.sqrt(disc)) / (2 * a) : dist / BOLT.laser.speed; if (!(t > 0)) t = dist / BOLT.laser.speed;
-  const lp = rel.addScaledVector(vr, t), ld = lp.length(), dc = lp.applyQuaternion(_ldq.copy(S.q).invert()).normalize(); if (dc.z > -0.2) { leadRing.visible = false; S.aimHit = false; return; }
-  const r = e.r || target.r || 8, miss = ld * Math.sqrt(Math.max(0, 1 - dc.z * dc.z)), hit = ld < reach && miss < r * 0.6; S.aimHit = hit;
+const _ld1 = new THREE.Vector3(), _ld2 = new THREE.Vector3(), _ld3 = new THREE.Vector3(), _ldq = new THREE.Quaternion();
+// The lead allows for the target's turn: its acceleration, smoothed over a few frames, bends the predicted path (7 Dec 2026). A raider holding a hard turn no longer pulls the ring off by tens of metres at a kilometre.
+function updateLead() { const e = target && (target.ent || target.obj.userData.ent); if (!e || e.dead || !target.obj.visible || S.docked || S.dead || !e.vel) { leadRing.visible = false; S.aimHit = false; S.aimD = 0; return; }
+  const rel = world.worldToLocal(worldPos(target.obj, _ld1)).sub(S.pos), dist = rel.length(), reach = BOLT.gun.speed * BOLT.gun.life * 0.95; S.aimD = 0; if (dist > reach * 1.5) { leadRing.visible = false; S.aimHit = false; return; }
+  const vr = _ld2.copy(e.vel).sub(S.vel), a = vr.lengthSq() - BOLT.gun.speed ** 2, b = 2 * rel.dot(vr), c = dist * dist, disc = b * b - 4 * a * c; let t = disc > 0 ? (-b - Math.sqrt(disc)) / (2 * a) : dist / BOLT.gun.speed; if (!(t > 0)) t = dist / BOLT.gun.speed;
+  if (e._at != null && clockT > e._at + 1e-4) { const ia = _ld3.copy(e.vel).sub(e._av).divideScalar(clockT - e._at); if (ia.length() > 400) ia.setLength(400); e._ac.lerp(ia, 0.25); } else if (!e._ac) e._ac = new THREE.Vector3();
+  if (!e._av) e._av = new THREE.Vector3(); e._av.copy(e.vel); e._at = clockT;
+  for (let k = 0; k < 3; k++) t = _ld3.copy(rel).addScaledVector(vr, t).addScaledVector(e._ac, 0.5 * t * t).length() / BOLT.gun.speed;
+  const lp = rel.addScaledVector(vr, t).addScaledVector(e._ac, 0.5 * t * t), ld = lp.length(), dc = lp.applyQuaternion(_ldq.copy(S.q).invert()).normalize(); if (dc.z > -0.2) { leadRing.visible = false; S.aimHit = false; return; }
+  const r = e.r || target.r || 8, miss = ld * Math.sqrt(Math.max(0, 1 - dc.z * dc.z)), hit = ld < reach && miss < r; S.aimHit = hit; S.leadDir = (S.leadDir || new THREE.Vector3()).copy(dc).applyQuaternion(S.q); if (ld < reach) S.aimD = clamp(ld, 200, reach);   /* red: the lead point sits inside the hit zone (was 0.6 of it before 7 Dec 2026). The guns cross at the lead range */
   leadRing.position.copy(EYE).addScaledVector(dc, 6); leadRing.scale.setScalar(6 * Math.max(Math.atan(r / ld) * 1.5, 0.03)); leadRing.material.color.set(hit ? 0xff3b30 : 0x8fd0ff); leadRing.material.opacity = ld < reach ? 1 : 0.45; leadRing.visible = true; }
 function updateBracket() { updateLead(); if (!target || !target.obj.visible) { bracket.visible = false; return; } const tp = worldPos(target.obj, new THREE.Vector3()); const d = tp.sub(craft.position); const dist = d.length();
   _hq.copy(S.q).invert(); const dc = d.applyQuaternion(_hq).normalize(); if (dc.z > -0.2) { bracket.visible = false; return; }
