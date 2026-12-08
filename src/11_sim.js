@@ -251,7 +251,7 @@ function pickTarget(mode) { if (mode === 'gaze' && tutGazed()) { tutSkip(); retu
   camera.getWorldPosition(_cv);
   // the traffic list: click a row, or look at it and press A in VR
   if (listPanel.visible) { if (mode === 'gaze' || !mode) ray.set(_cv, dir); const hit = ray.intersectObject(listPanel)[0];
-    if (hit && hit.uv) { const h = listAt(hit.uv.x, hit.uv.y); if (h) { listAct(h); return; } } }
+    if (hit && hit.uv) { const h = listAt(hit.uv.x, hit.uv.y); if (h) { listAct(h, true); return; } } }   /* T, or A on a gamepad, only picks; a touch on the tracked row clears it */
   for (const c of CONTACTS) { if (!c.obj.visible) continue; worldPos(c.obj, _tv).sub(_cv); const d = _tv.length(); const ang = Math.max(0, _tv.angleTo(dir) - Math.atan(c.r / d)); if (ang < bestA) { bestA = ang; best = c; } }
   if (best) { target = best; sound.cue('lock'); say('Target: ' + known(best).name); lockCalls(); } else if (!mode || mode === 'gaze') { target = null; } }
 // ----- traffic -----

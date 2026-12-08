@@ -320,8 +320,8 @@ function listAt(u, v) { const x = u * 768, y = (1 - v) * 1024;
   if (y >= LIST_FOOT) return x < 230 ? { page: -1 } : x > 538 ? { page: 1 } : null;
   const i = Math.floor((y - LIST_TOP) / LIST_ROWH); return i >= 0 && i < LIST_N && LIST_ROWS[i] ? { i, row: LIST_ROWS[i] } : null; }
 function listKey(h) { return 'list' + (h.row ? h.i : h.tab != null ? 'T' + h.tab : 'P' + h.page); }
-function listSelect(c) { if (c && c === target) { target = null; sound.cue('radar'); say('Target cleared'); drawList(); return; }   /* touch the tracked ship again to clear it (7 Dec 2026) */ target = c; sound.cue('lock'); say('Target: ' + known(c).name); lockCalls(); drawList(); }
-function listAct(h) { if (h.row) { listSelect(h.row); return; } if (h.tab != null) { LISTV.tab = h.tab; LISTV.page = 0; LISTV.auto = false; say('Traffic list: ' + LIST_TABS[h.tab].toLowerCase()); }
+function listSelect(c, keep) { if (c && c === target && !keep) { target = null; sound.cue('radar'); say('Target cleared'); drawList(); return; }   /* touch the tracked ship again to clear it (7 Dec 2026) */ target = c; sound.cue('lock'); say('Target: ' + known(c).name); lockCalls(); drawList(); }
+function listAct(h, keep) { if (h.row) { listSelect(h.row, keep); return; } if (h.tab != null) { LISTV.tab = h.tab; LISTV.page = 0; LISTV.auto = false; say('Traffic list: ' + LIST_TABS[h.tab].toLowerCase()); }
   else LISTV.page = clamp(LISTV.page + h.page, 0, LISTV.pages - 1); sound.cue('radar'); drawList(); }
 function listRaid(on) { if (on && LISTV.tab === 0) { LISTV.tab = 1; LISTV.page = 0; LISTV.auto = true; } else if (!on && LISTV.auto) { LISTV.tab = 0; LISTV.page = 0; LISTV.auto = false; } if (listOn) drawList(); }
 function listGroup(r) { const e = r.c.ent || (r.c === ZEV.contact ? ZEV.ent : null); if (r.c.hostileShip || (e && e.fac === 'mid')) return 1; return !r.id || r.mismatch ? 3 : 2; }
