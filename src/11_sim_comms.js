@@ -9,6 +9,7 @@ function commOptions() { const c = target, X = (label, p, r) => ({ label, p, r }
   if (c && c.sq && c.sq.mode === 'silent') return { who: 'UNKNOWN SHIP', list: [X('Identify yourself', 'p_ident', 'r_ident')] };
   if (c && c.kind === 'W') { const k = c.obj === benayahu ? 'ben' : c.obj === yoav ? 'yoav' : 'yeh';
     return { who: c.name.toUpperCase(), list: [X('Request escort', 'p_esc_' + k, 'r_esc_' + k), X('Contact report', 'p_con_' + k, 'r_con_' + k)] }; }
+  if (S.docked || insideBay(S.pos, 0)) return { who: 'SHILO CONTROL, FIGHTER BAY', list: [S.docked ? X('Request departure', 'p_lane', dockDepart) : X('Request docking', 'p_dock', dockClear), X('Radio check', 'p_radio', 'r_radio')] };   /* in the bay you always talk to Shilo, whatever ship you have tracked */
   return { who: 'SHILO CONTROL', list: [X('Radio check', 'p_radio', 'r_radio'), X('Request lane clearance', 'p_lane', 'r_lane'), X('Request approach', 'p_appr', 'r_appr'), S.docked ? X('Request departure', 'p_lane', dockDepart) : X('Request docking', 'p_dock', dockClear)] }; }
 function openComm(v) { comm.open = v; comm.sel = 0; comm.idle = 0; commPanel.visible = v; if (v) { comm.opts = commOptions(); drawComm(); sound.cue('lock'); } }
 function commNext() { comm.sel = (comm.sel + 1) % comm.opts.list.length; comm.idle = 0; drawComm(); }
@@ -21,7 +22,7 @@ function pickTarget(mode) { if (mode === 'gaze' && tutGazed()) { tutSkip(); retu
   camera.getWorldPosition(_cv);
   // the traffic list: click a row, or look at it and press A in VR
   if (listPanel.visible) { if (mode === 'gaze' || !mode) ray.set(_cv, dir); const hit = ray.intersectObject(listPanel)[0];
-    if (hit && hit.uv) { const h = listAt(hit.uv.x, hit.uv.y); if (h) { listAct(h); return; } } }
+    if (hit && hit.uv) { const h = listAt(hit.uv.x, hit.uv.y); if (h) { listAct(h, true); return; } } }   /* T, or A on a gamepad, only picks; a touch on the tracked row clears it */
   for (const c of CONTACTS) { if (!c.obj.visible) continue; worldPos(c.obj, _tv).sub(_cv); const d = _tv.length(); const ang = Math.max(0, _tv.angleTo(dir) - Math.atan(c.r / d)); if (ang < bestA) { bestA = ang; best = c; } }
   if (best) { target = best; sound.cue('lock'); say('Target: ' + known(best).name); lockCalls(); } else if (!mode || mode === 'gaze') { target = null; } }
 // ----- radio: recorded voices, each from its own ship; captions only when asked for -----

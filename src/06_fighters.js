@@ -34,7 +34,9 @@ function buildGidon(o = {}) {
   const k = new Kit(), grp = new THREE.Group(), loft = secs => facetLoft(secs), hullLoft = secs => facetLoft(secs, o.pit);   /* only the main fuselage keeps the old winding on your own ship: the cockpit sits inside it. Nacelles, spine and pods face outward like everyone else's, so you see them from your seat. */
   const FUS = [[-7.9, 0.1, 0.05, 0.1, -0.3, 0.03], [-6.7, 0.5, 0.26, 0.3, -0.22, 0.12], [-5.1, 0.92, 0.5, 0.48, -0.1, 0.24], [-3.6, 1.14, 0.78, 0.6, 0.0, 0.32],
     [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
-  k.add('gun', hullLoft(FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }))));
+  { const secs = FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }));
+    if (o.pit) { k.add('gun', loft(secs.slice(0, 4))); k.add('gun', hullLoft(secs.slice(3))); }   /* your own ship: the nose ahead of the cockpit (from 3.6 m forward) faces outward, so you see it from the seat (7 Dec 2026); the old winding stays round the cockpit */
+    else k.add('gun', hullLoft(secs)); }
   k.add('gunDark', loft([{ z: -7.95, w: 0.06, top: 0.03, bot: 0.06, y: -0.33, c: 0.02 }, { z: -6.9, w: 0.42, top: 0.06, bot: 0.12, y: -0.4, c: 0.05 }, { z: -4.8, w: 0.82, top: 0.08, bot: 0.16, y: -0.5, c: 0.06 }]));   // chin plate
   // dorsal spine and sensor hump behind the canopy
   k.add('gun', loft([{ z: -0.2, w: 0.2, top: 0.04, bot: 0.04, y: 0.92, c: 0.03 }, { z: 0.8, w: 0.46, top: 0.24, bot: 0.04, y: 0.94, c: 0.12 }, { z: 4.2, w: 0.5, top: 0.26, bot: 0.04, y: 0.86, c: 0.14 }, { z: 6.4, w: 0.26, top: 0.1, bot: 0.04, y: 0.6, c: 0.06 }]));

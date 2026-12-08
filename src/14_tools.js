@@ -23,7 +23,7 @@ if (REP.on) {
     step: n => { for (let i = 0; i < n; i++) { frame(); REP.t = clockT; } return clockT; },
     key: (code, down) => { dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code })); },
     call: (name, ...a) => ({ missile: () => { S.lock = 1; fireMissile(); }, raid: () => spawnRaid(), target: () => pickTarget(null), friendly: () => nextFriendly(),
-      hostile: () => { const e = ENTS.find(x => x.fac === 'mid' && !x.dead && !x.gone && x.contact); if (e) listSelect(e.contact); },
+      hostile: () => { const e = ENTS.find(x => x.fac === 'mid' && !x.dead && !x.gone && x.contact); if (e) listSelect(e.contact, true); },
       stage: () => { const e = ENTS.find(x => x.fac === 'mid' && !x.dead && !x.gone && x.kind === 'fighter'); if (!e) return; e.obj.position.copy(S.pos).add(new THREE.Vector3(0, 0, -900).applyQuaternion(S.q)); e.obj.quaternion.copy(S.q); e.obj.updateMatrixWorld(true); } })[name](...a),
     dump: () => ['t ' + f(clockT), 'S ' + ser(S, 0), 'target ' + lab(target), 'raid ' + ser(raid, 0), 'RWR ' + ser(RWR, 0), 'msg ' + (msgT > 0 ? msg : ''),
       ...ENTS.map(e => 'E ' + lab(e) + ' ' + e.fac + ' ' + e.kind + (e.dead ? ' dead' : '') + (e.gone ? ' gone' : '') + ' ' + ser({ st: e.st, hl: e.hl, sh: e.sh, pos: e.obj.getWorldPosition(wp), tgt: lab(e.tgt) }, 1)),

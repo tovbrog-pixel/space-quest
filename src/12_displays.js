@@ -4,18 +4,28 @@ function hudPt(dirCraft) { // where a direction in craft space lands on the glas
   const d = dirCraft.clone(); if (d.z > -0.05) return null; const t = 1.6 / -d.z; return [512 + d.x * t / 1.3 * 1024, 512 - d.y * t / 1.3 * 1024]; }
 // Ground diagnostic (7 Dec 2026): while the diagnostic cart is hooked to your nose the four dash screens flash, then each steps through its own four systems,
 // TESTING with a filling bar, then OK, and all show ALL SYSTEMS GO at the end. The hull reads REPAIR in amber while the repair cart still works on it.
+// Between the flash and the tests (Tov's note of 7 Dec 2026) every screen, the traffic list too, runs two seconds of raw output: hex dumps and register lines scrolling past.
+const DIAG_RUN = 3.4, _hex = n => { let s = ''; for (let i = 0; i < n; i++) s += '0123456789ABCDEF'[(Math.random() * 16) | 0]; return s; };
+function diagNoise(g, W, H, t) { g.fillStyle = '#02070b'; g.fillRect(0, 0, W, H); g.textAlign = 'left'; g.font = '500 15px monospace'; const lh = 17, off = (t * 140) % lh;
+  for (let y = H - off; y > -lh; y -= lh) { g.fillStyle = Math.random() < 0.1 ? AM : Math.random() < 0.5 ? CY : DIM; g.fillText(_hex(4) + ':' + _hex(4) + '  ' + _hex(8) + ' ' + _hex(8) + '  ' + (Math.random() < 0.3 ? 'CHK ' + _hex(2) : _hex(6)), 10, y); } }
 const DIAG_SYS = [['FLEET LINK', 'DATA LINK', 'IFF', 'RADIO'], ['RADAR', 'WARNING RECEIVER', 'PLOT', 'JAMMER'], ['TARGET CAMERA', 'REAR CAMERA', 'GUNSIGHT', 'RANGER'], ['ENGINES', 'SHIELDS', 'GUNS', 'HULL']];
 function drawDiag() { const d = CREW.diag; [SCR.nav, SCR.scope, SCR.tgt, SCR.stat].forEach((s, k) => { const { g, c, t } = s, W = c.width, H = c.height;
     if (d.t < 1.4) { g.fillStyle = ((d.t * 7) | 0) % 2 ? '#bfe2ff' : '#000000'; g.fillRect(0, 0, W, H); t.needsUpdate = true; return; }
     g.fillStyle = '#02070b'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(111,200,255,0.05)'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
-    const x0 = W / 2, top = k === 1 ? H * 0.22 : 30, run = d.t - 1.4; g.textAlign = 'center'; g.fillStyle = CY; g.font = '700 22px Oxanium'; g.fillText('DIAGNOSTIC', x0, top + 14); g.fillStyle = DIM; g.font = '500 15px Exo2'; g.fillText('Shilo ground link', x0, top + 34);
-    if (d.t > d.end - 2.2) { g.fillStyle = '#5fe08a'; g.font = '700 30px Oxanium'; g.fillText('ALL SYSTEMS GO', x0, H / 2 + 20); t.needsUpdate = true; return; }
+    const x0 = W / 2, top = k === 1 ? H * 0.22 : 30, run = d.t - DIAG_RUN; g.textAlign = 'center'; g.fillStyle = CY; g.font = '700 22px Oxanium'; g.fillText('DIAGNOSTIC', x0, top + 14); g.fillStyle = DIM; g.font = '500 15px Exo2'; g.fillText('Shilo ground link', x0, top + 34);
+    if (d.t < DIAG_RUN) { diagNoise(g, W, H, d.t); g.textAlign = 'left'; t.needsUpdate = true; return; }
+    if (d.t > d.end - 2.2) { g.fillStyle = '#5fe08a'; g.font = '700 30px Oxanium'; g.fillText('ALL SYSTEMS GO', x0, H / 2 + 20); g.textAlign = 'left'; t.needsUpdate = true; return; }
     DIAG_SYS[k].forEach((name, i) => { const y = top + 70 + i * (k === 1 ? 46 : 52), t0 = (i * 4 + k) * 0.65 * 0.75, len = 2.0, f = clamp((run - t0) / len, 0, 1);
       g.textAlign = 'left'; g.fillStyle = TXT; g.font = '600 17px Oxanium'; const lx = k === 1 ? x0 - 130 : 24; g.fillText(name, lx, y);
       g.textAlign = 'right'; const rx = k === 1 ? x0 + 130 : W - 24, hull = name === 'HULL' && S.armor < 0.999;
       if (f >= 1) { g.fillStyle = hull ? AM : '#5fe08a'; g.fillText(hull ? 'REPAIR ' + Math.round(S.armor * 100) + '%' : 'OK', rx, y); }
       else if (f > 0) { g.fillStyle = AM; g.fillText('TESTING', rx, y); g.fillStyle = '#16232c'; g.fillRect(lx, y + 6, rx - lx, 5); g.fillStyle = CY; g.fillRect(lx, y + 6, (rx - lx) * f, 5); } });
-    t.needsUpdate = true; }); }
+    g.textAlign = 'left'; t.needsUpdate = true; }); }   /* leave each screen left-aligned: the status screen assumes it, and its text slid out of its boxes after the first check (flight of 7 Dec 2026) */
+// the traffic list during the check: the raw output, then a running log of what passed
+function drawDiagList() { const g = listG, W = 768, H = 1024, d = CREW.diag; if (d.t < 1.4) { g.fillStyle = ((d.t * 7) | 0) % 2 ? '#bfe2ff' : '#000000'; g.fillRect(0, 0, W, H); listT.needsUpdate = true; return; }
+  if (d.t < DIAG_RUN) { diagNoise(g, W, H, d.t); listT.needsUpdate = true; return; } g.fillStyle = 'rgba(3,10,16,0.9)'; g.fillRect(0, 0, W, H); g.textAlign = 'left'; g.fillStyle = CY; g.font = '700 34px Oxanium'; g.fillText('DIAGNOSTIC LOG', 30, 60);
+  const all = DIAG_SYS.flat(), run = d.t - DIAG_RUN; g.font = '600 26px Oxanium'; all.forEach((n, j) => { const i = j % 4, k = (j / 4) | 0, t0 = (i * 4 + k) * 0.65 * 0.75; if (run < t0 + 2) return; g.fillStyle = TXT; g.fillText(n, 30, 110 + (i * 4 + k) * 52); g.fillStyle = n === 'HULL' && S.armor < 0.999 ? AM : '#5fe08a'; g.textAlign = 'right'; g.fillText(n === 'HULL' && S.armor < 0.999 ? 'REPAIR' : 'PASS', W - 30, 110 + (i * 4 + k) * 52); g.textAlign = 'left'; });
+  listT.needsUpdate = true; }
 // Docking cue (7 Dec 2026): once you are cleared to the bay, a diamond on the glass marks where to fly, the bay mouth from outside and pad two once you are in,
 // with the distance, your speed and the speed allowed there (100 m/s to the mouth, 10 m/s over the pad). Green within the limit, amber up to half again over, red beyond.
 const _dk1 = new THREE.Vector3(), _dk2 = new THREE.Vector3();
@@ -197,7 +207,7 @@ function drawScreens() {
     [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? 'NOISE' : 'OFF', S.jam], ['ASSIST', S.assist ? 'ON' : 'OFF: COAST', !S.assist], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
       if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24); }); g.lineWidth = 1;
     t.needsUpdate = true; }
-  if (CREW.diag) drawDiag();
+  if (CREW.diag) { drawDiag(); drawDiagList(); }
 }
 
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
@@ -216,8 +226,8 @@ function listAt(u, v) { const x = u * 768, y = (1 - v) * 1024;
   if (y >= LIST_FOOT) return x < 230 ? { page: -1 } : x > 538 ? { page: 1 } : null;
   const i = Math.floor((y - LIST_TOP) / LIST_ROWH); return i >= 0 && i < LIST_N && LIST_ROWS[i] ? { i, row: LIST_ROWS[i] } : null; }
 function listKey(h) { return 'list' + (h.row ? h.i : h.tab != null ? 'T' + h.tab : 'P' + h.page); }
-function listSelect(c) { target = c; sound.cue('lock'); say('Target: ' + known(c).name); lockCalls(); drawList(); }
-function listAct(h) { if (h.row) { listSelect(h.row); return; } if (h.tab != null) { LISTV.tab = h.tab; LISTV.page = 0; LISTV.auto = false; say('Traffic list: ' + LIST_TABS[h.tab].toLowerCase()); }
+function listSelect(c, keep) { if (c && c === target && !keep) { target = null; sound.cue('radar'); say('Target cleared'); drawList(); return; }   /* touch the tracked ship again to clear it (7 Dec 2026) */ target = c; sound.cue('lock'); say('Target: ' + known(c).name); lockCalls(); drawList(); }
+function listAct(h, keep) { if (h.row) { listSelect(h.row, keep); return; } if (h.tab != null) { LISTV.tab = h.tab; LISTV.page = 0; LISTV.auto = false; say('Traffic list: ' + LIST_TABS[h.tab].toLowerCase()); }
   else LISTV.page = clamp(LISTV.page + h.page, 0, LISTV.pages - 1); sound.cue('radar'); drawList(); }
 function listRaid(on) { if (on && LISTV.tab === 0) { LISTV.tab = 1; LISTV.page = 0; LISTV.auto = true; } else if (!on && LISTV.auto) { LISTV.tab = 0; LISTV.page = 0; LISTV.auto = false; } if (listOn) drawList(); }
 function listGroup(r) { const e = r.c.ent || (r.c === ZEV.contact ? ZEV.ent : null); if (r.c.hostileShip || (e && e.fac === 'mid')) return 1; return !r.id || r.mismatch ? 3 : 2; }
@@ -225,7 +235,7 @@ function intentOf(c) { const F = c.F; if (c.hostileShip) return 'Hostile, closin
   if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
     laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
   if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
-function drawList() { const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
+function drawList() { if (CREW.diag) { drawDiagList(); return; } const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
   const radar = !S.emcon; g.font = "700 36px Oxanium"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 46);
   g.textAlign = 'right'; g.font = "700 24px Oxanium"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', W - 190, 44); g.textAlign = 'left';
