@@ -123,7 +123,7 @@ function aiFighter(e, dt) {
     { if (e.burst <= 0) e.burst = 0.9; }
     if (e.burst > 0) { e.burst -= dt; if (e.fireT <= 0) { e.fireT = e.fac === 'mid' ? 0.13 : 0.16; e.gun = 1 - e.gun;
       const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 5.25 : -5.25, -0.73, -2.6];
-      const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = e.fac === 'mid' ? 0.016 : 0.01;
+      const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = (e.fac === 'mid' ? 0.016 : 0.01) * ewAimErr(e);   /* ewAimErr: your jamming on its fire-control band (11_xew.js); 1 when not jammed */
       const dir = want.clone().add(new THREE.Vector3((Math.random() - 0.5) * err, (Math.random() - 0.5) * err, (Math.random() - 0.5) * err)).normalize();
       shoot(e.fac === 'mid' ? 'tracer' : 'laser', p, dir, e.vel, e); sound.cue(e.fac === 'mid' ? 'tracer' : 'laser', p); }
       if (e.burst <= 0) e.fireT = 0.5 + Math.random() * 0.5; }

@@ -91,10 +91,12 @@ const SCR = { nav: arcScreen(0.408, 0.336, 400, 330, -54.5), scope: arcScreen(0.
 // The centre plot is round (Tov, 7 Dec 2026): a disc screen in a round bezel, 36 cm across as before. Its square canvas maps onto the disc,
 // so touch positions on the plot are unchanged; the canvas corners simply fall outside the glass.
 SCR.scope.m.geometry.dispose(); SCR.scope.m.geometry = new THREE.CircleGeometry(0.18, 96); SCR.scope.bez.geometry.dispose(); SCR.scope.bez.geometry = new THREE.CylinderGeometry(0.196, 0.196, 0.02, 96).rotateX(Math.PI / 2);
-// warning receiver: a 9 cm round scope high on the coaming, right of the centre screen and close to the eye line, so a glance costs nothing
-const rwrC = document.createElement('canvas'); rwrC.width = 256; rwrC.height = 256; const rwrG = rwrC.getContext('2d'), rwrT = new THREE.CanvasTexture(rwrC); rwrT.colorSpace = THREE.SRGBColorSpace;
-const rwrM = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.094, 0.094), new THREE.MeshBasicMaterial({ map: rwrT, transparent: true, toneMapped: false })), 16.5, 0.092, 0.8); rwrM.renderOrder = 5; cockpit.add(rwrM);
-{ const can = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.058, 0.06, 28), M.pit); can.quaternion.copy(rwrM.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0))); can.position.copy(rwrM.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(rwrM.quaternion), 0.032); cockpit.add(can); }
+// warning receiver: a round scope high on the coaming, right of the centre screen and close to the eye line, so a glance costs nothing.
+// Build AK: 13 cm across (was 9.4), with a strip below for the LOCK and MISSILE words and the MUTE button, so no word sits on the strobes.
+const rwrC = document.createElement('canvas'); rwrC.width = 256; rwrC.height = 320; const rwrG = rwrC.getContext('2d'), rwrT = new THREE.CanvasTexture(rwrC); rwrT.colorSpace = THREE.SRGBColorSpace;
+const rwrM = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.1625), new THREE.MeshBasicMaterial({ map: rwrT, transparent: true, toneMapped: false })), 17.5, 0.112, 0.8); rwrM.renderOrder = 5; cockpit.add(rwrM);
+{ const can = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.076, 0.06, 32), M.pit); can.quaternion.copy(rwrM.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0))); can.position.copy(rwrM.position).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(rwrM.quaternion), 0.01625).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(rwrM.quaternion), 0.032); cockpit.add(can);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.034, 0.02), M.pit); strip.quaternion.copy(rwrM.quaternion); strip.position.copy(rwrM.position).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(rwrM.quaternion), -0.064).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(rwrM.quaternion), 0.012); cockpit.add(strip); }
 // projected display on the glass: drawn on a transparent plane that sits ahead of the eye
 const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 1024; const hudG = hudC.getContext('2d'); const hudT = new THREE.CanvasTexture(hudC);
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -116,21 +118,32 @@ function glyphG(g, kind, x, y, col, s = 1) { s *= 11; g.strokeStyle = col; g.lin
   else { g.moveTo(x, y - s); g.lineTo(x + s, y + s * 0.8); g.lineTo(x - s, y + s * 0.8); g.closePath(); }
   g.stroke(); }
 // The warning receiver shows who is radiating, by bearing; a stronger signal sits nearer the centre. Friendly sets are dim and steady. A hostile is red.
-// A hostile with its guns on you is ringed and tied to the centre by a line, and the word LOCK shows. A missile homing on you is a flashing cross, with MISSILE.
-function drawRwr(emitters, st) { const g = rwrG, W = 256, cx = W / 2, cy = W / 2, R = W * 0.47, fl = (clockT * 5 | 0) % 2 === 0; g.clearRect(0, 0, W, W);
+// Each hostile strobe carries its type letter at the tip (build AK): S search, T track (fire control on you), J jammer, U an emitter you hold no intel on.
+// A hostile with its guns on you is ringed and tied to the centre by a line; a lock your jamming holds off shows a dashed amber ring. A missile homing on you is a flashing cross marked M.
+// The strip below the scope carries CLEAR, LOCK or MISSILE, and the MUTE button.
+function drawRwr(emitters, st) { const g = rwrG, W = 256, cx = W / 2, cy = W / 2, R = W * 0.47, fl = (clockT * 5 | 0) % 2 === 0; g.clearRect(0, 0, W, 320);
   g.fillStyle = '#04090d'; g.beginPath(); g.arc(cx, cy, R + 4, 0, 7); g.fill(); g.strokeStyle = st.lvl === 3 && fl ? '#ff3b30' : st.lvl === 2 ? AM : 'rgba(111,200,255,.7)'; g.lineWidth = st.lvl >= 2 ? 6 : 3; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
   g.strokeStyle = 'rgba(111,200,255,.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, R * 0.5, 0, 7); g.stroke();
   g.strokeStyle = 'rgba(111,200,255,.6)'; g.lineWidth = 2; for (let a = 0; a < 360; a += 90) { const t = (a - 90) * D2R; g.beginPath(); g.moveTo(cx + R * 0.86 * Math.cos(t), cy + R * 0.86 * Math.sin(t)); g.lineTo(cx + R * Math.cos(t), cy + R * Math.sin(t)); g.stroke(); }
   // Every radar in range shows as a strobe on its bearing from the nose: red hostile, green friendly, white for an emitter the IFF cannot place.
   // A nearer radar draws a longer, brighter strobe: 1.5 km fills about three quarters of the radius, 10 km about two fifths, 60 km a stub. Each strobe flares as that radar's beam sweeps across you.
-  for (const e of emitters) { const t = (e.brg - 90) * D2R, ct = Math.cos(t), sn = Math.sin(t), r0 = 16, r1 = r0 + (R * 0.94 - r0) * e.rs, col = e.hostile ? '#ff4a3a' : e.fr ? '#5ee07a' : '#e8eef2';
-    g.globalAlpha = (0.35 + 0.65 * e.rs) * (e.lock ? 1 : 0.55 + 0.45 * e.blink); g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = e.lock ? 7 : e.hostile ? 5 : 4;
-    g.beginPath(); g.moveTo(cx + r0 * ct, cy + r0 * sn); g.lineTo(cx + r1 * ct, cy + r1 * sn); g.stroke();
-    if (e.lock) { g.lineWidth = 3; g.beginPath(); g.arc(cx + r1 * ct, cy + r1 * sn, 12, 0, 7); g.stroke(); } g.globalAlpha = 1; g.lineCap = 'butt'; }
-  for (const b of st.msl) { const t = (b - 90) * D2R, x = cx + R * 0.7 * Math.cos(t), y = cy + R * 0.7 * Math.sin(t); g.strokeStyle = fl ? '#ffffff' : '#ff3b30'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 11, y - 11); g.lineTo(x + 11, y + 11); g.moveTo(x + 11, y - 11); g.lineTo(x - 11, y + 11); g.stroke(); }
+  const tags = [];
+  for (const e of emitters) { const t = (e.brg - 90) * D2R, ct = Math.cos(t), sn = Math.sin(t), r0 = 16, r1 = r0 + (R * 0.94 - r0) * e.rs, col = e.letter === 'U' ? '#e6c98a' : e.hostile ? '#ff4a3a' : e.fr ? '#5ee07a' : '#e8eef2';
+    if (e.jam) { g.globalAlpha = 0.55; g.strokeStyle = col; g.lineWidth = 2; for (let k = -3; k <= 3; k++) { const tk = t + k * 0.05, rr = r1 * (0.75 + 0.25 * (((clockT * 9 + k * 3) | 0) % 2)); g.beginPath(); g.moveTo(cx + r0 * Math.cos(tk), cy + r0 * Math.sin(tk)); g.lineTo(cx + rr * Math.cos(tk), cy + rr * Math.sin(tk)); g.stroke(); } g.globalAlpha = 1; }   /* a jammer: a fan of noise on its bearing */
+    else { g.globalAlpha = (0.35 + 0.65 * e.rs) * (e.lock ? 1 : 0.55 + 0.45 * e.blink); g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = e.lock ? 7 : e.hostile ? 5 : 4;
+      g.beginPath(); g.moveTo(cx + r0 * ct, cy + r0 * sn); g.lineTo(cx + r1 * ct, cy + r1 * sn); g.stroke(); g.lineCap = 'butt';
+      if (e.lock) { g.lineWidth = 3; g.beginPath(); g.arc(cx + r1 * ct, cy + r1 * sn, 12, 0, 7); g.stroke(); }
+      if (e.denied) { g.globalAlpha = 1; g.strokeStyle = AM; g.lineWidth = 3; g.setLineDash([5, 4]); g.beginPath(); g.arc(cx + r1 * ct, cy + r1 * sn, 13, 0, 7); g.stroke(); g.setLineDash([]); } g.globalAlpha = 1; }
+    if (e.letter) { let rl = Math.min(r1 + 15, R - 13); for (let k = 0; k < 4 && tags.some(([x, y]) => Math.hypot(x - cx - rl * ct, y - cy - rl * sn) < 20); k++) rl -= 21;   /* two letters on one bearing: step the second one in along its strobe */
+      tags.push([cx + rl * ct, cy + rl * sn, e.letter, col]); } }
+  g.font = "700 21px Oxanium, sans-serif"; g.textAlign = 'center'; for (const [x, y, l, col] of tags) { g.fillStyle = 'rgba(4,9,13,0.85)'; g.fillRect(x - 10, y - 11, 20, 22); g.fillStyle = col; g.fillText(l, x, y + 8); }
+  for (const b of st.msl) { const t = (b - 90) * D2R, x = cx + R * 0.7 * Math.cos(t), y = cy + R * 0.7 * Math.sin(t); g.strokeStyle = fl ? '#ffffff' : '#ff3b30'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 11, y - 11); g.lineTo(x + 11, y + 11); g.moveTo(x + 11, y - 11); g.lineTo(x - 11, y + 11); g.stroke(); g.fillStyle = '#ff3b30'; g.fillText('M', x + 20 * (Math.cos(t) >= 0 ? -1 : 1), y - 14); }
   g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 7, cy + 6); g.lineTo(cx, cy + 3); g.lineTo(cx - 7, cy + 6); g.fill();
-  g.font = "700 24px Oxanium, sans-serif"; g.textAlign = 'center'; const muted = clockT < st.mute; g.fillStyle = st.lvl === 3 ? (fl ? '#ff3b30' : '#ffffff') : st.lvl === 2 ? AM : CY; g.fillText(st.lvl === 3 ? 'MISSILE' : st.lvl === 2 ? 'LOCK' : 'CLEAR', cx, cy + R * 0.62);
-  if (muted && st.lvl >= 2) { g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText('MUTED', cx, cy - R * 0.5); } g.textAlign = 'left'; rwrT.needsUpdate = true; }
+  // the strip: status word on the left, MUTE on the right
+  const muted = clockT < st.mute, hm = Object.values(PT.hover).includes('rwr'); g.fillStyle = '#04090d'; g.fillRect(2, 264, W - 4, 54); g.strokeStyle = 'rgba(111,200,255,.5)'; g.lineWidth = 2; g.strokeRect(2, 264, W - 4, 54);
+  g.font = "700 27px Oxanium, sans-serif"; g.textAlign = 'left'; g.fillStyle = st.lvl === 3 ? (fl ? '#ff3b30' : '#ffffff') : st.lvl === 2 ? AM : CY; g.fillText(st.lvl === 3 ? 'MISSILE' : st.lvl === 2 ? 'LOCK' : 'CLEAR', 12, 301);
+  g.fillStyle = muted ? 'rgba(255,179,71,0.3)' : 'rgba(10,20,28,0.92)'; g.fillRect(152, 270, 96, 42); g.strokeStyle = hm ? '#ffffff' : muted ? AM : 'rgba(111,200,255,.8)'; g.lineWidth = hm ? 4 : 2; g.strokeRect(152, 270, 96, 42);
+  g.font = "700 19px Oxanium, sans-serif"; g.textAlign = 'center'; g.fillStyle = muted ? AM : TXT; g.fillText(muted ? 'MUTED' : 'MUTE', 200, 298); g.textAlign = 'left'; rwrT.needsUpdate = true; }
 
 // local traffic list: projected on the left of the glass, toggled with L (left Y in VR); drawn from squawks and your own sensors
 const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;

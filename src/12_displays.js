@@ -142,16 +142,18 @@ function rwrMute() { RWR.mute = clockT + 20; say('Warning sound muted for 20 sec
 // RDR your radar, LNK the fleet's radars, SQK its own squawk, VIS your eyes, BRG a bearing from its emissions with no range.
 const TRK = { t: -99, rows: [] };
 function tracks() { if (clockT - TRK.t < 0.1 && TRK.rows.length) return TRK.rows; TRK.t = clockT; const radar = !S.emcon, link = fleetLink(), rows = TRK.rows = []; _lq.copy(S.q).invert();
-  for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
+  for (const c of CONTACTS) { if (!c.obj.visible) continue; let p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
     const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
     let src = null, rp = p, id = sq;
-    const lnk = link && fleetSees(c.obj);   // the fleet's radars hold this contact and pass it to you
+    let lnk = link && fleetSees(c.obj), lage = 0;   // the fleet's radars hold this contact and pass it to you
+    let lp = null; if (EW.on && link) { const lt = ewLinkTrack(c, p, lnk && EW.link === 'up'); lnk = !!lt; if (lt && lt.age > 0) { lage = lt.age; lp = lt.p; } }   /* link jammed (11_xew.js): the last linked position, ageing */
     if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : lnk ? 'LNK' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = c.vox ? { code: '', call: sq.call, type: sq.type, fac: sq.fac, vox: true } : null; }   // a dark ship shows only what your sensors find
     else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : lnk ? 'LNK' : 'SQK'; }
+    if (src === 'LNK' && lage > 0) p = lp; else lage = 0;
     const use = src === 'RDR' || src === 'VIS' || src === 'LNK' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
     const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
     const mismatch = (src === 'RDR' || src === 'LNK') && mode === 'false' && rp.distanceTo(p) > 300;
-    const r = { c, id, src, rng, brg, l, clos: c._cl, mismatch, silent: mode === 'silent' }; r.grp = listGroup(r); const e = c.ent || (c === ZEV.contact ? ZEV.ent : null);
+    const r = { c, id, src, rng, brg, l, clos: lage ? null : c._cl, mismatch, silent: mode === 'silent', age: lage }; r.grp = listGroup(r); const e = c.ent || (c === ZEV.contact ? ZEV.ent : null);
     r.onYou = !!(e && !e.dead && e.fac === 'mid' && e.tgt && e.tgt.isPlayer); r.fight = !!(e && !e.dead && ((e.tgt && !e.tgt.dead && !e.tgt.gone && e.st !== 'patrol') || clockT - (e.lastHit ?? -99) < 6)); rows.push(r); }
   return rows; }
 // ----- the tactical plot: touch a symbol to track that ship -----
@@ -167,28 +169,8 @@ function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode ===
       ds.sort((a, b) => a - b); need = h < 1e9 ? h * 1.2 : (ds[Math.min(3, ds.length - 1)] || cap) * 1.1; }
     let j = RSTEPS.findIndex(s => s >= need); if (j < 0) j = RSTEPS.length - 1; if (j === radarZ.i - 1 && need > RSTEPS[j] * 0.85) j = radarZ.i; radarZ.i = j; }
   return Math.min(RSTEPS[radarZ.i], cap); }
-// FLEET: one row per friendly flight. Line one: callsign and what the flight is doing (red when any member is fighting).
-// Line two: a bar per aircraft (shield over hull, LOST when shot down) and, on the right, time left on station or range to the lead.
+// Fleet status lives on the WING tab of the traffic list since build AK (drawWing in 12_ew_panel.js).
 const FLEET_PH = { down: 'IN BAY', out: 'OUTBOUND', cap: 'ON STATION', rtb: 'RETURNING' };
-function drawFleet() { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H);
-  const L = WING.list, up = L.reduce((n, F) => n + F.members.filter(e => wingUp(e)).length, 0);
-  g.textAlign = 'left'; g.font = '700 18px Oxanium'; g.fillStyle = DIM; g.fillText('FLEET', 12, 24); g.textAlign = 'right'; g.fillText(up + ' AIRBORNE', W - 12, 24);
-  const rh = Math.min(44, (H - 40) / Math.max(1, L.length));
-  L.forEach((F, i) => { const y = 36 + i * rh, M = F.members, nums = M.map(e => e.contact.name.split(' ').pop()), fight = M.some(e => wingUp(e) && (e.st === 'attack' || e.st === 'break'));
-    const ph = fight ? 'ENGAGED' : F.phase === 'down' && F.alert ? 'ALERT' : FLEET_PH[F.phase] || F.phase.toUpperCase(), allLost = M.every(e => e.dead);
-    g.textAlign = 'left'; g.font = '700 17px Oxanium'; g.fillStyle = allLost ? DIM : TXT; g.fillText((F.name + ' ' + nums.join('-')).toUpperCase(), 12, y + 15);
-    g.textAlign = 'right'; g.fillStyle = fight ? RD : F.phase === 'cap' ? '#5fe08a' : F.phase === 'down' ? DIM : CY; g.fillText(ph, W - 12, y + 15);
-    M.forEach((e, k) => { const x = 12 + k * 128, bw = 104;
-      if (e.dead) { g.textAlign = 'left'; g.fillStyle = RD; g.font = '700 14px Oxanium'; g.fillText(nums[k] + ' LOST', x, y + 33); return; }
-      const sf = clamp(e.sh / e.shMax, 0, 1), hf = clamp(e.hl / e.hlMax, 0, 1), dim = e.down; g.textAlign = 'left'; g.fillStyle = DIM; g.font = '600 13px Oxanium'; g.fillText(nums[k], x, y + 34);
-      const bx = x + 18; g.fillStyle = '#16232c'; g.fillRect(bx, y + 23, bw, 11); g.fillStyle = dim ? '#3a5566' : CY; g.fillRect(bx, y + 23, bw * sf, 4);
-      g.fillStyle = dim ? '#4a5a4f' : hf > 0.6 ? '#5fe08a' : hf > 0.3 ? AM : RD; g.fillRect(bx, y + 28, bw * hf, 6); });
-    const lead = M.find(e => wingUp(e)); let r = '';
-    if (F.phase === 'cap' && F.vulT > 0) { const s = Math.ceil(F.vulT); r = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' LEFT'; }
-    else if (lead) { const d = lead.obj.position.distanceTo(S.pos); r = (d < 9950 ? (d / 1000).toFixed(1) : Math.round(d / 1000)) + ' KM'; }
-    g.textAlign = 'right'; g.font = '600 14px Oxanium'; g.fillStyle = DIM; g.fillText(r, W - 12, y + 34); });
-  if (!L.length) { g.textAlign = 'left'; g.fillStyle = DIM; g.font = '600 16px Exo2'; g.fillText('No flights yet', 12, 60); }
-  g.textAlign = 'left'; t.needsUpdate = true; }
 function drawScreens() {
   { const em = emitters(); rwrScan(em); drawRwr(em, RWR); }
   // The tactical plot: a flat plan view, you at the centre, nose up the screen, rings as true circles. Every contact is drawn from the best source that holds it:
@@ -203,25 +185,26 @@ function drawScreens() {
     const head = (kind, x, y, col, solid) => { g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2.4; g.beginPath();
       if (kind === 'H') { g.moveTo(x, y - 8); g.lineTo(x + 8, y); g.lineTo(x, y + 8); g.lineTo(x - 8, y); g.closePath(); } else if (kind === 'F') g.arc(x, y, 6, 0, 7); else if (kind === 'U') { g.moveTo(x, y - 8); g.lineTo(x + 7, y + 6); g.lineTo(x - 7, y + 6); g.closePath(); } else g.rect(x - (kind === 'B' ? 7 : 4.5), y - (kind === 'B' ? 7 : 4.5), kind === 'B' ? 14 : 9, kind === 'B' ? 14 : 9);
       solid ? g.fill() : g.stroke(); };
-    for (const r of rows) { const tg = r.c === target; if (LISTV.tab && r.grp !== LISTV.tab && !tg) continue;
+    const ftab = LISTV.tab === 4 ? 0 : LISTV.tab;   /* the WING tab filters nothing on the plot */
+    for (const r of rows) { const tg = r.c === target; if (ftab && r.grp !== ftab && !tg) continue; g.globalAlpha = r.age ? Math.max(0.3, 1 - r.age / 40) : 1;   /* a stale link track fades as it ages */
       const col = tg ? AM : r.grp === 1 ? RD : r.grp === 3 ? '#e6c98a' : r.c.kind === 'F' ? '#9fe0a0' : CY, kind = r.grp === 1 ? 'H' : r.grp === 3 ? 'U' : r.c.kind === 'F' ? 'F' : r.c.kind ? 'B' : 'C', a = Math.atan2(r.l.x, -r.l.z), d = Math.hypot(r.l.x, r.l.z);
       let x, y;
       if (r.src === 'BRG' || d > RNG) { const far = r.src !== 'BRG'; if (far && !tg && r.grp !== 1) continue;   // bearing only: a strobe. Beyond the plot's range: only your target and hostiles get a mark on the rim.
         x = cx + Math.sin(a) * R; y = cy - Math.cos(a) * R * TILT; g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = 0.75; if (!far) g.setLineDash([6, 6]); g.beginPath(); g.moveTo(x, y); g.lineTo(cx + Math.sin(a) * R * (far ? 0.9 : 0.72), cy - Math.cos(a) * R * TILT * (far ? 0.9 : 0.72)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; head(kind, x, y, col, false); }
       else { x = cx + r.l.x / RNG * R; y = cy + r.l.z / RNG * R;   /* plan position; height shows as a solid symbol above your wing plane, hollow below */
         head(kind, x, y, col, r.l.y >= 0);
-        labels.push({ x: x + 11, y: y + 6, s: r.id ? known(r.c).short : r.grp === 1 ? 'RAIDER' : 'UNK', col: tg ? AM : r.grp === 1 ? '#ffb0a6' : DIM, pri: (tg ? 0 : r.grp === 1 ? 1 : r.c.kind === 'F' ? 2 : 3) + d / RNG }); }
+        labels.push({ x: x + 11, y: y + 6, s: (r.id ? known(r.c).short : r.grp === 1 ? 'RAIDER' : 'UNK') + (r.age ? ' ' + Math.floor(r.age) + 's' : ''), col: tg ? AM : r.grp === 1 ? '#ffb0a6' : DIM, pri: (tg ? 0 : r.grp === 1 ? 1 : r.c.kind === 'F' ? 2 : 3) + d / RNG }); }
       if (r.onYou && fl) { g.strokeStyle = '#ff3b30'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 14, 0, 7); g.stroke(); }
       if (tg) { g.strokeStyle = AM; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 13, 0, 7); g.stroke(); }
       if (r.c === PLOT.hov) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 18, 0, 7); g.stroke(); }
-      PLOT.pts.push({ c: r.c, x, y }); }
+      g.globalAlpha = 1; PLOT.pts.push({ c: r.c, x, y }); }
     // names go on in order of importance; a name that would land on one already drawn is left off, so the plot stays readable
     { g.font = '600 18px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
       for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 20)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
     const link = fleetLink(); g.textAlign = 'center';   /* the screen is round: titles sit centred at the top and bottom, inside the disc */
     g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W / 2, 66);
-    g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = link ? '#9fe0a0' : RD; g.fillText(link ? 'LINK UP' : 'LINK LOST', W / 2, 458); if (LISTV.tab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
-  drawFleet();   /* the left screen: fleet status (7 Dec 2026), in place of the fixed lane map */
+    g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = EW.link === 'up' ? '#9fe0a0' : EW.link === 'lost' ? RD : AM; g.fillText(ewLinkText(), W / 2, 458); if (ftab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
+  drawEW();   /* the left screen: the EW panel (12_ew_panel.js) since build AK, 8 Dec 2026. Fleet status moved to the WING tab of the traffic list. */
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
     const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
     band(0, 34); g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText(pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);
@@ -253,7 +236,7 @@ function drawScreens() {
     bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Exo2'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
     g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px Oxanium"; // the first three tiles are touch buttons in the headset (12_point.js): radar on or off, radar range, jammer
-    [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? 'NOISE' : 'OFF', S.jam], ['ASSIST', S.assist ? 'ON' : 'OFF: COAST', !S.assist], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
+    [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? (EW.mode === 'spot' ? 'SPOT ' + EW.band : 'BARRAGE') : 'OFF', S.jam], ['ASSIST', S.assist ? 'ON' : 'OFF: COAST', !S.assist], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
       if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24); }); g.lineWidth = 1;
     t.needsUpdate = true; }
   if (CREW.diag) { drawDiag(); drawDiagList(); }
@@ -314,9 +297,10 @@ function known(c) { if (!c || !c.sq || c.sq.mode !== 'silent' || c.vox) return {
 const _lq = new THREE.Quaternion(); let LIST_ROWS = [];
 // The list shows one group at a time, seven ships to a page. Tabs across the top pick the group; buttons at the foot turn the page.
 // A raid switches the list to HOSTILE by itself and hands it back to ALL when the raid is over, unless you have picked a tab since.
-const LIST_TABS = ['ALL', 'HOSTILE', 'FRIENDLY', 'UNKNOWN'], LISTV = { tab: 0, page: 0, pages: 1, auto: false }, LIST_N = 7, LIST_TOP = 152, LIST_ROWH = 104, LIST_TABY = 62, LIST_TABH = 84, LIST_FOOT = 888;
+const LIST_TABS = ['ALL', 'HOSTILE', 'FRIENDLY', 'UNKNOWN', 'WING'], LIST_TW = 768 / 5, LISTV = { tab: 0, page: 0, pages: 1, auto: false }, LIST_N = 7, LIST_TOP = 152, LIST_ROWH = 104, LIST_TABY = 62, LIST_TABH = 84, LIST_FOOT = 888;
 function listAt(u, v) { const x = u * 768, y = (1 - v) * 1024;
-  if (y >= LIST_TABY && y < LIST_TABY + LIST_TABH) return { tab: clamp(Math.floor(x / 192), 0, 3) };
+  if (y >= LIST_TABY && y < LIST_TABY + LIST_TABH) return { tab: clamp(Math.floor(x / LIST_TW), 0, 4) };
+  if (LISTV.tab === 4 && y < LIST_FOOT) return null;   /* WING rows are for reading only */
   if (y >= LIST_FOOT) return x < 230 ? { page: -1 } : x > 538 ? { page: 1 } : null;
   const i = Math.floor((y - LIST_TOP) / LIST_ROWH); return i >= 0 && i < LIST_N && LIST_ROWS[i] ? { i, row: LIST_ROWS[i] } : null; }
 function listKey(h) { return 'list' + (h.row ? h.i : h.tab != null ? 'T' + h.tab : 'P' + h.page); }
@@ -337,19 +321,19 @@ function fleetSees(o) { o.getWorldPosition(_lk); for (const [src, rng] of LINK_S
 function drawList() { if (CREW.diag) { drawDiagList(); return; } const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
   const radar = !S.emcon; g.font = "700 36px Oxanium"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 46);
-  g.textAlign = 'right'; g.font = "700 24px Oxanium"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', W - 190, 44); g.textAlign = 'left';
-  const link = fleetLink(); g.textAlign = 'right'; g.fillStyle = link ? '#9fe0a0' : RD; g.font = '700 24px Oxanium'; g.fillText(link ? 'LINK UP' : 'LINK LOST', W - 20, 44); g.textAlign = 'left';
+  g.textAlign = 'right'; g.font = "700 24px Oxanium"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', 470, 44); g.textAlign = 'left';
+  g.textAlign = 'right'; g.fillStyle = EW.link === 'up' ? '#9fe0a0' : EW.link === 'lost' ? RD : AM; g.font = EW.link === 'up' ? '700 24px Oxanium' : '700 21px Oxanium'; g.fillText(ewLinkText(), W - 20, 44); g.textAlign = 'left';
   const rows = tracks();
-  const count = [rows.length, 0, 0, 0]; for (const r of rows) count[r.grp]++;
-  let view = LISTV.tab ? rows.filter(r => r.grp === LISTV.tab) : rows.slice();
+  const count = [rows.length, 0, 0, 0, WING.list.length]; for (const r of rows) count[r.grp]++;
+  let view = LISTV.tab === 4 ? [] : LISTV.tab ? rows.filter(r => r.grp === LISTV.tab) : rows.slice();
   view.sort((a, b) => LISTV.tab === 1 ? (b.onYou - a.onYou) || (a.rng - b.rng) : a.rng - b.rng);   // hostiles: the ones after you first, then nearest
   LISTV.pages = Math.max(1, Math.ceil(view.length / LIST_N)); LISTV.page = clamp(LISTV.page, 0, LISTV.pages - 1); const page = view.slice(LISTV.page * LIST_N, LISTV.page * LIST_N + LIST_N);
   LIST_ROWS = page.map(r => r.c); const hov = Object.values(PT.hover);
   // tabs
-  g.textAlign = 'center'; LIST_TABS.forEach((t, i) => { const x = i * 192 + 6, on = LISTV.tab === i, hot = i === 1 && count[1] > 0, hv = hov.includes('listT' + i);
-    g.fillStyle = on ? (i === 1 ? 'rgba(255,90,74,0.3)' : 'rgba(255,179,71,0.28)') : 'rgba(10,20,28,0.92)'; g.fillRect(x, LIST_TABY + 4, 180, LIST_TABH - 10);
-    g.strokeStyle = hv ? '#ffffff' : on ? (i === 1 ? RD : AM) : hot ? RD : 'rgba(111,200,255,0.7)'; g.lineWidth = hv ? 5 : 3; g.strokeRect(x, LIST_TABY + 4, 180, LIST_TABH - 10);
-    g.fillStyle = on ? (i === 1 ? '#ffb0a6' : AM) : hot ? RD : TXT; g.font = '700 27px Oxanium'; g.fillText(t, x + 90, LIST_TABY + 38); g.font = '700 23px Oxanium'; g.fillStyle = hot && !on ? RD : DIM; g.fillText(String(count[i]), x + 90, LIST_TABY + 66); });
+  g.textAlign = 'center'; LIST_TABS.forEach((t, i) => { const x = i * LIST_TW + 5, on = LISTV.tab === i, hot = i === 1 && count[1] > 0, hv = hov.includes('listT' + i);
+    g.fillStyle = on ? (i === 1 ? 'rgba(255,90,74,0.3)' : 'rgba(255,179,71,0.28)') : 'rgba(10,20,28,0.92)'; g.fillRect(x, LIST_TABY + 4, LIST_TW - 10, LIST_TABH - 10);
+    g.strokeStyle = hv ? '#ffffff' : on ? (i === 1 ? RD : AM) : hot ? RD : 'rgba(111,200,255,0.7)'; g.lineWidth = hv ? 5 : 3; g.strokeRect(x, LIST_TABY + 4, LIST_TW - 10, LIST_TABH - 10);
+    g.fillStyle = on ? (i === 1 ? '#ffb0a6' : AM) : hot ? RD : TXT; g.font = '700 25px Oxanium'; g.fillText(t, x + LIST_TW / 2 - 5, LIST_TABY + 38); g.font = '700 23px Oxanium'; g.fillStyle = hot && !on ? RD : DIM; g.fillText(String(count[i]), x + LIST_TW / 2 - 5, LIST_TABY + 66); });
   g.textAlign = 'left';
   let y = LIST_TOP + 4; for (const r of page) { const tgt = r.c === target, col = r.grp === 1 ? RD : r.mismatch ? RD : r.silent ? AM : CY;
     if (tgt) { g.fillStyle = 'rgba(111,200,255,0.3)'; g.fillRect(8, y - 4, W - 16, 100); g.fillStyle = '#bfe6ff'; g.fillRect(8, y - 4, 10, 100); }   // the ship you are tracking: a clear band of light across its row
@@ -359,17 +343,18 @@ function drawList() { if (CREW.diag) { drawDiagList(); return; } const g = listG
     g.textAlign = 'right'; g.font = '22px Exo2'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type : (r.src === 'VIS' ? 'Unknown, ~' + Math.round(r.c.r * 2) + ' m' : 'Emitter'), W - 20, y + 28);
     if (r.onYou || r.fight || tgt) { g.font = '700 21px Oxanium'; g.fillStyle = r.onYou ? RD : r.fight ? AM : '#bfe6ff'; g.fillText(r.onYou ? 'ON YOU' : r.fight ? 'ENGAGED' : 'TRACKING', W - 20, y + 60); if (tgt && (r.onYou || r.fight)) { g.fillStyle = '#bfe6ff'; g.fillText('TRACKING', W - 20, y + 88); } }
     g.textAlign = 'left';
-    g.font = "700 20px Oxanium"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'LNK' ? '#9fe0a0' : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 26, y + 60);
+    g.font = "700 20px Oxanium"; g.fillStyle = r.age ? DIM : r.src === 'RDR' ? AM : r.src === 'LNK' ? '#9fe0a0' : r.src === 'SQK' ? CY : DIM; g.fillText(r.age ? 'LNK ' + Math.floor(r.age) + 'S' : r.src, 26, y + 60);
     g.font = '24px Exo2'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
     g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '°' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'clo ' : 'opn ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 126, y + 60);
     g.font = '21px Exo2'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar disagrees with squawk' : r.grp === 1 ? (r.c.hostileShip ? intentOf(r.c) : 'Hostile raider') : r.id ? (r.id.vox ? 'Identified by voice, not squawking' : intentOf(r.c)) : 'Not squawking', 126, y + 88);
     y += LIST_ROWH; }
-  if (!page.length) { g.font = '26px Exo2'; g.fillStyle = DIM; g.fillText(LISTV.tab ? 'No ' + LIST_TABS[LISTV.tab].toLowerCase() + ' contacts.' : 'Nothing in range.', 26, LIST_TOP + 60); }
+  if (LISTV.tab === 4) drawWing(g, W);   /* fleet status, moved here from the left screen in build AK */
+  else if (!page.length) { g.font = '26px Exo2'; g.fillStyle = DIM; g.fillText(LISTV.tab ? 'No ' + LIST_TABS[LISTV.tab].toLowerCase() + ' contacts.' : 'Nothing in range.', 26, LIST_TOP + 60); }
   // foot: page buttons, and the tracked ship's name wherever it sits
   g.textAlign = 'center'; for (const [x, t, d] of [[8, '◀ PREV', -1], [546, 'NEXT ▶', 1]]) { const can = d < 0 ? LISTV.page > 0 : LISTV.page < LISTV.pages - 1, hv = hov.includes('listP' + d);
     g.fillStyle = 'rgba(10,20,28,0.92)'; g.fillRect(x, LIST_FOOT + 6, 214, 84); g.strokeStyle = hv && can ? '#ffffff' : can ? 'rgba(111,200,255,0.8)' : 'rgba(111,200,255,0.2)'; g.lineWidth = hv && can ? 5 : 3; g.strokeRect(x, LIST_FOOT + 6, 214, 84);
     g.fillStyle = can ? TXT : 'rgba(143,162,180,0.35)'; g.font = '700 30px Oxanium'; g.fillText(t, x + 107, LIST_FOOT + 60); }
-  g.fillStyle = TXT; g.font = '700 28px Oxanium'; g.fillText('PAGE ' + (LISTV.page + 1) + ' OF ' + LISTV.pages, W / 2, LIST_FOOT + 46); g.font = '21px Exo2'; g.fillStyle = DIM; g.fillText(view.length + ' contact' + (view.length === 1 ? '' : 's'), W / 2, LIST_FOOT + 76);
+  g.fillStyle = TXT; g.font = '700 28px Oxanium'; g.fillText('PAGE ' + (LISTV.page + 1) + ' OF ' + LISTV.pages, W / 2, LIST_FOOT + 46); g.font = '21px Exo2'; g.fillStyle = DIM; g.fillText(LISTV.tab === 4 ? WING.list.length + ' flights' : view.length + ' contact' + (view.length === 1 ? '' : 's'), W / 2, LIST_FOOT + 76);
   g.font = '700 22px Oxanium'; g.fillStyle = target ? '#bfe6ff' : DIM; g.fillText(target ? 'TRACKING  ' + known(target).name.toUpperCase() : 'NO SHIP TRACKED', W / 2, LIST_FOOT + 122); g.textAlign = 'left';
   listT.needsUpdate = true; }
 

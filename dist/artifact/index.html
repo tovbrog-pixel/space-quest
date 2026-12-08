@@ -1155,10 +1155,12 @@ const SCR = { nav: arcScreen(0.408, 0.336, 400, 330, -54.5), scope: arcScreen(0.
 // The centre plot is round (Tov, 7 Dec 2026): a disc screen in a round bezel, 36 cm across as before. Its square canvas maps onto the disc,
 // so touch positions on the plot are unchanged; the canvas corners simply fall outside the glass.
 SCR.scope.m.geometry.dispose(); SCR.scope.m.geometry = new THREE.CircleGeometry(0.18, 96); SCR.scope.bez.geometry.dispose(); SCR.scope.bez.geometry = new THREE.CylinderGeometry(0.196, 0.196, 0.02, 96).rotateX(Math.PI / 2);
-// warning receiver: a 9 cm round scope high on the coaming, right of the centre screen and close to the eye line, so a glance costs nothing
-const rwrC = document.createElement('canvas'); rwrC.width = 256; rwrC.height = 256; const rwrG = rwrC.getContext('2d'), rwrT = new THREE.CanvasTexture(rwrC); rwrT.colorSpace = THREE.SRGBColorSpace;
-const rwrM = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.094, 0.094), new THREE.MeshBasicMaterial({ map: rwrT, transparent: true, toneMapped: false })), 16.5, 0.092, 0.8); rwrM.renderOrder = 5; cockpit.add(rwrM);
-{ const can = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.058, 0.06, 28), M.pit); can.quaternion.copy(rwrM.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0))); can.position.copy(rwrM.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(rwrM.quaternion), 0.032); cockpit.add(can); }
+// warning receiver: a round scope high on the coaming, right of the centre screen and close to the eye line, so a glance costs nothing.
+// Build AK: 13 cm across (was 9.4), with a strip below for the LOCK and MISSILE words and the MUTE button, so no word sits on the strobes.
+const rwrC = document.createElement('canvas'); rwrC.width = 256; rwrC.height = 320; const rwrG = rwrC.getContext('2d'), rwrT = new THREE.CanvasTexture(rwrC); rwrT.colorSpace = THREE.SRGBColorSpace;
+const rwrM = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.1625), new THREE.MeshBasicMaterial({ map: rwrT, transparent: true, toneMapped: false })), 17.5, 0.112, 0.8); rwrM.renderOrder = 5; cockpit.add(rwrM);
+{ const can = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.076, 0.06, 32), M.pit); can.quaternion.copy(rwrM.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0))); can.position.copy(rwrM.position).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(rwrM.quaternion), 0.01625).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(rwrM.quaternion), 0.032); cockpit.add(can);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.034, 0.02), M.pit); strip.quaternion.copy(rwrM.quaternion); strip.position.copy(rwrM.position).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(rwrM.quaternion), -0.064).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(rwrM.quaternion), 0.012); cockpit.add(strip); }
 // projected display on the glass: drawn on a transparent plane that sits ahead of the eye
 const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 1024; const hudG = hudC.getContext('2d'); const hudT = new THREE.CanvasTexture(hudC);
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -1180,21 +1182,32 @@ function glyphG(g, kind, x, y, col, s = 1) { s *= 11; g.strokeStyle = col; g.lin
   else { g.moveTo(x, y - s); g.lineTo(x + s, y + s * 0.8); g.lineTo(x - s, y + s * 0.8); g.closePath(); }
   g.stroke(); }
 // The warning receiver shows who is radiating, by bearing; a stronger signal sits nearer the centre. Friendly sets are dim and steady. A hostile is red.
-// A hostile with its guns on you is ringed and tied to the centre by a line, and the word LOCK shows. A missile homing on you is a flashing cross, with MISSILE.
-function drawRwr(emitters, st) { const g = rwrG, W = 256, cx = W / 2, cy = W / 2, R = W * 0.47, fl = (clockT * 5 | 0) % 2 === 0; g.clearRect(0, 0, W, W);
+// Each hostile strobe carries its type letter at the tip (build AK): S search, T track (fire control on you), J jammer, U an emitter you hold no intel on.
+// A hostile with its guns on you is ringed and tied to the centre by a line; a lock your jamming holds off shows a dashed amber ring. A missile homing on you is a flashing cross marked M.
+// The strip below the scope carries CLEAR, LOCK or MISSILE, and the MUTE button.
+function drawRwr(emitters, st) { const g = rwrG, W = 256, cx = W / 2, cy = W / 2, R = W * 0.47, fl = (clockT * 5 | 0) % 2 === 0; g.clearRect(0, 0, W, 320);
   g.fillStyle = '#04090d'; g.beginPath(); g.arc(cx, cy, R + 4, 0, 7); g.fill(); g.strokeStyle = st.lvl === 3 && fl ? '#ff3b30' : st.lvl === 2 ? AM : 'rgba(111,200,255,.7)'; g.lineWidth = st.lvl >= 2 ? 6 : 3; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
   g.strokeStyle = 'rgba(111,200,255,.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, R * 0.5, 0, 7); g.stroke();
   g.strokeStyle = 'rgba(111,200,255,.6)'; g.lineWidth = 2; for (let a = 0; a < 360; a += 90) { const t = (a - 90) * D2R; g.beginPath(); g.moveTo(cx + R * 0.86 * Math.cos(t), cy + R * 0.86 * Math.sin(t)); g.lineTo(cx + R * Math.cos(t), cy + R * Math.sin(t)); g.stroke(); }
   // Every radar in range shows as a strobe on its bearing from the nose: red hostile, green friendly, white for an emitter the IFF cannot place.
   // A nearer radar draws a longer, brighter strobe: 1.5 km fills about three quarters of the radius, 10 km about two fifths, 60 km a stub. Each strobe flares as that radar's beam sweeps across you.
-  for (const e of emitters) { const t = (e.brg - 90) * D2R, ct = Math.cos(t), sn = Math.sin(t), r0 = 16, r1 = r0 + (R * 0.94 - r0) * e.rs, col = e.hostile ? '#ff4a3a' : e.fr ? '#5ee07a' : '#e8eef2';
-    g.globalAlpha = (0.35 + 0.65 * e.rs) * (e.lock ? 1 : 0.55 + 0.45 * e.blink); g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = e.lock ? 7 : e.hostile ? 5 : 4;
-    g.beginPath(); g.moveTo(cx + r0 * ct, cy + r0 * sn); g.lineTo(cx + r1 * ct, cy + r1 * sn); g.stroke();
-    if (e.lock) { g.lineWidth = 3; g.beginPath(); g.arc(cx + r1 * ct, cy + r1 * sn, 12, 0, 7); g.stroke(); } g.globalAlpha = 1; g.lineCap = 'butt'; }
-  for (const b of st.msl) { const t = (b - 90) * D2R, x = cx + R * 0.7 * Math.cos(t), y = cy + R * 0.7 * Math.sin(t); g.strokeStyle = fl ? '#ffffff' : '#ff3b30'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 11, y - 11); g.lineTo(x + 11, y + 11); g.moveTo(x + 11, y - 11); g.lineTo(x - 11, y + 11); g.stroke(); }
+  const tags = [];
+  for (const e of emitters) { const t = (e.brg - 90) * D2R, ct = Math.cos(t), sn = Math.sin(t), r0 = 16, r1 = r0 + (R * 0.94 - r0) * e.rs, col = e.letter === 'U' ? '#e6c98a' : e.hostile ? '#ff4a3a' : e.fr ? '#5ee07a' : '#e8eef2';
+    if (e.jam) { g.globalAlpha = 0.55; g.strokeStyle = col; g.lineWidth = 2; for (let k = -3; k <= 3; k++) { const tk = t + k * 0.05, rr = r1 * (0.75 + 0.25 * (((clockT * 9 + k * 3) | 0) % 2)); g.beginPath(); g.moveTo(cx + r0 * Math.cos(tk), cy + r0 * Math.sin(tk)); g.lineTo(cx + rr * Math.cos(tk), cy + rr * Math.sin(tk)); g.stroke(); } g.globalAlpha = 1; }   /* a jammer: a fan of noise on its bearing */
+    else { g.globalAlpha = (0.35 + 0.65 * e.rs) * (e.lock ? 1 : 0.55 + 0.45 * e.blink); g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = e.lock ? 7 : e.hostile ? 5 : 4;
+      g.beginPath(); g.moveTo(cx + r0 * ct, cy + r0 * sn); g.lineTo(cx + r1 * ct, cy + r1 * sn); g.stroke(); g.lineCap = 'butt';
+      if (e.lock) { g.lineWidth = 3; g.beginPath(); g.arc(cx + r1 * ct, cy + r1 * sn, 12, 0, 7); g.stroke(); }
+      if (e.denied) { g.globalAlpha = 1; g.strokeStyle = AM; g.lineWidth = 3; g.setLineDash([5, 4]); g.beginPath(); g.arc(cx + r1 * ct, cy + r1 * sn, 13, 0, 7); g.stroke(); g.setLineDash([]); } g.globalAlpha = 1; }
+    if (e.letter) { let rl = Math.min(r1 + 15, R - 13); for (let k = 0; k < 4 && tags.some(([x, y]) => Math.hypot(x - cx - rl * ct, y - cy - rl * sn) < 20); k++) rl -= 21;   /* two letters on one bearing: step the second one in along its strobe */
+      tags.push([cx + rl * ct, cy + rl * sn, e.letter, col]); } }
+  g.font = "700 21px Oxanium, sans-serif"; g.textAlign = 'center'; for (const [x, y, l, col] of tags) { g.fillStyle = 'rgba(4,9,13,0.85)'; g.fillRect(x - 10, y - 11, 20, 22); g.fillStyle = col; g.fillText(l, x, y + 8); }
+  for (const b of st.msl) { const t = (b - 90) * D2R, x = cx + R * 0.7 * Math.cos(t), y = cy + R * 0.7 * Math.sin(t); g.strokeStyle = fl ? '#ffffff' : '#ff3b30'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 11, y - 11); g.lineTo(x + 11, y + 11); g.moveTo(x + 11, y - 11); g.lineTo(x - 11, y + 11); g.stroke(); g.fillStyle = '#ff3b30'; g.fillText('M', x + 20 * (Math.cos(t) >= 0 ? -1 : 1), y - 14); }
   g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 7, cy + 6); g.lineTo(cx, cy + 3); g.lineTo(cx - 7, cy + 6); g.fill();
-  g.font = "700 24px Oxanium, sans-serif"; g.textAlign = 'center'; const muted = clockT < st.mute; g.fillStyle = st.lvl === 3 ? (fl ? '#ff3b30' : '#ffffff') : st.lvl === 2 ? AM : CY; g.fillText(st.lvl === 3 ? 'MISSILE' : st.lvl === 2 ? 'LOCK' : 'CLEAR', cx, cy + R * 0.62);
-  if (muted && st.lvl >= 2) { g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText('MUTED', cx, cy - R * 0.5); } g.textAlign = 'left'; rwrT.needsUpdate = true; }
+  // the strip: status word on the left, MUTE on the right
+  const muted = clockT < st.mute, hm = Object.values(PT.hover).includes('rwr'); g.fillStyle = '#04090d'; g.fillRect(2, 264, W - 4, 54); g.strokeStyle = 'rgba(111,200,255,.5)'; g.lineWidth = 2; g.strokeRect(2, 264, W - 4, 54);
+  g.font = "700 27px Oxanium, sans-serif"; g.textAlign = 'left'; g.fillStyle = st.lvl === 3 ? (fl ? '#ff3b30' : '#ffffff') : st.lvl === 2 ? AM : CY; g.fillText(st.lvl === 3 ? 'MISSILE' : st.lvl === 2 ? 'LOCK' : 'CLEAR', 12, 301);
+  g.fillStyle = muted ? 'rgba(255,179,71,0.3)' : 'rgba(10,20,28,0.92)'; g.fillRect(152, 270, 96, 42); g.strokeStyle = hm ? '#ffffff' : muted ? AM : 'rgba(111,200,255,.8)'; g.lineWidth = hm ? 4 : 2; g.strokeRect(152, 270, 96, 42);
+  g.font = "700 19px Oxanium, sans-serif"; g.textAlign = 'center'; g.fillStyle = muted ? AM : TXT; g.fillText(muted ? 'MUTED' : 'MUTE', 200, 298); g.textAlign = 'left'; rwrT.needsUpdate = true; }
 
 // local traffic list: projected on the left of the glass, toggled with L (left Y in VR); drawn from squawks and your own sensors
 const listC = document.createElement('canvas'); listC.width = 768; listC.height = 1024; const listG = listC.getContext('2d'); const listT = new THREE.CanvasTexture(listC); listT.colorSpace = THREE.SRGBColorSpace;
@@ -2180,7 +2193,7 @@ function aiFighter(e, dt) {
     { if (e.burst <= 0) e.burst = 0.9; }
     if (e.burst > 0) { e.burst -= dt; if (e.fireT <= 0) { e.fireT = e.fac === 'mid' ? 0.13 : 0.16; e.gun = 1 - e.gun;
       const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 5.25 : -5.25, -0.73, -2.6];
-      const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = e.fac === 'mid' ? 0.016 : 0.01;
+      const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = (e.fac === 'mid' ? 0.016 : 0.01) * ewAimErr(e);   /* ewAimErr: your jamming on its fire-control band (11_xew.js); 1 when not jammed */
       const dir = want.clone().add(new THREE.Vector3((Math.random() - 0.5) * err, (Math.random() - 0.5) * err, (Math.random() - 0.5) * err)).normalize();
       shoot(e.fac === 'mid' ? 'tracer' : 'laser', p, dir, e.vel, e); sound.cue(e.fac === 'mid' ? 'tracer' : 'laser', p); }
       if (e.burst <= 0) e.fireT = 0.5 + Math.random() * 0.5; }
@@ -2472,6 +2485,193 @@ function updateDamage(dt) { for (const f of DMG.flash) if (f.t > 0) { f.t -= dt;
     for (const g of e.scars) if (g.userData.ember) g.userData.ember.material.opacity = 0.55 + Math.random() * 0.45;                // embers flicker
     if (e.hl < e.hlMax * 0.5) { const g = e.scars[(Math.random() * e.scars.length) | 0], p = world.worldToLocal(g.getWorldPosition(_dm1)); spark(p, 2, 9, 0xff8030, 1.0); spark(p, 1, 5, 0x2a2a2a, 2.4); } } }
 
+// ===== 11_xew.js =====
+// ===== ELECTRONIC WARFARE, first slice (build AK, 8 Dec 2026) =====
+// Own signature (RDR, IR, EO), jammer bands and modes with burn-through, raider detection of you, data link jamming both ways,
+// emitter types on the warning receiver, and emitter intel captured from kills. The EW panel and receiver drawing are in 12_ew_panel.js,
+// the training flights in 11_xew_train.js.
+// Rules for this file: its state lives in EW, never on S, RWR or raid, and it draws no random numbers. With the jammer off and nothing
+// staged, the game plays exactly as before: a raider's own radar sees you out to 12 km, which covers every range at which it picks a target.
+// Deferred to later slices: frequency hopping, purchasable signature upgrades and bought intel, home-on-jam and anti-radiation missiles,
+// jamming decoys, sun angle and planet shadow in the IR and EO terms.
+
+const EW_BANDS = ['S', 'T', 'L', 'M'], EW_BAND_NAME = { S: 'SEARCH', T: 'TRACK', L: 'LINK', M: 'SEEKER' };
+// Burn-through: inside this distance the victim's own signal beats your noise. A barrage puts a quarter of the power on each band,
+// so its burn-through distance is twice the spot distance (the square root of four), as in the combat doc.
+const EW_BT = { S: 2400, T: 1000, L: 0, M: 1500 };
+const EW_RADAR = 12000;      // a raider's search radar finds you out to here when nothing jams it
+const EW_HEAR = { radar: 25000, jam: 35000 };   // hostile receivers hear your radar and your jammer out to here (a bearing, enough to come looking)
+const EW_LINKJAM = 25000;    // an enemy link jammer cuts your fleet link inside this range of it
+const EW_STALE = 30;         // seconds a link track stays on the list after the link goes, ageing, before it drops
+const EW = { on: !Q.has('noew'), mode: 'spot', band: 'T', lk: new Map(), ir: 0.2, eo: 0.1, eoT: -99, sig: { rdr: 0, ir: 0.2, eo: 0.1 },
+  link: 'up', linkT: 0, intel: new Set(['orev', 'zevach']), jammers: [] };
+// ----- the jammer -----
+function ewPow(b) { if (!EW.on || !S.jam) return 0; return EW.mode === 'barrage' ? 0.25 : EW.band === b ? 1 : 0; }
+function ewBurn(b) { const p = ewPow(b); return p >= 1 ? EW_BT[b] : p > 0 ? EW_BT[b] * 2 : 0; }   // 0: that band is not jammed
+function ewJammed(b, d) { const p = ewPow(b); return p > 0 && d > ewBurn(b); }
+function ewCanEmit() { if (S.docked || insideBay(S.pos, 0)) { say('No emissions in the bay: jammer stays off'); return false; } return true; }
+function ewSet(mode, band, why) { if (!ewCanEmit()) return; const was = S.jam ? EW.mode + EW.band : 'off';
+  if (mode === 'off') S.jam = false; else { S.jam = true; EW.mode = mode; if (band) EW.band = band; }
+  const now = S.jam ? EW.mode + EW.band : 'off'; if (now === was) return; sound.cue('jam');
+  const t = !S.jam ? 'Jammer off' : EW.mode === 'barrage' ? 'Jammer: barrage, all four bands' : 'Jammer: spot ' + EW.band + ', ' + EW_BAND_NAME[EW.band].toLowerCase();
+  say(t); log('EW: ' + t + (why ? ' (' + why + ')' : '')); ewNote(S.jam ? 'jam-' + EW.mode : 'jam-off', why || ''); }
+// Touching a strobe spot-jams its band; touching it again while that band is spot-jammed moves the jammer to barrage.
+function ewStrobeJam(b) { if (!b) { say('Nothing to jam on that strobe'); return; } if (S.jam && EW.mode === 'spot' && EW.band === b) ewSet('barrage', null, 'receiver touch'); else ewSet('spot', b, 'receiver touch'); }
+addEventListener('keydown', e => { if (e.repeat || paused || comm.open) return; const m = /^Digit([1-5])$/.exec(e.code); if (!m) return;   /* 1 to 4 spot-jam S, T, L, M; 5 barrage. J still turns the jammer on and off. */
+  if (m[1] === '5') ewSet('barrage', null, 'key'); else ewSet('spot', EW_BANDS[+m[1] - 1], 'key'); });
+// ----- your signature: one number per sensor type, updated four times a second -----
+// RDR: your radar and jammer on the air. IR: engine heat, which follows throttle and spikes with boost, and cools over a few seconds.
+// EO: what an eye or camera picks out, a small base that flares for a moment with each gun burst or missile launch.
+function ewSignature(dt) { const sg = EW.sig, boost = S.boosting || S.cruiseOn || !!S.lane;
+  const irWant = S.dead || S.docked ? 0 : clamp(0.12 + 0.5 * clamp(S.thr, 0, 1) + (boost ? 0.38 : 0), 0, 1);
+  EW.ir += (irWant - EW.ir) * Math.min(1, dt / (irWant > EW.ir ? 1.2 : 4)); sg.ir = EW.ir;
+  sg.eo = S.dead || S.docked ? 0 : Math.max(0.1, Math.exp(-(clockT - EW.eoT) / 1.2));
+  sg.rdr = clamp((S.emcon ? 0 : 0.6) + (S.jam ? 0.4 : 0), 0, 1); }
+function ewRanges() { const sg = EW.sig; return { heard: (S.jam ? EW_HEAR.jam : 0) || (!S.emcon ? EW_HEAR.radar : 0), ir: 1500 + 6000 * sg.ir, eo: 1000 + 3000 * sg.eo }; }
+// ----- what a raider knows about you -----
+// own: how this raider finds you itself. RDR its radar (not when it flies dark), IR and EO passive, HEARD your emissions, HIT you just shot it.
+// A raid shares what any one of its raiders finds over its own data link (CUE), unless you jam their link.
+function ewGroup(e) { return raid.list.includes(e) ? raid.list : EWT.ents.includes(e) ? EWT.ents : null; }
+function ewOwn(e) { if (S.dead) return null; const d = e.obj.position.distanceTo(S.pos);
+  if (clockT - (e.aggro ?? -99) < 20) return 'HIT';
+  if (!e.dark && !(e.contact && e.contact.dark) && d < (ewPow('S') > 0 ? ewBurn('S') : EW_RADAR)) return 'RDR';
+  const R = ewRanges(); if (d < R.ir) return 'IR'; if (d < R.eo) return 'EO'; if (d < R.heard) return 'HEARD'; return null; }
+function ewTheirLink(e) { const p = ewPow('L'); if (!p) return true; return e.obj.position.distanceTo(S.pos) > (p >= 1 ? 20000 : 10000); }
+function ewKnows(e) { if (!EW.on || e.fac !== 'mid' || e.drone) return true; const o = ewOwn(e); if (o) return o;
+  const G = ewGroup(e); if (!G || !ewTheirLink(e)) return null;
+  for (const x of G) if (x !== e && !x.dead && !x.gone && ewTheirLink(x) && ewOwn(x)) return 'CUE';
+  return null; }
+// a raider that cannot find you does not count you among its targets
+{ const f = enemiesOf; enemiesOf = function (e) { const L = f(e); if (EW.on && e.fac === 'mid' && !e.drone && L.length && L[L.length - 1] === PLAYER && !ewKnows(e)) L.pop(); return L; }; }
+// gun aim: with its fire-control band jammed beyond burn-through, a raider shoots three times wider on spot jamming, twice on barrage
+function ewAimErr(e) { if (!EW.on || e.fac !== 'mid' || !e.tgt || !e.tgt.isPlayer) return 1; const d = e.obj.position.distanceTo(S.pos); return ewJammed('T', d) ? (ewPow('T') >= 1 ? 3 : 2) : 1; }
+// ----- emitter types -----
+// Each radiating contact has a type. The receiver shows it as a letter at the tip of its strobe: S search, T track (fire control on you),
+// M missile guidance, J jammer. An emitter whose type you have no intel on shows U, unknown. Killing one captures its intel.
+const EW_TYPES = { orev: 'Orev fighter radar', zevach: 'Zevach search radar', mjam: 'Midianite link jammer' };
+function ewTypeOf(c) { return c.ewType || (c.hostileShip ? 'zevach' : c.ent && c.ent.fac === 'mid' ? 'orev' : null); }
+function ewLetter(c, e, d) { const ty = ewTypeOf(c); if (!ty) return ''; if (!EW.intel.has(ty)) return 'U'; if (c.ewJammer) return 'J';
+  if (e && e.tgt && e.tgt.isPlayer && e.st === 'attack' && d < 6000) return 'T'; return 'S'; }
+function ewBandOf(letter) { return letter === 'T' ? 'T' : letter === 'S' ? 'S' : letter === 'M' ? 'M' : null; }
+{ const f = emitters; emitters = function () { const out = f(); if (!EW.on) return out; const keep = [];
+    for (const m of out) { if (m.c.dark) continue; const e = m.c.ent; m.letter = m.hostile || m.c.ewType ? ewLetter(m.c, e, m.d) : ''; m.jam = !!m.c.ewJammer && !!m.c.jamOn;
+      if (m.lock && ewJammed('T', m.d)) { m.lock = false; m.denied = true; EW.denied = clockT; }   /* your jamming holds its lock off */
+      else if (m.lock && ewPow('T') > 0) EW.burnT = clockT;   /* it burned through your jamming */
+      keep.push(m); }
+    EW.em = keep; return keep; }; }
+function ewIntel(c) { const ty = ewTypeOf(c); if (!ty || EW.intel.has(ty)) return; EW.intel.add(ty); say('Emitter intel captured: ' + EW_TYPES[ty]); log('EW: intel captured, ' + EW_TYPES[ty]); ewNote('intel', EW_TYPES[ty]); }
+{ const f = kill; kill = function (e, by) { const r = f.apply(this, arguments); if (EW.on && by === 'player' && e.contact) ewIntel(e.contact); return r; }; }
+// ----- flashes for the EO term -----
+{ const f = shoot; shoot = function (kind, p, dir, baseVel, owner) { if (owner === 'player') EW.eoT = clockT; return f.apply(this, arguments); }; }
+{ const f = launch; launch = function (kind, p, dir, baseVel, tgt, owner) { if (owner === 'player') EW.eoT = clockT; return f.apply(this, arguments); }; }
+// ----- the fleet data link -----
+// up: fresh tracks. own: you are jamming the link band yourself, so your own fleet's link goes too (the fratricide cost).
+// jammed: an enemy link jammer is on the air within range of you. Either way linked tracks freeze where they were last reported, age, and drop after EW_STALE seconds.
+function ewLinkState() { if (!EW.on || S.rogue) return S.rogue ? 'lost' : 'up'; if (ewPow('L') > 0) return 'own';
+  for (const j of EW.jammers) if (j.c.jamOn && !j.e.dead && !j.e.gone && j.e.obj.position.distanceTo(S.pos) < EW_LINKJAM) return 'jammed'; return 'up'; }
+function ewLinkText() { const s = EW.link; return s === 'up' ? 'LINK UP' : s === 'lost' ? 'LINK LOST' : (s === 'own' ? 'LINK: OWN JAM ' : 'LINK JAMMED ') + Math.floor(clockT - EW.linkT) + 'S'; }
+// called from tracks(): returns the position to show for a linked contact (relative to you), with its age, or null when the link no longer holds it
+const _ewl = new THREE.Vector3();
+// The memory sits in EW.lk, keyed by contact, so the contacts themselves (and the replay dump that reads them) carry nothing new.
+function ewLinkTrack(c, p, fresh) { let m = EW.lk.get(c); if (fresh) { if (!m) EW.lk.set(c, m = { a: new THREE.Vector3(), t: 0 }); m.a.copy(p).add(S.pos); m.t = clockT; return { p, age: 0 }; }
+  if (!m || EW.link === 'up' || EW.link === 'lost' || clockT - m.t > EW_STALE || m.t < EW.linkT - 0.5) return null;
+  return { p: _ewl.copy(m.a).sub(S.pos).clone(), age: clockT - m.t }; }
+// ----- per-frame update, after the war update -----
+let ewAcc = 0;
+function ewUpdate(dt) { if (!EW.on || paused) return; ewSignature(dt);
+  { const s = ewLinkState(); if (s !== EW.link) { if (s !== 'up' && EW.link === 'up') EW.linkT = clockT; log('EW: fleet link ' + s); if (s !== 'up') say(s === 'own' ? 'Your jammer is on the link band: fleet link down' : s === 'jammed' ? 'Fleet link jammed. Linked tracks are going stale' : 'Fleet link lost'); else say('Fleet link back up'); ewNote('link-' + s); EW.link = s; } }
+  // the jammer draws about a quarter of ship power: gun energy and shields recharge a quarter slower while it runs
+  if (S.jam && !S.dead) { if (S.gunE < 1) S.gunE = Math.max(0, S.gunE - dt * 0.22 * 0.25); if (S.shield < 1) S.shield = Math.max(0, S.shield - dt * 0.02 * 0.25); }
+  if ((ewAcc += dt) < 0.25) return; ewAcc = 0;
+  // raider awareness: a raider that has lost you for six seconds stops hunting you
+  for (const e of ENTS) { if (e.fac !== 'mid' || e.kind !== 'fighter' || e.dead || e.gone || e.drone) continue; const k = ewKnows(e);
+    if (k) { if (!e._ewK) { e._ewK = k; if (e.tgt && e.tgt.isPlayer || EWT.ents.includes(e)) log('EW: ' + e.contact.name + ' has you (' + k + ') at ' + (e.obj.position.distanceTo(S.pos) / 1000).toFixed(1) + ' km'); } e._ewLost = 0; e._ewK = k; }
+    else { e._ewK = null; if (e.tgt && e.tgt.isPlayer) { e._ewLost = (e._ewLost || 0) + 0.25; if (e._ewLost > 6) { e.tgt = null; e._ewLost = 0; log('EW: ' + e.contact.name + ' lost you'); } } } }
+  // missile seekers: a seeker held under jamming beyond burn-through for 1.5 s loses you, and the missile flies on along its last line
+  for (const h of homers) if (h.tgt && h.tgt.isPlayer && h.owner !== 'player') { const d = h.p.distanceTo(S.pos); h.ewJ = ewJammed('M', d) ? (h.ewJ || 0) + 0.25 : 0;
+    if (h.ewJ >= 1.5) { h.tgt = null; h.ewLost = true; say('Missile seeker jammed: it has lost you'); log('EW: missile seeker jammed at ' + Math.round(d) + ' m (' + EW.mode + ')'); ewNote('seeker', Math.round(d) + ' m'); }
+    else if (ewPow('M') > 0) EW.burnM = clockT; } }
+{ const f = updateWar; updateWar = function (dt) { f(dt); ewUpdate(dt); }; }
+// test-card and log hook: the card wraps this to tick its rows
+function ewNote(k, d) { }
+
+// ===== 11_xew_train.js =====
+// ---------- EW training flights, picked on the start page (build AK, 8 Dec 2026) ----------
+// Each flight is staged 24 km out from Shilo on the side away from Gilad, beyond the fleet's guns and the Kinor patrol, and holds off the normal raids while it runs.
+// EW 1, Stay dark: two radar-silent raiders patrol across your path to a waypoint 11 km out. They find you only by your heat, your gun flashes
+//   or your emissions. Reach the waypoint unseen. Every sighting names its cause.
+// EW 2, Jam the lock: two raiders come at you with radars on. Watch S turn to T as they close, spot-jam T to hold their lock off,
+//   and see them burn through inside a kilometre. A training missile follows at 35 s: jam the seeker band and it loses you.
+// EW 3, Link jammed: a Midianite link jammer with two escorts. Eight seconds in it comes on the air: your linked tracks freeze, age and drop,
+//   and its strobe shows U. Your radar brings the picture back at the cost of being heard. Kill the jammer to capture its intel and restore the link.
+// Training raiders that pick you up by any means come for you; normal raiders still only pick targets inside their usual reach.
+const EWT_LIST = [['', 'None: normal flight'], ['ew1', 'EW 1: Stay dark (signature)'], ['ew2', 'EW 2: Jam the lock (jammer, burn-through)'], ['ew3', 'EW 3: Link jammed (data link, intel)']];
+const EWT = { id: null, pending: '', ents: [], cts: [], objs: [], t: 0, spotted: null, done: false, msl: null, mslT: 0, jam: null, wp: null, base: null, f: null, stale: false };
+const _ewtA = new THREE.Vector3(), _ewtB = new THREE.Vector3(), _ewtM = new THREE.Matrix4(), _ewtU = new THREE.Vector3(0, 1, 0);
+// point an object's nose (-z) from p toward q, in world-group coordinates (Object3D.lookAt would mix in the world group's shift)
+function ewtAim(o, p, q) { o.quaternion.setFromRotationMatrix(_ewtM.lookAt(p, q, _ewtU)); }
+{ const lb = document.createElement('label'); lb.htmlFor = 'ewtsel'; lb.style.cssText = 'display:block;margin-top:8px';
+  lb.innerHTML = 'EW training flight <select id="ewtsel">' + EWT_LIST.map(([v, n]) => `<option value="${v}">${n}</option>`).join('') + '</select>';
+  $('start').parentNode.parentNode.appendChild(lb); $('ewtsel').onchange = e => { EWT.pending = e.target.value; log('EW training flight picked: ' + (EWT.pending || 'none')); }; }
+function ewtName(id) { return (EWT_LIST.find(x => x[0] === id) || ['', ''])[1].split(' (')[0]; }
+function ewtContact(o, name, opt) { const c = Object.assign({ name, he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + EWT.cts.length * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: name.toUpperCase(), type: 'Raider', fac: 'Midian' } }, opt); CONTACTS.push(c); EWT.cts.push(c); return c; }
+function ewtRaider(name, pos, look, opt = {}, eopt = {}) { const o = buildOrev(); world.add(o); o.position.copy(pos); ewtAim(o, pos, look); o.updateMatrixWorld(true); EWT.objs.push(o);
+  const c = ewtContact(o, name, opt), e = makeFighter(o, 'mid', Object.assign({ contact: c, spd: 200, st: 'patrol' }, eopt)); c.ent = e; e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(e.spd); EWT.ents.push(e); return e; }
+function ewtRing(ctr, r, f, rt) { return [...Array(8)].map((_, k) => { const a = k * Math.PI / 4; return ctr.clone().addScaledVector(f, Math.cos(a) * r).addScaledVector(rt, Math.sin(a) * r); }); }
+function ewtEnd(why) { if (!EWT.id) return; for (const e of EWT.ents) { const i = ENTS.indexOf(e); if (i >= 0) ENTS.splice(i, 1); }
+  for (const c of EWT.cts) { const i = CONTACTS.indexOf(c); if (i >= 0) CONTACTS.splice(i, 1); if (target === c) target = null; } for (const o of EWT.objs) world.remove(o);
+  for (let i = homers.length - 1; i >= 0; i--) if (homers[i] === EWT.msl) { const h = homers[i]; h.mesh.visible = false; world.remove(h.mesh); homerPool[h.kind].push(h.mesh); homers.splice(i, 1); }
+  log('EW training: ' + ewtName(EWT.id) + ' ended (' + why + ')'); EWT.id = null; EWT.ents = []; EWT.cts = []; EWT.objs = []; EWT.msl = null; EW.jammers = []; raid.next = Math.max(60, Math.min(raid.next, 150)); }
+function ewtStart(id) { if (EWT.id) ewtEnd('restart'); if (!id) return; EWT.busy = true; reset(); EWT.busy = false;
+  const f = toPlanet.clone().negate().setY(0).normalize(), up = new THREE.Vector3(0, 1, 0), rt = new THREE.Vector3().crossVectors(f, up).normalize(), B = f.clone().multiplyScalar(24000).add(new THREE.Vector3(0, 1500, 0));
+  Object.assign(EWT, { id, t: 0, spotted: null, done: false, msl: null, mslT: 35, jam: null, wp: null, base: B, f, rt, stale: false, ents: [], cts: [], objs: [] });
+  S.pos.copy(B); S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(B, B.clone().add(f), up)); S.thr = id === 'ew1' ? 0.3 : 0.45; S.spd = S.thr * 260; S.vel.set(0, 0, -1).applyQuaternion(S.q).multiplyScalar(S.spd);
+  S.emcon = true; S.jam = false; EW.mode = 'spot'; EW.band = 'T'; EW.ir = 0.25; EW.jammers = []; raid.next = Math.max(raid.next, 1200); target = null;
+  if (id === 'ew1') { const wpP = B.clone().addScaledVector(f, 11000), o = new THREE.Group(); o.position.copy(wpP); glow(0x5fe08a, 260, [0, 0, 0], o, 0.9); world.add(o); EWT.objs.push(o);
+    EWT.wp = ewtContact(o, 'Waypoint', { he: '', cls: 'Training waypoint', kind: undefined, emit: 0, r: 60, plan: 'mark', sq: { code: '0001', call: 'WAYPOINT', type: 'Training mark', fac: 'Israelite' } }); target = EWT.wp;
+    [-1, 1].forEach((s, i) => { const ctr = B.clone().addScaledVector(f, 6000).addScaledVector(rt, s * 3600).addScaledVector(up, 100 * s); const e = ewtRaider('Orev ' + (i + 1), ctr.clone().addScaledVector(f, 500), ctr, { dark: true, emit: 0 }, { spd: 170 }); e.loop = ewtRing(ctr, 500, f, rt); e.wp = 0; });
+    say('EW 1, Stay dark. Two radar-silent raiders patrol across your path. Reach the waypoint unseen: radar and jammer off, throttle low, no boost, no guns.'); }
+  if (id === 'ew2') { [-1, 1].forEach((s, i) => { const p = B.clone().addScaledVector(f, 9000).addScaledVector(rt, s * 800).addScaledVector(up, 150 * i); const e = ewtRaider('Orev ' + (i + 1), p, B, {}, { spd: 220, st: 'attack' }); e.tgt = PLAYER; });
+    say('EW 2, Jam the lock. Two raiders ahead with radars on. Watch S turn to T, then touch the T strobe or press 2 to spot-jam it. A training missile follows at 35 seconds: jam M.'); }
+  if (id === 'ew3') { const J = B.clone().addScaledVector(f, 14000).addScaledVector(up, 300), o = buildOrev(); world.add(o); o.position.copy(J).addScaledVector(rt, 900); ewtAim(o, o.position, J); o.updateMatrixWorld(true); EWT.objs.push(o);
+    const c = ewtContact(o, 'Midianite jammer', { cls: 'Midianite EW craft, 12 m', emit: 0.6, sweep: 1.1, ewType: 'mjam', ewJammer: true, jamOn: false, sq: { mode: 'silent', code: '', call: 'JAMMER', type: 'EW craft', fac: 'Midian' } });
+    const e = makeFighter(o, 'mid', { contact: c, drone: true, st: 'drone', spd: 160 }); c.ent = e; EWT.ents.push(e); EWT.jam = { c, e, ctr: J, a: 0 }; EW.jammers.push(EWT.jam);
+    [-1, 1].forEach((s, i) => { const ctr = J.clone().addScaledVector(rt, s * 1200); const x = ewtRaider('Orev ' + (i + 1), ctr.clone().addScaledVector(f, -1800), J); x.loop = ewtRing(ctr, 1800, f, rt); x.wp = i * 4; });
+    say('EW 3, Link jammed. A Midianite jammer and two escorts 14 km ahead. Watch your linked tracks when it comes on the air. Kill the jammer to restore the link.'); }
+  log('EW training: ' + ewtName(id) + ' started'); ewNote('start-' + id); }
+// ----- each frame while a training flight runs -----
+const EWT_WHY = { RDR: 'its radar', IR: 'your engine heat', EO: 'your gun or missile flash', HEARD: 'your radar or jammer emissions', CUE: "its wingman's data link", HIT: 'your fire' };
+function ewtUpdate(dt) { if (EWT.pending !== null && EWT.pending !== undefined && EWT.pending !== '__done') { const id = EWT.pending; EWT.pending = '__done'; if (id) ewtStart(id); }
+  if (!EWT.id || paused) return; EWT.t += dt; const id = EWT.id;
+  // any training raider that picks you up comes for you, and the first sighting is named with its cause
+  for (const e of EWT.ents) { if (e.drone || e.dead || e.gone) continue; const k = ewKnows(e); if (!k || k === true) continue;
+    if (!(e.tgt && e.tgt.isPlayer)) { e.tgt = PLAYER; e.st = 'attack'; e.t = 0; }
+    if (!EWT.spotted && id !== 'ew2') { EWT.spotted = k; const d = e.obj.position.distanceTo(S.pos); say('Spotted: ' + e.contact.name + ' picked you up by ' + EWT_WHY[k] + ' at ' + (d / 1000).toFixed(1) + ' km');
+      log('EW training: spotted by ' + e.contact.name + ' via ' + k + ' at ' + Math.round(d) + ' m; IR ' + EW.sig.ir.toFixed(2) + ', EO ' + EW.sig.eo.toFixed(2) + ', radar ' + (S.emcon ? 'off' : 'on') + ', jammer ' + (S.jam ? EW.mode : 'off'));
+      ewNote('spotted-' + k, id); if (k === 'IR' && (S.boosting || EW.sig.ir > 0.6)) ewNote('spotted-boost', id); } }
+  if (id === 'ew1' && !EWT.done && EWT.wp && EWT.wp.obj.position.distanceTo(S.pos) < 800) { EWT.done = true; const ok = !EWT.spotted; say(ok ? 'Waypoint reached unseen. EW 1 complete.' : 'Waypoint reached, but they saw you. Fly it again from the card for a clean run.'); log('EW training: EW 1 waypoint reached ' + (ok ? 'unseen' : 'after being spotted via ' + EWT.spotted) + ' in ' + EWT.t.toFixed(0) + ' s'); if (ok) ewNote('ew1-done'); }
+  if (id === 'ew2') { if ((EW.em || []).some(m => m.letter === 'T')) ewNote('ew2-T');
+    if (EW.denied && clockT - EW.denied < 0.5) ewNote('ew2-denied'); if (EW.burnT && clockT - EW.burnT < 0.5) ewNote('ew2-burn');
+    if (!EWT.msl && EWT.t > EWT.mslT) ewtMissile();
+    if (EWT.msl && !homers.includes(EWT.msl)) { log('EW training: training missile ' + (EWT.msl.ewLost ? 'lost you to jamming and flew wide' : 'reached you (a training round: no damage)')); EWT.msl = null; EWT.mslT = 1e9; } }
+  if (id === 'ew3') { const J = EWT.jam;
+    if (J && !J.e.dead && !J.e.gone) { J.a += dt * 0.12; const o = J.e.obj; _ewtA.copy(J.ctr).addScaledVector(EWT.f, Math.cos(J.a) * 900).addScaledVector(EWT.rt, Math.sin(J.a) * 900); _ewtB.copy(_ewtA).sub(o.position); J.e.vel.copy(_ewtB).divideScalar(Math.max(dt, 1e-3)); ewtAim(o, o.position, _ewtA); o.position.copy(_ewtA); o.updateMatrixWorld(true);
+      if (!J.c.jamOn && EWT.t > 8) { J.c.jamOn = true; say('Midianite jammer on the air: fleet link jammed'); log('EW training: link jammer on'); } }
+    if (!EWT.stale && tracks().some(r => r.age > 10)) { EWT.stale = true; ewNote('ew3-age'); }
+    if ((EW.em || []).some(m => m.letter === 'U')) ewNote('ew3-U');
+    if (EW.link === 'jammed' && !S.emcon && tracks().some(r => r.src === 'RDR' && EWT.cts.includes(r.c))) ewNote('ew3-radar');
+    if (ewPow('L') > 0 && EWT.ents.some(e => !e.drone && !e.dead && !e.gone && !ewTheirLink(e))) ewNote('ew3-their'); } }
+// the EW 2 training missile: from about 7 km, 35 degrees right of your nose. The card's MISSILE button fires another.
+function ewtMissile() { const from = S.pos.clone().add(new THREE.Vector3(4000, 400, -5700).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai');
+  EWT.msl = homers[homers.length - 1]; EWT.msl.life = 14; log('EW training: training missile fired at you from ' + Math.round(from.distanceTo(S.pos)) + ' m'); say('Missile launch, right of the nose. Jam the seeker: press 4, or touch the M cross.'); }
+{ const f = updateWar; updateWar = function (dt) { f(dt); ewtUpdate(dt); }; }
+{ const f = reset; reset = function () { if (EWT.id && !EWT.busy) ewtEnd('reset'); return f.apply(this, arguments); }; }
+if (Q.has('debug')) window.__ew = { EW, EWT, start: id => ewtStart(id), set: (m, b) => ewSet(m, b, 'test'), radar: () => toggleEmcon(), knows: () => EWT.ents.map(e => [e.contact.name, ewKnows(e), e.tgt && e.tgt.isPlayer ? 'P' : '-', Math.round(e.obj.position.distanceTo(S.pos))]),
+  em: () => (EW.em || []).map(m => [m.c.name, m.letter, m.lock, !!m.denied, Math.round(m.d)]), trk: () => tracks().map(r => [r.c.name, r.src, Math.round(r.age || 0)]), log: () => LOG.slice(-40), rwr: () => RWR.lvl, msl: () => homers.map(h => [h.kind, h.owner, !!h.tgt, Math.round(h.p.distanceTo(S.pos))]),
+  thr: v => { S.thr = v; }, fire: () => { EW.eoT = clockT; }, kill: name => { const e = EWT.ents.find(x => x.contact.name === name); if (e) hurt(e, 1e5, 'player', e.obj.position.clone()); }, cv: () => ({ nav: SCR.nav.c.toDataURL(), rwr: rwrC.toDataURL(), list: (drawList(), listC.toDataURL()), plot: SCR.scope.c.toDataURL(), stat: SCR.stat.c.toDataURL(), tc: tcC.toDataURL() }), tab: i => listAct({ tab: i }), page: i => { TC.page = i; TC.key = ''; tcDraw(); }, tc: () => TC.rows.filter(r => TC.s[r[0]] === 1).map(r => r[0]),
+  near: d => EWT.ents.forEach((e, i) => { if (e.drone) return; const p = S.pos.clone().add(new THREE.Vector3((i - 0.5) * 120, 0, -d).applyQuaternion(S.q)); e.obj.position.copy(p); ewtAim(e.obj, p, S.pos); e.obj.updateMatrixWorld(true); e.vel.set(0, 0, -1).applyQuaternion(e.obj.quaternion).multiplyScalar(e.spd); }), missile: () => ewtMissile(), t: () => EWT.t, skip: s => { EWT.t += s; },
+  s: () => ({ jam: S.jam, mode: EW.mode, band: EW.band, sig: EW.sig, link: EW.link, gunE: S.gunE, pos: S.pos.toArray().map(Math.round) }) };
+
 // ===== 12_displays.js =====
 // ---------- displays: projected flight display, radar, nav card, target readout, status, warning scope ----------
 const _hv = new THREE.Vector3(), _hq = new THREE.Quaternion();
@@ -2617,16 +2817,18 @@ function rwrMute() { RWR.mute = clockT + 20; say('Warning sound muted for 20 sec
 // RDR your radar, LNK the fleet's radars, SQK its own squawk, VIS your eyes, BRG a bearing from its emissions with no range.
 const TRK = { t: -99, rows: [] };
 function tracks() { if (clockT - TRK.t < 0.1 && TRK.rows.length) return TRK.rows; TRK.t = clockT; const radar = !S.emcon, link = fleetLink(), rows = TRK.rows = []; _lq.copy(S.q).invert();
-  for (const c of CONTACTS) { if (!c.obj.visible) continue; const p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
+  for (const c of CONTACTS) { if (!c.obj.visible) continue; let p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
     const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
     let src = null, rp = p, id = sq;
-    const lnk = link && fleetSees(c.obj);   // the fleet's radars hold this contact and pass it to you
+    let lnk = link && fleetSees(c.obj), lage = 0;   // the fleet's radars hold this contact and pass it to you
+    let lp = null; if (EW.on && link) { const lt = ewLinkTrack(c, p, lnk && EW.link === 'up'); lnk = !!lt; if (lt && lt.age > 0) { lage = lt.age; lp = lt.p; } }   /* link jammed (11_xew.js): the last linked position, ageing */
     if (mode === 'silent') { src = inRadar ? 'RDR' : d < 4000 ? 'VIS' : lnk ? 'LNK' : c.kind && c.emit > 0 ? 'BRG' : null; if (!src) continue; id = c.vox ? { code: '', call: sq.call, type: sq.type, fac: sq.fac, vox: true } : null; }   // a dark ship shows only what your sensors find
     else { if (mode === 'false' && sq.fake) { id = sq.fake; rp = p.clone().add(sq.fake.off || new THREE.Vector3()); } src = inRadar ? 'RDR' : lnk ? 'LNK' : 'SQK'; }
+    if (src === 'LNK' && lage > 0) p = lp; else lage = 0;
     const use = src === 'RDR' || src === 'VIS' || src === 'LNK' ? p : rp, rng = use.length(), l = use.clone().applyQuaternion(_lq), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
     const now = clockT; let clos = null; if (c._lt != null && now - c._lt > 0.2) clos = -(rng - c._lr) / (now - c._lt); if (c._lt == null || now - c._lt > 0.2) { c._lr = rng; c._lt = now; c._cl = clos ?? c._cl; }
     const mismatch = (src === 'RDR' || src === 'LNK') && mode === 'false' && rp.distanceTo(p) > 300;
-    const r = { c, id, src, rng, brg, l, clos: c._cl, mismatch, silent: mode === 'silent' }; r.grp = listGroup(r); const e = c.ent || (c === ZEV.contact ? ZEV.ent : null);
+    const r = { c, id, src, rng, brg, l, clos: lage ? null : c._cl, mismatch, silent: mode === 'silent', age: lage }; r.grp = listGroup(r); const e = c.ent || (c === ZEV.contact ? ZEV.ent : null);
     r.onYou = !!(e && !e.dead && e.fac === 'mid' && e.tgt && e.tgt.isPlayer); r.fight = !!(e && !e.dead && ((e.tgt && !e.tgt.dead && !e.tgt.gone && e.st !== 'patrol') || clockT - (e.lastHit ?? -99) < 6)); rows.push(r); }
   return rows; }
 // ----- the tactical plot: touch a symbol to track that ship -----
@@ -2642,28 +2844,8 @@ function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode ===
       ds.sort((a, b) => a - b); need = h < 1e9 ? h * 1.2 : (ds[Math.min(3, ds.length - 1)] || cap) * 1.1; }
     let j = RSTEPS.findIndex(s => s >= need); if (j < 0) j = RSTEPS.length - 1; if (j === radarZ.i - 1 && need > RSTEPS[j] * 0.85) j = radarZ.i; radarZ.i = j; }
   return Math.min(RSTEPS[radarZ.i], cap); }
-// FLEET: one row per friendly flight. Line one: callsign and what the flight is doing (red when any member is fighting).
-// Line two: a bar per aircraft (shield over hull, LOST when shot down) and, on the right, time left on station or range to the lead.
+// Fleet status lives on the WING tab of the traffic list since build AK (drawWing in 12_ew_panel.js).
 const FLEET_PH = { down: 'IN BAY', out: 'OUTBOUND', cap: 'ON STATION', rtb: 'RETURNING' };
-function drawFleet() { const { g, c, t } = SCR.nav, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H);
-  const L = WING.list, up = L.reduce((n, F) => n + F.members.filter(e => wingUp(e)).length, 0);
-  g.textAlign = 'left'; g.font = '700 18px Oxanium'; g.fillStyle = DIM; g.fillText('FLEET', 12, 24); g.textAlign = 'right'; g.fillText(up + ' AIRBORNE', W - 12, 24);
-  const rh = Math.min(44, (H - 40) / Math.max(1, L.length));
-  L.forEach((F, i) => { const y = 36 + i * rh, M = F.members, nums = M.map(e => e.contact.name.split(' ').pop()), fight = M.some(e => wingUp(e) && (e.st === 'attack' || e.st === 'break'));
-    const ph = fight ? 'ENGAGED' : F.phase === 'down' && F.alert ? 'ALERT' : FLEET_PH[F.phase] || F.phase.toUpperCase(), allLost = M.every(e => e.dead);
-    g.textAlign = 'left'; g.font = '700 17px Oxanium'; g.fillStyle = allLost ? DIM : TXT; g.fillText((F.name + ' ' + nums.join('-')).toUpperCase(), 12, y + 15);
-    g.textAlign = 'right'; g.fillStyle = fight ? RD : F.phase === 'cap' ? '#5fe08a' : F.phase === 'down' ? DIM : CY; g.fillText(ph, W - 12, y + 15);
-    M.forEach((e, k) => { const x = 12 + k * 128, bw = 104;
-      if (e.dead) { g.textAlign = 'left'; g.fillStyle = RD; g.font = '700 14px Oxanium'; g.fillText(nums[k] + ' LOST', x, y + 33); return; }
-      const sf = clamp(e.sh / e.shMax, 0, 1), hf = clamp(e.hl / e.hlMax, 0, 1), dim = e.down; g.textAlign = 'left'; g.fillStyle = DIM; g.font = '600 13px Oxanium'; g.fillText(nums[k], x, y + 34);
-      const bx = x + 18; g.fillStyle = '#16232c'; g.fillRect(bx, y + 23, bw, 11); g.fillStyle = dim ? '#3a5566' : CY; g.fillRect(bx, y + 23, bw * sf, 4);
-      g.fillStyle = dim ? '#4a5a4f' : hf > 0.6 ? '#5fe08a' : hf > 0.3 ? AM : RD; g.fillRect(bx, y + 28, bw * hf, 6); });
-    const lead = M.find(e => wingUp(e)); let r = '';
-    if (F.phase === 'cap' && F.vulT > 0) { const s = Math.ceil(F.vulT); r = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' LEFT'; }
-    else if (lead) { const d = lead.obj.position.distanceTo(S.pos); r = (d < 9950 ? (d / 1000).toFixed(1) : Math.round(d / 1000)) + ' KM'; }
-    g.textAlign = 'right'; g.font = '600 14px Oxanium'; g.fillStyle = DIM; g.fillText(r, W - 12, y + 34); });
-  if (!L.length) { g.textAlign = 'left'; g.fillStyle = DIM; g.font = '600 16px Exo2'; g.fillText('No flights yet', 12, 60); }
-  g.textAlign = 'left'; t.needsUpdate = true; }
 function drawScreens() {
   { const em = emitters(); rwrScan(em); drawRwr(em, RWR); }
   // The tactical plot: a flat plan view, you at the centre, nose up the screen, rings as true circles. Every contact is drawn from the best source that holds it:
@@ -2678,25 +2860,26 @@ function drawScreens() {
     const head = (kind, x, y, col, solid) => { g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2.4; g.beginPath();
       if (kind === 'H') { g.moveTo(x, y - 8); g.lineTo(x + 8, y); g.lineTo(x, y + 8); g.lineTo(x - 8, y); g.closePath(); } else if (kind === 'F') g.arc(x, y, 6, 0, 7); else if (kind === 'U') { g.moveTo(x, y - 8); g.lineTo(x + 7, y + 6); g.lineTo(x - 7, y + 6); g.closePath(); } else g.rect(x - (kind === 'B' ? 7 : 4.5), y - (kind === 'B' ? 7 : 4.5), kind === 'B' ? 14 : 9, kind === 'B' ? 14 : 9);
       solid ? g.fill() : g.stroke(); };
-    for (const r of rows) { const tg = r.c === target; if (LISTV.tab && r.grp !== LISTV.tab && !tg) continue;
+    const ftab = LISTV.tab === 4 ? 0 : LISTV.tab;   /* the WING tab filters nothing on the plot */
+    for (const r of rows) { const tg = r.c === target; if (ftab && r.grp !== ftab && !tg) continue; g.globalAlpha = r.age ? Math.max(0.3, 1 - r.age / 40) : 1;   /* a stale link track fades as it ages */
       const col = tg ? AM : r.grp === 1 ? RD : r.grp === 3 ? '#e6c98a' : r.c.kind === 'F' ? '#9fe0a0' : CY, kind = r.grp === 1 ? 'H' : r.grp === 3 ? 'U' : r.c.kind === 'F' ? 'F' : r.c.kind ? 'B' : 'C', a = Math.atan2(r.l.x, -r.l.z), d = Math.hypot(r.l.x, r.l.z);
       let x, y;
       if (r.src === 'BRG' || d > RNG) { const far = r.src !== 'BRG'; if (far && !tg && r.grp !== 1) continue;   // bearing only: a strobe. Beyond the plot's range: only your target and hostiles get a mark on the rim.
         x = cx + Math.sin(a) * R; y = cy - Math.cos(a) * R * TILT; g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = 0.75; if (!far) g.setLineDash([6, 6]); g.beginPath(); g.moveTo(x, y); g.lineTo(cx + Math.sin(a) * R * (far ? 0.9 : 0.72), cy - Math.cos(a) * R * TILT * (far ? 0.9 : 0.72)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; head(kind, x, y, col, false); }
       else { x = cx + r.l.x / RNG * R; y = cy + r.l.z / RNG * R;   /* plan position; height shows as a solid symbol above your wing plane, hollow below */
         head(kind, x, y, col, r.l.y >= 0);
-        labels.push({ x: x + 11, y: y + 6, s: r.id ? known(r.c).short : r.grp === 1 ? 'RAIDER' : 'UNK', col: tg ? AM : r.grp === 1 ? '#ffb0a6' : DIM, pri: (tg ? 0 : r.grp === 1 ? 1 : r.c.kind === 'F' ? 2 : 3) + d / RNG }); }
+        labels.push({ x: x + 11, y: y + 6, s: (r.id ? known(r.c).short : r.grp === 1 ? 'RAIDER' : 'UNK') + (r.age ? ' ' + Math.floor(r.age) + 's' : ''), col: tg ? AM : r.grp === 1 ? '#ffb0a6' : DIM, pri: (tg ? 0 : r.grp === 1 ? 1 : r.c.kind === 'F' ? 2 : 3) + d / RNG }); }
       if (r.onYou && fl) { g.strokeStyle = '#ff3b30'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 14, 0, 7); g.stroke(); }
       if (tg) { g.strokeStyle = AM; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 13, 0, 7); g.stroke(); }
       if (r.c === PLOT.hov) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 18, 0, 7); g.stroke(); }
-      PLOT.pts.push({ c: r.c, x, y }); }
+      g.globalAlpha = 1; PLOT.pts.push({ c: r.c, x, y }); }
     // names go on in order of importance; a name that would land on one already drawn is left off, so the plot stays readable
     { g.font = '600 18px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
       for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 20)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
     const link = fleetLink(); g.textAlign = 'center';   /* the screen is round: titles sit centred at the top and bottom, inside the disc */
     g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W / 2, 66);
-    g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = link ? '#9fe0a0' : RD; g.fillText(link ? 'LINK UP' : 'LINK LOST', W / 2, 458); if (LISTV.tab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
-  drawFleet();   /* the left screen: fleet status (7 Dec 2026), in place of the fixed lane map */
+    g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = EW.link === 'up' ? '#9fe0a0' : EW.link === 'lost' ? RD : AM; g.fillText(ewLinkText(), W / 2, 458); if (ftab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
+  drawEW();   /* the left screen: the EW panel (12_ew_panel.js) since build AK, 8 Dec 2026. Fleet status moved to the WING tab of the traffic list. */
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
     const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
     band(0, 34); g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText(pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);
@@ -2728,7 +2911,7 @@ function drawScreens() {
     bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Exo2'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
     g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px Oxanium"; // the first three tiles are touch buttons in the headset (12_point.js): radar on or off, radar range, jammer
-    [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? 'NOISE' : 'OFF', S.jam], ['ASSIST', S.assist ? 'ON' : 'OFF: COAST', !S.assist], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
+    [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? (EW.mode === 'spot' ? 'SPOT ' + EW.band : 'BARRAGE') : 'OFF', S.jam], ['ASSIST', S.assist ? 'ON' : 'OFF: COAST', !S.assist], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
       if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24); }); g.lineWidth = 1;
     t.needsUpdate = true; }
   if (CREW.diag) { drawDiag(); drawDiagList(); }
@@ -2789,9 +2972,10 @@ function known(c) { if (!c || !c.sq || c.sq.mode !== 'silent' || c.vox) return {
 const _lq = new THREE.Quaternion(); let LIST_ROWS = [];
 // The list shows one group at a time, seven ships to a page. Tabs across the top pick the group; buttons at the foot turn the page.
 // A raid switches the list to HOSTILE by itself and hands it back to ALL when the raid is over, unless you have picked a tab since.
-const LIST_TABS = ['ALL', 'HOSTILE', 'FRIENDLY', 'UNKNOWN'], LISTV = { tab: 0, page: 0, pages: 1, auto: false }, LIST_N = 7, LIST_TOP = 152, LIST_ROWH = 104, LIST_TABY = 62, LIST_TABH = 84, LIST_FOOT = 888;
+const LIST_TABS = ['ALL', 'HOSTILE', 'FRIENDLY', 'UNKNOWN', 'WING'], LIST_TW = 768 / 5, LISTV = { tab: 0, page: 0, pages: 1, auto: false }, LIST_N = 7, LIST_TOP = 152, LIST_ROWH = 104, LIST_TABY = 62, LIST_TABH = 84, LIST_FOOT = 888;
 function listAt(u, v) { const x = u * 768, y = (1 - v) * 1024;
-  if (y >= LIST_TABY && y < LIST_TABY + LIST_TABH) return { tab: clamp(Math.floor(x / 192), 0, 3) };
+  if (y >= LIST_TABY && y < LIST_TABY + LIST_TABH) return { tab: clamp(Math.floor(x / LIST_TW), 0, 4) };
+  if (LISTV.tab === 4 && y < LIST_FOOT) return null;   /* WING rows are for reading only */
   if (y >= LIST_FOOT) return x < 230 ? { page: -1 } : x > 538 ? { page: 1 } : null;
   const i = Math.floor((y - LIST_TOP) / LIST_ROWH); return i >= 0 && i < LIST_N && LIST_ROWS[i] ? { i, row: LIST_ROWS[i] } : null; }
 function listKey(h) { return 'list' + (h.row ? h.i : h.tab != null ? 'T' + h.tab : 'P' + h.page); }
@@ -2812,19 +2996,19 @@ function fleetSees(o) { o.getWorldPosition(_lk); for (const [src, rng] of LINK_S
 function drawList() { if (CREW.diag) { drawDiagList(); return; } const g = listG, W = 768, H = 1024; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.72)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
   const radar = !S.emcon; g.font = "700 36px Oxanium"; g.fillStyle = TXT; g.textAlign = 'left'; g.fillText('LOCAL TRAFFIC', 20, 46);
-  g.textAlign = 'right'; g.font = "700 24px Oxanium"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', W - 190, 44); g.textAlign = 'left';
-  const link = fleetLink(); g.textAlign = 'right'; g.fillStyle = link ? '#9fe0a0' : RD; g.font = '700 24px Oxanium'; g.fillText(link ? 'LINK UP' : 'LINK LOST', W - 20, 44); g.textAlign = 'left';
+  g.textAlign = 'right'; g.font = "700 24px Oxanium"; g.fillStyle = radar ? AM : CY; g.fillText(radar ? 'RDR ACTIVE' : 'RDR PASSIVE', 470, 44); g.textAlign = 'left';
+  g.textAlign = 'right'; g.fillStyle = EW.link === 'up' ? '#9fe0a0' : EW.link === 'lost' ? RD : AM; g.font = EW.link === 'up' ? '700 24px Oxanium' : '700 21px Oxanium'; g.fillText(ewLinkText(), W - 20, 44); g.textAlign = 'left';
   const rows = tracks();
-  const count = [rows.length, 0, 0, 0]; for (const r of rows) count[r.grp]++;
-  let view = LISTV.tab ? rows.filter(r => r.grp === LISTV.tab) : rows.slice();
+  const count = [rows.length, 0, 0, 0, WING.list.length]; for (const r of rows) count[r.grp]++;
+  let view = LISTV.tab === 4 ? [] : LISTV.tab ? rows.filter(r => r.grp === LISTV.tab) : rows.slice();
   view.sort((a, b) => LISTV.tab === 1 ? (b.onYou - a.onYou) || (a.rng - b.rng) : a.rng - b.rng);   // hostiles: the ones after you first, then nearest
   LISTV.pages = Math.max(1, Math.ceil(view.length / LIST_N)); LISTV.page = clamp(LISTV.page, 0, LISTV.pages - 1); const page = view.slice(LISTV.page * LIST_N, LISTV.page * LIST_N + LIST_N);
   LIST_ROWS = page.map(r => r.c); const hov = Object.values(PT.hover);
   // tabs
-  g.textAlign = 'center'; LIST_TABS.forEach((t, i) => { const x = i * 192 + 6, on = LISTV.tab === i, hot = i === 1 && count[1] > 0, hv = hov.includes('listT' + i);
-    g.fillStyle = on ? (i === 1 ? 'rgba(255,90,74,0.3)' : 'rgba(255,179,71,0.28)') : 'rgba(10,20,28,0.92)'; g.fillRect(x, LIST_TABY + 4, 180, LIST_TABH - 10);
-    g.strokeStyle = hv ? '#ffffff' : on ? (i === 1 ? RD : AM) : hot ? RD : 'rgba(111,200,255,0.7)'; g.lineWidth = hv ? 5 : 3; g.strokeRect(x, LIST_TABY + 4, 180, LIST_TABH - 10);
-    g.fillStyle = on ? (i === 1 ? '#ffb0a6' : AM) : hot ? RD : TXT; g.font = '700 27px Oxanium'; g.fillText(t, x + 90, LIST_TABY + 38); g.font = '700 23px Oxanium'; g.fillStyle = hot && !on ? RD : DIM; g.fillText(String(count[i]), x + 90, LIST_TABY + 66); });
+  g.textAlign = 'center'; LIST_TABS.forEach((t, i) => { const x = i * LIST_TW + 5, on = LISTV.tab === i, hot = i === 1 && count[1] > 0, hv = hov.includes('listT' + i);
+    g.fillStyle = on ? (i === 1 ? 'rgba(255,90,74,0.3)' : 'rgba(255,179,71,0.28)') : 'rgba(10,20,28,0.92)'; g.fillRect(x, LIST_TABY + 4, LIST_TW - 10, LIST_TABH - 10);
+    g.strokeStyle = hv ? '#ffffff' : on ? (i === 1 ? RD : AM) : hot ? RD : 'rgba(111,200,255,0.7)'; g.lineWidth = hv ? 5 : 3; g.strokeRect(x, LIST_TABY + 4, LIST_TW - 10, LIST_TABH - 10);
+    g.fillStyle = on ? (i === 1 ? '#ffb0a6' : AM) : hot ? RD : TXT; g.font = '700 25px Oxanium'; g.fillText(t, x + LIST_TW / 2 - 5, LIST_TABY + 38); g.font = '700 23px Oxanium'; g.fillStyle = hot && !on ? RD : DIM; g.fillText(String(count[i]), x + LIST_TW / 2 - 5, LIST_TABY + 66); });
   g.textAlign = 'left';
   let y = LIST_TOP + 4; for (const r of page) { const tgt = r.c === target, col = r.grp === 1 ? RD : r.mismatch ? RD : r.silent ? AM : CY;
     if (tgt) { g.fillStyle = 'rgba(111,200,255,0.3)'; g.fillRect(8, y - 4, W - 16, 100); g.fillStyle = '#bfe6ff'; g.fillRect(8, y - 4, 10, 100); }   // the ship you are tracking: a clear band of light across its row
@@ -2834,17 +3018,18 @@ function drawList() { if (CREW.diag) { drawDiagList(); return; } const g = listG
     g.textAlign = 'right'; g.font = '22px Exo2'; g.fillStyle = DIM; g.fillText(r.id ? r.id.type : (r.src === 'VIS' ? 'Unknown, ~' + Math.round(r.c.r * 2) + ' m' : 'Emitter'), W - 20, y + 28);
     if (r.onYou || r.fight || tgt) { g.font = '700 21px Oxanium'; g.fillStyle = r.onYou ? RD : r.fight ? AM : '#bfe6ff'; g.fillText(r.onYou ? 'ON YOU' : r.fight ? 'ENGAGED' : 'TRACKING', W - 20, y + 60); if (tgt && (r.onYou || r.fight)) { g.fillStyle = '#bfe6ff'; g.fillText('TRACKING', W - 20, y + 88); } }
     g.textAlign = 'left';
-    g.font = "700 20px Oxanium"; g.fillStyle = r.src === 'RDR' ? AM : r.src === 'LNK' ? '#9fe0a0' : r.src === 'SQK' ? CY : DIM; g.fillText(r.src, 26, y + 60);
+    g.font = "700 20px Oxanium"; g.fillStyle = r.age ? DIM : r.src === 'RDR' ? AM : r.src === 'LNK' ? '#9fe0a0' : r.src === 'SQK' ? CY : DIM; g.fillText(r.age ? 'LNK ' + Math.floor(r.age) + 'S' : r.src, 26, y + 60);
     g.font = '24px Exo2'; g.fillStyle = TXT; const rs = r.src === 'BRG' ? 'range ---' : r.rng > 2000 ? (r.rng / 1000).toFixed(1) + ' km' : Math.round(r.rng) + ' m';
     g.fillText(rs + '   brg ' + String(r.brg).padStart(3, '0') + '°' + (r.clos != null && r.src !== 'BRG' ? '   ' + (r.clos >= 0 ? 'clo ' : 'opn ') + Math.abs(Math.round(r.clos)) + ' m/s' : ''), 126, y + 60);
     g.font = '21px Exo2'; g.fillStyle = r.mismatch ? RD : DIM; g.fillText(r.mismatch ? 'MISMATCH: radar disagrees with squawk' : r.grp === 1 ? (r.c.hostileShip ? intentOf(r.c) : 'Hostile raider') : r.id ? (r.id.vox ? 'Identified by voice, not squawking' : intentOf(r.c)) : 'Not squawking', 126, y + 88);
     y += LIST_ROWH; }
-  if (!page.length) { g.font = '26px Exo2'; g.fillStyle = DIM; g.fillText(LISTV.tab ? 'No ' + LIST_TABS[LISTV.tab].toLowerCase() + ' contacts.' : 'Nothing in range.', 26, LIST_TOP + 60); }
+  if (LISTV.tab === 4) drawWing(g, W);   /* fleet status, moved here from the left screen in build AK */
+  else if (!page.length) { g.font = '26px Exo2'; g.fillStyle = DIM; g.fillText(LISTV.tab ? 'No ' + LIST_TABS[LISTV.tab].toLowerCase() + ' contacts.' : 'Nothing in range.', 26, LIST_TOP + 60); }
   // foot: page buttons, and the tracked ship's name wherever it sits
   g.textAlign = 'center'; for (const [x, t, d] of [[8, '◀ PREV', -1], [546, 'NEXT ▶', 1]]) { const can = d < 0 ? LISTV.page > 0 : LISTV.page < LISTV.pages - 1, hv = hov.includes('listP' + d);
     g.fillStyle = 'rgba(10,20,28,0.92)'; g.fillRect(x, LIST_FOOT + 6, 214, 84); g.strokeStyle = hv && can ? '#ffffff' : can ? 'rgba(111,200,255,0.8)' : 'rgba(111,200,255,0.2)'; g.lineWidth = hv && can ? 5 : 3; g.strokeRect(x, LIST_FOOT + 6, 214, 84);
     g.fillStyle = can ? TXT : 'rgba(143,162,180,0.35)'; g.font = '700 30px Oxanium'; g.fillText(t, x + 107, LIST_FOOT + 60); }
-  g.fillStyle = TXT; g.font = '700 28px Oxanium'; g.fillText('PAGE ' + (LISTV.page + 1) + ' OF ' + LISTV.pages, W / 2, LIST_FOOT + 46); g.font = '21px Exo2'; g.fillStyle = DIM; g.fillText(view.length + ' contact' + (view.length === 1 ? '' : 's'), W / 2, LIST_FOOT + 76);
+  g.fillStyle = TXT; g.font = '700 28px Oxanium'; g.fillText('PAGE ' + (LISTV.page + 1) + ' OF ' + LISTV.pages, W / 2, LIST_FOOT + 46); g.font = '21px Exo2'; g.fillStyle = DIM; g.fillText(LISTV.tab === 4 ? WING.list.length + ' flights' : view.length + ' contact' + (view.length === 1 ? '' : 's'), W / 2, LIST_FOOT + 76);
   g.font = '700 22px Oxanium'; g.fillStyle = target ? '#bfe6ff' : DIM; g.fillText(target ? 'TRACKING  ' + known(target).name.toUpperCase() : 'NO SHIP TRACKED', W / 2, LIST_FOOT + 122); g.textAlign = 'left';
   listT.needsUpdate = true; }
 
@@ -2856,6 +3041,74 @@ function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearR
     g.font = "700 30px 'Courier New', monospace"; g.fillStyle = CY; g.fillText(String(i + 1), 34, y); g.font = "600 32px Exo2"; g.fillStyle = on ? TXT : DIM; g.fillText(x.label, 80, y); });
   g.font = '20px Exo2'; g.fillStyle = DIM; g.fillText(renderer.xr.isPresenting ? 'Point and pull the trigger  \u00b7  B next' : 'Number key sends  \u00b7  B closes', 22, H - 18);
   commT.needsUpdate = true; }
+
+// ===== 12_ew_panel.js =====
+// ---------- EW panel (left screen), the WING tab of the traffic list, and touch on the warning receiver. Build AK, 8 Dec 2026. ----------
+// The left screen, 54 degrees out, takes setup work you turn your head for: jammer mode and band, what each band is hearing, and your own signature.
+// Reflex warnings stay on the receiver by the gunsight. Fleet status moved from this screen to the WING tab of the traffic list.
+// Panel layout, in canvas pixels (400 x 330, about 1 mm each): mode buttons, band buttons, the spectrum scope, then the signature bars.
+const EWP = { modeY: 36, modeH: 44, bandY: 88, bandH: 50, specY: 150, specH: 78, sigY: 236, key: '' };
+function ewPanelAt(u, v) { const x = u * 400, y = (1 - v) * 330;
+  if (y >= EWP.modeY && y < EWP.modeY + EWP.modeH) { const i = Math.floor((x - 10) / 127); return i >= 0 && i < 3 ? { key: 'ewM' + i, act: () => ewSet(['off', 'spot', 'barrage'][i], null, 'panel') } : null; }
+  if (y >= EWP.bandY && y < EWP.bandY + EWP.bandH) { const i = Math.floor((x - 10) / 96); return i >= 0 && i < 4 ? { key: 'ewB' + i, act: () => ewSet('spot', EW_BANDS[i], 'panel') } : null; }
+  return null; }
+function drawEW() { const { g, c, t } = SCR.nav, W = c.width, H = c.height, hv = Object.values(PT.hover), sg = EW.sig, R = ewRanges(), on = S.jam && EW.on;
+  g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.textAlign = 'left'; g.font = '700 18px Oxanium'; g.fillStyle = DIM; g.fillText('EW', 12, 24);
+  g.textAlign = 'right'; g.font = '700 15px Oxanium'; const lk = EW.link; g.fillStyle = lk === 'up' ? '#9fe0a0' : lk === 'lost' ? RD : AM; g.fillText(ewLinkText(), W - 12, 24);
+  if (on) { g.fillStyle = AM; g.textAlign = 'left'; g.fillText('JAM 25% SHIP PWR', 52, 24); }
+  if (!EW.on) { g.textAlign = 'left'; g.fillStyle = DIM; g.font = '600 16px Exo2'; g.fillText('EW model switched off (?noew)', 12, 60); t.needsUpdate = true; return; }
+  // mode buttons: OFF, SPOT, BARRAGE
+  ['OFF', 'SPOT', 'BARRAGE'].forEach((lab, i) => { const x = 10 + i * 127, sel = i === 0 ? !on : on && EW.mode === ['', 'spot', 'barrage'][i], hot = hv.includes('ewM' + i);
+    g.fillStyle = sel ? (i ? 'rgba(255,179,71,0.3)' : 'rgba(111,200,255,0.16)') : 'rgba(10,20,28,0.92)'; g.fillRect(x, EWP.modeY, 119, EWP.modeH);
+    g.strokeStyle = hot ? '#ffffff' : sel ? (i ? AM : CY) : 'rgba(111,200,255,0.6)'; g.lineWidth = hot ? 4 : 2; g.strokeRect(x, EWP.modeY, 119, EWP.modeH);
+    g.textAlign = 'center'; g.font = '700 19px Oxanium'; g.fillStyle = sel ? (i ? AM : CY) : TXT; g.fillText(lab, x + 60, EWP.modeY + 29); });
+  // band buttons: the letter, its name, and a bar for the share of jammer power on it
+  EW_BANDS.forEach((b, i) => { const x = 10 + i * 96, p = ewPow(b), hot = hv.includes('ewB' + i), sel = on && EW.mode === 'spot' && EW.band === b;
+    g.fillStyle = sel ? 'rgba(255,179,71,0.3)' : 'rgba(10,20,28,0.92)'; g.fillRect(x, EWP.bandY, 88, EWP.bandH); g.strokeStyle = hot ? '#ffffff' : p ? AM : 'rgba(111,200,255,0.6)'; g.lineWidth = hot ? 4 : 2; g.strokeRect(x, EWP.bandY, 88, EWP.bandH);
+    g.textAlign = 'left'; g.font = '700 26px Oxanium'; g.fillStyle = p ? AM : TXT; g.fillText(b, x + 8, EWP.bandY + 30); g.font = '600 11px Oxanium'; g.fillStyle = DIM; g.fillText(EW_BAND_NAME[b], x + 34, EWP.bandY + 27);
+    g.fillStyle = '#16232c'; g.fillRect(x + 8, EWP.bandY + 38, 72, 6); g.fillStyle = AM; g.fillRect(x + 8, EWP.bandY + 38, 72 * p, 6); });
+  // spectrum scope: what each band hears (red: hostile radars and missile seekers, white hatch: enemy jamming), your jamming as an amber frame, and the burn-through distance
+  { const y0 = EWP.specY, h = EWP.specH, hear = { S: 0, T: 0, L: 0, M: Math.min(1, RWR.msl.length * 0.7) }, noise = { S: 0, T: 0, L: 0, M: 0 };
+    for (const m of EW.em || []) { if (m.jam) { noise.L = Math.max(noise.L, 0.4 + m.str); continue; } if (!m.hostile) continue; const b = ewBandOf(m.letter); if (b) hear[b] = Math.min(1, hear[b] + m.str * 1.4); }
+    g.strokeStyle = 'rgba(111,200,255,0.3)'; g.lineWidth = 1; g.strokeRect(10, y0, 380, h); g.textAlign = 'center';
+    EW_BANDS.forEach((b, i) => { const x = 10 + i * 95, cx = x + 47, p = ewPow(b), bh = h - 22;
+      if (hear[b] > 0) { g.fillStyle = 'rgba(255,74,58,0.8)'; g.fillRect(cx - 14, y0 + 4 + bh * (1 - hear[b]), 28, bh * hear[b]); }
+      if (noise[b] > 0) { g.strokeStyle = 'rgba(232,238,242,0.75)'; g.lineWidth = 1.5; const top = y0 + 4 + bh * (1 - Math.min(1, noise[b])); for (let yy = y0 + 4 + bh; yy > top; yy -= 5) { g.beginPath(); g.moveTo(x + 6, yy); g.lineTo(x + 89, yy - 3); g.stroke(); } }
+      if (p) { g.strokeStyle = AM; g.lineWidth = 3; const ph = bh * (p >= 1 ? 1 : 0.4); g.strokeRect(x + 8, y0 + 4 + bh - ph, 79, ph); }
+      g.font = '700 15px Oxanium'; g.fillStyle = p ? AM : DIM; g.fillText(b, cx, y0 + h - 5); if (p) { g.font = '700 12px Oxanium'; g.fillText(EW_BT[b] ? 'BT ' + (ewBurn(b) / 1000).toFixed(1) + ' KM' : 'JAMMED', cx, y0 + 16); } }); }
+  // signature: one bar per sensor type, and the range at which a raider picks you up on it
+  [['RDR', sg.rdr, R.heard ? 'HEARD ' + Math.round(R.heard / 1000) + ' KM' : 'SILENT', R.heard ? AM : '#9fe0a0'], ['IR', sg.ir, 'SEEN ' + (R.ir / 1000).toFixed(1) + ' KM', sg.ir > 0.6 ? AM : CY], ['EO', sg.eo, 'SEEN ' + (R.eo / 1000).toFixed(1) + ' KM', sg.eo > 0.5 ? AM : CY]].forEach(([n, v, txt, col], i) => {
+    const y = EWP.sigY + i * 28; g.textAlign = 'left'; g.font = '700 16px Oxanium'; g.fillStyle = DIM; g.fillText(n, 12, y + 15); g.fillStyle = '#16232c'; g.fillRect(52, y + 4, 190, 12); g.fillStyle = col; g.fillRect(52, y + 4, 190 * clamp(v, 0, 1), 12);
+    g.textAlign = 'right'; g.font = '700 15px Oxanium'; g.fillStyle = col; g.fillText(txt, W - 12, y + 16); });
+  g.textAlign = 'left'; g.font = '600 13px Exo2'; g.fillStyle = DIM; g.fillText(ewPow('L') ? 'Their link cut within ' + (ewPow('L') >= 1 ? 20 : 10) + ' km: raiders fight as singles' : 'SIGNATURE: how far a raider finds you', 12, H - 7);
+  t.needsUpdate = true; }
+// ----- WING tab: one row per friendly flight. When the link is down the rows freeze at their last report, grey out, and show its age. -----
+const WCACHE = new Map();
+function drawWing(g, W) { const L = WING.list, fresh = EW.link === 'up', top = LIST_TOP + 4, rh = Math.min(104, (LIST_FOOT - top - 8) / Math.max(1, L.length)), age = Math.floor(clockT - EW.linkT);
+  g.textAlign = 'left';
+  L.forEach((F, i) => { const y = top + i * rh, M = F.members, nums = M.map(e => e.contact.name.split(' ').pop());
+    let s = WCACHE.get(F); if (fresh || !s) { s = { fight: M.some(e => wingUp(e) && (e.st === 'attack' || e.st === 'break')), phase: F.phase, alert: F.alert, vul: F.vulT, m: M.map(e => ({ dead: e.dead, down: e.down, sf: clamp(e.sh / e.shMax, 0, 1), hf: clamp(e.hl / e.hlMax, 0, 1) })) }; WCACHE.set(F, s); }
+    const ph = s.fight ? 'ENGAGED' : s.phase === 'down' && s.alert ? 'ALERT' : FLEET_PH[s.phase] || String(s.phase).toUpperCase(), allLost = s.m.every(m => m.dead);
+    g.globalAlpha = fresh ? 1 : 0.5; g.textAlign = 'left'; g.font = '700 27px Oxanium'; g.fillStyle = allLost ? DIM : TXT; g.fillText((F.name + ' ' + nums.join('-')).toUpperCase(), 26, y + 30);
+    g.textAlign = 'right'; g.fillStyle = s.fight ? RD : s.phase === 'cap' ? '#5fe08a' : s.phase === 'down' ? DIM : CY; g.fillText(ph, W - 20, y + 30);
+    s.m.forEach((m, k) => { const x = 26 + k * 250, bw = 190; g.textAlign = 'left';
+      if (m.dead) { g.fillStyle = RD; g.font = '700 21px Oxanium'; g.fillText(nums[k] + ' LOST', x, y + 62); return; }
+      g.fillStyle = DIM; g.font = '600 20px Oxanium'; g.fillText(nums[k], x, y + 64); const bx = x + 30; g.fillStyle = '#16232c'; g.fillRect(bx, y + 46, bw, 18);
+      g.fillStyle = m.down ? '#3a5566' : CY; g.fillRect(bx, y + 46, bw * m.sf, 7); g.fillStyle = m.down ? '#4a5a4f' : m.hf > 0.6 ? '#5fe08a' : m.hf > 0.3 ? AM : RD; g.fillRect(bx, y + 54, bw * m.hf, 10); });
+    const lead = M.find(e => wingUp(e)); let r = '';
+    if (s.phase === 'cap' && s.vul > 0) { const sc = Math.ceil(s.vul); r = Math.floor(sc / 60) + ':' + String(sc % 60).padStart(2, '0') + ' LEFT'; }
+    else if (lead) { const d = lead.obj.position.distanceTo(S.pos); r = (d < 9950 ? (d / 1000).toFixed(1) : Math.round(d / 1000)) + ' KM'; }
+    g.globalAlpha = 1; g.textAlign = 'right'; g.font = '700 20px Oxanium'; g.fillStyle = fresh ? DIM : AM; g.fillText(fresh ? r : 'LINK ' + age + 'S OLD', W - 20, y + 64);
+    g.strokeStyle = 'rgba(111,200,255,0.15)'; g.lineWidth = 1; g.beginPath(); g.moveTo(20, y + rh - 6); g.lineTo(W - 20, y + rh - 6); g.stroke(); });
+  if (!L.length) { g.font = '26px Exo2'; g.fillStyle = DIM; g.fillText('No flights yet.', 26, LIST_TOP + 60); }
+  g.textAlign = 'left'; }
+// ----- warning receiver touch: a strobe spot-jams its band, a missile cross jams the seeker band, the MUTE button on the strip below mutes -----
+function ewRwrAt(u, v) { const x = u * 256, y = (1 - v) * 320; if (y > 262) return x > 150 ? { key: 'rwr', act: rwrMute } : null;
+  const cx = 128, cy = 128, R = 256 * 0.47; let best = null, bd = 34;
+  for (const m of EW.em || []) { if (!m.hostile && !m.c.ewType) continue; const tt = (m.brg - 90) * D2R, r1 = 16 + (R * 0.94 - 16) * m.rs;
+    for (const f of [0.5, 1]) { const d = Math.hypot(cx + r1 * f * Math.cos(tt) - x, cy + r1 * f * Math.sin(tt) - y); if (d < bd) { bd = d; best = ewBandOf(m.letter); } } }
+  for (const b of RWR.msl) { const tt = (b - 90) * D2R, d = Math.hypot(cx + R * 0.7 * Math.cos(tt) - x, cy + R * 0.7 * Math.sin(tt) - y); if (d < bd) { bd = d; best = 'M'; } }
+  if (bd >= 34) return null; const band = best; return { key: 'rwrJ', act: () => { ewNote('rwrtouch', band || ''); ewStrobeJam(band); } }; }
 
 // ===== 12_note.js =====
 // ===== NOTES IN FLIGHT =====
@@ -2915,7 +3168,7 @@ function fnDraw() { const key = FN.map(b => (b[2]() ? 1 : 0) + (b[3] ? b[3]() : 
  g.fillStyle = on ? 'rgba(255,179,71,0.28)' : 'rgba(10,20,28,0.92)'; g.fillRect(x, 6, bw - 12, H - 12); g.strokeStyle = hov ? '#ffffff' : on ? '#ffb347' : '#6fc8ff'; g.lineWidth = hov ? 6 : 3; g.strokeRect(x, 6, bw - 12, H - 12);
     const t = b[3] ? b[3]() : b[0]; g.fillStyle = on ? '#ffb347' : '#cfe6f5'; g.textAlign = 'center'; let fs = 40; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; while (g.measureText(t).width > bw - 30 && fs > 20) { fs -= 2; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; } g.fillText(t, x + (bw - 12) / 2, H / 2 + fs * 0.36); }); g.textAlign = 'left'; fnT.needsUpdate = true; }
 fnDraw();
-function ptTargets() { fnDraw(); if (KB.on) kbDraw(); const L = [fnPanel, endPanel]; endDraw(); if (kbPanel.visible) L.push(kbPanel); if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.scope.m, rwrM, SCR.tgt.m, SCR.stat.m); return L; }
+function ptTargets() { fnDraw(); if (KB.on) kbDraw(); const L = [fnPanel, endPanel]; endDraw(); if (kbPanel.visible) L.push(kbPanel); if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.scope.m, rwrM, SCR.tgt.m, SCR.stat.m, SCR.nav.m); return L; }
 // what the hit means: a key that names the thing under the finger, and what the trigger does to it
 function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === listPanel) { const h = listAt(u.x, u.y); return h ? { key: listKey(h), row: h.row || null, enter: h.row ? null : drawList, act: () => listAct(h) } : null; }
@@ -2926,7 +3179,8 @@ function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === guidePanel) return { key: 'guide', act: () => toggleGuide(false) };
   if (m === tutPanel) return { key: 'tut', act: () => tutSkip() };
   if (m === SCR.scope.m) { const p = plotAt(u.x, u.y); return p ? { key: 'plot' + CONTACTS.indexOf(p.c), enter: () => { PLOT.hov = p.c; }, act: () => listSelect(p.c) } : null; }   /* the tactical plot: touch a symbol to track that ship */
-  if (m === rwrM) return { key: 'rwr', act: rwrMute };
+  if (m === rwrM) return ewRwrAt(u.x, u.y);   /* a strobe jams its band; the MUTE button on the strip below mutes (build AK) */
+  if (m === SCR.nav.m) return ewPanelAt(u.x, u.y);   /* the EW panel's mode and band buttons */
   if (m === SCR.tgt.m) return { key: 'tgt', act: stepRearCam };
   if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 38) / 68); return x > 330 && x < 506 && i >= 0 && i <= 3 && (y - 38) % 68 < 56 ? { key: 'stat' + i, act: [toggleEmcon, stepRadarRange, toggleJam, toggleAssist][i] } : null; }
   return null; }
@@ -3226,14 +3480,19 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
 // ===== 13_testcard.js =====
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build AJ of 8 December 2026 (right trigger always fires, A presses panels; earlier: drone chase, raw output before the check, bay comms, clear a target by touch, the nose from the seat; earlier: the diagnostic cart; earlier: VR resolution, docking aids, ground crew, bay sound, no emissions in the bay, missile feedback; earlier: stick layout, invert pitch, the CHASE button; earlier: the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
+// This set: build AK of 8 December 2026 (the first EW slice: EW panel, jammer bands and modes, signature, receiver letters and touch-to-jam, link jamming both ways, emitter intel, the WING tab, and three EW training flights; AJ's rows carried over on the last page since AJ has not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Hold a row for TC_HOLD seconds (point and hold A, or keep a fingertip pressed in) to step it: tick, fault, clear. A ring fills as you hold; a brush past changes nothing. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, c: {}, hold: null, cid: null, thrT: -99, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
-  pages: [['BAY AND COCKPIT', [['afire', 'TRIGGER FIRES, A PRESSES', 1], ['res', 'VR 75%: LOOKS SHARP ENOUGH', 1], ['stut', 'HANDS AND POINTER SMOOTH', 1], ['funnel', 'APPROACH LIGHTS LEAD YOU IN', 1], ['padl', 'PAD LIGHTS SHOW YOUR SPEED', 1],
-      ['dcue', 'HUD DOCKING CUE HELPS', 1], ['crew', 'GROUND CREW SERVICES YOU'], ['diag', 'DIAGNOSTIC CART, SCREENS TEST', 1], ['baysnd', 'BAY SOUNDS: PA, TOOLS, CARTS', 1], ['noemit', 'RADAR, JAMMER OFF IN BAY', 1], ['mslfx', 'MISSILE LAUNCH: SHUDDER, TRAIL', 1], ['mslres', 'MISSILE HIT OR MISS CALLED']]],
-    ['FLYING', [['chase', 'CHASE: DRONE AHEAD, GUNS', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['perf', 'FRAME RATE']]]] };
+  // each page: title, rows, and its button [label, what it does, action]. Row: [id, text, 1 if it needs the pilot's eye (TOUCH)]
+  pages: [['EW COCKPIT', [['ewpanel', 'EW PANEL READS AT A GLANCE', 1], ['ewbtn', 'PANEL BUTTONS SET MODE, BAND'], ['sigbar', 'IR BAR RISES WITH THROTTLE'], ['rwrbig', 'RECEIVER BIGGER, LETTERS READ', 1], ['rwrjam', 'TOUCH A STROBE: SPOT-JAMS IT'],
+      ['rwrmute', 'MUTE BUTTON ON THE STRIP'], ['jamcost', 'JAMMER SLOWS GUN RECHARGE', 1], ['wing', 'WING TAB: FLIGHTS, LINK AGE', 1], ['perf', 'FRAME RATE']], ['THREAT', 'LOCK + MISSILE', () => tcThreat()]],
+    ['EW 1: STAY DARK', [['e1go', 'EW 1 STARTS, RAIDERS ON LINK', 1], ['e1heard', 'RADAR ON: THEY HEAR YOU'], ['e1ir', 'THROTTLE UP: SEEN ON INFRARED'], ['e1eo', 'GUNFIRE GIVES YOU AWAY'], ['e1why', 'SPOTTED CALL NAMES THE CAUSE', 1], ['e1done', 'WAYPOINT REACHED UNSEEN']], ['START', 'EW 1 AGAIN', () => ewtStart('ew1')]],
+    ['EW 2: JAM THE LOCK', [['e2T', 'S TURNS TO T AS THEY CLOSE'], ['e2deny', 'SPOT T: LOCK HELD OFF'], ['e2burn', 'BURN-THROUGH: LOCK RETURNS'], ['e2barr', 'BARRAGE: WEAKER, ALL BANDS', 1], ['e2msl', 'JAMMED MISSILE GOES WIDE'], ['e2aim', 'THEIR GUNS MISS MORE, JAMMED', 1]], ['START', 'EW 2 AGAIN', () => ewtStart('ew2')]],
+    ['EW 3: LINK JAMMED', [['e3age', 'LINKED TRACKS AGE, THEN DROP'], ['e3grey', 'STALE TRACKS FADE ON PLOT', 1], ['e3U', 'JAMMER SHOWS U ON RECEIVER'], ['e3rdr', 'RADAR ON BRINGS PICTURE BACK'], ['e3their', 'JAM THEIR LINK: SINGLES'],
+      ['e3intel', 'KILL JAMMER: INTEL CAPTURED'], ['e3back', 'LINK BACK UP AFTER KILL'], ['e3J', 'RESTART: JAMMER NOW SHOWS J']], ['START', 'EW 3 AGAIN', () => ewtStart('ew3')]],
+    ['CARRIED FROM AJ', [['afire', 'TRIGGER FIRES, A PRESSES', 1], ['res', 'VR 50%: FRAMES, SHARPNESS', 1], ['mslfx', 'MISSILE LAUNCH: SHUDDER, TRAIL', 1], ['mslres', 'MISSILE HIT OR MISS CALLED'], ['chase', 'CHASE: DRONE AHEAD, GUNS', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT']], ['CHASE', 'TARGET DRONE', () => tcChase()]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 562, TC_THR = 376, TC_CX = 676, TC_HOLD = 0.4;   /* TC_CX: left edge of each row's comment button. TC_THR to TC_BTN: the THREAT button */
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
@@ -3257,9 +3516,9 @@ function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /
   const done = TC.rows.filter(r => TC.s[r[0]] === 1).length, bad = TC.rows.filter(r => TC.s[r[0]] === 2).length; g.textAlign = 'left';
   g.fillStyle = '#ffb347'; g.font = '700 34px Oxanium, sans-serif'; g.fillText('TEST ' + done + '/' + TC.rows.length + (bad ? '  ' + bad + ' FLT' : ''), 24, 50);
   { const ht = hv.includes('tcT'), arm = tcNow() - TC.thrT < 12, cx = (TC_THR + TC_BTN - 10) / 2; g.fillStyle = arm ? 'rgba(255,90,74,0.45)' : 'rgba(255,90,74,0.18)'; g.fillRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80); g.strokeStyle = ht ? '#ffffff' : '#ff8a7a'; g.lineWidth = ht ? 5 : 3; g.strokeRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80);
-    g.fillStyle = '#ffd0c8'; g.textAlign = 'center'; g.font = '700 28px Oxanium, sans-serif'; g.fillText(TC.page ? 'CHASE' : 'THREAT', cx, 46); g.font = '600 17px Exo2, sans-serif'; g.fillText(arm ? 'STAGED' : TC.page ? 'TARGET DRONE' : 'LOCK + MISSILE', cx, 74); g.textAlign = 'left'; }
+    g.fillStyle = '#ffd0c8'; g.textAlign = 'center'; g.font = '700 28px Oxanium, sans-serif'; const bt = TC.pages[TC.page][2]; g.fillText(bt[0], cx, 46); g.font = '600 17px Exo2, sans-serif'; g.fillText(arm ? 'STAGED' : bt[1], cx, 74); g.textAlign = 'left'; }
   g.fillStyle = '#8fa2b4'; g.font = '500 24px Exo2, sans-serif'; g.fillText(TC.min ? 'Touch to open' : TC.pages[TC.page][0], 24, 84);
-  g.fillStyle = 'rgba(111,200,255,0.15)'; g.fillRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.strokeStyle = hp ? '#ffffff' : '#6fc8ff'; g.lineWidth = hp ? 5 : 3; g.strokeRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.fillStyle = '#e3eef6'; g.textAlign = 'center'; g.font = '700 32px Oxanium, sans-serif'; g.fillText('PAGE ' + (TC.page + 1) + ' OF 2', (TC_BTN + TC_W - 12) / 2, 60); g.textAlign = 'left';
+  g.fillStyle = 'rgba(111,200,255,0.15)'; g.fillRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.strokeStyle = hp ? '#ffffff' : '#6fc8ff'; g.lineWidth = hp ? 5 : 3; g.strokeRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.fillStyle = '#e3eef6'; g.textAlign = 'center'; g.font = '700 32px Oxanium, sans-serif'; g.fillText('PAGE ' + (TC.page + 1) + ' OF ' + TC.pages.length, (TC_BTN + TC_W - 12) / 2, 60); g.textAlign = 'left';
   if (TC.min) { tcT.needsUpdate = true; return; }
   rows.forEach((r, i) => { const y = TC_HEAD + i * TC_ROW, st = TC.s[r[0]] || 0;
     if (i === hov) { g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(8, y, TC_W - 16, TC_ROW); }
@@ -3296,13 +3555,13 @@ function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcL
 { const f = ptTargets; ptTargets = function () { const L = f(); if (tcPanel.visible) L.push(tcPanel); return L; }; }
 { const f = ptWhat; ptWhat = function (hit) { const m = hit.object, u = hit.uv;
     if (m === tcPanel) { if (!u) return null; const rows = TC.pages[TC.page][1], i = Math.floor(((1 - u.y) * TC_H - TC_HEAD) / TC_ROW);
-      if (i < 0 && u.x * TC_W >= TC_THR && u.x * TC_W < TC_BTN - 10) return { key: 'tcT', enter: tcDraw, act: () => TC.page ? tcChase() : tcThreat() };
-      if (i < 0) return u.x * TC_W >= TC_BTN ? { key: 'tcP', enter: tcDraw, act: () => { TC.page = 1 - TC.page; TC.min = false; tcDraw(); } } : { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } };
+      if (i < 0 && u.x * TC_W >= TC_THR && u.x * TC_W < TC_BTN - 10) return { key: 'tcT', enter: tcDraw, act: () => { TC.pages[TC.page][2][2](); TC.thrT = tcNow(); TC.key = ''; tcDraw(); } };
+      if (i < 0) return u.x * TC_W >= TC_BTN ? { key: 'tcP', enter: tcDraw, act: () => { TC.page = (TC.page + 1) % TC.pages.length; TC.min = false; tcDraw(); } } : { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } };
       if (TC.min || i >= rows.length) return null;
       if (u.x * TC_W >= TC_CX - 6) return { key: 'tcC' + i, enter: tcDraw, act: () => { const r = rows[i]; if (KB.on) kbClose(true); TC.cid = r[0]; kbOpen(r[1], TC.c[r[0]] || ''); tcDraw(); } };   /* the pencil: open the keyboard for a comment on this row, starting from any comment already there */
       return { key: 'tc' + i, enter: tcDraw, act: () => { TC.hold = { i, id: rows[i][0], key: 'tc' + i, t: tcNow() }; tcDraw(); } }; }   /* pressing starts the hold; tcHoldStep finishes it */
     const w = f(hit); if (!w || w.tc) return w; const finger = hit.z !== undefined && hit.distance === undefined, act = w.act, k = w.key; w.tc = true;
-    w.act = function () { if (k === 'rwr') tcSet('mute'); if (k.startsWith('plot')) tcSet('plot');
+    w.act = function () { if (k === 'rwr') { tcSet('mute'); tcSet('rwrmute'); } if (/^ew[MB]/.test(k)) tcSet('ewbtn'); if (k.startsWith('plot')) tcSet('plot');
       if (finger) { if (w.row) tcSet('row'); if (k.startsWith('listT')) TC.lt = true; if (k.startsWith('listP')) TC.lp = true; if (TC.lt && TC.lp) tcSet('tabs');
         if (w.fn != null) { TC.fn.add(w.fn); if (TC.fn.size >= FN.length) tcSet('fnrow'); } if (k.startsWith('stat')) { TC.st.add(k); if (TC.st.size >= 4) tcSet('tiles'); } }
       return act.apply(this, arguments); }; return w; }; }
@@ -3318,6 +3577,7 @@ log = function (m) { _tcLog(m); if (/^ground crew done/.test(m)) tcSet('crew'); 
   if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid) + (Object.keys(TC.c).length ? '; COMMENTS: ' + TC.rows.filter(r => TC.c[r[0]]).map(r => r[1] + ' = "' + TC.c[r[0]] + '"').join('; ') : '')); };
 const _tcn = new THREE.Vector3();
 function tcUpdate(dt) { const v = S.vel.length(); tcHoldStep(); tcDroneStep(dt);
+  if (EW.sig.ir > 0.7) TC.irHi = true; if (TC.irHi && EW.sig.ir < 0.35) tcSet('sigbar'); if (EWT.id === 'ew3' && (EW.em || []).some(m => m.letter === 'J')) tcSet('e3J');
   if (VOICE.clips.some(c => c.name.startsWith('voice'))) tcSet('voice'); if (SNAP.n) tcSet('snap');
   if (raid.active && LISTV.auto && LISTV.tab === 1) tcSet('raid'); if (RWR.lvl >= 2) tcSet('lock');
   if (!S.assist) { TC.vmax = Math.max(TC.vmax, v); if (v > 50 && _tcn.set(0, 0, -1).applyQuaternion(S.q).angleTo(S.vel) > 1.05) { TC.coastT += dt; if (TC.coastT > 2) tcSet('coast'); } if (TC.vmax > 150 && v < 20) tcSet('brake'); } else TC.vmax = 0;
@@ -3326,8 +3586,13 @@ function tcUpdate(dt) { const v = S.vel.length(); tcHoldStep(); tcDroneStep(dt);
   if (S.conv) TC.conv = target; else if (TC.conv && TC.conv === target && S.match && S.followD < 150) tcSet('conv'); if (!S.match) TC.conv = null;
   if (TC.park) { const p = TC.park; if (S.armor < p.ar - 0.001 || S.shield < p.sh - 0.02) { tcMark('park', 2); TC.park = null; } else if (clockT - p.t > 12 && tcClr() > 200) { tcSet('park'); TC.park = null; } else if (clockT - p.t > 60 || !S.match) TC.park = null; }
   tcDraw(); }
+// EW hooks (11_xew.js, 11_xew_train.js): each note the game makes ticks its row
+{ const f = ewNote; ewNote = function (k, d) { f(k, d); const ew1 = EWT.id === 'ew1';
+    const m = { 'start-ew1': 'e1go', 'ew1-done': 'e1done', 'ew2-T': 'e2T', 'ew2-denied': 'e2deny', 'ew2-burn': 'e2burn', 'ew3-age': 'e3age', 'ew3-U': 'e3U', 'ew3-radar': 'e3rdr', 'ew3-their': 'e3their', rwrtouch: 'rwrjam' }[k];
+    if (m) tcSet(m); if (ew1 && k === 'spotted-HEARD') tcSet('e1heard'); if (ew1 && k === 'spotted-IR') tcSet('e1ir'); if (ew1 && k === 'spotted-EO') tcSet('e1eo');
+    if (k === 'seeker' && EWT.id === 'ew2') tcSet('e2msl'); if (k === 'intel' && d === EW_TYPES.mjam) { tcSet('e3intel'); TC.intelT = clockT; } if (k === 'link-up' && TC.intelT && EWT.id === 'ew3') tcSet('e3back'); }; }
 tcDraw();
-if (Q.has('debug')) window.__tc = { TC, PT, step: () => tcHoldStep(), log: () => LOG.slice(), R: RWR, hm: () => homers.map(h => [h.kind, +h.life.toFixed(1), h.owner, Math.round(h.p.distanceTo(S.pos))]), hit: (name, x, y, ray) => { const m = { list: listPanel, fn: fnPanel, stat: SCR.stat.m, tc: tcPanel, plot: SCR.scope.m, rwr: rwrM, kb: kbPanel }[name], w = ptWhat(ray ? { object: m, uv: { x, y }, distance: 1 } : { object: m, uv: { x, y }, z: 0 }); if (w) w.act(); return w ? w.key : null; },
+if (Q.has('debug')) window.__tc = { TC, PT, step: () => tcHoldStep(), log: () => LOG.slice(), R: RWR, hm: () => homers.map(h => [h.kind, +h.life.toFixed(1), h.owner, Math.round(h.p.distanceTo(S.pos))]), hit: (name, x, y, ray) => { const m = { list: listPanel, fn: fnPanel, stat: SCR.stat.m, nav: SCR.nav.m, tc: tcPanel, plot: SCR.scope.m, rwr: rwrM, kb: kbPanel }[name], w = ptWhat(ray ? { object: m, uv: { x, y }, distance: 1 } : { object: m, uv: { x, y }, z: 0 }); if (w) w.act(); return w ? w.key : null; },
   tick: dt => tcUpdate(dt), type: str => { for (const ch of str.toUpperCase()) kbPress(ch === ' ' ? { id: 'SPACE', cmd: 'SPACE' } : { id: ch, ch }); return KB.text; }, log: m => log(m), state: () => ({ s: { ...TC.s }, fn: TC.fn.size, st: TC.st.size, page: TC.page, quiet: TC.quiet, raid: TC.raid }) };
 
 // ===== 14_main.js =====

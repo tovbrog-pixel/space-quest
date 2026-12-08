@@ -46,6 +46,17 @@ Open `dist/index.html` in Edge or Chrome. For VR, start Meta Horizon Link first,
 - **Models:** torpedo banks, missile batteries, wing pylons with missiles, torpedoes, a jammer pod and a sensor pod.
 - **Cost control:** fixed lights on the station and ships are drawn as one batch per object.
 
+## Build 2, EW first slice (build AK, 8 December 2026)
+
+- **EW panel:** the left screen now holds the jammer (OFF, SPOT, BARRAGE and the four bands S search, T track, L link, M seeker), a spectrum scope of what each band hears, and your own signature: RDR, IR and EO bars with the range at which a raider finds you. Keys 1 to 4 spot-jam a band, 5 barrages, J still turns the jammer on and off.
+- **Jamming:** inside the burn-through distance the victim wins. Spot T holds a raider's lock off beyond 1 km and widens its gunfire threefold; spot S hides you from its radar beyond 2.4 km; spot M breaks a missile seeker beyond 1.5 km after 1.5 s; barrage doubles each distance and halves the effect. The jammer draws a quarter of ship power, so guns and shields recharge a quarter slower.
+- **Signature:** raiders find you by radar (12 km), by your engine heat (1.5 to 7.5 km with throttle and boost), by gun and missile flashes (up to 4 km), or by hearing your radar (25 km) or jammer (35 km). A raid shares what one raider finds over its own link; jamming L cuts that link and also your own fleet link.
+- **Link jamming:** when the fleet link goes, linked tracks freeze at their last report, show their age, fade on the plot and drop after 30 s.
+- **Warning receiver:** 13 cm across, with S, T, J or U letters at the strobe tips, CLEAR, LOCK or MISSILE on a strip below, and a MUTE button. Touch a strobe to spot-jam its band; touch it again for barrage. U marks an emitter you hold no intel on; killing one captures its intel.
+- **WING tab:** fleet status moved from the left screen to a fifth tab on the traffic list, with the link age when the link is down.
+- **EW training flights:** pick one on the start page. EW 1 Stay dark, EW 2 Jam the lock, EW 3 Link jammed. Code in `src/11_xew.js`, `src/11_xew_train.js` and `src/12_ew_panel.js`; `?noew` switches the EW model off.
+- **Later slices:** frequency hopping, bought signature upgrades and bought intel, home-on-jam and anti-radiation missiles, jamming decoys, sun and shadow terms.
+
 ## Headset route (Quest 3S over Link)
 
 `tools/build.js` patches the bundled three.js r170 so a headset session always uses the classic `XRWebGLLayer`. On 4 December 2026, on Edge and Chrome over Meta Horizon Link, r170's projection-layer route opened the session and never delivered a frame: the headset showed its loading circle and the page stopped responding. The SPAD sim runs three.js r128, which has only the classic route. The build fails with a clear error if a future three.js release no longer contains the line it patches.

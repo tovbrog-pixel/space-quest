@@ -19,7 +19,7 @@ function fnDraw() { const key = FN.map(b => (b[2]() ? 1 : 0) + (b[3] ? b[3]() : 
  g.fillStyle = on ? 'rgba(255,179,71,0.28)' : 'rgba(10,20,28,0.92)'; g.fillRect(x, 6, bw - 12, H - 12); g.strokeStyle = hov ? '#ffffff' : on ? '#ffb347' : '#6fc8ff'; g.lineWidth = hov ? 6 : 3; g.strokeRect(x, 6, bw - 12, H - 12);
     const t = b[3] ? b[3]() : b[0]; g.fillStyle = on ? '#ffb347' : '#cfe6f5'; g.textAlign = 'center'; let fs = 40; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; while (g.measureText(t).width > bw - 30 && fs > 20) { fs -= 2; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; } g.fillText(t, x + (bw - 12) / 2, H / 2 + fs * 0.36); }); g.textAlign = 'left'; fnT.needsUpdate = true; }
 fnDraw();
-function ptTargets() { fnDraw(); if (KB.on) kbDraw(); const L = [fnPanel, endPanel]; endDraw(); if (kbPanel.visible) L.push(kbPanel); if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.scope.m, rwrM, SCR.tgt.m, SCR.stat.m); return L; }
+function ptTargets() { fnDraw(); if (KB.on) kbDraw(); const L = [fnPanel, endPanel]; endDraw(); if (kbPanel.visible) L.push(kbPanel); if (listPanel.visible) L.push(listPanel); if (commPanel.visible) L.push(commPanel); if (guidePanel.visible) L.push(guidePanel); if (tutPanel.visible) L.push(tutPanel); L.push(SCR.scope.m, rwrM, SCR.tgt.m, SCR.stat.m, SCR.nav.m); return L; }
 // what the hit means: a key that names the thing under the finger, and what the trigger does to it
 function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === listPanel) { const h = listAt(u.x, u.y); return h ? { key: listKey(h), row: h.row || null, enter: h.row ? null : drawList, act: () => listAct(h) } : null; }
@@ -30,7 +30,8 @@ function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === guidePanel) return { key: 'guide', act: () => toggleGuide(false) };
   if (m === tutPanel) return { key: 'tut', act: () => tutSkip() };
   if (m === SCR.scope.m) { const p = plotAt(u.x, u.y); return p ? { key: 'plot' + CONTACTS.indexOf(p.c), enter: () => { PLOT.hov = p.c; }, act: () => listSelect(p.c) } : null; }   /* the tactical plot: touch a symbol to track that ship */
-  if (m === rwrM) return { key: 'rwr', act: rwrMute };
+  if (m === rwrM) return ewRwrAt(u.x, u.y);   /* a strobe jams its band; the MUTE button on the strip below mutes (build AK) */
+  if (m === SCR.nav.m) return ewPanelAt(u.x, u.y);   /* the EW panel's mode and band buttons */
   if (m === SCR.tgt.m) return { key: 'tgt', act: stepRearCam };
   if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 38) / 68); return x > 330 && x < 506 && i >= 0 && i <= 3 && (y - 38) % 68 < 56 ? { key: 'stat' + i, act: [toggleEmcon, stepRadarRange, toggleJam, toggleAssist][i] } : null; }
   return null; }
