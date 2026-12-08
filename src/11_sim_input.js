@@ -14,8 +14,8 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyG') toggleCaps();
   if (e.code === 'KeyJ') toggleJam(); });
 // one function per switch, so keyboard, gamepad and headset all do exactly the same thing
-function toggleEmcon() { S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); sound.cue('radar'); lockCalls(); }
-function toggleJam() { S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); sound.cue('jam'); }
+function toggleEmcon() { if (S.docked || insideBay(S.pos, 0)) { say('No emissions in the bay: radar stays off'); return; } S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); sound.cue('radar'); lockCalls(); }
+function toggleJam() { if (S.docked || insideBay(S.pos, 0)) { say('No emissions in the bay: jammer stays off'); return; } S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); sound.cue('jam'); }
 const ASSIST_CAP = 700;
 function toggleAssist() { if (S.assist && (S.match || S.cruiseOn || S.lane || BAY.phase || S.docked)) { say('Flight assist stays on while the autopilot, cruise or docking has the ship'); return; }
   S.assist = !S.assist; sound.cue('radar'); say(S.assist ? 'Flight assist on. The ship flies where it points.' : 'Flight assist off. You coast. Burn against your path to slow.'); }

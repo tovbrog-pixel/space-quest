@@ -64,7 +64,11 @@ BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
   // pad-number plates on the back wall
   BAY.pads.forEach((p, i) => decal(textTex([String(i + 1)], 128, 128, { size: 100, color: '#f1e9d2' }), 12, 12, [p.x, c.y + 6, c.z - hz + w + 0.4], [0, 0, 0], station));
   // lead-in lights: a line of lamps out from the mouth, red while the bay is closed to you, running green once you are cleared
-  for (let i = 0; i < 16; i++) LIFE.leadIn.push(glow(0xff3020, 13, [c.x, c.y, BAY.mouth + 40 + i * 62], station, 0.5));
+  for (let i = 0; i < 24; i++) LIFE.leadIn.push(glow(0xff3020, 16, [c.x, c.y, BAY.mouth + 40 + i * 62], station, 0.5));   /* 24 lamps, 1.5 km (16 lamps, 1 km and size 13 until 7 Dec 2026) */
+  // approach funnel (7 Dec 2026): two rows of steady lamps that close in toward the mouth, 200 m out each side at 1.5 km to 70 m at the mouth. Keep between them and you arrive on the centre line.
+  BAY.funnel = []; for (let i = 0; i < 12; i++) { const z = BAY.mouth + 60 + i * 125, w = 70 + (z - BAY.mouth) / 1500 * 130; for (const s of [-1, 1]) BAY.funnel.push(glow(0xff3020, 14, [c.x + s * w, c.y, z], station, 0)); }
+  // pad two's speed lights (7 Dec 2026): eight lamps round the pad. Once you are cleared they show your speed in the bay: green under 10 m/s (the pad takes you), amber to 20, red above.
+  BAY.padLights = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, p = BAY.pads[1]; BAY.padLights.push(glow(0x30ff5a, 5, [p.x + Math.cos(a) * 15.5, p.y + 1.4, p.z + Math.sin(a) * 15.5], station, 0)); }
   BAY.rim = [0, 1, 2, 3].map(i => glow(0xff3020, 20, [c.x + (i % 2 ? 1 : -1) * (hx + 5), c.y + (i < 2 ? 1 : -1) * (hy + 4), BAY.mouth - 6], station, 0.9));
   // two Gidons of the station flight stand on the outer pads
   BAY.parked = [0, 2].map((pi, i) => { const g = buildGidon({ name: 'גדעון', num: String(45 + i), kills: false, emblem: 'navy', stores: i ? 'strike' : 'cap' }); g.position.copy(BAY.pads[pi]).add(new THREE.Vector3(0, 2.2, 0)); g.rotation.y = Math.PI; station.add(g); return g; }); }
@@ -178,7 +182,7 @@ function updateDock(dt) { const pad = BAY.pads[1], rest = _lv.copy(pad).add(new 
   if (S.dead) { S.docked = false; BAY.phase = null; return; }
   if (S.docked) { S.pos.copy(rest); S.q.copy(DOCK_Q); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0; S.cruiseOn = false; return; }
   if (BAY.phase === 'settle') { BAY.t += dt; const k = Math.min(1, dt * 1.6); S.pos.lerp(rest, k); S.q.slerp(DOCK_Q, k); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0;
-    if (BAY.t > 3.2) { BAY.phase = null; S.docked = true; worldEvent('repair', { at: 'Shilo', shield: +S.shield.toFixed(2), armor: +S.armor.toFixed(2) }); S.shield = S.armor = 1; S.gunE = 1; sound.cue('thunk'); say('Docked at Shilo, pad two. Shields, armor and guns restored. Comms: Request departure.'); radioQ.length = 0; radioId('r_docked'); } return; }
+    if (BAY.t > 3.2) { BAY.phase = null; S.docked = true; worldEvent('dock', { at: 'Shilo', shield: +S.shield.toFixed(2), armor: +S.armor.toFixed(2) }); S.shield = 1; S.gunE = 1; sound.cue('thunk'); say('Docked at Shilo, pad two. Shields and guns recharged. Ground crew coming out for missiles, fuel and the hull.'); radioQ.length = 0; radioId('r_docked'); } return; }
   if (BAY.phase === 'out') { if (S.pos.y < BAY.floor + 15) S.pos.y += dt * 4.5; else BAY.phase = null; return; }   // the pad lifts you clear of the deck, then you have the ship
   if (BAY.cleared && clockT - BAY.clrT > 600) { BAY.cleared = false; say('Docking clearance expired'); }
   if (insideBay(S.pos, 4)) { const v = S.lane ? S.spd : S.vel.length(), dx = Math.abs(S.pos.x - pad.x), dz = Math.abs(S.pos.z - pad.z);
@@ -197,6 +201,10 @@ function updateLife(dt) { if (!LIFE.ready) lifeInit(); LIFE.t += dt; const t = L
   // lead-in lights: red and steady while closed; green and running toward the mouth once cleared
   LIFE.leadIn.forEach((g, i) => { if (BAY.cleared || S.docked) { g.material.color.setHex(0x30ff5a); g.material.opacity = ((t * 9 + i) % 16) < 4 ? 1 : 0.18; } else { g.material.color.setHex(0xff3020); g.material.opacity = i < 3 ? 0.5 : 0; } });
   for (const g of BAY.rim) { g.material.color.setHex(BAY.cleared || S.docked ? 0x30ff5a : 0xff3020); }
+  for (const g of BAY.funnel) { if (BAY.cleared && !S.docked) { g.material.color.setHex(0x30ff5a); g.material.opacity = 0.85; } else g.material.opacity = 0; }
+  { const v = S.lane ? S.spd : S.vel.length(), near = BAY.cleared && !S.docked && S.pos.distanceTo(BAY.pads[1]) < 900, inB = insideBay(S.pos, 0), over = inB && Math.abs(S.pos.x - BAY.pads[1].x) < 34 && Math.abs(S.pos.z - BAY.pads[1].z) < 44;
+    const col = S.docked || BAY.phase === 'settle' ? 0x30ff5a : v < 10 ? 0x30ff5a : v < 20 ? 0xffb347 : 0xff3020, blink = over && v >= 10 ? (((t * 4) | 0) % 2 ? 1 : 0.15) : 1;
+    for (const g of BAY.padLights) { g.material.color.setHex(col); g.material.opacity = S.docked ? 0.5 : near || BAY.phase === 'settle' ? blink : 0; } }   /* over the pad but too fast: the lamps blink */
   // tugs go out to a freighter that is berthing or leaving and ride its bow quarters
   for (const tg of [CRAFT.tug1, CRAFT.tug2]) if (!tg.tow && !tg.path && !tg.dead) { const F = freighters.find(F => ['final', 'turn', 'depart'].includes(F.state) && F.obj.visible && F.pos.distanceTo(PADS.ring.p) < 2600); if (F) { tg.tow = F; tg.note = 'Handling Zevulun ' + F.num; } }
   // other runs start on their own every half minute or so; a run that has a radio exchange also puts it on the air
@@ -204,4 +212,4 @@ function updateLife(dt) { if (!LIFE.ready) lifeInit(); LIFE.t += dt; const t = L
     if (r.go() && r.id && quiet && !(clockT - (LIFE.last[r.id] || -999) < 150)) { LIFE.last[r.id] = clockT; (AMBIENT.find(x => x[0] === r.id) || [r.id]).forEach(radioId); } }
   if (LIFE.later && (LIFE.later.t -= dt) < 0) { const f = LIFE.later.f; LIFE.later = null; f(); }
   for (const c of LIFE.craft) stepCraft(c, dt);
-  updateDock(dt); }
+  updateDock(dt); updateCrew(dt); }

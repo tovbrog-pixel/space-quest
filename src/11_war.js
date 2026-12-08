@@ -17,8 +17,8 @@ const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THR
 const sparks = new THREE.Points(spGeo, new THREE.PointsMaterial({ size: 1.6, vertexColors: true, map: glowTex(0xffffff), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
 sparks.frustumCulled = false; world.add(sparks); let spNext = 0;
 function spark(p, n, speed, col, life = 0.8) { const c = new THREE.Color(col); for (let i = 0; i < n; i++) { const j = spNext = (spNext + 1) % SPARKS;
-  spPos[j * 3] = p.x; spPos[j * 3 + 1] = p.y; spPos[j * 3 + 2] = p.z; const v = new THREE.Vector3(srnd() - 0.5, srnd() - 0.5, srnd() - 0.5).normalize().multiplyScalar(speed * (0.3 + srnd()));
-  spVel[j * 3] = v.x; spVel[j * 3 + 1] = v.y; spVel[j * 3 + 2] = v.z; spLife[j] = life * (0.5 + srnd() * 0.8); spCol[j * 3] = c.r * 3; spCol[j * 3 + 1] = c.g * 3; spCol[j * 3 + 2] = c.b * 3; } }
+  spPos[j * 3] = p.x; spPos[j * 3 + 1] = p.y; spPos[j * 3 + 2] = p.z; const v = new THREE.Vector3(vrnd() - 0.5, vrnd() - 0.5, vrnd() - 0.5).normalize().multiplyScalar(speed * (0.3 + vrnd()));
+  spVel[j * 3] = v.x; spVel[j * 3 + 1] = v.y; spVel[j * 3 + 2] = v.z; spLife[j] = life * (0.5 + vrnd() * 0.8); spCol[j * 3] = c.r * 3; spCol[j * 3 + 1] = c.g * 3; spCol[j * 3 + 2] = c.b * 3; } }
 const flashes = [];
 function flash(p, size, col, life) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(col), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
   s.position.copy(p); s.scale.setScalar(size * 0.3); world.add(s); flashes.push({ s, t: 0, life, size }); }
@@ -62,13 +62,14 @@ function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + d
   sound.cue('cannon'); }
 function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
 // ----- damage -----
-function hurt(e, dmg, by, at) { if (e.dead) return; worldEvent('hit', { on: evName(e), by: typeof by === 'string' ? by : evName(by), dmg: +dmg.toFixed(1) }); e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; if (e.gT0 == null) { e.gT0 = clockT; e.gS0 = (S.shots || 0) - 1; } e.gHits = (e.gHits || 0) + 1; }   /* gT0, gS0, gHits: the kill-time line in the log */
+let hurtSrc = 'gun';   /* what the next hurt() comes from: 'gun', or 'msl' while a missile hits, so the log can tell gun kills from missile kills */
+function hurt(e, dmg, by, at) { if (e.dead) return; worldEvent('hit', { on: evName(e), by: typeof by === 'string' ? by : evName(by), dmg: +dmg.toFixed(1) }); e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; if (hurtSrc === 'gun') { if (e.gT0 == null) { e.gT0 = clockT; e.gS0 = (S.shots || 0) - 1; } e.gHits = (e.gHits || 0) + 1; } }   /* gT0, gS0, gHits: the kill-time line in the log */
   const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
   if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
   if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
 function friendlyFire(e, dmg) { worldEvent('ff', { on: evName(e), dmg: +dmg.toFixed(1) }); S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
   if (!S.rogue && (S.ff > 1500 || e.hl <= 0)) { S.rogue = true; radioId('w_rogue'); say('You are now hostile to the Israelite fleet'); } }
-function kill(e, by) { if (by === 'player' && e.gT0 != null) log('gun kill: ' + ((e.contact && e.contact.name) || e.kind) + ' in ' + (clockT - e.gT0).toFixed(1) + ' s from first hit, ' + e.gHits + ' hits of ' + ((S.shots || 0) - e.gS0) + ' shots'); e.gT0 = null; e.gHits = 0; worldEvent('kill', { on: evName(e), by: typeof by === 'string' ? by : evName(by) }); e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
+function kill(e, by) { if (by === 'player' && hurtSrc === 'msl') log('missile kill: ' + ((e.contact && e.contact.name) || e.kind) + (e.gHits ? ', after ' + e.gHits + ' gun hits' : '')); else if (by === 'player' && e.gT0 != null) log('gun kill: ' + ((e.contact && e.contact.name) || e.kind) + ' in ' + (clockT - e.gT0).toFixed(1) + ' s from first hit, ' + e.gHits + ' hits of ' + ((S.shots || 0) - e.gS0) + ' shots'); e.gT0 = null; e.gHits = 0; worldEvent('kill', { on: evName(e), by: typeof by === 'string' ? by : evName(by) }); e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
   sound.cue('boom', p); e.obj.visible = false; if (e.F) { e.F.state = 'away'; e.F.t = 120; e.hl = e.hlMax; e.sh = e.shMax; e.dead = false; }
   if (e.contact) { const i = CONTACTS.indexOf(e.contact); if (e.fac === 'mid' && i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; }
   if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter') { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }

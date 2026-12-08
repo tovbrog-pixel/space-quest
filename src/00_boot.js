@@ -10,7 +10,7 @@ const SHOT = Q.get('shot');            // still-render mode for concept renders
 // grnd for building ships and stations, srnd for everything that happens in flight. Outside replay mode both are plain Math.random.
 const REP = { on: Q.has('replay'), t: 0, dt: 1 / 72 };
 function mulberry(s) { s >>>= 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const srnd = REP.on ? mulberry(+Q.get('replay') || 1) : Math.random, grnd = REP.on ? mulberry((+Q.get('replay') || 1) ^ 0x9E3779B9) : Math.random;
+const srnd = REP.on ? mulberry(+Q.get('replay') || 1) : Math.random, grnd = REP.on ? mulberry((+Q.get('replay') || 1) ^ 0x9E3779B9) : Math.random, vrnd = REP.on ? mulberry((+Q.get('replay') || 1) ^ 0x51ED270B) : Math.random;   /* vrnd: sparks and other looks only, so effects never shift the flight (7 Dec 2026) */
 const LOG = [];
 // every log line is saved at once, so the log survives a frozen page; the next load shows the previous run under the menu
 let PREV_LOG = ''; try { PREV_LOG = localStorage.getItem('shofarLog') || ''; } catch (e) {}
