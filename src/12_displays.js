@@ -2,6 +2,16 @@
 const _hv = new THREE.Vector3(), _hq = new THREE.Quaternion();
 function hudPt(dirCraft) { // where a direction in craft space lands on the glass display, in canvas pixels
   const d = dirCraft.clone(); if (d.z > -0.05) return null; const t = 1.6 / -d.z; return [512 + d.x * t / 1.3 * 1024, 512 - d.y * t / 1.3 * 1024]; }
+// Docking cue (7 Dec 2026): once you are cleared to the bay, a diamond on the glass marks where to fly, the bay mouth from outside and pad two once you are in,
+// with the distance, your speed and the speed allowed there (100 m/s to the mouth, 10 m/s over the pad). Green within the limit, amber up to half again over, red beyond.
+const _dk1 = new THREE.Vector3(), _dk2 = new THREE.Vector3();
+function drawDockCue(g) { if (!BAY.cleared || S.docked || BAY.phase) return; const pad = BAY.pads[1], inB = insideBay(S.pos, 0);
+  const aim = inB ? _dk1.set(pad.x, pad.y + 2.6, pad.z) : _dk1.set(BAY.c.x, BAY.c.y, BAY.mouth + 60), rel = _dk2.copy(aim).sub(S.pos), d = rel.length(); if (d > 8000) return;
+  const v = S.lane ? S.spd : S.vel.length(), lim = inB ? 10 : 100, col = v <= lim ? '#5fe08a' : v <= lim * 1.5 ? '#ffb347' : '#ff5a4a';
+  _hq.copy(S.q).invert(); const dc = rel.normalize().applyQuaternion(_hq), p = hudPt(dc); g.save(); g.strokeStyle = g.fillStyle = col; g.lineWidth = 4; g.textAlign = 'center';
+  if (p && Math.abs(p[0] - 512) < 430 && Math.abs(p[1] - 512) < 430) { g.beginPath(); g.moveTo(p[0], p[1] - 22); g.lineTo(p[0] + 22, p[1]); g.lineTo(p[0], p[1] + 22); g.lineTo(p[0] - 22, p[1]); g.closePath(); g.stroke(); g.font = "700 24px Oxanium, sans-serif"; g.fillText(inB ? 'PAD 2' : 'BAY', p[0], p[1] - 32); }
+  else { let ax = dc.x, ay = -dc.y; if (Math.hypot(ax, ay) < 1e-3) ay = 1; const a = Math.atan2(ay, ax), px = 512 + Math.cos(a) * 360, py = 512 + Math.sin(a) * 360; g.translate(px, py); g.rotate(a); g.beginPath(); g.moveTo(26, 0); g.lineTo(-10, -18); g.lineTo(-2, 0); g.lineTo(-10, 18); g.closePath(); g.fill(); g.setTransform(1, 0, 0, 1, 0, 0); }
+  const ty = p && Math.abs(p[0] - 512) < 430 && Math.abs(p[1] - 512) < 380 ? p[1] + 56 : 600; g.font = "600 26px Oxanium, sans-serif"; g.fillText((d < 1000 ? Math.round(d) + ' M' : (d / 1000).toFixed(1) + ' KM') + '   ' + Math.round(v) + ' M/S' + (v <= lim ? '' : '   SLOW TO ' + lim), p && ty !== 600 ? p[0] : 512, ty); g.restore(); }   /* the numbers sit under the diamond; with the diamond off the glass, under the boresight */
 function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 3; g.font = "600 30px Oxanium, sans-serif"; g.textAlign = 'center';
   // boresight
   g.beginPath(); g.moveTo(492, 512); g.lineTo(504, 512); g.moveTo(520, 512); g.lineTo(532, 512); g.moveTo(512, 492); g.lineTo(512, 504); g.moveTo(512, 520); g.lineTo(512, 532); g.stroke();
@@ -12,6 +22,7 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   // lead pipper: put it on the target and fire
   { const lp = leadPoint(target); if (lp) { _hq.copy(S.q).invert(); const v = hudPt(lp.sub(S.pos).normalize().applyQuaternion(_hq)); if (v && Math.abs(v[0] - 512) < 460 && Math.abs(v[1] - 512) < 460) {
     g.save(); g.strokeStyle = '#ffd27a'; g.lineWidth = 3; g.beginPath(); g.arc(v[0], v[1], 16, 0, 7); g.moveTo(v[0] - 4, v[1]); g.lineTo(v[0] + 4, v[1]); g.stroke(); g.restore(); } } }
+  drawDockCue(g);
   if (clockT - S.hitT < 0.15) { g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(512 + a * 10, 512 + b * 10); g.lineTo(512 + a * 22, 512 + b * 22); g.stroke(); } g.restore(); }
   // damage: a red arc on the side the hit came from
   if (clockT - S.hurtT < 0.6 && S.hurtDir) { const k = 1 - (clockT - S.hurtT) / 0.6, a0 = Math.atan2(-S.hurtDir.y, S.hurtDir.x); g.save(); g.strokeStyle = `rgba(255,80,50,${0.85 * k})`; g.lineWidth = 14;

@@ -8,7 +8,7 @@ for (const k of ['shell', 'beam', 'pd']) boltKind(k);
 
 // ----- homing rounds -----
 const HOMER = {
-  msl: { v0: 140, acc: 430, vmax: 980, turn: 2.3, life: 11, dmg: 720, fuse: 14, len: 2.5, r: 0.11, glow: 3.2, col: 0xffc890 },      // your wing missile
+  msl: { v0: 140, acc: 430, vmax: 980, turn: 2.3, life: 11, dmg: 720, fuse: 14, len: 2.5, r: 0.11, glow: 7, col: 0xffc890 },   /* glow 3.2 until 7 Dec 2026: too small to follow from the cockpit */      // your wing missile
   smsl: { v0: 90, acc: 300, vmax: 820, turn: 1.3, life: 26, dmg: 450, fuse: 40, len: 6, r: 0.4, glow: 9, col: 0xffc890 },          // ship battery missile
   torp: { v0: 70, acc: 80, vmax: 430, turn: 0.45, life: 70, dmg: 1200, fuse: 60, len: 10, r: 1.0, glow: 16, col: 0x9fd0ff } };       // ship torpedo
 const homers = [], homerPool = { msl: [], smsl: [], torp: [] };
@@ -23,12 +23,13 @@ function updateHomers(dt) {
     const live = T && !T.dead && !T.gone, tp = live ? T.obj.position : null; let boom = false;
     if (live) { const dist = tp.distanceTo(h.p), tof = dist / Math.max(60, h.spd); _fhv.copy(tp).addScaledVector(T.vel || _fhw.set(0, 0, 0), tof * 0.9).sub(h.p).normalize();
       const ang = Math.acos(clamp(h.d.dot(_fhv), -1, 1)), k = ang < 1e-4 ? 1 : Math.min(1, K.turn * dt / ang); h.d.lerp(_fhv, k).normalize();
-      if (dist < K.fuse + (T.r || 0) * 0.6) { hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); boom = true; } }
+      if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
     h.spd = Math.min(K.vmax, h.spd + K.acc * dt); h.p.addScaledVector(h.d, h.spd * dt);
+    if (!boom && h.life <= 0 && h.owner === 'player') { say('Missile missed'); log('missile missed'); }
     if (boom || h.life <= 0) { if (boom) { flash(h.p, K.fuse * 5, 0xffb060, 0.9); flash(h.p, K.fuse * 2, 0xffffff, 0.3); spark(h.p, 40, K.fuse * 4, 0xff9a4a, 1.2); sound.cue('boom', h.p); }
       h.mesh.visible = false; world.remove(h.mesh); homerPool[h.kind].push(h.mesh); homers.splice(i, 1); continue; }
     h.mesh.position.copy(h.p); h.mesh.lookAt(_fhv.copy(h.p).addScaledVector(h.d, -10)); h.mesh.userData.flame.material.opacity = 0.7 + Math.random() * 0.3;
-    if ((h.smoke -= dt) < 0) { h.smoke = 0.05; spark(_fhv.copy(h.p).addScaledVector(h.d, -K.len), 1, 5, h.kind === 'torp' ? 0x7fb8ff : 0xffb070, 0.7); } } }
+    if ((h.smoke -= dt) < 0) { const me = h.owner === 'player'; h.smoke = me ? 0.02 : 0.05; spark(_fhv.copy(h.p).addScaledVector(h.d, -K.len), me ? 2 : 1, me ? 9 : 5, h.kind === 'torp' ? 0x7fb8ff : 0xffb070, me ? 1.8 : 0.7); } } }   /* your own missiles leave a thicker, longer trail you can follow to the target */
 
 // ----- your missiles: two on the inboard rails, re-hung whenever you dock -----
 S.msl = 2; S.lock = 0;
@@ -38,11 +39,12 @@ function missileTarget() { const e = target && (target.ent || target.obj.userDat
 function updateLock(dt) { const e = missileTarget(), was = S.lock >= 1; S.lock = e && S.msl > 0 ? Math.min(1, S.lock + dt / 1.1) : 0;
   if (S.lock >= 1 && !was) { sound.cue('lock'); say('Missile lock: ' + known(target).name); }
   if (S.lock >= 1 && clockT - (S.lockBeep || 0) > 0.45) { S.lockBeep = clockT; sound.cue('mlock'); }   /* a steady beep for as long as the lock holds */
-  if (S.docked && S.msl < RAILS.length) { S.msl = RAILS.length; RAILS.forEach(m => { m.visible = true; }); } }
+}   /* rearming moved to the ground crew (10_world_life_crew.js), 7 Dec 2026 */
 function fireMissile() { if (S.dead || S.docked || S.lane) return;
   if (S.msl <= 0) { say('No missiles left. Dock at Shilo to rearm.'); return; } const e = missileTarget(); if (!e || S.lock < 1) { say(e ? 'No lock yet' : 'No lock. Target a hostile ahead of you, inside 9 km.'); return; }
-  const rail = RAILS[S.msl - 1]; S.msl--; buzz(1, 240, true); S.kick = Math.max(S.kick || 0, 0.7);   /* a light shudder as the missile leaves: about 3 mm, against 5 mm for a gun shot */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
-  launch('msl', p, _fhv.set(0, -0.06, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player'); S.lock = 0; sound.cue('spool'); say('Missile away. ' + S.msl + ' left.'); }
+  const rail = RAILS[S.msl - 1]; S.msl--; buzz(1, 300, true); S.kick = Math.max(S.kick || 0, 1.6);   /* a hard shudder as the missile leaves, stronger than a gun shot (was 0.7 until 7 Dec 2026, too light to notice) */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
+  flash(p, 5, 0xffd9a0, 0.25); spark(p, 30, 16, 0xffb070, 1.2);   /* a flash and a puff of smoke at the rail, on the side it left from */ const side = rail && rail.position.x < 0 ? 'left' : 'right';
+  launch('msl', p, _fhv.set(0, -0.06, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player'); S.lock = 0; sound.cue('spool'); say('Missile away, ' + side + ' wing. ' + S.msl + ' left.'); log('missile fired from the ' + side + ' wing at ' + ((e.contact && e.contact.name) || e.kind) + ', ' + Math.round(e.obj.position.distanceTo(S.pos)) + ' m'); }
 addEventListener('keydown', e => { if (!e.repeat && (e.code === 'KeyQ' || e.code === 'Enter') && !paused) fireMissile(); });
 
 // ----- warship gunnery -----

@@ -1351,7 +1351,11 @@ BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
   // pad-number plates on the back wall
   BAY.pads.forEach((p, i) => decal(textTex([String(i + 1)], 128, 128, { size: 100, color: '#f1e9d2' }), 12, 12, [p.x, c.y + 6, c.z - hz + w + 0.4], [0, 0, 0], station));
   // lead-in lights: a line of lamps out from the mouth, red while the bay is closed to you, running green once you are cleared
-  for (let i = 0; i < 16; i++) LIFE.leadIn.push(glow(0xff3020, 13, [c.x, c.y, BAY.mouth + 40 + i * 62], station, 0.5));
+  for (let i = 0; i < 24; i++) LIFE.leadIn.push(glow(0xff3020, 16, [c.x, c.y, BAY.mouth + 40 + i * 62], station, 0.5));   /* 24 lamps, 1.5 km (16 lamps, 1 km and size 13 until 7 Dec 2026) */
+  // approach funnel (7 Dec 2026): two rows of steady lamps that close in toward the mouth, 200 m out each side at 1.5 km to 70 m at the mouth. Keep between them and you arrive on the centre line.
+  BAY.funnel = []; for (let i = 0; i < 12; i++) { const z = BAY.mouth + 60 + i * 125, w = 70 + (z - BAY.mouth) / 1500 * 130; for (const s of [-1, 1]) BAY.funnel.push(glow(0xff3020, 14, [c.x + s * w, c.y, z], station, 0)); }
+  // pad two's speed lights (7 Dec 2026): eight lamps round the pad. Once you are cleared they show your speed in the bay: green under 10 m/s (the pad takes you), amber to 20, red above.
+  BAY.padLights = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, p = BAY.pads[1]; BAY.padLights.push(glow(0x30ff5a, 5, [p.x + Math.cos(a) * 15.5, p.y + 1.4, p.z + Math.sin(a) * 15.5], station, 0)); }
   BAY.rim = [0, 1, 2, 3].map(i => glow(0xff3020, 20, [c.x + (i % 2 ? 1 : -1) * (hx + 5), c.y + (i < 2 ? 1 : -1) * (hy + 4), BAY.mouth - 6], station, 0.9));
   // two Gidons of the station flight stand on the outer pads
   BAY.parked = [0, 2].map((pi, i) => { const g = buildGidon({ name: 'גדעון', num: String(45 + i), kills: false, emblem: 'navy', stores: i ? 'strike' : 'cap' }); g.position.copy(BAY.pads[pi]).add(new THREE.Vector3(0, 2.2, 0)); g.rotation.y = Math.PI; station.add(g); return g; }); }
@@ -1465,7 +1469,7 @@ function updateDock(dt) { const pad = BAY.pads[1], rest = _lv.copy(pad).add(new 
   if (S.dead) { S.docked = false; BAY.phase = null; return; }
   if (S.docked) { S.pos.copy(rest); S.q.copy(DOCK_Q); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0; S.cruiseOn = false; return; }
   if (BAY.phase === 'settle') { BAY.t += dt; const k = Math.min(1, dt * 1.6); S.pos.lerp(rest, k); S.q.slerp(DOCK_Q, k); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0;
-    if (BAY.t > 3.2) { BAY.phase = null; S.docked = true; S.shield = S.armor = 1; S.gunE = 1; sound.cue('thunk'); say('Docked at Shilo, pad two. Shields, armor and guns restored. Comms: Request departure.'); radioQ.length = 0; radioId('r_docked'); } return; }
+    if (BAY.t > 3.2) { BAY.phase = null; S.docked = true; S.shield = 1; S.gunE = 1; sound.cue('thunk'); say('Docked at Shilo, pad two. Shields and guns recharged. Ground crew coming out for missiles, fuel and the hull.'); radioQ.length = 0; radioId('r_docked'); } return; }
   if (BAY.phase === 'out') { if (S.pos.y < BAY.floor + 15) S.pos.y += dt * 4.5; else BAY.phase = null; return; }   // the pad lifts you clear of the deck, then you have the ship
   if (BAY.cleared && clockT - BAY.clrT > 600) { BAY.cleared = false; say('Docking clearance expired'); }
   if (insideBay(S.pos, 4)) { const v = S.lane ? S.spd : S.vel.length(), dx = Math.abs(S.pos.x - pad.x), dz = Math.abs(S.pos.z - pad.z);
@@ -1484,6 +1488,10 @@ function updateLife(dt) { if (!LIFE.ready) lifeInit(); LIFE.t += dt; const t = L
   // lead-in lights: red and steady while closed; green and running toward the mouth once cleared
   LIFE.leadIn.forEach((g, i) => { if (BAY.cleared || S.docked) { g.material.color.setHex(0x30ff5a); g.material.opacity = ((t * 9 + i) % 16) < 4 ? 1 : 0.18; } else { g.material.color.setHex(0xff3020); g.material.opacity = i < 3 ? 0.5 : 0; } });
   for (const g of BAY.rim) { g.material.color.setHex(BAY.cleared || S.docked ? 0x30ff5a : 0xff3020); }
+  for (const g of BAY.funnel) { if (BAY.cleared && !S.docked) { g.material.color.setHex(0x30ff5a); g.material.opacity = 0.85; } else g.material.opacity = 0; }
+  { const v = S.lane ? S.spd : S.vel.length(), near = BAY.cleared && !S.docked && S.pos.distanceTo(BAY.pads[1]) < 900, inB = insideBay(S.pos, 0), over = inB && Math.abs(S.pos.x - BAY.pads[1].x) < 34 && Math.abs(S.pos.z - BAY.pads[1].z) < 44;
+    const col = S.docked || BAY.phase === 'settle' ? 0x30ff5a : v < 10 ? 0x30ff5a : v < 20 ? 0xffb347 : 0xff3020, blink = over && v >= 10 ? (((t * 4) | 0) % 2 ? 1 : 0.15) : 1;
+    for (const g of BAY.padLights) { g.material.color.setHex(col); g.material.opacity = S.docked ? 0.5 : near || BAY.phase === 'settle' ? blink : 0; } }   /* over the pad but too fast: the lamps blink */
   // tugs go out to a freighter that is berthing or leaving and ride its bow quarters
   for (const tg of [CRAFT.tug1, CRAFT.tug2]) if (!tg.tow && !tg.path && !tg.dead) { const F = freighters.find(F => ['final', 'turn', 'depart'].includes(F.state) && F.obj.visible && F.pos.distanceTo(PADS.ring.p) < 2600); if (F) { tg.tow = F; tg.note = 'Handling Zevulun ' + F.num; } }
   // other runs start on their own every half minute or so; a run that has a radio exchange also puts it on the air
@@ -1491,7 +1499,70 @@ function updateLife(dt) { if (!LIFE.ready) lifeInit(); LIFE.t += dt; const t = L
     if (r.go() && r.id && quiet && !(clockT - (LIFE.last[r.id] || -999) < 150)) { LIFE.last[r.id] = clockT; (AMBIENT.find(x => x[0] === r.id) || [r.id]).forEach(radioId); } }
   if (LIFE.later && (LIFE.later.t -= dt) < 0) { const f = LIFE.later.f; LIFE.later = null; f(); }
   for (const c of LIFE.craft) stepCraft(c, dt);
-  updateDock(dt); }
+  updateDock(dt); updateCrew(dt); }
+
+// ===== 10_world_life_crew.js =====
+// ===== GROUND CREW IN THE FIGHTER BAY (7 December 2026) =====
+// Three service carts stand by the back wall. When you dock on pad two they drive out: the munitions cart reloads the left rails, then the right;
+// the fuel cart tops up your boost tank; the repair cart mends the hull, with sparks and tool noise, or looks it over if you are unhurt.
+// Missiles, fuel and hull come back as the carts finish, so leaving early leaves you short. Shields and guns recharge from station power on contact.
+// A fourth cart hauls crates between the back wall and pad three while you are near, so the bay is never still. Nothing here runs when you are 2 km away or more.
+// In the bay your radar and jammer stay off: the bay is a no-emission zone.
+const CREW = { carts: [], hauler: null, svc: null, near: false, work: 0, moving: 0 };
+const _cw1 = new THREE.Vector3(), _cw2 = new THREE.Vector3(), _cwQ = new THREE.Quaternion();
+function buildCart(kind) { const k = new Kit(), g = new THREE.Group();
+  k.add('frtYel', bbox(2.4, 1.0, 3.6, 0.15), [0, 0.75, 0]); k.add('stnDark', bbox(2.0, 1.1, 1.1, 0.12), [0, 1.65, -1.1]); k.add('glass', bbox(1.8, 0.55, 0.08, 0.02), [0, 1.85, -1.66]);
+  for (const x of [-1.15, 1.15]) for (const z of [-1.2, 1.2]) k.add('black', cylZ(0.38, 0.38, 0.3, 12), [x, 0.38, z], [0, Math.PI / 2, 0]);
+  k.add('hazard', new THREE.BoxGeometry(2.45, 0.22, 0.2), [0, 0.5, 1.85]);
+  if (kind === 'msl') { k.add('stnDark', bbox(1.8, 0.2, 2.2, 0.05), [0, 1.35, 0.6]); for (const x of [-0.45, 0.45]) { k.add('ord', cylZ(0.11, 0.11, 2.4, 10), [x, 1.6, 0.6]); k.add('red', new THREE.SphereGeometry(0.11, 8, 6), [x, 1.6, -0.6]); } k.add('steel', bbox(0.3, 1.6, 0.3, 0.05), [0.9, 2.0, 1.5]); }
+  if (kind === 'fuel') { k.add('stnRust', cylZ(0.75, 0.75, 2.4, 16), [0, 1.75, 0.6]); k.add('black', cylZ(0.12, 0.12, 0.8, 8), [0.9, 1.4, 1.7], [0, Math.PI / 2, 0]); }
+  if (kind === 'fix') { k.add('stnDark', bbox(1.9, 0.9, 1.8, 0.1), [0, 1.7, 0.7]); k.add('steel', bbox(0.25, 2.2, 0.25, 0.05), [0.7, 2.6, 1.3]); k.add('steel', bbox(0.2, 0.2, 1.8, 0.05), [0.7, 3.6, 0.5]); }
+  if (kind === 'haul') { k.add('stnDark', bbox(2.2, 0.15, 2.4, 0.05), [0, 1.3, 0.5]); g.userData.load = new THREE.Mesh(bbox(1.8, 1.4, 1.8, 0.1), MATS.stnRust); g.userData.load.position.set(0, 2.1, 0.5); g.add(g.userData.load); }
+  g.add(k.build(false)); g.userData.beacon = glow(0xffa020, 1.6, [0, 2.35, -1.1], g, 0); return g; }
+function crewInit() { const { c, hz, wall } = BAY, back = c.z - hz + wall + 14, pad = BAY.pads[1];
+  [['msl', -14], ['fuel', 10], ['fix', 24]].forEach(([kind, dx]) => { const g = buildCart(kind), home = new THREE.Vector3(pad.x + dx, BAY.floor, back); g.position.copy(home); station.add(g);
+    CREW.carts.push({ kind, g, home, path: [], task: null, t: 0, spd: 0 }); });
+  const hg = buildCart('haul'), hh = new THREE.Vector3(c.x + 60, BAY.floor, back); hg.position.copy(hh); station.add(hg); CREW.hauler = { kind: 'haul', g: hg, home: hh, path: [], t: 6, spd: 0, out: false }; }
+// a service spot beside the docked ship: x right, z aft, in the ship's own frame, turned into the bay's frame
+function crewSpot(x, z) { const p = BAY.pads[1]; return _cw1.set(x, 0, z).applyQuaternion(DOCK_Q).add(p).setY(BAY.floor).clone(); }
+function cartGo(cart, pts) { cart.path = pts.map(p => p.clone()); }
+function cartStep(cart, dt) { if (!cart.path.length) { cart.spd = Math.max(0, cart.spd - dt * 4); return true; }
+  const tgt = cart.path[0], to = _cw2.copy(tgt).sub(cart.g.position); to.y = 0; const d = to.length();
+  if (d < 0.4) { cart.path.shift(); return !cart.path.length; }
+  cart.spd = Math.min(5, cart.spd + dt * 3, d * 1.2); to.normalize(); const yaw = Math.atan2(-to.x, -to.z); let dy = yaw - cart.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  cart.g.rotation.y += clamp(dy, -dt * 1.8, dt * 1.8); if (Math.abs(dy) < 0.6) cart.g.position.addScaledVector(to, cart.spd * dt); return false; }
+function railsOn(side) { RAILS.forEach(m => { if (Math.sign(m.position.x) === side) m.visible = true; }); S.msl = RAILS.filter(m => m.visible).length; }
+function serviceStart() { if (!CREW.carts.length) return; const lane = (x) => crewSpot(x, 11), L = crewSpot(-8.5, 1), R = crewSpot(8.5, 1);   /* spots far enough out to see from the seat */
+  CREW.svc = { t: 0, done: { msl: false, fuel: false, fix: false } }; log('ground crew out: missiles ' + S.msl + ' of ' + RAILS.length + ', hull ' + Math.round(S.armor * 100) + '%');
+  for (const c of CREW.carts) { c.t = 0; c.task = 'out';
+    if (c.kind === 'msl') { c.stops = [{ at: L, side: -1 }, { at: R, side: 1 }]; cartGo(c, [lane(-9), L]); }
+    if (c.kind === 'fuel') cartGo(c, [lane(9), crewSpot(9, -4), crewSpot(5, -10)]);   /* ahead and to your right */
+    if (c.kind === 'fix') cartGo(c, [lane(-12), crewSpot(-12, -4), crewSpot(-5, -10)]); } }   /* ahead and to your left */
+function serviceEnd(early) { for (const c of CREW.carts) { c.task = 'home'; const sx = Math.sign(_cw1.copy(c.g.position).sub(BAY.pads[1]).applyQuaternion(_cwQ.copy(DOCK_Q).invert()).x) || 1; cartGo(c, [crewSpot(sx * 12, c.g.position.distanceTo(crewSpot(0, -10)) < 9 ? -4 : 1), crewSpot(sx * 12, 11), c.home]); }
+  if (CREW.svc && !early) { say('Service complete: missiles ' + S.msl + ' of ' + RAILS.length + ', fuel full, hull ' + Math.round(S.armor * 100) + '%. Comms: Request departure.'); log('ground crew done: missiles ' + S.msl + ', hull ' + Math.round(S.armor * 100) + '%'); }
+  if (early && CREW.svc) log('ground crew called back: you left with missiles ' + S.msl + ', hull ' + Math.round(S.armor * 100) + '%'); CREW.svc = null; }
+function updateCrew(dt) { if (!CREW.carts.length) { if (!LIFE.ready) return; crewInit(); }
+  const inB = insideBay(S.pos, 0), near = S.docked || BAY.phase || S.pos.distanceTo(BAY.c) < 2000; CREW.near = near; CREW.work = 0; CREW.moving = 0;
+  if (inB || S.docked || BAY.phase === 'settle') { if (!S.emcon || S.jam) { S.emcon = true; S.jam = false; say('Radar and jammer off: no emissions in the bay'); } }
+  if (!near) return;
+  // service: starts when you are on the pad, ends when every cart is done or you leave
+  if (S.docked && !CREW.svc && !CREW.served) { CREW.served = true; serviceStart(); } if (!S.docked && !BAY.phase) CREW.served = false;
+  if (CREW.svc && !S.docked) serviceEnd(true);
+  const sv = CREW.svc;
+  for (const c of CREW.carts) { const arrived = cartStep(c, dt); if (c.spd > 0.3) CREW.moving++;
+    const beacon = c.g.userData.beacon; beacon.material.opacity = c.task && c.task !== 'idle' ? (((LIFE.t * 2.5) | 0) % 2 ? 0.9 : 0.1) : 0;
+    if (!sv || c.task !== 'out' || !arrived) { if (c.task === 'home' && arrived) c.task = 'idle'; continue; }
+    c.t += dt; CREW.work++;
+    if (c.kind === 'msl') { const st = c.stops[0]; if (c.t > 5) { railsOn(st.side); sound.cue('thunk', c.g.position.clone().applyMatrix4(station.matrix)); c.stops.shift(); c.t = 0;
+        if (c.stops.length) cartGo(c, [crewSpot(-8.5, 11), crewSpot(8.5, 11), c.stops[0].at]); else { sv.done.msl = true; c.task = 'wait'; } } }
+    if (c.kind === 'fuel') { S.boost = Math.min(1, S.boost + dt / 8); if (c.t > 8) { S.boost = 1; sv.done.fuel = true; c.task = 'wait'; } }
+    if (c.kind === 'fix') { const need = S.armor < 0.999; if (need) { S.armor = Math.min(1, S.armor + dt / 14); if (Math.random() < dt * 9) spark(c.g.position.clone().add(_cw1.set(0.7, 3.4, -0.6).applyQuaternion(c.g.quaternion)).applyMatrix4(station.matrix), 6, 4, 0xffe0a0, 0.4); }
+      if ((!need && c.t > 4) || S.armor >= 0.999 && c.t > 4) { sv.done.fix = true; c.task = 'wait'; } } }
+  if (sv && sv.done.msl && sv.done.fuel && sv.done.fix) serviceEnd(false);
+  // the crate hauler: out to pad three and back, a crate on the way out, empty on the way home
+  const h = CREW.hauler; if (h) { h.t -= dt; const arrived = cartStep(h, dt); if (h.spd > 0.3) CREW.moving++; h.g.userData.beacon.material.opacity = h.path.length ? (((LIFE.t * 2.5) | 0) % 2 ? 0.9 : 0.1) : 0;
+    if (arrived && h.t < 0) { h.out = !h.out; const p3 = BAY.pads[2]; cartGo(h, h.out ? [_cw1.set(p3.x - 10, BAY.floor, BAY.pads[1].z - 30), _cw2.set(p3.x - 22, BAY.floor, p3.z + 4)] : [_cw1.set(p3.x - 10, BAY.floor, BAY.pads[1].z - 30), h.home]); h.g.userData.load.visible = h.out; h.t = 12 + Math.random() * 20; } }
+  sound.bay(S.docked || inB ? 1 : 0, CREW.moving, CREW.work, dt); }
 
 // ===== 11_sim.js =====
 // ---------- simulation: flight model, input, traffic, lane, collisions, targeting, radio ----------
@@ -1503,6 +1574,8 @@ const START = [
   { id: 'bs', name: 'Beside the Yehoshua', pos: [800, 1650, -4700], look: [2600, 1500, -5400], thr: 0.4 },
   { id: 'gate', name: 'Lane gate one', pos: [LANE_S.x - LANE_D.x * 1500, LANE_S.y - LANE_D.y * 1500 + 60, LANE_S.z - LANE_D.z * 1500], look: [LANE_S.x, LANE_S.y, LANE_S.z], thr: 0.5 },
   { id: 'gilad', name: 'Above Gilad, lane end', pos: [LANE_E.x, LANE_E.y, LANE_E.z], look: [PC.x, PC.y, PC.z], thr: 0.4 } ];
+// VR resolution: the share of Link's requested picture size the game draws, per side. 0.75 since 7 Dec 2026: at 100% (4160 x 2096) the RTX 4060 drew about 30 frames a second.
+let vrRes = (() => { try { const v = +localStorage.getItem('shofarVRres'); return [1, 0.75, 0.5].includes(v) ? v : 0.75; } catch (e) { return 0.75; } })();
 let pitchInv = (() => { try { return localStorage.getItem('shofarInv') === '1'; } catch (e) { return false; } })();   /* INVERT PITCH, right stick only */
 let startId = (() => { try { return localStorage.getItem('shofarStart') || 'off'; } catch (e) { return 'off'; } })();
 function reset() { const st = START.find(s => s.id === startId) || START[0]; S.pos.set(...st.pos); const m = new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...st.look), new THREE.Vector3(0, 1, 0));
@@ -1522,8 +1595,8 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyG') toggleCaps();
   if (e.code === 'KeyJ') toggleJam(); });
 // one function per switch, so keyboard, gamepad and headset all do exactly the same thing
-function toggleEmcon() { S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); sound.cue('radar'); lockCalls(); }
-function toggleJam() { S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); sound.cue('jam'); }
+function toggleEmcon() { if (S.docked || insideBay(S.pos, 0)) { say('No emissions in the bay: radar stays off'); return; } S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); sound.cue('radar'); lockCalls(); }
+function toggleJam() { if (S.docked || insideBay(S.pos, 0)) { say('No emissions in the bay: jammer stays off'); return; } S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); sound.cue('jam'); }
 const ASSIST_CAP = 700;
 function toggleAssist() { if (S.assist && (S.match || S.cruiseOn || S.lane || BAY.phase || S.docked)) { say('Flight assist stays on while the autopilot, cruise or docking has the ship'); return; }
   S.assist = !S.assist; sound.cue('radar'); say(S.assist ? 'Flight assist on. The ship flies where it points.' : 'Flight assist off. You coast. Burn against your path to slow.'); }
@@ -2019,13 +2092,14 @@ function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + d
   sound.cue('cannon'); }
 function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shift(); const B = BOLT[kind]; bolts.push({ kind, p: p.clone(), v: dir.clone().multiplyScalar(B.speed).add(baseVel), life: B.life, owner, dmg: B.dmg }); }
 // ----- damage -----
-function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; if (e.gT0 == null) { e.gT0 = clockT; e.gS0 = (S.shots || 0) - 1; } e.gHits = (e.gHits || 0) + 1; }   /* gT0, gS0, gHits: the kill-time line in the log */
+let hurtSrc = 'gun';   /* what the next hurt() comes from: 'gun', or 'msl' while a missile hits, so the log can tell gun kills from missile kills */
+function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; if (hurtSrc === 'gun') { if (e.gT0 == null) { e.gT0 = clockT; e.gS0 = (S.shots || 0) - 1; } e.gHits = (e.gHits || 0) + 1; } }   /* gT0, gS0, gHits: the kill-time line in the log */
   const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
   if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
   if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
 function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
   if (!S.rogue && (S.ff > 1500 || e.hl <= 0)) { S.rogue = true; radioId('w_rogue'); say('You are now hostile to the Israelite fleet'); } }
-function kill(e, by) { if (by === 'player' && e.gT0 != null) log('gun kill: ' + ((e.contact && e.contact.name) || e.kind) + ' in ' + (clockT - e.gT0).toFixed(1) + ' s from first hit, ' + e.gHits + ' hits of ' + ((S.shots || 0) - e.gS0) + ' shots'); e.gT0 = null; e.gHits = 0; e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
+function kill(e, by) { if (by === 'player' && hurtSrc === 'msl') log('missile kill: ' + ((e.contact && e.contact.name) || e.kind) + (e.gHits ? ', after ' + e.gHits + ' gun hits' : '')); else if (by === 'player' && e.gT0 != null) log('gun kill: ' + ((e.contact && e.contact.name) || e.kind) + ' in ' + (clockT - e.gT0).toFixed(1) + ' s from first hit, ' + e.gHits + ' hits of ' + ((S.shots || 0) - e.gS0) + ' shots'); e.gT0 = null; e.gHits = 0; e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
   sound.cue('boom', p); e.obj.visible = false; if (e.F) { e.F.state = 'away'; e.F.t = 120; e.hl = e.hlMax; e.sh = e.shMax; e.dead = false; }
   if (e.contact) { const i = CONTACTS.indexOf(e.contact); if (e.fac === 'mid' && i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; }
   if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter') { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
@@ -2131,7 +2205,7 @@ for (const k of ['shell', 'beam', 'pd']) boltKind(k);
 
 // ----- homing rounds -----
 const HOMER = {
-  msl: { v0: 140, acc: 430, vmax: 980, turn: 2.3, life: 11, dmg: 720, fuse: 14, len: 2.5, r: 0.11, glow: 3.2, col: 0xffc890 },      // your wing missile
+  msl: { v0: 140, acc: 430, vmax: 980, turn: 2.3, life: 11, dmg: 720, fuse: 14, len: 2.5, r: 0.11, glow: 7, col: 0xffc890 },   /* glow 3.2 until 7 Dec 2026: too small to follow from the cockpit */      // your wing missile
   smsl: { v0: 90, acc: 300, vmax: 820, turn: 1.3, life: 26, dmg: 450, fuse: 40, len: 6, r: 0.4, glow: 9, col: 0xffc890 },          // ship battery missile
   torp: { v0: 70, acc: 80, vmax: 430, turn: 0.45, life: 70, dmg: 1200, fuse: 60, len: 10, r: 1.0, glow: 16, col: 0x9fd0ff } };       // ship torpedo
 const homers = [], homerPool = { msl: [], smsl: [], torp: [] };
@@ -2146,12 +2220,13 @@ function updateHomers(dt) {
     const live = T && !T.dead && !T.gone, tp = live ? T.obj.position : null; let boom = false;
     if (live) { const dist = tp.distanceTo(h.p), tof = dist / Math.max(60, h.spd); _fhv.copy(tp).addScaledVector(T.vel || _fhw.set(0, 0, 0), tof * 0.9).sub(h.p).normalize();
       const ang = Math.acos(clamp(h.d.dot(_fhv), -1, 1)), k = ang < 1e-4 ? 1 : Math.min(1, K.turn * dt / ang); h.d.lerp(_fhv, k).normalize();
-      if (dist < K.fuse + (T.r || 0) * 0.6) { hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); boom = true; } }
+      if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
     h.spd = Math.min(K.vmax, h.spd + K.acc * dt); h.p.addScaledVector(h.d, h.spd * dt);
+    if (!boom && h.life <= 0 && h.owner === 'player') { say('Missile missed'); log('missile missed'); }
     if (boom || h.life <= 0) { if (boom) { flash(h.p, K.fuse * 5, 0xffb060, 0.9); flash(h.p, K.fuse * 2, 0xffffff, 0.3); spark(h.p, 40, K.fuse * 4, 0xff9a4a, 1.2); sound.cue('boom', h.p); }
       h.mesh.visible = false; world.remove(h.mesh); homerPool[h.kind].push(h.mesh); homers.splice(i, 1); continue; }
     h.mesh.position.copy(h.p); h.mesh.lookAt(_fhv.copy(h.p).addScaledVector(h.d, -10)); h.mesh.userData.flame.material.opacity = 0.7 + Math.random() * 0.3;
-    if ((h.smoke -= dt) < 0) { h.smoke = 0.05; spark(_fhv.copy(h.p).addScaledVector(h.d, -K.len), 1, 5, h.kind === 'torp' ? 0x7fb8ff : 0xffb070, 0.7); } } }
+    if ((h.smoke -= dt) < 0) { const me = h.owner === 'player'; h.smoke = me ? 0.02 : 0.05; spark(_fhv.copy(h.p).addScaledVector(h.d, -K.len), me ? 2 : 1, me ? 9 : 5, h.kind === 'torp' ? 0x7fb8ff : 0xffb070, me ? 1.8 : 0.7); } } }   /* your own missiles leave a thicker, longer trail you can follow to the target */
 
 // ----- your missiles: two on the inboard rails, re-hung whenever you dock -----
 S.msl = 2; S.lock = 0;
@@ -2161,11 +2236,12 @@ function missileTarget() { const e = target && (target.ent || target.obj.userDat
 function updateLock(dt) { const e = missileTarget(), was = S.lock >= 1; S.lock = e && S.msl > 0 ? Math.min(1, S.lock + dt / 1.1) : 0;
   if (S.lock >= 1 && !was) { sound.cue('lock'); say('Missile lock: ' + known(target).name); }
   if (S.lock >= 1 && clockT - (S.lockBeep || 0) > 0.45) { S.lockBeep = clockT; sound.cue('mlock'); }   /* a steady beep for as long as the lock holds */
-  if (S.docked && S.msl < RAILS.length) { S.msl = RAILS.length; RAILS.forEach(m => { m.visible = true; }); } }
+}   /* rearming moved to the ground crew (10_world_life_crew.js), 7 Dec 2026 */
 function fireMissile() { if (S.dead || S.docked || S.lane) return;
   if (S.msl <= 0) { say('No missiles left. Dock at Shilo to rearm.'); return; } const e = missileTarget(); if (!e || S.lock < 1) { say(e ? 'No lock yet' : 'No lock. Target a hostile ahead of you, inside 9 km.'); return; }
-  const rail = RAILS[S.msl - 1]; S.msl--; buzz(1, 240, true); S.kick = Math.max(S.kick || 0, 0.7);   /* a light shudder as the missile leaves: about 3 mm, against 5 mm for a gun shot */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
-  launch('msl', p, _fhv.set(0, -0.06, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player'); S.lock = 0; sound.cue('spool'); say('Missile away. ' + S.msl + ' left.'); }
+  const rail = RAILS[S.msl - 1]; S.msl--; buzz(1, 300, true); S.kick = Math.max(S.kick || 0, 1.6);   /* a hard shudder as the missile leaves, stronger than a gun shot (was 0.7 until 7 Dec 2026, too light to notice) */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
+  flash(p, 5, 0xffd9a0, 0.25); spark(p, 30, 16, 0xffb070, 1.2);   /* a flash and a puff of smoke at the rail, on the side it left from */ const side = rail && rail.position.x < 0 ? 'left' : 'right';
+  launch('msl', p, _fhv.set(0, -0.06, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player'); S.lock = 0; sound.cue('spool'); say('Missile away, ' + side + ' wing. ' + S.msl + ' left.'); log('missile fired from the ' + side + ' wing at ' + ((e.contact && e.contact.name) || e.kind) + ', ' + Math.round(e.obj.position.distanceTo(S.pos)) + ' m'); }
 addEventListener('keydown', e => { if (!e.repeat && (e.code === 'KeyQ' || e.code === 'Enter') && !paused) fireMissile(); });
 
 // ----- warship gunnery -----
@@ -2374,6 +2450,16 @@ function updateDamage(dt) { for (const f of DMG.flash) if (f.t > 0) { f.t -= dt;
 const _hv = new THREE.Vector3(), _hq = new THREE.Quaternion();
 function hudPt(dirCraft) { // where a direction in craft space lands on the glass display, in canvas pixels
   const d = dirCraft.clone(); if (d.z > -0.05) return null; const t = 1.6 / -d.z; return [512 + d.x * t / 1.3 * 1024, 512 - d.y * t / 1.3 * 1024]; }
+// Docking cue (7 Dec 2026): once you are cleared to the bay, a diamond on the glass marks where to fly, the bay mouth from outside and pad two once you are in,
+// with the distance, your speed and the speed allowed there (100 m/s to the mouth, 10 m/s over the pad). Green within the limit, amber up to half again over, red beyond.
+const _dk1 = new THREE.Vector3(), _dk2 = new THREE.Vector3();
+function drawDockCue(g) { if (!BAY.cleared || S.docked || BAY.phase) return; const pad = BAY.pads[1], inB = insideBay(S.pos, 0);
+  const aim = inB ? _dk1.set(pad.x, pad.y + 2.6, pad.z) : _dk1.set(BAY.c.x, BAY.c.y, BAY.mouth + 60), rel = _dk2.copy(aim).sub(S.pos), d = rel.length(); if (d > 8000) return;
+  const v = S.lane ? S.spd : S.vel.length(), lim = inB ? 10 : 100, col = v <= lim ? '#5fe08a' : v <= lim * 1.5 ? '#ffb347' : '#ff5a4a';
+  _hq.copy(S.q).invert(); const dc = rel.normalize().applyQuaternion(_hq), p = hudPt(dc); g.save(); g.strokeStyle = g.fillStyle = col; g.lineWidth = 4; g.textAlign = 'center';
+  if (p && Math.abs(p[0] - 512) < 430 && Math.abs(p[1] - 512) < 430) { g.beginPath(); g.moveTo(p[0], p[1] - 22); g.lineTo(p[0] + 22, p[1]); g.lineTo(p[0], p[1] + 22); g.lineTo(p[0] - 22, p[1]); g.closePath(); g.stroke(); g.font = "700 24px Oxanium, sans-serif"; g.fillText(inB ? 'PAD 2' : 'BAY', p[0], p[1] - 32); }
+  else { let ax = dc.x, ay = -dc.y; if (Math.hypot(ax, ay) < 1e-3) ay = 1; const a = Math.atan2(ay, ax), px = 512 + Math.cos(a) * 360, py = 512 + Math.sin(a) * 360; g.translate(px, py); g.rotate(a); g.beginPath(); g.moveTo(26, 0); g.lineTo(-10, -18); g.lineTo(-2, 0); g.lineTo(-10, 18); g.closePath(); g.fill(); g.setTransform(1, 0, 0, 1, 0, 0); }
+  const ty = p && Math.abs(p[0] - 512) < 430 && Math.abs(p[1] - 512) < 380 ? p[1] + 56 : 600; g.font = "600 26px Oxanium, sans-serif"; g.fillText((d < 1000 ? Math.round(d) + ' M' : (d / 1000).toFixed(1) + ' KM') + '   ' + Math.round(v) + ' M/S' + (v <= lim ? '' : '   SLOW TO ' + lim), p && ty !== 600 ? p[0] : 512, ty); g.restore(); }   /* the numbers sit under the diamond; with the diamond off the glass, under the boresight */
 function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 3; g.font = "600 30px Oxanium, sans-serif"; g.textAlign = 'center';
   // boresight
   g.beginPath(); g.moveTo(492, 512); g.lineTo(504, 512); g.moveTo(520, 512); g.lineTo(532, 512); g.moveTo(512, 492); g.lineTo(512, 504); g.moveTo(512, 520); g.lineTo(512, 532); g.stroke();
@@ -2384,6 +2470,7 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   // lead pipper: put it on the target and fire
   { const lp = leadPoint(target); if (lp) { _hq.copy(S.q).invert(); const v = hudPt(lp.sub(S.pos).normalize().applyQuaternion(_hq)); if (v && Math.abs(v[0] - 512) < 460 && Math.abs(v[1] - 512) < 460) {
     g.save(); g.strokeStyle = '#ffd27a'; g.lineWidth = 3; g.beginPath(); g.arc(v[0], v[1], 16, 0, 7); g.moveTo(v[0] - 4, v[1]); g.lineTo(v[0] + 4, v[1]); g.stroke(); g.restore(); } } }
+  drawDockCue(g);
   if (clockT - S.hitT < 0.15) { g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(512 + a * 10, 512 + b * 10); g.lineTo(512 + a * 22, 512 + b * 22); g.stroke(); } g.restore(); }
   // damage: a red arc on the side the hit came from
   if (clockT - S.hurtT < 0.6 && S.hurtDir) { const k = 1 - (clockT - S.hurtT) / 0.6, a0 = Math.atan2(-S.hurtDir.y, S.hurtDir.x); g.save(); g.strokeStyle = `rgba(255,80,50,${0.85 * k})`; g.lineWidth = 14;
@@ -2977,7 +3064,7 @@ function snapTake() {
 function audioCheck(why) { const C = sound.ctx; if (!C) { log('audio ' + why + ': not started'); return; } if (C.state !== 'running') C.resume(); log('audio ' + why + ': ' + C.state + ', ' + C.sampleRate + ' Hz, output ' + (C.sinkId && typeof C.sinkId === 'string' ? C.sinkId : 'system default')); }
 function restartAudio(why) { const old = sound.ctx; if (!old) return; sound.ctx = null; startAudio(); try { old.close(); } catch (e) {} audioCheck('rebuilt, ' + why); }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) { let t = 0; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(t); t = setTimeout(() => restartAudio('sound devices changed'), 1200); }); }
-const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; } };
+const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; }, bay() {} };
 function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const C = new (window.AudioContext || window.webkitAudioContext)(); sound.ctx = C;
   const comp = C.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(C.destination);
@@ -3034,6 +3121,31 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     tg.gain.setTargetAtTime(paused ? 0 : 0.02 + 0.05 * S.thr, t, 0.2); tur.frequency.setTargetAtTime(70 + 90 * S.thr + (S.boosting ? 60 : 0), t, 0.2);
     wg.gain.setTargetAtTime(paused ? 0 : 0.03 * S.cruise, t, 0.3); whine.frequency.setTargetAtTime(300 + 900 * S.cruise, t, 0.3);
     rsg.gain.setTargetAtTime(paused ? 0 : (S.lane ? 0.35 : 0.04 * sp), t, 0.3); };
+  // ----- fighter bay ambience (7 Dec 2026). The bay holds air, so it carries sound: a hall echo over air handling, the PA, cart motors, clanks and tools.
+  // Only heard inside the bay or docked; sound.bay() is called each frame with how many carts move and how many are working.
+  const bayG = C.createGain(); bayG.gain.value = 0; bayG.connect(master); const hall = C.createGain(); hall.connect(bayG);
+  { const wet = C.createGain(), wlp = C.createBiquadFilter(); wlp.type = 'lowpass'; wlp.frequency.value = 2200; wet.gain.value = 0.5; wlp.connect(wet); wet.connect(bayG);
+    for (const [dt0, fb0] of [[0.13, 0.45], [0.23, 0.4], [0.37, 0.3]]) { const d = C.createDelay(1), fb = C.createGain(); d.delayTime.value = dt0; fb.gain.value = fb0; hall.connect(d); d.connect(fb); fb.connect(d); d.connect(wlp); } }
+  { const hum = noise(), hlp = C.createBiquadFilter(), hg = C.createGain(); hlp.type = 'lowpass'; hlp.frequency.value = 110; hg.gain.value = 0.3; hum.connect(hlp); hlp.connect(hg); hg.connect(bayG);
+    const mains = C.createOscillator(), mg = C.createGain(); mains.frequency.value = 60; mg.gain.value = 0.03; mains.connect(mg); mg.connect(bayG); mains.start(); }
+  const motor = C.createOscillator(), mlp = C.createBiquadFilter(), motG = C.createGain(); motor.type = 'sawtooth'; motor.frequency.value = 140; mlp.type = 'lowpass'; mlp.frequency.value = 650; motG.gain.value = 0; motor.connect(mlp); mlp.connect(motG); motG.connect(hall); motor.start();
+  const pan = () => { const p = C.createStereoPanner(); p.pan.value = Math.random() * 1.4 - 0.7; p.connect(hall); return p; };
+  const nhit = (t, len, f, q, g0, out) => { const s = C.createBufferSource(); s.buffer = nb; const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const g = C.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(bp); bp.connect(g); g.connect(out); s.start(t, Math.random() * 1.5); s.stop(t + len + 0.05); };
+  const clank = () => { const out = pan(), t = C.currentTime, f = 300 + Math.random() * 700; nhit(t, 0.12, 1800 + Math.random() * 1500, 5, 0.18, out); tone(f, f * 0.97, 0.35, 0.05, 'triangle', out); if (Math.random() < 0.5) tone(f * 2.7, f * 2.6, 0.2, 0.025, 'square', out); };
+  const tool = () => { const out = pan(), t = C.currentTime, k = Math.random();
+    if (k < 0.4) { const n = 8 + (Math.random() * 10 | 0); for (let i = 0; i < n; i++) { nhit(t + i * 0.045, 0.03, 2600, 3, 0.12, out); } tone(120, 110, n * 0.045, 0.03, 'square', out); }   // impact wrench
+    else if (k < 0.75) { for (let i = 0; i < 10; i++) nhit(t + i * 0.08, 0.012, 3800, 8, 0.1, out); }   // ratchet
+    else nhit(t, 1.0 + Math.random(), 4200, 0.9, 0.05, out); };   // air hiss
+  const babble = () => { const ids = Object.keys(bufs).filter(id => LINES[id] && /^ctl/.test(LINES[id].v));   /* Shilo's own controllers, slowed and muffled */ const pool = ids.length ? ids : Object.keys(bufs); if (!pool.length) return; const t = C.currentTime + 0.9, out = pan();
+    tone(660, 660, 0.3, 0.04, 'sine', out); setTimeout(() => tone(520, 520, 0.4, 0.04, 'sine', out), 330);   // the PA chime, then a voice too muffled to make out
+    for (const [rate, off] of [[0.9, 0], [0.84, 0.35]]) { const b = bufs[pool[(Math.random() * pool.length) | 0]]; const s = C.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+      const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = 0.9; const lp2 = C.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 850; const g = C.createGain(); g.gain.value = 0.55;
+      s.connect(bp); bp.connect(lp2); lp2.connect(g); g.connect(out); s.start(t + off); s.stop(t + off + Math.min(3.5, b.duration)); } };
+  const BAYT = { pa: 6, clank: 2, tool: 3 };
+  sound.bay = (level, moving, work, dt) => { const t = C.currentTime; bayG.gain.setTargetAtTime(paused ? 0 : level * 0.8, t, 0.6); motG.gain.setTargetAtTime(level * Math.min(2, moving) * 0.035, t, 0.3); motor.frequency.setTargetAtTime(120 + moving * 25, t, 0.4);
+    if (!level || paused) return; if ((BAYT.pa -= dt) < 0) { BAYT.pa = 14 + Math.random() * 18; babble(); } if ((BAYT.clank -= dt) < 0) { BAYT.clank = 1.5 + Math.random() * 4; clank(); }
+    if ((BAYT.tool -= dt) < 0) { BAYT.tool = work ? 0.8 + Math.random() * 1.8 : 6 + Math.random() * 7; tool(); } };
   // recorded radio voices: decoded once, each played from the direction of the ship or station that speaks it
   const bufs = {}, t0 = performance.now(); let pending = 0;
   const b64 = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
@@ -3077,6 +3189,8 @@ $('quality').value = String(quality); $('quality').onchange = e => { try { local
 $('fly').onclick = () => { startAudio(); paused = false; showMenu(false); if ($('tutbox').checked) tutStart(); else { if (TUT.on) tutQuit(); radioId('start'); } };
 $('vrbtn').onclick = () => enterVR();
 { const lb = document.createElement('label'); lb.innerHTML = '<input type="checkbox" id="capsbox"> Radio captions'; $('quality').parentNode.parentNode.appendChild(lb); $('capsbox').onchange = () => toggleCaps();
+  const rb = document.createElement('label'); rb.innerHTML = 'VR resolution <select id="vrres"><option value="1">100%</option><option value="0.75">75%: about half the pixels</option><option value="0.5">50%: a quarter of the pixels</option></select>'; rb.style.cssText = 'display:block;margin-top:8px'; lb.parentNode.appendChild(rb); $('vrres').value = String(vrRes);
+  $('vrres').onchange = () => { vrRes = +$('vrres').value; try { localStorage.setItem('shofarVRres', String(vrRes)); } catch (e) {} log('VR resolution set to ' + Math.round(vrRes * 100) + '%; takes effect when you next enter VR'); };
   const ib = document.createElement('label'); ib.innerHTML = '<input type="checkbox" id="invbox"> Invert pitch: push the right stick forward to climb'; ib.style.cssText = 'display:block;margin-top:8px'; lb.parentNode.appendChild(ib); $('invbox').checked = pitchInv;
   $('invbox').onchange = () => { pitchInv = $('invbox').checked; try { localStorage.setItem('shofarInv', pitchInv ? '1' : '0'); } catch (e) {} log('controls: pitch ' + (pitchInv ? 'inverted' : 'normal')); };
   const tb = document.createElement('label'); tb.innerHTML = '<input type="checkbox" id="tutbox"> Start with the tutorial (check ride with Shofar Lead). Untick to fly without it.'; tb.style.cssText = 'display:block;margin-top:8px;padding:6px 8px;border:1px solid #2f6f96;border-radius:4px'; lb.parentNode.appendChild(tb);
@@ -3103,7 +3217,7 @@ async function enterVR() { if (renderer.xr.isPresenting || vrPending) return; if
     ses.addEventListener('end', () => { log('session ended'); voiceStop(); clearTimeout(FREC.hidT); setTimeout(() => voiceSave('headset session ended', true), 400); pointOff(); head.position.copy(EYE); head.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); setStatus('VR ended. Press Enter VR to go back in.'); showMenu(true); paused = true; });
     // three.js r170 resizes the page canvas to the headset buffer when a session starts; r128 (the SPAD) leaves it alone. Keep it as it is.
     const sz = renderer.setSize, pr = renderer.setPixelRatio; renderer.setSize = () => {}; renderer.setPixelRatio = () => {};
-    try { renderer.xr.setFoveation(1); log('handing the session to three.js'); await renderer.xr.setSession(ses); } finally { renderer.setSize = sz; renderer.setPixelRatio = pr; }
+    try { renderer.xr.setFoveation(1); renderer.xr.setFramebufferScaleFactor(vrRes); log('VR resolution ' + Math.round(vrRes * 100) + '% (about ' + Math.round(vrRes * vrRes * 100) + '% of the pixels)'); log('handing the session to three.js'); await renderer.xr.setSession(ses); } finally { renderer.setSize = sz; renderer.setPixelRatio = pr; }
     { const bl = ses.renderState.baseLayer || renderer.xr.getBaseLayer(), w = bl && (bl.framebufferWidth || bl.textureWidth), hh = bl && (bl.framebufferHeight || bl.textureHeight); log('headset display rate: ' + (ses.frameRate || 'not reported') + ' Hz' + (ses.supportedFrameRates ? ', offers ' + [...ses.supportedFrameRates].join(', ') : '') + '; foveation ' + (renderer.xr.getFoveation ? renderer.xr.getFoveation() : '?')); log('three.js took the session; headset buffer ' + (w ? w + ' x ' + hh : 'unknown') + ', page canvas ' + renderer.domElement.width + ' x ' + renderer.domElement.height); }
     paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); audioCheck('at headset start'); log('controls: right stick pitch and yaw, left stick roll and throttle, pitch ' + (pitchInv ? 'inverted' : 'normal')); if ($('tutbox').checked) tutStart(); else if (TUT.on) tutQuit(); setTimeout(() => { if (renderer.xr.isPresenting) restartAudio('headset session running'); }, 2000); say('In VR. A recenters your seat.'); }
   catch (e) { log('VR failed: ' + e.message); setStatus('The headset did not open (' + e.message + '). Press Enter VR to try again.'); }
