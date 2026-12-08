@@ -3225,14 +3225,14 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
 // ===== 13_testcard.js =====
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build AH of 7 December 2026 (the diagnostic cart; earlier: VR resolution, docking aids, ground crew, bay sound, no emissions in the bay, missile feedback; earlier: stick layout, invert pitch, the CHASE button; earlier: the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
+// This set: build AI of 7 December 2026 (drone chase, raw output before the check, bay comms, clear a target by touch, the nose from the seat; earlier: the diagnostic cart; earlier: VR resolution, docking aids, ground crew, bay sound, no emissions in the bay, missile feedback; earlier: stick layout, invert pitch, the CHASE button; earlier: the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Hold a row for TC_HOLD seconds to step it: tick, fault, clear. A ring fills as you hold; a brush past changes nothing. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, c: {}, hold: null, cid: null, thrT: -99, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
   pages: [['BAY AND COCKPIT', [['res', 'VR 75%: LOOKS SHARP ENOUGH', 1], ['stut', 'HANDS AND POINTER SMOOTH', 1], ['funnel', 'APPROACH LIGHTS LEAD YOU IN', 1], ['padl', 'PAD LIGHTS SHOW YOUR SPEED', 1],
       ['dcue', 'HUD DOCKING CUE HELPS', 1], ['crew', 'GROUND CREW SERVICES YOU'], ['diag', 'DIAGNOSTIC CART, SCREENS TEST', 1], ['baysnd', 'BAY SOUNDS: PA, TOOLS, CARTS', 1], ['noemit', 'RADAR, JAMMER OFF IN BAY', 1], ['mslfx', 'MISSILE LAUNCH: SHUDDER, TRAIL', 1], ['mslres', 'MISSILE HIT OR MISS CALLED']]],
-    ['FLYING', [['chase', 'CHASE: RAIDER AHEAD, GUNS', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['perf', 'FRAME RATE']]]] };
+    ['FLYING', [['chase', 'CHASE: DRONE AHEAD, GUNS', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['perf', 'FRAME RATE']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 562, TC_THR = 376, TC_CX = 676, TC_HOLD = 0.4;   /* TC_CX: left edge of each row's comment button. TC_THR to TC_BTN: the THREAT button */
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
@@ -3256,7 +3256,7 @@ function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /
   const done = TC.rows.filter(r => TC.s[r[0]] === 1).length, bad = TC.rows.filter(r => TC.s[r[0]] === 2).length; g.textAlign = 'left';
   g.fillStyle = '#ffb347'; g.font = '700 34px Oxanium, sans-serif'; g.fillText('TEST ' + done + '/' + TC.rows.length + (bad ? '  ' + bad + ' FLT' : ''), 24, 50);
   { const ht = hv.includes('tcT'), arm = tcNow() - TC.thrT < 12, cx = (TC_THR + TC_BTN - 10) / 2; g.fillStyle = arm ? 'rgba(255,90,74,0.45)' : 'rgba(255,90,74,0.18)'; g.fillRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80); g.strokeStyle = ht ? '#ffffff' : '#ff8a7a'; g.lineWidth = ht ? 5 : 3; g.strokeRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80);
-    g.fillStyle = '#ffd0c8'; g.textAlign = 'center'; g.font = '700 28px Oxanium, sans-serif'; g.fillText(TC.page ? 'CHASE' : 'THREAT', cx, 46); g.font = '600 17px Exo2, sans-serif'; g.fillText(arm ? 'STAGED' : TC.page ? 'RAIDER AHEAD' : 'LOCK + MISSILE', cx, 74); g.textAlign = 'left'; }
+    g.fillStyle = '#ffd0c8'; g.textAlign = 'center'; g.font = '700 28px Oxanium, sans-serif'; g.fillText(TC.page ? 'CHASE' : 'THREAT', cx, 46); g.font = '600 17px Exo2, sans-serif'; g.fillText(arm ? 'STAGED' : TC.page ? 'TARGET DRONE' : 'LOCK + MISSILE', cx, 74); g.textAlign = 'left'; }
   g.fillStyle = '#8fa2b4'; g.font = '500 24px Exo2, sans-serif'; g.fillText(TC.min ? 'Touch to open' : TC.pages[TC.page][0], 24, 84);
   g.fillStyle = 'rgba(111,200,255,0.15)'; g.fillRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.strokeStyle = hp ? '#ffffff' : '#6fc8ff'; g.lineWidth = hp ? 5 : 3; g.strokeRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.fillStyle = '#e3eef6'; g.textAlign = 'center'; g.font = '700 32px Oxanium, sans-serif'; g.fillText('PAGE ' + (TC.page + 1) + ' OF 2', (TC_BTN + TC_W - 12) / 2, 60); g.textAlign = 'left';
   if (TC.min) { tcT.needsUpdate = true; return; }
@@ -3278,16 +3278,20 @@ function tcThreat() { const live = () => ENTS.find(x => x.fac === 'mid' && !x.de
   TC.thrT = tcNow(); e.tgt = PLAYER; e.obj.position.copy(S.pos).add(new THREE.Vector3(0, 0, -1500).applyQuaternion(S.q)); e.obj.lookAt(S.pos); e.obj.rotateY(Math.PI); e.obj.updateMatrixWorld(true);
   say('Threat staged: raider locking on. Dummy missile in four seconds'); _tcLog('test card: THREAT staged');
   setTimeout(() => { const from = S.pos.clone().add(new THREE.Vector3(2500, 600, -5400).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai'); homers[homers.length - 1].life = 6; _tcLog('test card: dummy missile fired'); }, 4000); TC.key = ''; tcDraw(); }
-// CHASE (page 2) puts a raider 800 m ahead on your heading, flying away at about your speed, and makes it your target: a gun chase from behind.
-// For its first 40 seconds it weaves gently (about 7 g at most) instead of turning on you; your first hit on it, or the 40 s, hands it back to the raider AI, and it fights.
-function tcChase() { const live = () => ENTS.find(x => x.fac === 'mid' && !x.dead && !x.gone && x.kind === 'fighter'); let e = live(); if (!e) { spawnRaid(); e = live(); } if (!e) { say('No raider available to stage'); return; }
-  TC.thrT = tcNow(); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), sp = clamp(S.vel.length(), 150, 230); e.tgt = null; e.st = 'patrol'; e.aggro = -99;
-  e.obj.position.copy(S.pos).addScaledVector(f, 800); e.obj.quaternion.copy(S.q); e.obj.updateMatrixWorld(true); e.vel.copy(f).multiplyScalar(sp); e.spd = sp; e.tcChase = { t0: clockT, sp, bp: e.byPlayer || 0 };
-  target = e.contact; say('Chase staged: raider 800 metres ahead. Guns.'); _tcLog('test card: CHASE staged, raider ' + ((e.contact && e.contact.name) || '') + ' 800 m ahead at ' + Math.round(sp) + ' m/s'); TC.key = ''; tcDraw(); }
+// CHASE (page 2): a target drone 800 m ahead on your heading, flying away at about your speed (Tov's note of 7 Dec 2026: practice chasing, closing and shooting
+// without the fleet shooting it first). The fleet leaves drones alone and they never shoot back. It weaves, gently at first and harder each minute, and paces you:
+// it speeds up when you close inside 700 m and eases off past 1.5 km. Press CHASE again for a fresh drone; a kill logs the gun kill time and pays nothing.
+const TCD = { d: null };
+function tcDroneOff() { const d = TCD.d; if (!d) return; TCD.d = null; world.remove(d.o); let i = ENTS.indexOf(d.e); if (i >= 0) ENTS.splice(i, 1); i = CONTACTS.indexOf(d.ct); if (i >= 0) CONTACTS.splice(i, 1); if (target === d.ct) target = null; }
+function tcChase() { tcDroneOff(); const o = buildOrev(); world.add(o); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), sp = clamp(S.vel.length(), 120, 230);
+  const ct = { name: 'Target drone', he: 'מטרה', cls: 'Target drone, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 2, r: 7, plan: 'fighter', sq: { code: '0041', call: 'DRONE', type: 'Target drone', fac: 'Israelite' } };
+  CONTACTS.push(ct); const e = makeFighter(o, 'mid', { contact: ct, drone: true, st: 'drone' }); ct.ent = e; o.position.copy(S.pos).addScaledVector(f, 800); o.quaternion.copy(S.q); e.vel.copy(f).multiplyScalar(sp);
+  TCD.d = { o, ct, e, t: 0, sp }; target = ct; TC.thrT = tcNow(); say('Target drone 800 metres ahead. Guns.'); _tcLog('test card: CHASE staged, target drone 800 m ahead at ' + Math.round(sp) + ' m/s'); TC.key = ''; tcDraw(); }
+function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcLog('test card: CHASE drone down after ' + d.t.toFixed(1) + ' s'); TCD.d = null; return; }
+  d.t += dt; const A = 0.25 + Math.min(0.6, d.t / 100), dist = d.o.position.distanceTo(S.pos), want = clamp(S.vel.length() + (dist < 700 ? 30 : dist > 1500 ? -40 : 0), 100, 300);
+  d.sp += clamp(want - d.sp, -dt * 25, dt * 25); d.o.rotateY(A * Math.sin(d.t * Math.PI / 3) * dt); d.o.rotateX(A * 0.6 * Math.sin(d.t * Math.PI / 4.5) * dt); d.o.updateMatrixWorld(true);
+  d.e.vel.set(0, 0, -1).applyQuaternion(d.o.quaternion).multiplyScalar(d.sp); d.o.position.addScaledVector(d.e.vel, dt); }
 // ----- hooks: each wraps a game function, calls it unchanged, and notes what happened -----
-{ const f = aiFighter; aiFighter = function (e, dt) { const c = e.tcChase; if (!c || e.dead || (e.byPlayer || 0) > c.bp || clockT - c.t0 > 40) { if (c) { e.tcChase = null; _tcLog('test card: CHASE raider released to the AI after ' + (clockT - c.t0).toFixed(1) + ' s'); } return f.apply(this, arguments); }
-    const t = clockT - c.t0; e.obj.rotateY(0.35 * Math.sin(t * Math.PI / 3) * dt); e.obj.rotateX(0.2 * Math.sin(t * Math.PI / 4.5) * dt); e.obj.updateMatrixWorld(true);
-    e.vel.set(0, 0, -1).applyQuaternion(e.obj.quaternion).multiplyScalar(c.sp); e.obj.position.addScaledVector(e.vel, dt); e.st = 'patrol'; e.tgt = null; }; }   /* CHASE: the weave stands in for the AI until the first hit */
 { const f = ptTargets; ptTargets = function () { const L = f(); if (tcPanel.visible) L.push(tcPanel); return L; }; }
 { const f = ptWhat; ptWhat = function (hit) { const m = hit.object, u = hit.uv;
     if (m === tcPanel) { if (!u) return null; const rows = TC.pages[TC.page][1], i = Math.floor(((1 - u.y) * TC_H - TC_HEAD) / TC_ROW);
@@ -3312,7 +3316,7 @@ log = function (m) { _tcLog(m); if (/^ground crew done/.test(m)) tcSet('crew'); 
     if (!TC[k] || ms > TC[k].ms) TC[k] = { ms, draws: +p[2] }; if (TC.quiet && TC.raid) tcSet('perf'); }
   if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid) + (Object.keys(TC.c).length ? '; COMMENTS: ' + TC.rows.filter(r => TC.c[r[0]]).map(r => r[1] + ' = "' + TC.c[r[0]] + '"').join('; ') : '')); };
 const _tcn = new THREE.Vector3();
-function tcUpdate(dt) { const v = S.vel.length(); tcHoldStep();
+function tcUpdate(dt) { const v = S.vel.length(); tcHoldStep(); tcDroneStep(dt);
   if (VOICE.clips.some(c => c.name.startsWith('voice'))) tcSet('voice'); if (SNAP.n) tcSet('snap');
   if (raid.active && LISTV.auto && LISTV.tab === 1) tcSet('raid'); if (RWR.lvl >= 2) tcSet('lock');
   if (!S.assist) { TC.vmax = Math.max(TC.vmax, v); if (v > 50 && _tcn.set(0, 0, -1).applyQuaternion(S.q).angleTo(S.vel) > 1.05) { TC.coastT += dt; if (TC.coastT > 2) tcSet('coast'); } if (TC.vmax > 150 && v < 20) tcSet('brake'); } else TC.vmax = 0;
