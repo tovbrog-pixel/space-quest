@@ -1,12 +1,12 @@
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build AG of 7 December 2026 (VR resolution, docking aids, ground crew, bay sound, no emissions in the bay, missile feedback; earlier: stick layout, invert pitch, the CHASE button; earlier: the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
+// This set: build AH of 7 December 2026 (the diagnostic cart; earlier: VR resolution, docking aids, ground crew, bay sound, no emissions in the bay, missile feedback; earlier: stick layout, invert pitch, the CHASE button; earlier: the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Hold a row for TC_HOLD seconds to step it: tick, fault, clear. A ring fills as you hold; a brush past changes nothing. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
 const TC = { s: {}, c: {}, hold: null, cid: null, thrT: -99, fn: new Set(), st: new Set(), page: 0, key: '', min: false, quiet: null, raid: null, lt: false, lp: false, coastT: 0, vmax: 0, wasAssist: true, msl0: null, conv: null, park: null,
   pages: [['BAY AND COCKPIT', [['res', 'VR 75%: LOOKS SHARP ENOUGH', 1], ['stut', 'HANDS AND POINTER SMOOTH', 1], ['funnel', 'APPROACH LIGHTS LEAD YOU IN', 1], ['padl', 'PAD LIGHTS SHOW YOUR SPEED', 1],
-      ['dcue', 'HUD DOCKING CUE HELPS', 1], ['crew', 'GROUND CREW SERVICES YOU'], ['baysnd', 'BAY SOUNDS: PA, TOOLS, CARTS', 1], ['noemit', 'RADAR, JAMMER OFF IN BAY', 1], ['mslfx', 'MISSILE LAUNCH: SHUDDER, TRAIL', 1], ['mslres', 'MISSILE HIT OR MISS CALLED']]],
+      ['dcue', 'HUD DOCKING CUE HELPS', 1], ['crew', 'GROUND CREW SERVICES YOU'], ['diag', 'DIAGNOSTIC CART, SCREENS TEST', 1], ['baysnd', 'BAY SOUNDS: PA, TOOLS, CARTS', 1], ['noemit', 'RADAR, JAMMER OFF IN BAY', 1], ['mslfx', 'MISSILE LAUNCH: SHUDDER, TRAIL', 1], ['mslres', 'MISSILE HIT OR MISS CALLED']]],
     ['FLYING', [['chase', 'CHASE: RAIDER AHEAD, GUNS', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT'], ['brake', 'ASSIST OFF: BRAKE TO A STOP'], ['perf', 'FRAME RATE']]]] };
 TC.rows = TC.pages.flatMap(p => p[1]);
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 562, TC_THR = 376, TC_CX = 676, TC_HOLD = 0.4;   /* TC_CX: left edge of each row's comment button. TC_THR to TC_BTN: the THREAT button */
