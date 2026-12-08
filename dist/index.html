@@ -1546,7 +1546,7 @@ function serviceStart() { if (!CREW.carts.length) return; const lane = (x) => cr
     if (c.kind === 'msl') { c.stops = [{ at: L, side: -1 }, { at: R, side: 1 }]; cartGo(c, [lane(-9), L]); }
     if (c.kind === 'fuel') cartGo(c, [lane(9), crewSpot(9, -4), crewSpot(5, -10)]);   /* ahead and to your right */
     if (c.kind === 'fix') cartGo(c, [lane(-12), crewSpot(-12, -4), crewSpot(-5, -10)]);
-    if (c.kind === 'diag') cartGo(c, [lane(-16), crewSpot(-16, -4), crewSpot(-16, -18), crewSpot(0, -18), crewSpot(0, -15)]); } }   /* round the left side to stand ahead of the nose */   /* ahead and to your left */
+    if (c.kind === 'diag') cartGo(c, [lane(-16), crewSpot(-16, -4), crewSpot(-16, -18), crewSpot(0, -18), crewSpot(0, -15)]); } }   /* round the left side to stand ahead of the nose */
 function serviceEnd(early) { diagStop(); for (const c of CREW.carts) { c.task = 'home'; if (c.kind === 'diag') { cartGo(c, [crewSpot(0, -18), crewSpot(-16, -18), crewSpot(-16, 11), c.home]); continue; } const sx = Math.sign(_cw1.copy(c.g.position).sub(BAY.pads[1]).applyQuaternion(_cwQ.copy(DOCK_Q).invert()).x) || 1; cartGo(c, [crewSpot(sx * 12, c.g.position.distanceTo(crewSpot(0, -10)) < 9 ? -4 : 1), crewSpot(sx * 12, 11), c.home]); }
   if (CREW.svc && !early) { say('Service complete: missiles ' + S.msl + ' of ' + RAILS.length + ', fuel full, hull ' + Math.round(S.armor * 100) + '%. Comms: Request departure.'); log('ground crew done: missiles ' + S.msl + ', hull ' + Math.round(S.armor * 100) + '%'); }
   if (early && CREW.svc) log('ground crew called back: you left with missiles ' + S.msl + ', hull ' + Math.round(S.armor * 100) + '%'); CREW.svc = null; }
