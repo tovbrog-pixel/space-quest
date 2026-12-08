@@ -1,7 +1,7 @@
 // ---------- point and trigger: in the headset, aim either hand at a panel and pull that hand's trigger ----------
 // Traffic list: pick the row. Comms menu: send the option. Radar plot: step the range. Target camera: step the rear camera.
 // Status screen: the RADAR, RANGE and JAMMER tiles are buttons. Control guide: close it. Check-ride card: skip the step.
-// While a hand points at a panel, its trigger does not fire the guns or the boost.
+// Since 8 Dec 2026 the right hand presses with A, so its trigger fires the guns even while it points at a panel. The left hand still presses with its trigger, which then does not boost.
 // Each glove also has an index finger, 10 cm long. Push the fingertip into any of the same panels and it acts as a press, no trigger needed.
 const FINGER = 0.1;
 const PT = { fn: null, tip: new THREE.Vector3(), loc: new THREE.Vector3(), touch: {}, ray: new THREE.Raycaster(), o: new THREE.Vector3(), d: new THREE.Vector3(), hover: {}, down: {}, list: null, beam: {} };
