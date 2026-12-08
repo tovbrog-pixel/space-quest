@@ -1,6 +1,6 @@
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build AE of 7 December 2026 (stick layout, invert pitch, the CHASE button; earlier: the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
+// This set: build AF of 7 December 2026 (tutorial box unticked) (stick layout, invert pitch, the CHASE button; earlier: the guns, hold to mark, the fleet screen on the left, missile voice and klaxon, snapshots, the microphone, the round plot, the function row, panel transparency, cockpit seams, no legs; the flying rows still not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Hold a row for TC_HOLD seconds to step it: tick, fault, clear. A ring fills as you hold; a brush past changes nothing. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
