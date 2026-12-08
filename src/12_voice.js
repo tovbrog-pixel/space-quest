@@ -77,7 +77,24 @@ async function zipFiles(files) { const parts = [], central = []; let off = 0; co
   return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' }); }
 function voiceZipBlob(lines, clips) { return zipFiles([{ name: 'log.txt', data: new TextEncoder().encode(lines.join('\r\n')) }, ...clips.map(c => ({ name: c.name, data: c.blob }))]); }
 function voiceDownload(blob, d, tag) { const p = n => String(n).padStart(2, '0'), stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + p(d.getMinutes()) + (tag ? ' ' + tag : '');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Shofar flight ' + stamp + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+  const name = 'Shofar flight ' + stamp + '.zip'; saveDirWrite(blob, name).then(ok => { if (ok) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }); }
+// ----- save folder (build AL, 8 Dec 2026): flight records go straight into a folder you pick once on the start page, such as Downloads\Shofar -----
+// Edge and Chrome let a page write into a folder the user chose (File System Access). The folder is remembered in IndexedDB. After a reload the
+// browser may ask again: the Fly and Enter VR clicks renew the permission, since a write at the end of a flight has no click to ask with.
+// With no folder, no permission, or an older browser, the record downloads to the Downloads root as before.
+const SAVEDIR = { h: null, ok: false };
+function saveDirDb(mode, fn) { return new Promise(res => { try { const r = indexedDB.open('shofar', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => res(null);
+  r.onsuccess = () => { try { const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv')); q.onsuccess = () => res(q.result); q.onerror = () => res(null); } catch (e) { res(null); } }; } catch (e) { res(null); } }); }
+async function saveDirPerm(ask) { const h = SAVEDIR.h; if (!h) return false; try { let p = await h.queryPermission({ mode: 'readwrite' }); if (p === 'prompt' && ask) p = await h.requestPermission({ mode: 'readwrite' }); SAVEDIR.ok = p === 'granted'; } catch (e) { SAVEDIR.ok = false; } saveDirShow(); return SAVEDIR.ok; }
+async function saveDirWrite(blob, name) { if (!SAVEDIR.h) return false; if (!SAVEDIR.ok && !(await saveDirPerm(false))) { log('flight record: no permission for folder ' + SAVEDIR.h.name + ', downloading instead'); return false; }
+  try { const f = await SAVEDIR.h.getFileHandle(name, { create: true }), w = await f.createWritable(); await w.write(blob); await w.close(); log('flight record saved to folder ' + SAVEDIR.h.name + ': ' + name); return true; }
+  catch (e) { log('flight record: folder write failed (' + e.message + '), downloading instead'); return false; } }
+function saveDirShow() { const el = $('savedirst'); if (!el) return; el.textContent = !window.showDirectoryPicker ? 'This browser cannot pick a folder: records go to Downloads.' : !SAVEDIR.h ? 'Records go to Downloads. Pick a folder to save them there instead.' : SAVEDIR.ok ? 'Records save to: ' + SAVEDIR.h.name : 'Records save to: ' + SAVEDIR.h.name + ' (the browser will ask once more when you fly)'; }
+{ const lb = document.createElement('div'); lb.style.cssText = 'margin-top:8px'; lb.innerHTML = '<button id="savedirbtn">Flight record folder...</button> <span id="savedirst"></span>'; $('copylog').parentNode.parentNode.insertBefore(lb, $('copylog').parentNode);
+  $('savedirbtn').onclick = async () => { if (!window.showDirectoryPicker) { saveDirShow(); return; } try { const h = await showDirectoryPicker({ id: 'shofar-records', mode: 'readwrite', startIn: 'downloads' }); SAVEDIR.h = h; await saveDirDb('readwrite', st => st.put(h, 'recdir')); await saveDirPerm(true); log('flight record folder set: ' + h.name); } catch (e) { if (e.name !== 'AbortError') log('flight record folder: ' + e.message); } };
+  saveDirShow(); saveDirDb('readonly', st => st.get('recdir')).then(h => { if (h) { SAVEDIR.h = h; saveDirPerm(false); } }); }
+for (const id of ['fly', 'vrbtn']) $(id).addEventListener('click', () => { if (SAVEDIR.h && !SAVEDIR.ok) saveDirPerm(true); });
 async function voiceZip(lines, clips, d, tag) { voiceDownload(await voiceZipBlob(lines, clips), d, tag); }
 async function voiceSave(why, final) {
   { const nv = VOICE.clips.filter(c => c.name.startsWith('voice')).length, ns = VOICE.clips.length - nv; log('flight record saved: ' + nv + ' voice clip' + (nv === 1 ? '' : 's') + (ns ? ', ' + ns + ' snapshot' + (ns === 1 ? '' : 's') : '') + ' (' + why + ')'); }

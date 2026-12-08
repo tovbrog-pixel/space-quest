@@ -55,6 +55,7 @@ Open `dist/index.html` in Edge or Chrome. For VR, start Meta Horizon Link first,
 - **Warning receiver:** 13 cm across, with S, T, J or U letters at the strobe tips, CLEAR, LOCK or MISSILE on a strip below, and a MUTE button. Touch a strobe to spot-jam its band; touch it again for barrage. U marks an emitter you hold no intel on; killing one captures its intel.
 - **WING tab:** fleet status moved from the left screen to a fifth tab on the traffic list, with the link age when the link is down.
 - **EW training flights:** pick one on the start page. EW 1 Stay dark, EW 2 Jam the lock, EW 3 Link jammed. Code in `src/11_xew.js`, `src/11_xew_train.js` and `src/12_ew_panel.js`; `?noew` switches the EW model off.
+- **Flight record folder (build AL):** "Flight record folder..." on the start page picks where flight records save, such as Downloads\Shofar. The browser remembers it; after a reload it may ask once more when you press Fly or Enter VR. Without a folder the record downloads to Downloads as before.
 - **Later slices:** frequency hopping, bought signature upgrades and bought intel, home-on-jam and anti-radiation missiles, jamming decoys, sun and shadow terms.
 
 ## Headset route (Quest 3S over Link)
