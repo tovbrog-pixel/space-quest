@@ -54,7 +54,7 @@ The page also asks for a headset-compatible graphics context at load, compiles a
 
 ## Build and test
 
-Regression replay: open the page with `?replay=<seed>` and it runs deterministically (seeded random numbers for the simulation and for model building, a fixed time step, no drawing). `window.__rep` steps frames, injects keys and dumps the full state. A restructure that changes no behaviour must reproduce the baseline dumps line for line.
+Regression replay: open the page with `?replay=<seed>` and it runs deterministically (seeded random numbers for the simulation and for model building, a fixed time step, no drawing). `window.__rep` steps frames, injects keys and dumps the full state. A restructure that changes no behaviour must reproduce the baseline dumps line for line. `tools/replay/check.sh` builds the page, replays seeds 7 and 11 and compares each with its reference in `tools/replay/baseline/`. It needs Playwright and Chrome; set `PLAYWRIGHT` and `CHROME` if they are not in the usual places.
 
 ```
 npm install
