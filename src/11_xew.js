@@ -16,7 +16,7 @@ const EW_HEAR = { radar: 25000, jam: 35000 };   // hostile receivers hear your r
 const EW_LINKJAM = 25000;    // an enemy link jammer cuts your fleet link inside this range of it
 const EW_STALE = 30;         // seconds a link track stays on the list after the link goes, ageing, before it drops
 const EW = { on: !Q.has('noew'), mode: 'spot', band: 'T', lk: new Map(), ir: 0.2, eo: 0.1, eoT: -99, sig: { rdr: 0, ir: 0.2, eo: 0.1 },
-  link: 'up', linkT: 0, intel: new Set(['orev', 'zevach']), jammers: [] };
+  link: 'up', linkT: 0, intel: new Set(['orev', 'orevp', 'zevach']), jammers: [] };
 // ----- the jammer -----
 function ewPow(b) { if (!EW.on || !S.jam) return 0; return EW.mode === 'barrage' ? 0.25 : EW.band === b ? 1 : 0; }
 function ewBurn(b) { const p = ewPow(b); return p >= 1 ? EW_BT[b] : p > 0 ? EW_BT[b] * 2 : 0; }   // 0: that band is not jammed
@@ -44,23 +44,42 @@ function ewRanges() { const sg = EW.sig; return { heard: (S.jam ? EW_HEAR.jam : 
 // own: how this raider finds you itself. RDR its radar (not when it flies dark), IR and EO passive, HEARD your emissions, HIT you just shot it.
 // A raid shares what any one of its raiders finds over its own data link (CUE), unless you jam their link.
 function ewGroup(e) { return raid.list.includes(e) ? raid.list : EWT.ents.includes(e) ? EWT.ents : null; }
+// ----- radar types and your aspect (build AM, 9 Dec 2026, from Tov's voice notes of 8 Dec) -----
+// A pulsed radar sees your cross-section: nose-on you are smallest, so it finds you at under a third of its range; side-on it sees you full size.
+// A Doppler radar sorts targets by closing speed and throws away anything that is not moving toward or away from it, as clutter.
+// Fly across its beam (beaming), or hold nearly still, so your speed along its line of sight stays under EW_NOTCH, and it finds you only at a quarter of its range.
+// Speed here is measured in the fleet's frame, the background the radar filters against.
+const EW_RT = { orev: 'doppler', orevp: 'pulse', zevach: 'pulse' }, EW_NOTCH = 25;
+const _ewa = new THREE.Vector3(), _ewb = new THREE.Vector3();
+function ewRadarKind(c) { return EW_RT[ewTypeOf(c)] || null; }
+function ewAspect(e) { const c = e.contact, k = c ? ewRadarKind(c) : null; if (!k) return 1; _ewa.copy(e.obj.position).sub(S.pos).normalize();   /* from you toward the radar */
+  if (k === 'pulse') { const cs = Math.max(0, _ewb.set(0, 0, -1).applyQuaternion(S.q).dot(_ewa)); return 1 - 0.7 * cs ** 6; }
+  const vr = Math.abs(S.vel.dot(_ewa)); return 0.25 + 0.75 * clamp((vr - EW_NOTCH) / 20, 0, 1); }
 function ewOwn(e) { if (S.dead) return null; const d = e.obj.position.distanceTo(S.pos);
   if (clockT - (e.aggro ?? -99) < 20) return 'HIT';
-  if (!e.dark && !(e.contact && e.contact.dark) && d < (ewPow('S') > 0 ? ewBurn('S') : EW_RADAR)) return 'RDR';
+  if (!e.dark && !(e.contact && e.contact.dark) && d < (ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(e))) return 'RDR';
   const R = ewRanges(); if (d < R.ir) return 'IR'; if (d < R.eo) return 'EO'; if (d < R.heard) return 'HEARD'; return null; }
 function ewTheirLink(e) { const p = ewPow('L'); if (!p) return true; return e.obj.position.distanceTo(S.pos) > (p >= 1 ? 20000 : 10000); }
-function ewKnows(e) { if (!EW.on || e.fac !== 'mid' || e.drone) return true; const o = ewOwn(e); if (o) return o;
-  const G = ewGroup(e); if (!G || !ewTheirLink(e)) return null;
-  for (const x of G) if (x !== e && !x.dead && !x.gone && ewTheirLink(x) && ewOwn(x)) return 'CUE';
-  return null; }
+// Sensor fusion over their link (build AM, Tov 9 Dec): linked raiders pool what they see. If any one of them has you on its own sensor (radar, heat, flash),
+// all of them have you (CUE), so a pulsed raider off your nose and a Doppler raider off your beam cover each other's blind spots.
+// Hearing your emissions gives a raider only a bearing (HEARD): it comes looking but cannot attack. Two or more linked raiders hearing you cross their
+// bearings into a fix (FIX), which is as good as a track. Jam their link and each is back on its own sensor: the blind spots reopen and bearings stay bearings,
+// but your jammer is loud, so every raider within 35 km hears you.
+function ewOwnReal(x) { const o = ewOwn(x); return o && o !== 'HEARD' ? o : null; }
+function ewKnows(e) { if (!EW.on || e.fac !== 'mid' || e.drone) return true; const o = ewOwn(e); if (o && o !== 'HEARD') return o;
+  const G = ewGroup(e); if (!G || !ewTheirLink(e)) return o;
+  let ears = o ? 1 : 0; for (const x of G) { if (x === e || x.dead || x.gone || !ewTheirLink(x)) continue; const k = ewOwn(x); if (!k) continue; if (k !== 'HEARD') return 'CUE'; ears++; }
+  return ears >= 2 ? 'FIX' : o; }
+// a CUE's source: the linked raider whose own sensor found you, and how. The call names it (AL flight, 8 Dec: the call named the cued raider and 'data link' instead).
+function ewCueSrc(e) { const G = ewGroup(e) || []; for (const x of G) if (x !== e && !x.dead && !x.gone && ewTheirLink(x)) { const o = ewOwnReal(x); if (o) return { e: x, how: o }; } return null; }
 // a raider that cannot find you does not count you among its targets
-{ const f = enemiesOf; enemiesOf = function (e) { const L = f(e); if (EW.on && e.fac === 'mid' && !e.drone && L.length && L[L.length - 1] === PLAYER && !ewKnows(e)) L.pop(); return L; }; }
+{ const f = enemiesOf; enemiesOf = function (e) { const L = f(e); if (EW.on && e.fac === 'mid' && !e.drone && L.length && L[L.length - 1] === PLAYER) { const k = ewKnows(e); if (!k || k === 'HEARD') L.pop(); } return L; }; }
 // gun aim: with its fire-control band jammed beyond burn-through, a raider shoots three times wider on spot jamming, twice on barrage
 function ewAimErr(e) { if (!EW.on || e.fac !== 'mid' || !e.tgt || !e.tgt.isPlayer) return 1; const d = e.obj.position.distanceTo(S.pos); return ewJammed('T', d) ? (ewPow('T') >= 1 ? 3 : 2) : 1; }
 // ----- emitter types -----
 // Each radiating contact has a type. The receiver shows it as a letter at the tip of its strobe: S search, T track (fire control on you),
 // M missile guidance, J jammer. An emitter whose type you have no intel on shows U, unknown. Killing one captures its intel.
-const EW_TYPES = { orev: 'Orev fighter radar', zevach: 'Zevach search radar', mjam: 'Midianite link jammer' };
+const EW_TYPES = { orev: 'Orev Doppler radar', orevp: 'Orev-B pulsed radar', zevach: 'Zevach pulsed search radar', mjam: 'Midianite link jammer' };
 function ewTypeOf(c) { return c.ewType || (c.hostileShip ? 'zevach' : c.ent && c.ent.fac === 'mid' ? 'orev' : null); }
 function ewLetter(c, e, d) { const ty = ewTypeOf(c); if (!ty) return ''; if (!EW.intel.has(ty)) return 'U'; if (c.ewJammer) return 'J';
   if (e && e.tgt && e.tgt.isPlayer && e.st === 'attack' && d < 6000) return 'T'; return 'S'; }
@@ -97,12 +116,24 @@ function ewUpdate(dt) { if (!EW.on || paused) return; ewSignature(dt);
   if ((ewAcc += dt) < 0.25) return; ewAcc = 0;
   // raider awareness: a raider that has lost you for six seconds stops hunting you
   for (const e of ENTS) { if (e.fac !== 'mid' || e.kind !== 'fighter' || e.dead || e.gone || e.drone) continue; const k = ewKnows(e);
-    if (k) { if (!e._ewK) { e._ewK = k; if (e.tgt && e.tgt.isPlayer || EWT.ents.includes(e)) log('EW: ' + e.contact.name + ' has you (' + k + ') at ' + (e.obj.position.distanceTo(S.pos) / 1000).toFixed(1) + ' km'); } e._ewLost = 0; e._ewK = k; }
-    else { e._ewK = null; if (e.tgt && e.tgt.isPlayer) { e._ewLost = (e._ewLost || 0) + 0.25; if (e._ewLost > 6) { e.tgt = null; e._ewLost = 0; log('EW: ' + e.contact.name + ' lost you'); } } } }
+    if (k) { if (!e._ewK || (e._ewK === 'HEARD') !== (k === 'HEARD')) ewSeen(e, k); e._ewK = k; if (k !== 'HEARD') e._ewLost = 0; }
+    else e._ewK = null;
+    if (!k || k === 'HEARD') { if (e.tgt && e.tgt.isPlayer) { e._ewLost = (e._ewLost || 0) + 0.25; if (e._ewLost > 6) { e.tgt = null; e._ewLost = 0; log('EW: ' + e.contact.name + ' lost you'); } } } }
   // missile seekers: a seeker held under jamming beyond burn-through for 1.5 s loses you, and the missile flies on along its last line
   for (const h of homers) if (h.tgt && h.tgt.isPlayer && h.owner !== 'player') { const d = h.p.distanceTo(S.pos); h.ewJ = ewJammed('M', d) ? (h.ewJ || 0) + 0.25 : 0;
     if (h.ewJ >= 1.5) { h.tgt = null; h.ewLost = true; say('Missile seeker jammed: it has lost you'); log('EW: missile seeker jammed at ' + Math.round(d) + ' m (' + EW.mode + ')'); ewNote('seeker', Math.round(d) + ' m'); }
     else if (ewPow('M') > 0) EW.burnM = clockT; } }
 { const f = updateWar; updateWar = function (dt) { f(dt); ewUpdate(dt); }; }
+// ----- SEEN: who has you and how (build AM). Tov, 8 Dec: "How do I know that I've been seen by somebody when I'm on EMCON?" -----
+// Each raider that finds you is listed in EW.seen with the way it found you. A CUE names the raider whose sensor found you.
+// The receiver's strip shows SEEN in place of CLEAR, the EW panel names who and how, and the first sighting after a quiet spell is spoken.
+const EW_HOW = { RDR: 'radar', IR: 'heat', EO: 'flash', HEARD: 'your emissions (bearing only)', CUE: 'link', FIX: 'crossed bearings', HIT: 'your fire' };
+function ewSeen(e, k) { const src = k === 'CUE' ? ewCueSrc(e) : null, who = src ? src.e : e, how = src ? src.how : k, d = who.obj.position.distanceTo(S.pos);
+  if (k === 'HEARD') { if (!(EW.heardL || []).length && !(EW.seenL || []).length && clockT - (EW.heardSay || -99) > 15 && !S.docked) { EW.heardSay = clockT; say('Heard: ' + e.contact.name + ' has a bearing on your emissions'); } ewNote('heard'); return; }
+  const quiet = !EW.seenL || !EW.seenL.length; EW.seenLast = { name: who.contact.name, how, d, t: clockT, via: src ? e.contact.name : '' };
+  if (quiet && clockT - (EW.seenSay || -99) > 8 && !S.docked) { EW.seenSay = clockT; say('Seen: ' + who.contact.name + ' has you by ' + EW_HOW[how] + ' at ' + (d / 1000).toFixed(1) + ' km'); }
+  if (quiet || EWT.ents.includes(e) || (e.tgt && e.tgt.isPlayer)) log('EW: seen by ' + who.contact.name + ' (' + how + ') at ' + Math.round(d) + ' m' + (src ? ', ' + e.contact.name + ' cued over their link' : '')); ewNote('seen', how); }
+function ewSeenList(heard) { const L = []; for (const e of ENTS) if (e.fac === 'mid' && e.kind === 'fighter' && !e.dead && !e.gone && !e.drone && e._ewK && (e._ewK === 'HEARD') === heard) L.push(e); return L; }
+{ const f = ewUpdate; ewUpdate = function (dt) { f(dt); if (EW.on) { EW.seenL = ewSeenList(false); EW.heardL = ewSeenList(true); } }; }
 // test-card and log hook: the card wraps this to tick its rows
 function ewNote(k, d) { }

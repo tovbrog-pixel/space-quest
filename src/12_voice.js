@@ -46,14 +46,14 @@ async function voiceRecheck(why) { if (!VOICE.on || !VOICE.stream || MIC_HEADSET
   try { const devs = await voiceMics(), h = devs.find(d => MIC_HEADSET.test(d.label)); if (h) { await micOpen(h); micList(devs); log('voice notes: switched to ' + VOICE.mic + ' (' + why + ')'); } } catch (e) {} }
 if (navigator.mediaDevices) navigator.mediaDevices.addEventListener?.('devicechange', () => voiceRecheck('a microphone appeared'));
 function voiceStatus() { const el = $('voicestat'); if (!el) return; el.textContent = !VOICE.on ? '' : VOICE.stream ? 'Microphone: ' + VOICE.mic : VOICE.err ? 'Microphone: ' + VOICE.err + '. Allow it in the browser and tick the box again.' : 'Asking for the microphone...'; el.style.color = VOICE.stream ? '#9fe0a0' : VOICE.err ? '#ff8a7a' : '#8fa2b4'; }
-function voiceStart() {
+function voiceStart(aboutArg, latch) {
   if (VOICE.rec) return; if (!VOICE.on) { say('Voice notes are off. Tick Voice notes on the start screen.'); return; } if (!VOICE.stream) { say('Voice notes: no microphone. ' + (VOICE.err || 'Allow it on the start screen.')); return; }
   const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-  const rec = new MediaRecorder(VOICE.stream, type ? { mimeType: type } : undefined), id = ++VOICE.id, about = KB.on && KB.about ? KB.about : '';
-  VOICE.rec = rec; VOICE.chunks = []; VOICE.t0 = performance.now();
+  const rec = new MediaRecorder(VOICE.stream, type ? { mimeType: type } : undefined), id = ++VOICE.id, about = aboutArg || (KB.on && KB.about ? KB.about : '');
+  VOICE.rec = rec; VOICE.latch = !!latch; VOICE.about = about; VOICE.chunks = []; VOICE.t0 = performance.now();
   rec.ondataavailable = e => { if (e.data && e.data.size) VOICE.chunks.push(e.data); };
   rec.onstop = () => { const secs = (performance.now() - VOICE.t0) / 1000, blob = new Blob(VOICE.chunks, { type: rec.mimeType || 'audio/webm' }), name = 'voice_' + String(id).padStart(2, '0') + '.' + (/ogg/.test(blob.type) ? 'ogg' : 'webm');
-    VOICE.rec = null; if (secs < 0.4 || !blob.size) { log('VOICE ' + id + ': too short, dropped'); return; }
+    VOICE.rec = null; VOICE.latch = false; VOICE.about = ''; if (secs < 0.4 || !blob.size) { log('VOICE ' + id + ': too short, dropped'); return; }
     VOICE.clips.push({ name, blob }); frecClip(name, blob); log('VOICE ' + id + (about ? ' on ' + about : '') + ': ' + secs.toFixed(1) + ' s, ' + name);
     if (KB.on && KB.about && KB.text.length < 128) { KB.text = (KB.text + ' [VOICE ' + id + ']').trim(); KB.key = ''; kbDraw(); }   // a comment being written on a row picks up the clip's number
     say('Voice note ' + id + ' recorded'); };
@@ -62,7 +62,7 @@ function voiceStop() { if (VOICE.rec && VOICE.rec.state !== 'inactive') { VOICE.
 // called every frame with whether the push-to-talk control is held; returns true while it has taken the press, so a long hold does not toggle cruise
 function voiceHold(down, dt) {
   if (down) { VOICE.held += dt; if (VOICE.on && VOICE.held >= VOICE_HOLD && !VOICE.rec) voiceStart(); if (VOICE.rec && (performance.now() - VOICE.t0) / 1000 > VOICE_MAX) voiceStop(); return VOICE.held >= VOICE_HOLD && VOICE.on; }
-  const was = VOICE.held >= VOICE_HOLD && VOICE.on; VOICE.held = 0; if (VOICE.rec) voiceStop(); return was; }
+  const was = VOICE.held >= VOICE_HOLD && VOICE.on; VOICE.held = 0; if (VOICE.rec && !VOICE.latch) voiceStop(); if (VOICE.rec && VOICE.latch && (performance.now() - VOICE.t0) / 1000 > VOICE_MAX) voiceStop(); return was; }
 // ----- the flight record: one zip file holding the log and the clips -----
 // Store-only zip, written by hand: no compression, which suits audio that is already compressed.
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -77,8 +77,26 @@ async function zipFiles(files) { const parts = [], central = []; let off = 0; co
   return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' }); }
 function voiceZipBlob(lines, clips) { return zipFiles([{ name: 'log.txt', data: new TextEncoder().encode(lines.join('\r\n')) }, ...clips.map(c => ({ name: c.name, data: c.blob }))]); }
 function voiceDownload(blob, d, tag) { const p = n => String(n).padStart(2, '0'), stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + p(d.getMinutes()) + (tag ? ' ' + tag : '');
-  const name = 'Shofar flight ' + stamp + '.zip'; saveDirWrite(blob, name).then(ok => { if (ok) return;
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }); }
+  const name = 'Shofar flight ' + stamp + '.zip'; return saveDirWrite(blob, name).then(ok => { if (ok) return true;
+    if (window.showDirectoryPicker && !tag) { saveAsk(blob, name); return false; }   /* build AM: no folder yet, or no permission. Ask on the start screen rather than drop it in Downloads */
+    anchorSave(blob, name); return true; }); }
+function anchorSave(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); log('flight record downloaded to Downloads: ' + name); }
+// ----- asking for the folder on landing (build AM, 9 Dec 2026). On 8 Dec no folder had been picked, so the record fell back to the Downloads root. -----
+// A page may only write to a folder after a click, and the end of a flight has none. So when the record cannot go to the folder, the start screen shows a
+// bar at the top: one click picks the folder (or renews permission for the one already picked) and saves there. The record also stays in the browser's
+// storage until it is saved, so closing the page loses nothing: the next start offers it again.
+const SAVEASK = { blob: null, name: '' };
+function saveAsk(blob, name) { SAVEASK.blob = blob; SAVEASK.name = name; FREC.held = true; log('flight record waiting on the start screen: pick the folder to save ' + name);
+  let bar = $('saveask'); if (!bar) { bar = document.createElement('div'); bar.id = 'saveask'; bar.style.cssText = 'margin:0 0 14px;padding:12px 14px;border:2px solid #ffb347;border-radius:6px;background:rgba(80,50,0,0.35);color:#ffd98a;font:15px/1.45 Inter,sans-serif';
+    const card = $('menu').querySelector('.card'); card.insertBefore(bar, card.firstChild); }
+  const known = SAVEDIR.h ? SAVEDIR.h.name : ''; bar.innerHTML = '<b>Save this flight record.</b> ' + (known ? 'The browser needs your click to write into ' + known + '. ' : 'Pick your Downloads\\Shofar folder once and every record saves there after this. ') + '<br>';
+  const go = document.createElement('button'); go.className = 'go'; go.textContent = known ? 'Save to ' + known : 'Pick folder and save'; const dl = document.createElement('button'); dl.textContent = 'Download instead'; dl.style.marginLeft = '8px'; bar.append(go, dl); bar.style.display = 'block';
+  go.onclick = async () => { try { if (!SAVEDIR.h) { const h = await showDirectoryPicker({ id: 'shofar-records', mode: 'readwrite', startIn: 'downloads' }); SAVEDIR.h = h; await saveDirDb('readwrite', st => st.put(h, 'recdir')); log('flight record folder set: ' + h.name); }
+      await saveDirPerm(true); if (await saveDirWrite(SAVEASK.blob, SAVEASK.name)) saveAskDone('Saved to ' + SAVEDIR.h.name + ': ' + SAVEASK.name); }
+    catch (e) { if (e.name !== 'AbortError') log('flight record folder: ' + e.message); } };
+  dl.onclick = () => { anchorSave(SAVEASK.blob, SAVEASK.name); saveAskDone('Saved to Downloads: ' + SAVEASK.name); }; }
+function saveAskDone(msg) { const bar = $('saveask'); if (bar) { bar.textContent = msg; bar.style.borderColor = '#5fe08a'; bar.style.color = '#bfeccd'; setTimeout(() => { bar.style.display = 'none'; }, 8000); }
+  SAVEASK.blob = null; if (FREC.held) { FREC.held = false; frecForget(FREC.id); } }
 // ----- save folder (build AL, 8 Dec 2026): flight records go straight into a folder you pick once on the start page, such as Downloads\Shofar -----
 // Edge and Chrome let a page write into a folder the user chose (File System Access). The folder is remembered in IndexedDB. After a reload the
 // browser may ask again: the Fly and Enter VR clicks renew the permission, since a write at the end of a flight has no click to ask with.
@@ -95,10 +113,11 @@ function saveDirShow() { const el = $('savedirst'); if (!el) return; el.textCont
   $('savedirbtn').onclick = async () => { if (!window.showDirectoryPicker) { saveDirShow(); return; } try { const h = await showDirectoryPicker({ id: 'shofar-records', mode: 'readwrite', startIn: 'downloads' }); SAVEDIR.h = h; await saveDirDb('readwrite', st => st.put(h, 'recdir')); await saveDirPerm(true); log('flight record folder set: ' + h.name); } catch (e) { if (e.name !== 'AbortError') log('flight record folder: ' + e.message); } };
   saveDirShow(); saveDirDb('readonly', st => st.get('recdir')).then(h => { if (h) { SAVEDIR.h = h; saveDirPerm(false); } }); }
 for (const id of ['fly', 'vrbtn']) $(id).addEventListener('click', () => { if (SAVEDIR.h && !SAVEDIR.ok) saveDirPerm(true); });
-async function voiceZip(lines, clips, d, tag) { voiceDownload(await voiceZipBlob(lines, clips), d, tag); }
+async function voiceZip(lines, clips, d, tag) { return voiceDownload(await voiceZipBlob(lines, clips), d, tag); }
 async function voiceSave(why, final) {
   { const nv = VOICE.clips.filter(c => c.name.startsWith('voice')).length, ns = VOICE.clips.length - nv; log('flight record saved: ' + nv + ' voice clip' + (nv === 1 ? '' : 's') + (ns ? ', ' + ns + ' snapshot' + (ns === 1 ? '' : 's') : '') + ' (' + why + ')'); }
-  await voiceZip(LOG, VOICE.clips, new Date(), ''); VOICE.saved = VOICE.clips.length; VOICE.savedAt = LOG.length;
+  const done = await voiceZip(LOG, VOICE.clips, new Date(), ''); VOICE.saved = VOICE.clips.length; VOICE.savedAt = LOG.length;
+  if (!done) { FREC.flew = true; frecDo('flights', 'readwrite', st => st.put({ id: FREC.id, log: LOG.slice(-5000), clips: VOICE.clips.length, saved: false })); return; }   /* waiting on the start screen bar: keep it in storage until it saves */
   if (final) frecForget(FREC.id); else frecLog(true); }
 // ----- making sure a flight record is never lost -----
 // 1. END, a small striped handle at the top of the view on the canopy bow, out of the way of every other control: touch it twice within three seconds
@@ -116,7 +135,7 @@ function frecLog(saved) { if (!FREC.flew) return; frecDo('flights', 'readwrite',
 function frecClip(name, blob) { frecDo('clips', 'readwrite', s => s.add({ flight: FREC.id, name, blob })); frecLog(false); }
 async function frecForget(id) { await frecDo('flights', 'readwrite', s => s.delete(id)); const db = await frecDb(); if (!db) return;
   await new Promise(res => { const tx = db.transaction('clips', 'readwrite'), ix = tx.objectStore('clips').index('flight'), c = ix.openCursor(IDBKeyRange.only(id)); c.onsuccess = () => { const k = c.result; if (k) { k.delete(); k.continue(); } }; tx.oncomplete = res; tx.onerror = res; }); }
-setInterval(() => frecLog(VOICE.saved === VOICE.clips.length && VOICE.savedAt > LOG.length - 3), 5000);
+setInterval(() => frecLog(!FREC.held && VOICE.saved === VOICE.clips.length && VOICE.savedAt > LOG.length - 3), 5000);
 // on the start screen: any earlier flight whose record was never saved
 async function frecCheck(where) { const all = await frecDo('flights', 'readonly', s => s.getAll()); if (!all) return;
   for (const f of all) { if (f.id === FREC.id) continue; if (f.saved || Date.now() - f.id > 30 * 864e5) { if (Date.now() - f.id > 30 * 864e5 || f.saved) frecForget(f.id); continue; }

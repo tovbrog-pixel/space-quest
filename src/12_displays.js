@@ -198,6 +198,9 @@ function drawScreens() {
       if (tg) { g.strokeStyle = AM; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 13, 0, 7); g.stroke(); }
       if (r.c === PLOT.hov) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 18, 0, 7); g.stroke(); }
       g.globalAlpha = 1; PLOT.pts.push({ c: r.c, x, y }); }
+    // build AM (Tov's voice note of 8 Dec): a hostile radar on the air sends out expanding rings from its mark. Dashed rings: pulsed radar. Solid rings: Doppler radar.
+    if (EW.on) for (const m of EW.em || []) { if (m.jam || !m.hostile) continue; const k = ewRadarKind(m.c), p = k && PLOT.pts.find(q => q.c === m.c); if (!p) continue;
+      for (const o of [0, 0.5]) { const ph = (clockT / 1.4 + o) % 1; g.globalAlpha = 0.85 * (1 - ph); g.strokeStyle = RD; g.lineWidth = 2; if (k === 'pulse') g.setLineDash([4, 4]); g.beginPath(); g.arc(p.x, p.y, 9 + 22 * ph, 0, 7); g.stroke(); g.setLineDash([]); } g.globalAlpha = 1; }
     // names go on in order of importance; a name that would land on one already drawn is left off, so the plot stays readable
     { g.font = '600 18px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
       for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 20)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }

@@ -56,6 +56,15 @@ Open `dist/index.html` in Edge or Chrome. For VR, start Meta Horizon Link first,
 - **WING tab:** fleet status moved from the left screen to a fifth tab on the traffic list, with the link age when the link is down.
 - **EW training flights:** pick one on the start page. EW 1 Stay dark, EW 2 Jam the lock, EW 3 Link jammed. Code in `src/11_xew.js`, `src/11_xew_train.js` and `src/12_ew_panel.js`; `?noew` switches the EW model off.
 - **Flight record folder (build AL):** "Flight record folder..." on the start page picks where flight records save, such as Downloads\Shofar. The browser remembers it; after a reload it may ask once more when you press Fly or Enter VR. Without a folder the record downloads to Downloads as before.
+- **Build AM (9 Dec 2026), from the AL flight review:**
+  - Linked raiders fuse their sensors. One raider that sees you by radar, heat or flash puts you on all of them (CUE). Two that only hear your emissions cross bearings into a fix (FIX). Hearing alone gives a bearing: the raider comes looking but cannot attack. Jamming their link (L) splits them back to their own sensors, and your jammer is heard out to 35 km.
+  - Radar types: Orev fighters carry Doppler radar, Orev-B and the Zevach frigate pulsed radar. Pulsed radar sees you at 30% range nose-on. Doppler radar sees you at 25% range when your speed along its line of sight is under 25 m/s (beaming, or slow).
+  - The plot shows a hostile radar as expanding rings: dashed for pulsed, solid for Doppler. The EW panel has a waveform screen and tooltips for the mode and band buttons.
+  - SEEN light: the receiver strip reads SEEN (or HEARD) and the EW panel names who has you and how. The signature bars read SEEN INSIDE, a range.
+  - The spotted call names the raider whose own sensor found you, then the one it cued.
+  - EW training: buttons under the Start row on the start page. EW 4, Beam and nose, flies two setups back to back. On the test card, an EW page's rows stay locked until its flight starts, and a box under the rows says whether it is running.
+  - Test card rows carry a record button in place of the pencil: touch to talk about that row, touch again to stop.
+  - When a flight record cannot go to the folder, the start screen shows a bar to pick the folder (or renew permission) and save. The record stays in browser storage until then.
 - **Later slices:** frequency hopping, bought signature upgrades and bought intel, home-on-jam and anti-radiation missiles, jamming decoys, sun and shadow terms.
 
 ## Headset route (Quest 3S over Link)

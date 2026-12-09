@@ -141,7 +141,9 @@ function drawRwr(emitters, st) { const g = rwrG, W = 256, cx = W / 2, cy = W / 2
   g.fillStyle = TXT; g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 7, cy + 6); g.lineTo(cx, cy + 3); g.lineTo(cx - 7, cy + 6); g.fill();
   // the strip: status word on the left, MUTE on the right
   const muted = clockT < st.mute, hm = Object.values(PT.hover).includes('rwr'); g.fillStyle = '#04090d'; g.fillRect(2, 264, W - 4, 54); g.strokeStyle = 'rgba(111,200,255,.5)'; g.lineWidth = 2; g.strokeRect(2, 264, W - 4, 54);
-  g.font = "700 27px Oxanium, sans-serif"; g.textAlign = 'left'; g.fillStyle = st.lvl === 3 ? (fl ? '#ff3b30' : '#ffffff') : st.lvl === 2 ? AM : CY; g.fillText(st.lvl === 3 ? 'MISSILE' : st.lvl === 2 ? 'LOCK' : 'CLEAR', 12, 301);
+  g.font = "700 27px Oxanium, sans-serif"; g.textAlign = 'left'; g.fillStyle = st.lvl === 3 ? (fl ? '#ff3b30' : '#ffffff') : st.lvl === 2 ? AM : CY; const seen = st.lvl < 2 && EW.on && (EW.seenL || []).length; if (seen) g.fillStyle = (clockT - (EW.seenLast?.t ?? -99) < 3 && fl) ? '#ffffff' : RD;   /* build AM: SEEN when a raider has you but nothing is locked */
+  const heard = !seen && st.lvl < 2 && EW.on && (EW.heardL || []).length; if (heard) g.fillStyle = AM;
+  g.fillText(st.lvl === 3 ? 'MISSILE' : st.lvl === 2 ? 'LOCK' : seen ? 'SEEN' : heard ? 'HEARD' : 'CLEAR', 12, 301);
   g.fillStyle = muted ? 'rgba(255,179,71,0.3)' : 'rgba(10,20,28,0.92)'; g.fillRect(152, 270, 96, 42); g.strokeStyle = hm ? '#ffffff' : muted ? AM : 'rgba(111,200,255,.8)'; g.lineWidth = hm ? 4 : 2; g.strokeRect(152, 270, 96, 42);
   g.font = "700 19px Oxanium, sans-serif"; g.textAlign = 'center'; g.fillStyle = muted ? AM : TXT; g.fillText(muted ? 'MUTED' : 'MUTE', 200, 298); g.textAlign = 'left'; rwrT.needsUpdate = true; }
 
