@@ -26,10 +26,10 @@ function ewtAim(o, p, q) { o.quaternion.setFromRotationMatrix(_ewtM.lookAt(p, q,
   const startRow = $('start').closest('.row'); startRow.parentNode.insertBefore(row, startRow.nextSibling);
   for (const [v, n] of EWT_LIST) { const b = document.createElement('button'); b.dataset.ewt = v; b.textContent = v ? n.split(':')[0] : 'None'; b.title = n; b.onclick = () => ewtPick(v); $('ewtbtns').appendChild(b); }
   ewtPickShow(''); }
-function ewtPickShow(v) { for (const b of document.querySelectorAll('#ewtbtns button')) { const on = b.dataset.ewt === v; b.style.background = on ? '#1f3a5c' : ''; b.style.borderColor = on ? '#6fc8ff' : ''; }
-  $('ewtdesc').innerHTML = v ? '<b>' + ewtName(v) + '.</b> ' + EWT_GOAL[v] + '<br>It is set up now: press Fly or Enter VR. In the headset, the test card\'s ' + ewtName(v).split(':')[0] + ' page has a START button to fly it again.' : 'Pick one to fly it. In the headset, each EW page of the test card has a START button.'; }
+function ewtPickShow(v) { for (const b of document.querySelectorAll('#ewtrow button[data-ewt]')) { const on = b.dataset.ewt === v; b.style.background = on ? '#1f3a5c' : ''; b.style.borderColor = on ? '#6fc8ff' : ''; }
+  $('ewtdesc').innerHTML = v ? '<b>' + ewtName(v) + '.</b> ' + EWT_GOAL[v] + '<br>It is set up now: press Fly or Enter VR. In the headset, the test card\'s ' + (v[0] === 'r' ? 'RANGE pages have' : ewtName(v).split(':')[0] + ' page has') + ' a START button to fly it again.' : 'Pick one to fly it. In the headset, each EW page of the test card has a START button.'; }
 function ewtPick(v) { EWT.pending = v; ewtPickShow(v); log('EW training flight picked: ' + (v || 'none')); }
-function ewtName(id) { return (EWT_LIST.find(x => x[0] === id) || ['', ''])[1].split(' (')[0]; }
+function ewtName(id) { return ([...EWT_LIST, ...(typeof RNG_LIST === 'undefined' ? [] : RNG_LIST)].find(x => x[0] === id) || ['', ''])[1].split(' (')[0]; }
 function ewtContact(o, name, opt) { const c = Object.assign({ name, he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + EWT.cts.length * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: name.toUpperCase(), type: 'Raider', fac: 'Midian' } }, opt); CONTACTS.push(c); EWT.cts.push(c); return c; }
 function ewtRaider(name, pos, look, opt = {}, eopt = {}) { const o = buildOrev(); world.add(o); o.position.copy(pos); ewtAim(o, pos, look); o.updateMatrixWorld(true); EWT.objs.push(o);
   const c = ewtContact(o, name, opt), e = makeFighter(o, 'mid', Object.assign({ contact: c, spd: 200, st: 'patrol' }, eopt)); c.ent = e; e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(e.spd); EWT.ents.push(e); return e; }
@@ -55,7 +55,9 @@ function ewtClear() { for (const e of EWT.ents) { const i = ENTS.indexOf(e); if 
 function ewtEnd(why) { if (!EWT.id) return; ewtClear();
   log('EW training: ' + ewtName(EWT.id) + ' ended (' + why + ')'); EWT.id = null; EW.jammers = []; raid.next = Math.max(60, Math.min(raid.next, 150)); }
 function ewtStart(id) { if (EWT.id) ewtEnd('restart'); if (!id) return; EWT.busy = true; reset(); EWT.busy = false; EWT.flown.add(id); if ($('ewtdesc')) ewtPickShow(id);
-  const f = toPlanet.clone().negate().setY(0).normalize(), up = new THREE.Vector3(0, 1, 0), rt = new THREE.Vector3().crossVectors(f, up).normalize(), B = f.clone().multiplyScalar(24000).add(new THREE.Vector3(0, 1500, 0));
+  let f = toPlanet.clone().negate().setY(0).normalize(), B = f.clone().multiplyScalar(24000).add(new THREE.Vector3(0, 1500, 0)); const up = new THREE.Vector3(0, 1, 0);
+  if (id[0] === 'r') { const rb = rngBase(id); B = rb.B; f = rb.f; }   /* an EW range case (11_xrange.js) starts on station at the range */
+  const rt = new THREE.Vector3().crossVectors(f, up).normalize();
   Object.assign(EWT, { id, t: 0, spotted: null, done: false, msl: null, mslT: 35, jam: null, wp: null, base: B, f, rt, stale: false, ents: [], cts: [], objs: [] });
   S.pos.copy(B); S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(B, B.clone().add(f), up)); S.thr = id === 'ew1' ? 0.3 : id === 'ew4' ? 0.2 : 0.45; S.spd = S.thr * 260; S.vel.set(0, 0, -1).applyQuaternion(S.q).multiplyScalar(S.spd);
   S.emcon = true; S.jam = false; EW.mode = 'spot'; EW.band = 'T'; EW.ir = 0.25; EW.jammers = []; raid.next = Math.max(raid.next, 1200); target = null;
@@ -64,6 +66,7 @@ function ewtStart(id) { if (EWT.id) ewtEnd('restart'); if (!id) return; EWT.busy
     [-1, 1].forEach((s, i) => { const ctr = B.clone().addScaledVector(f, 6000).addScaledVector(rt, s * 3600).addScaledVector(up, 100 * s); const e = ewtRaider('Orev ' + (i + 1), ctr.clone().addScaledVector(f, 500), ctr, { dark: true, emit: 0 }, { spd: 170 }); e.loop = ewtRing(ctr, 500, f, rt); e.wp = 0; });
     say('EW 1, Stay dark. Two radar-silent raiders patrol across your path. Reach the waypoint unseen: radar and jammer off, throttle low, no boost, no guns.'); }
   if (id === 'ew4') { ewtStage4(1, B, f, rt); say('EW 4, Beam and nose. Setup one: a pulsed and a Doppler raider together, far beyond the waypoint. They share what they see. Nose on them, and fly slow near the end.'); }
+  if (id[0] === 'r') rngStage(id, B, f, rt, up);
   if (id === 'ew2') { [-1, 1].forEach((s, i) => { const p = B.clone().addScaledVector(f, 9000).addScaledVector(rt, s * 800).addScaledVector(up, 150 * i); const e = ewtRaider('Orev ' + (i + 1), p, B, {}, { spd: 220, st: 'attack' }); e.tgt = PLAYER; });
     say('EW 2, Jam the lock. Two raiders ahead with radars on. Watch S turn to T, then touch the T strobe or press 2 to spot-jam it. A training missile follows at 35 seconds: jam M.'); }
   if (id === 'ew3') { const J = B.clone().addScaledVector(f, 14000).addScaledVector(up, 300), o = buildOrev(); world.add(o); o.position.copy(J).addScaledVector(rt, 900); ewtAim(o, o.position, J); o.updateMatrixWorld(true); EWT.objs.push(o);
@@ -85,9 +88,9 @@ function ewtUpdate(dt) { if (EWT.pending !== null && EWT.pending !== undefined &
       say('Spotted: ' + who.contact.name + ' saw ' + EWT_WHY[how] + ' at ' + (d / 1000).toFixed(1) + ' km' + (src ? ' and passed you to ' + e.contact.name + ' over their link' : ''));
       log('EW training: spotted by ' + who.contact.name + ' via ' + how + ' at ' + Math.round(d) + ' m' + (src ? ' (cued ' + e.contact.name + ')' : '') + (how === 'RDR' ? ', aspect ' + ewAspect(who).toFixed(2) + ', ' + Math.round(S.vel.length()) + ' m/s' : '') + '; IR ' + EW.sig.ir.toFixed(2) + ', EO ' + EW.sig.eo.toFixed(2) + ', radar ' + (S.emcon ? 'off' : 'on') + ', jammer ' + (S.jam ? EW.mode : 'off'));
       ewNote('spotted-' + how, id); if (how === 'IR' && (S.boosting || EW.sig.ir > 0.6)) ewNote('spotted-boost', id); } }
-  if ((id === 'ew1' || id === 'ew4') && !EWT.done && EWT.wp && EWT.wp.obj.position.distanceTo(S.pos) < 800) { EWT.done = true; const ok = !EWT.spotted, n = id.slice(2), more = id === 'ew4' && EWT.ph === 1;
-    say((ok ? 'Waypoint reached unseen.' : 'Waypoint reached, but they saw you.') + (more ? ' Setup two in five seconds: the raiders ninety degrees apart.' : ok ? ' EW ' + n + ' complete.' : ' Touch START on the card to fly it again.'));
-    log('EW training: EW ' + n + (id === 'ew4' ? ' setup ' + EWT.ph : '') + ' waypoint reached ' + (ok ? 'unseen' : 'after being spotted via ' + EWT.spotted) + ' in ' + EWT.t.toFixed(0) + ' s'); if (ok) ewNote(id === 'ew4' ? 'ew4-done' + EWT.ph : 'ew1-done'); if (more) EWT.next = EWT.t + 5; }
+  if ((id === 'ew1' || id === 'ew4' || id === 'r4') && !EWT.done && EWT.wp && EWT.wp.obj.position.distanceTo(S.pos) < 800) { EWT.done = true; const ok = !EWT.spotted, n = id === 'r4' ? 'range case 4' : id.slice(2), more = id === 'ew4' && EWT.ph === 1;
+    say((ok ? 'Waypoint reached unseen.' : 'Waypoint reached, but they saw you.') + (more ? ' Setup two in five seconds: the raiders ninety degrees apart.' : ok ? (id === 'r4' ? ' Range case 4 complete. START again for the next angle.' : ' EW ' + n + ' complete.') : ' Touch START on the card to fly it again.'));
+    log('EW training: EW ' + n + (id === 'ew4' ? ' setup ' + EWT.ph : '') + ' waypoint reached ' + (ok ? 'unseen' : 'after being spotted via ' + EWT.spotted) + ' in ' + EWT.t.toFixed(0) + ' s'); if (ok) ewNote(id === 'ew4' ? 'ew4-done' + EWT.ph : id === 'r4' ? 'r4-' + RNG.ang : 'ew1-done'); if (more) EWT.next = EWT.t + 5; }
   if (id === 'ew4' && EWT.next && EWT.t > EWT.next) { EWT.next = 0; ewtClear(); EW.jammers = []; const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q).setY(0).normalize(), rt = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
     EWT.f = f; EWT.rt = rt; ewtStage4(2, S.pos.clone(), f, rt); say('Setup two. Pulsed raider dead ahead beyond the waypoint, Doppler raider off your right at the halfway mark. Keep your nose on the pulsed one.'); }
   if (id === 'ew4' && ewPow('L') > 0 && (EW.heardL || []).length && !(EW.seenL || []).length) { if ((EWT.jamT += dt) > 5) ewNote('ew4-split'); }

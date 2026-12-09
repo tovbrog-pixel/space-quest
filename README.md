@@ -65,6 +65,7 @@ Open `dist/index.html` in Edge or Chrome. For VR, start Meta Horizon Link first,
   - EW training: buttons under the Start row on the start page. EW 4, Beam and nose, flies two setups back to back. On the test card, an EW page's rows stay locked until its flight starts, and a box under the rows says whether it is running.
   - Test card rows carry a record button in place of the pencil: touch to talk about that row, touch again to stop.
   - When a flight record cannot go to the folder, the start screen shows a bar to pick the folder (or renew permission) and save. The record stays in browser storage until then.
+- **Build AN (9 Dec 2026): EW test range.** 320 km from Shilo, away from Gilad and the lane. A range-setter station with four pads, four defence batteries 2.5 km round it (twin energy turrets to 4.5 km, point defence to 1.5 km), a buoy field 16 km out (pulsed and Doppler radar buoys, an IR and EO buoy), Gidon-airframe aggressors and a 40 m test platform with jammer pods. Seven cases start you on station, from the EW range buttons on the start page or the RANGE pages of the card: buoy lanes, IR and EO gate, burn-through ladder, fused pair (30, 90, 180 degrees apart), friendly link jam, seeker jam, and a live raider probe. Aggressor rounds and training missiles are inert on cases 1 to 6.
 - **Later slices:** frequency hopping, bought signature upgrades and bought intel, home-on-jam and anti-radiation missiles, jamming decoys, sun and shadow terms.
 
 ## Headset route (Quest 3S over Link)

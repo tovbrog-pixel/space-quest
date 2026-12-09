@@ -1,6 +1,6 @@
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build AM of 9 December 2026 (Tov's adds from the AL flight: tooltips, waveform screen, pulsed and Doppler radars with aspect, the SEEN light, a record button on each row, the folder asked for on landing, and EW 4; before that build AL flight records save into a folder picked on the start page; from AK: the first EW slice: EW panel, jammer bands and modes, signature, receiver letters and touch-to-jam, link jamming both ways, emitter intel, the WING tab, and three EW training flights; AJ's rows carried over on the last page since AJ has not flown).
+// This set: build AN of 9 December 2026 (the EW test range, 320 km out, with seven cases on the two RANGE pages; before that build AM: Tov's adds from the AL flight: tooltips, waveform screen, pulsed and Doppler radars with aspect, the SEEN light, a record button on each row, the folder asked for on landing, and EW 4; before that build AL flight records save into a folder picked on the start page; from AK: the first EW slice: EW panel, jammer bands and modes, signature, receiver letters and touch-to-jam, link jamming both ways, emitter intel, the WING tab, and three EW training flights; AJ's rows carried over on the last page since AJ has not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Hold a row for TC_HOLD seconds (point and hold A, or keep a fingertip pressed in) to step it: tick, fault, clear. A ring fills as you hold; a brush past changes nothing. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
@@ -15,7 +15,14 @@ const TC = { s: {}, c: {}, hold: null, cid: null, thrT: -99, fn: new Set(), st: 
     ['EW 3: LINK JAMMED', [['e3age', 'LINKED TRACKS AGE, THEN DROP'], ['e3grey', 'STALE TRACKS FADE ON PLOT', 1], ['e3U', 'JAMMER SHOWS U ON RECEIVER'], ['e3rdr', 'RADAR ON BRINGS PICTURE BACK'], ['e3their', 'JAM THEIR LINK: SINGLES'],
       ['e3intel', 'KILL JAMMER: INTEL CAPTURED'], ['e3back', 'LINK BACK UP AFTER KILL'], ['e3J', 'RESTART: JAMMER NOW SHOWS J']], ['START', () => tcEwSub('ew3'), () => ewtStart('ew3')], 'ew3'],
     ['EW 4: BEAM AND NOSE', [['e4go', 'EW 4 STARTS, TWO RADARS ON', 1], ['e4nose', 'NOSE-ON: PULSED STAYS SHORT'], ['e4beam', 'BEAM OR SLOW: DOPPLER BLIND'], ['e4a', 'SETUP 1, BUNCHED: UNSEEN'], ['e4b', 'SETUP 2, 90 APART: UNSEEN'], ['e4split', 'JAM THEIR LINK: HEARD ONLY']], ['START', () => tcEwSub('ew4'), () => ewtStart('ew4')], 'ew4'],
+    ['RANGE 1-3', [['r1p', 'PULSED BUOY: NOSE-ON RANGE'], ['r1d', 'DOPPLER BUOY: BEAM OR SLOW'], ['r2ir', 'IR BUOY CALLS YOUR HEAT'], ['r2eo', 'EO BUOY CATCHES GUN FLASH'], ['r3deny', 'AGGRESSOR LOCK HELD OFF'], ['r3burn', 'BURN-THROUGH RANGE CALLED'], ['rinert', 'INERT ROUNDS: NO DAMAGE']], ['START', () => tcRngSub('rngA'), () => tcRngGo('rngA')], 'rngA'],
+    ['RANGE 4-7', [['r4a', '30 APART: WAYPOINT UNSEEN'], ['r4b', '90 APART: WAYPOINT UNSEEN'], ['r4c', '180 APART: WAYPOINT UNSEEN'], ['r5jam', 'PLATFORM JAMS YOUR LINK'], ['r5back', 'LINK BACK BEYOND 25 KM'], ['r6far', 'SEEKER JAMMED: MISSILE WIDE'], ['r6near', 'CLOSE SHOT BURNS THROUGH', 1], ['r7eng', 'BATTERIES ENGAGE RAIDERS'], ['r7kill', 'RANGE DEFENCE KILLS ONE']], ['START', () => tcRngSub('rngB'), () => tcRngGo('rngB')], 'rngB'],
     ['CARRIED FROM AJ', [['afire', 'TRIGGER FIRES, A PRESSES', 1], ['mslfx', 'MISSILE LAUNCH: SHUDDER, TRAIL', 1], ['chase', 'CHASE: DRONE AHEAD, GUNS', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT']], ['CHASE', 'TARGET DRONE', () => tcChase()]]] };
+// the RANGE pages: START flies the page's next case. Each press moves on to the case after it; case 4 steps its angle each time.
+const TC_RNG = { rngA: ['r1', 'r2', 'r3'], rngB: ['r4', 'r4', 'r4', 'r5', 'r6', 'r7'] }, TC_RNGI = { rngA: 0, rngB: 0 };
+function tcRngNext(pg) { return TC_RNG[pg][TC_RNGI[pg] % TC_RNG[pg].length]; }
+function tcRngSub(pg) { const id = tcRngNext(pg); return 'CASE ' + id.slice(1) + (id === 'r4' ? ', ' + RNG.angs[RNG.angI % 3] + ' DEG' : '') + ' NOW'; }
+function tcRngGo(pg) { const id = tcRngNext(pg); TC_RNGI[pg]++; ewtStart(id); }
 function tcEwSub(id) { return EWT.id === id ? 'RESTART ' + id.toUpperCase().replace('EW', 'EW ') : id.toUpperCase().replace('EW', 'EW ') + ' NOW'; }
 TC.rows = TC.pages.flatMap(p => p[1]);
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 562, TC_THR = 376, TC_CX = 676, TC_HOLD = 0.4;   /* TC_CX: left edge of each row's comment button. TC_THR to TC_BTN: the THREAT button */
@@ -58,11 +65,15 @@ function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /
   { const id = TC.pages[TC.page][3]; if (id) { const st = tcEwStatus(TC.page), y0 = TC_HEAD + rows.length * TC_ROW + 18, ok = st[0] === 'ok', run = st[0] === 'run';
       g.fillStyle = run ? 'rgba(95,224,138,0.14)' : ok ? 'rgba(111,200,255,0.1)' : 'rgba(255,179,71,0.18)'; g.fillRect(16, y0, TC_W - 32, TC_H - y0 - 16); g.strokeStyle = run ? '#5fe08a' : ok ? '#6fc8ff' : '#ffb347'; g.lineWidth = 3; g.strokeRect(16, y0, TC_W - 32, TC_H - y0 - 16);
       g.fillStyle = run ? '#9fe0a0' : ok ? '#cfe6f5' : '#ffb347'; g.font = '700 30px Oxanium, sans-serif'; g.fillText(st[1], 34, y0 + 44);
-      g.fillStyle = '#cfe6f5'; g.font = '500 24px Exo2, sans-serif'; const words = EWT_GOAL[id].split(' '), lines = ['']; for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (g.measureText(t).width > TC_W - 80) lines.push(w); else lines[lines.length - 1] = t; }
+      g.fillStyle = '#cfe6f5'; g.font = '500 24px Exo2, sans-serif'; const words = EWT_GOAL[tcGoalId(id)].split(' '), lines = ['']; for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (g.measureText(t).width > TC_W - 80) lines.push(w); else lines[lines.length - 1] = t; }
       lines.forEach((l, k) => { if (y0 + 84 + k * 31 < TC_H - 24) g.fillText(l, 34, y0 + 84 + k * 31); }); } }
   tcT.needsUpdate = true; }
 // The status line under an EW page: has its flight started, is it running, and has anyone seen you
-function tcEwStatus(p) { const id = TC.pages[p][3]; if (!id) return ['', '']; const n = id.toUpperCase().replace('EW', 'EW ');
+function tcPageFlown(id) { return TC_RNG[id] ? TC_RNG[id].some(x => EWT.flown.has(x)) : EWT.flown.has(id); }
+function tcGoalId(id) { return TC_RNG[id] ? (EWT.id && TC_RNG[id].includes(EWT.id) ? EWT.id : tcRngNext(id)) : id; }
+function tcEwStatus(p) { const id0 = TC.pages[p][3]; if (!id0) return ['', '']; const id = tcGoalId(id0);
+  if (TC_RNG[id0] && EWT.id !== id) return ['wait', 'NEXT: CASE ' + id.slice(1) + (id === 'r4' ? ' AT ' + RNG.angs[RNG.angI % 3] + ' DEG' : '') + '. TOUCH START'];
+  if (TC_RNG[id0]) { const t = EWT.t | 0; return ['run', 'RANGE CASE ' + id.slice(1) + (id === 'r4' ? ', ' + RNG.ang + ' DEG' : '') + ' ' + ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0')]; } const n = id.toUpperCase().replace('EW', 'EW ');
   if (EWT.id === id) { const t = EWT.t | 0; return ['run', n + ' RUNNING ' + ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0') + (EWT.done ? ', DONE' : EWT.spotted ? ', SEEN (' + EWT.spotted + ')' : ', UNSEEN')]; }
   if (!EWT.flown.has(id)) return ['wait', 'NOT STARTED: TOUCH START ABOVE']; return ['ok', n + ' FLOWN. START FLIES IT AGAIN']; }
 // THREAT stages both warning-receiver alarms on demand. A raider is brought 1.5 km ahead, nose on, with you as its target: the LOCK warble.
@@ -93,7 +104,7 @@ function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcL
       if (TC.min || i >= rows.length) return null;
       if (u.x * TC_W >= TC_CX - 6) return { key: 'tcC' + i, enter: tcDraw, act: () => { const r = rows[i]; if (VOICE.rec) { const same = VOICE.about === r[1]; voiceStop(); if (same) { TC.key = ''; tcDraw(); return; } }
         if (VOICE.rec) { setTimeout(() => voiceStart(r[1], true), 300); } else voiceStart(r[1], true); if (VOICE.rec || VOICE.on) say('Recording on ' + r[1].toLowerCase() + '. Touch the button again to stop'); TC.key = ''; tcDraw(); } };   /* record: a voice note tied to this row */
-      const ew = TC.pages[TC.page][3]; if (ew && !EWT.flown.has(ew)) return { key: 'tc' + i, enter: tcDraw, act: () => say('Start ' + ew.toUpperCase().replace('EW', 'EW ') + ' first: touch START at the top of the card') };   /* an EW page's rows wait for its flight */
+      const ew = TC.pages[TC.page][3]; if (ew && !tcPageFlown(ew)) return { key: 'tc' + i, enter: tcDraw, act: () => say('Start ' + (TC_RNG[ew] ? 'a range case' : ew.toUpperCase().replace('EW', 'EW ')) + ' first: touch START at the top of the card') };   /* an EW page's rows wait for its flight */
       return { key: 'tc' + i, enter: tcDraw, act: () => { TC.hold = { i, id: rows[i][0], key: 'tc' + i, t: tcNow() }; tcDraw(); } }; }   /* pressing starts the hold; tcHoldStep finishes it */
     const w = f(hit); if (!w || w.tc) return w; const finger = hit.z !== undefined && hit.distance === undefined, act = w.act, k = w.key; w.tc = true;
     w.act = function () { if (k === 'rwr') { tcSet('mute'); tcSet('rwrmute'); } if (/^ew[MB]/.test(k)) tcSet('ewbtn'); if (k.startsWith('plot')) tcSet('plot');
@@ -124,6 +135,8 @@ function tcUpdate(dt) { const v = S.vel.length(); tcHoldStep(); tcDroneStep(dt);
 // EW hooks (11_xew.js, 11_xew_train.js): each note the game makes ticks its row
 { const f = ewNote; ewNote = function (k, d) { f(k, d); const ew1 = EWT.id === 'ew1';
     if (k === 'seen') tcSet('seen');
+    { const r = { 'r1-pulse': 'r1p', 'r1-doppler': 'r1d', 'r2-ir': 'r2ir', 'r2-eo': 'r2eo', 'r3-deny': 'r3deny', 'r3-burn': 'r3burn', 'r-inert': 'rinert', 'r4-30': 'r4a', 'r4-90': 'r4b', 'r4-180': 'r4c', 'r5-jam': 'r5jam', 'r5-back': 'r5back', 'r7-eng': 'r7eng', 'r7-kill': 'r7kill' }[k]; if (r) tcSet(r); }
+    if (k === 'seeker' && EWT.id === 'r6') tcSet('r6far');
     const m = { 'start-ew4': 'e4go', 'ew4-done1': 'e4a', 'ew4-done2': 'e4b', 'ew4-split': 'e4split', 'ew4-beam': 'e4beam', 'ew4-nose': 'e4nose', 'start-ew1': 'e1go', 'ew1-done': 'e1done', 'ew2-T': 'e2T', 'ew2-denied': 'e2deny', 'ew2-burn': 'e2burn', 'ew3-age': 'e3age', 'ew3-U': 'e3U', 'ew3-radar': 'e3rdr', 'ew3-their': 'e3their', rwrtouch: 'rwrjam' }[k];
     if (m) tcSet(m); if (ew1 && (k === 'heard' || k === 'spotted-FIX')) tcSet('e1heard'); if (ew1 && k === 'spotted-IR') tcSet('e1ir'); if (ew1 && k === 'spotted-EO') tcSet('e1eo');
     if (k === 'seeker' && EWT.id === 'ew2') tcSet('e2msl'); if (k === 'intel' && d === EW_TYPES.mjam) { tcSet('e3intel'); TC.intelT = clockT; } if (k === 'link-up' && TC.intelT && EWT.id === 'ew3') tcSet('e3back'); }; }
