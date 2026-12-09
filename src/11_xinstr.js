@@ -17,19 +17,34 @@ function insPickVoice() { INS.voices = insVoices(); let saved = ''; try { saved 
   INS.voice = INS.voices.find(v => v.name === saved) || INS.voices[0] || null; insVoiceList(); }
 if (window.speechSynthesis) { speechSynthesis.addEventListener?.('voiceschanged', insPickVoice); setTimeout(insPickVoice, 300); }
 // speak a line: one at a time; a fault cuts in ahead of a step line, and a newer line of the same kind replaces one still waiting
-function insSpeak(text, kind = 'step', caption) { text = text.replace(/(\d+)\.0\b/g, '$1'); INS.text = caption || text; INS.textT = clockT; INS.kind = kind; insDraw(); log('INSTRUCTOR' + (kind === 'fault' ? ' (fault)' : '') + ': ' + (caption || text));
+function insSpeak(text, kind = 'step', caption) { text = text.replace(/(\d+)\.0\b/g, '$1'); INS.text = caption || text; INS.textT = performance.now() / 1000; INS.kind = kind; insDraw(); log('INSTRUCTOR' + (kind === 'fault' ? ' (fault)' : '') + ': ' + (caption || text));
   if (!window.speechSynthesis || !INS.voice) { say(text); return; }
   if (kind === 'fault' && INS.cur && INS.cur.kind !== 'fault') speechSynthesis.cancel();
   INS.q = INS.q.filter(x => x.kind !== kind); INS.q.push({ text, kind }); insNext(); }
 function insNext() { if (INS.cur || !INS.q.length || !window.speechSynthesis) return; const it = INS.q.shift(), u = new SpeechSynthesisUtterance(it.text); u.voice = INS.voice; u.lang = INS.voice.lang; u.rate = 1.04; u.pitch = 1; u.volume = 1;
-  INS.cur = it; u.onend = u.onerror = () => { INS.cur = null; setTimeout(insNext, 250); }; speechSynthesis.speak(u); }
+  // Edge's online voices can hang: no start, or no end. Keep the utterance referenced, log errors, and a watchdog below frees the queue.
+  it.u = u; it.t0 = performance.now(); it.started = false; INS.cur = it;
+  u.onstart = () => { it.started = true; INS.stalls = 0; };
+  u.onend = () => { if (INS.cur === it) { INS.cur = null; setTimeout(insNext, 250); } };
+  u.onerror = (e) => { if (e.error !== 'interrupted' && e.error !== 'canceled') log('INSTRUCTOR voice error: ' + e.error + ' (' + INS.voice.name + ')'); if (INS.cur === it) { INS.cur = null; setTimeout(insNext, 250); } };
+  if (speechSynthesis.paused) speechSynthesis.resume(); speechSynthesis.speak(u); }
+INS.stalls = 0;
+function insLocalVoice() { return INS.voices.find(v => v.localService && /^en/i.test(v.lang)) || null; }
+setInterval(() => { insDraw(); const it = INS.cur; if (!it || !window.speechSynthesis) return; const age = performance.now() - it.t0;
+  const stuck = (!it.started && age > 4000) || age > 6000 + it.text.length * 120; if (!stuck) return;
+  insStall(it); setTimeout(insNext, 300); }, 500);
+function insStall(it) {
+  log('INSTRUCTOR voice stalled (' + (it.started ? 'no end' : 'never started') + ', ' + INS.voice.name + '); reset speech');
+  INS.cur = null; speechSynthesis.cancel(); INS.stalls++;
+  if (INS.stalls >= 2 && !INS.voice.localService) { const lv = insLocalVoice(); if (lv) { log('INSTRUCTOR voice: ' + INS.voice.name + ' stalled twice, using ' + lv.name + ' for now'); INS.voice = lv; insVoiceList(); const n = $('insnote'); if (n) { n.textContent = 'The natural voice stopped answering (Edge online voice). Switched to ' + lv.name.replace(/^Microsoft /, '') + '. Reload the page to try the natural voice again.'; n.style.color = '#ffb347'; } } INS.stalls = 0; }
+}
 // ----- the strip under the gunsight -----
 const insC = document.createElement('canvas'); insC.width = 1024; insC.height = 150; const insG = insC.getContext('2d'), insT = new THREE.CanvasTexture(insC); insT.colorSpace = THREE.SRGBColorSpace;
 const insPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.0615), new THREE.MeshBasicMaterial({ map: insT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
 insPanel.position.set(0, EYE.y - 0.075, EYE.z - 0.85); insPanel.lookAt(EYE); insPanel.renderOrder = 28; insPanel.visible = false; cockpit.add(insPanel);
 const insEl = document.createElement('div'); insEl.style.cssText = 'position:fixed;left:50%;top:62%;transform:translateX(-50%);max-width:60vw;font:600 17px/1.4 Inter,sans-serif;padding:8px 14px;border-radius:6px;background:rgba(6,9,14,.75);display:none;pointer-events:none;text-align:center'; document.body.appendChild(insEl);
 let insKey = '';
-function insDraw() { const show = INS.id && INS.text && clockT - INS.textT < 14, fault = INS.kind === 'fault', col = fault ? '#ffb347' : INS.kind === 'good' ? '#9fe0a0' : '#cfe6f5', key = show + INS.text + INS.kind;
+function insDraw() { const show = (INS.id || performance.now() / 1000 < (INS.testUntil || 0)) && INS.text && performance.now() / 1000 - INS.textT < 14, fault = INS.kind === 'fault', col = fault ? '#ffb347' : INS.kind === 'good' ? '#9fe0a0' : '#cfe6f5', key = show + INS.text + INS.kind;
   insPanel.visible = !!show && renderer.xr.isPresenting; insEl.style.display = show && !renderer.xr.isPresenting ? 'block' : 'none'; if (key === insKey) return; insKey = key;
   insEl.textContent = 'Instructor: ' + INS.text; insEl.style.color = col; insEl.style.border = '2px solid ' + col;
   const g = insG; g.clearRect(0, 0, 1024, 150); if (!show) { insT.needsUpdate = true; return; } g.fillStyle = 'rgba(4,9,13,0.82)'; g.fillRect(0, 0, 1024, 150); g.strokeStyle = col; g.lineWidth = 4; g.strokeRect(2, 2, 1020, 146);
@@ -120,7 +135,9 @@ function insDebrief() { if (!INS.faults.length) return ''; const L = ['EW INSTRU
   $('ewtdesc').parentNode.appendChild(row); $('insbox').checked = INS.on;
   $('insbox').onchange = e => { INS.on = e.target.checked; try { localStorage.setItem('shofarIns', INS.on ? '1' : '0'); } catch (x) {} log('EW instructor ' + (INS.on ? 'on' : 'off')); };
   $('insvoice').onchange = e => { INS.voice = INS.voices.find(v => v.name === e.target.value) || INS.voice; try { localStorage.setItem('shofarInsVoice', INS.voice.name); } catch (x) {} log('EW instructor voice: ' + INS.voice.name); insVoiceNote(); };
-  $('instest').onclick = () => { INS.q = []; if (window.speechSynthesis) speechSynthesis.cancel(); INS.cur = null; const was = INS.id; INS.id = 'test'; insSpeak('Shofar four-one, this is your EW instructor. Radar passive, jammer off, throttle thirty percent.'); INS.id = was; }; }
+  $('instest').onclick = () => { if (INS.cur && !INS.cur.started && performance.now() - INS.cur.t0 > 1500) insStall(INS.cur); INS.q = []; INS.cur = null; if (window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.resume(); }
+    INS.testUntil = performance.now() / 1000 + 14; const t = 'Shofar four-one, this is your EW instructor. Radar passive, jammer off, throttle thirty percent.';
+    setTimeout(() => insSpeak(t), 200); }; }
 function insVoiceList() { const sel = $('insvoice'); if (!sel) return; sel.innerHTML = ''; for (const v of INS.voices) { const o = document.createElement('option'); o.value = v.name; o.textContent = v.name.replace(/^Microsoft /, '').replace(/ - English/, ','); if (INS.voice && v.name === INS.voice.name) o.selected = true; sel.appendChild(o); } insVoiceNote(); }
 function insVoiceNote() { const el = $('insnote'); if (!el) return; const v = INS.voice; el.textContent = !window.speechSynthesis ? 'This browser has no speech: the instructor shows captions only.' : !v ? 'No English voice found yet.' : /natural/i.test(v.name) ? 'Natural voice: needs the laptop online.' : 'No natural voice here. Open the game in Microsoft Edge for the natural voices.'; el.style.color = v && /natural/i.test(v.name) ? '#9fe0a0' : '#ffb347'; }
 if (Q.has('debug')) window.__ins = { INS, start: id => insStart(id), debrief: () => insDebrief(), say: t => insSpeak(t, 'fault') };
