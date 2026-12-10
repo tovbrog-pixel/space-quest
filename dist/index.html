@@ -3970,7 +3970,7 @@ function vcRowOf(n) { const rows = TC.pages[TC.page][1], r = rows[n - 1]; if (!r
   const ew = TC.pages[TC.page][3]; if (ew && !tcPageFlown(ew)) { say('Start ' + (TC_RNG[ew] ? 'a range case' : ew.toUpperCase().replace('EW', 'EW ')) + ' first: say start, or touch START on the card'); return null; } return r; }
 function vcArm(what, text) { VC.arm = what; VC.armT = performance.now(); say(text + ': say confirm, or cancel'); }
 function vcConfirm() { const a = VC.arm; VC.arm = null; if (!a || performance.now() - VC.armT > 8000) { say('Nothing to confirm'); return; }
-  if (a === 'end') { FREC.endArm = performance.now() / 1000; endFlight(); } else if (a === 'restart') { openComm(false); reset(); say('Restarted'); } }
+  if (a === 'end') { FREC.endArm = performance.now() / 1000; endFlight(); } else if (a === 'restart') { openComm(false); reset(); say('Restarted'); } else if (a === 'endtrn') trnAct('end'); }
 function vcClose() { if (TRN.open) { TRN.brief = null; trnToggle(false); } else if (KB.on) kbClose(true); else if (comm.open) openComm(false); else if (guideOn) toggleGuide(false); else say('Nothing open to close'); }
 function vcNote(text) { if (!KB.on) kbOpen(); KB.text = text.toUpperCase().slice(0, 140); KB.dirty = true; KB.fresh = false; kbSave(); }
 function vcGuide(page) { VCG.page = page; if (guideOn) drawGuide(); else toggleGuide(true); if (!renderer.xr.isPresenting && page === 'voice') say('Voice command list: in the headset GUIDE card'); }
@@ -4024,29 +4024,135 @@ const VC_CMDS = [
   ['SEAT', 'restart (then confirm)', /^restart( flight)?$/, () => vcArm('restart', 'Restart')],
   ['SEAT', 'confirm / cancel', /^(confirm|confirmed|affirm|affirmative)$/, () => vcConfirm()],
   ['SEAT', '', /^(cancel|negative|abort|never mind)$/, () => { if (VC.arm) { VC.arm = null; say('Cancelled'); } else say('Nothing to cancel'); }]];
+// ===== VOICE GRAMMAR (build AS, 10 Dec 2026) =====
+// Tov's order: verb, optional adjective, object, optional number. The last slot also takes a state (on, off, auto, active, passive), and the verb may drop
+// when object and state already say it ("radar off"). 100 words in all (proposal doc, 10 Dec 2026). No callsigns (Tov). AR's fixed phrases stay as the fallback.
+// No weapon or flight word is in the list: fire, missile, cruise, intercept, boost, assist and throttle can never be reached by voice.
+const VG_W = s => new Set(s.split(' '));
+const VG_VERB = VG_W('target track activate drop show stop open close jam mute set request check next previous start end restart record tick fault skip recentre fly back');
+const VG_CTRL = VG_W('confirm cancel repeat help');
+const VG_SYS = VG_W('jammer radar emcon warning comms list page guide captions camera card row note snapshot keyboard training instructor brief seat flight range ew');
+const VG_CON = VG_W('hostile threat friendly unknown wing all shilo fighter ship');
+const VG_ADJ = VG_W('nearest farthest highest fastest locking attacking closing newest');
+const VG_JAM = VG_W('spot barrage search track link seeker');
+const VG_STATE = VG_W('on off auto active passive');
+const VG_COMMS = VG_W('docking departure lane approach escort intentions squawk radio report identity');
+// sound-alikes and plurals onto the 100 words; they do not count toward the list
+const VG_SAME = { bandit: 'hostile', bandits: 'hostile', enemy: 'hostile', enemies: 'hostile', raider: 'hostile', raiders: 'hostile', hostiles: 'hostile', threats: 'threat', friendlies: 'friendly', friends: 'friendly', friend: 'friendly',
+  unknowns: 'unknown', fighters: 'fighter', ships: 'ship', shiloh: 'shilo', closest: 'nearest', furthest: 'farthest', prev: 'previous', last: 'previous', cam: 'camera', caption: 'captions', jamming: 'jam', jammers: 'jammer',
+  rwr: 'warning', alarm: 'warning', notes: 'note', snap: 'snapshot', picture: 'snapshot', briefing: 'brief', pages: 'page', rows: 'row', targets: 'target', tracking: 'track', tracks: 'track', dock: 'docking', depart: 'departure',
+  intention: 'intentions', identify: 'identity', identification: 'identity', squak: 'squawk', escorts: 'escort', done: 'tick', ticked: 'tick', faulty: 'fault', failed: 'fault', biggest: 'highest', select: 'target', hide: 'close', deactivate: 'stop', enable: 'activate', disable: 'stop', engage: 'activate', quickest: 'fastest', latest: 'newest' };
+const VG_FILL = VG_W('the a an please my me to of');
+const VG = { seen: new Map(), last: null };
+setInterval(() => { if (typeof paused !== 'undefined' && paused) return; try { for (const r of tracks()) if (!VG.seen.has(r.c)) VG.seen.set(r.c, clockT); } catch (e) {} }, 1000);   /* first time each contact showed on the list, for "newest" */
+function vgParse(t) { const w = t.replace(/\b(shy low|shi lo|she low)\b/g, 'shilo').replace(/\brear (camera|cam|view)\b/g, 'camera').split(' ').map(x => x in VG_SAME ? VG_SAME[x] : x).filter(x => x && !VG_FILL.has(x));
+  if (!w.length) return null; const P = { verb: null, adj: null, obj: null, band: null, num: null, state: null }; let i = 0;
+  if (VG_VERB.has(w[0]) || VG_CTRL.has(w[0])) P.verb = w[i++];
+  if (i < w.length && VG_ADJ.has(w[i])) P.adj = w[i++];
+  if (i < w.length && (VG_SYS.has(w[i]) || VG_CON.has(w[i]) || VG_JAM.has(w[i]) || VG_COMMS.has(w[i]) || w[i] === 'target')) P.obj = w[i++];
+  if (P.obj === 'radar' && w[i] === 'range') { P.obj = 'radar range'; i++; }
+  if (P.obj === 'jammer' && i < w.length && VG_JAM.has(w[i])) P.band = w[i++];
+  if (i < w.length && /^\d+$/.test(w[i])) P.num = +w[i++]; else if (i < w.length && VG_STATE.has(w[i])) P.state = w[i++];
+  if (i !== w.length || (!P.verb && !P.obj)) return null; return P; }
+// which ship an adjective and a contact word name
+function vgIs(r, cls) { const c = r.c, e = c.ent, ftr = c.kind === 'F' || !!(e && e.kind === 'fighter'); if (c.plan === 'gate') return false;
+  return { hostile: r.grp === 1, threat: r.grp === 1, friendly: r.grp === 2, unknown: r.grp === 3, wing: r.grp === 2 && ftr, fighter: ftr, ship: !ftr, all: true }[cls] ?? true; }
+function vgLocking() { const s = new Set(); try { for (const m of emitters()) if (m.lock) s.add(m.c); for (const m of EW.em || []) if (m.hostile && m.letter === 'T') s.add(m.c); } catch (e) {} return s; }
+function vgSpeed(c) { const e = c.ent; return e && e.vel ? e.vel.length() : (e && e.spd) || 0; }
+function vgRows(adj, cls) { let rows = tracks().filter(r => vgIs(r, cls)); const L = vgLocking();
+  if (adj === 'locking') rows = rows.filter(r => L.has(r.c)); else if (adj === 'attacking') rows = rows.filter(r => r.onYou); else if (adj === 'closing') rows = rows.filter(r => (r.clos ?? 0) > 1);
+  const k = { farthest: r => -r.rng, fastest: r => -vgSpeed(r.c), closing: r => -r.clos, newest: r => -(VG.seen.get(r.c) ?? 0), highest: r => (L.has(r.c) ? 0 : r.onYou ? 1e6 : (r.clos ?? 0) > 1 ? 2e6 : 3e6) + r.rng }[adj] || (r => r.rng);
+  return rows.sort((a, b) => k(a) - k(b) || a.rng - b.rng); }
+function vgPick(adj, cls) { if (cls === 'shilo') return CONTACTS.find(c => c.obj === station && c.obj.visible) || null; const r = vgRows(adj, cls)[0]; return r ? r.c : null; }
+function vgStep(cls, dir) { const rows = vgRows(null, cls); if (!rows.length) { say('No ' + cls + ' on the list'); return; } const i = rows.findIndex(r => r.c === target); listSelect(rows[((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + rows.length) % rows.length].c, true); }
+function vgJamAt(c) { if (!c) { say('No such ship on the list'); return; } const m = (EW.em || []).find(x => x.c === c), b = m ? ewBandOf(m.letter) : null; if (!b) { say('No radar heard from ' + known(c).name + ' to jam'); return; } ewSet('spot', b, 'voice: ' + known(c).name); }
+const VG_COMRE = { docking: /dock/i, departure: /depart/i, lane: /lane/i, approach: /approach/i, escort: /escort/i, intentions: /intentions/i, squawk: /squawk/i, radio: /radio check/i, report: /report/i, identity: /identify/i };
+function vgComm(word) { const L = commOptions().list, i = L.findIndex(o => VG_COMRE[word].test(o.label)); if (i < 0) { say('No ' + word + ' call to this ' + (target ? 'ship' : 'station')); return; } comm.opts = commOptions(); commSend(i); say('Sent: ' + L[i].label); }
+function vgState(s, cur, fn) { const want = s === 'on' || s === 'active' ? true : s === 'off' || s === 'passive' ? false : !cur; if (want !== cur) fn(); }
+// the grammar's answer: { label, g (test card group), run } ; refuse marks a parsed phrase that makes no sense, said out loud only if no AR phrase matches either
+function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s } = P, A = (label, g, run) => ({ label, g, run }), R = t => ({ label: t, refuse: true, run: () => { say(t); sound.cue('vcmiss'); } });
+  const no = () => R("Can't " + [v, adj, o, n, s].filter(x => x != null).join(' '));
+  if (!o) { switch (v) {   /* a verb alone */
+    case 'confirm': return A('confirm', 'SEAT', vcConfirm); case 'cancel': return A('cancel', 'SEAT', () => { if (VC.arm) { VC.arm = null; say('Cancelled'); } else say('Nothing to cancel'); });
+    case 'help': return A('help', 'DISPLAYS', () => vcGuide('voice')); case 'repeat': return A('repeat', null, vgRepeat);
+    case 'skip': return A('skip', 'DISPLAYS', () => { if (!TUT.on) say('No tutor step to skip'); tutSkip(); });
+    case 'fly': case 'back': return A(v, 'TRAINING', () => { if (!TRN.open || !TRN.brief) { say('No brief open'); return; } const id = TRN.brief; TRN.brief = null; if (v === 'back') { TRN.key = ''; trnDraw(); return; } trnToggle(false); log('training picked in the cockpit: ' + id); ewtStart(id); });
+    case 'restart': return A('restart', 'SEAT', () => vcArm('restart', 'Restart')); case 'recentre': return A('recentre seat', 'SEAT', () => { recenter(); say('Seat recentred'); });
+    case 'close': return A('close', 'TRAINING', vcClose); case 'mute': return A('mute warning', 'EW', rwrMute);
+    case 'start': return A('start', 'CARD', () => { const b = TC.pages[TC.page][2]; if (!b || typeof b[2] !== 'function') { say('This card page has no START'); return; } b[2](); TC.thrT = tcNow(); TC.key = ''; tcDraw(); });
+    case 'stop': case 'activate': return R(v === 'stop' ? 'Stop what? Say stop jammer or stop radar' : 'Activate what? Say activate jammer or activate radar');
+    default: return null; } }
+  if (VG_CON.has(o)) { const what = o === 'shilo' ? 'Shilo' : (adj || 'nearest') + ' ' + o;   /* a contact word */
+    if (n != null || s || (o === 'shilo' && (adj || (v && !['target', 'track', 'select'].includes(v))))) return no();
+    if (!v || v === 'target' || v === 'track' || v === 'select') { if (!v && !adj) return null; return A('target ' + what, 'LIST', () => vcTarget(vgPick(adj, o), what)); }
+    if (v === 'jam') return A('jam ' + what, 'EW', () => vgJamAt(vgPick(adj, o)));
+    if ((v === 'show' || v === 'open') && !adj) { const tab = { all: 0, hostile: 1, threat: 1, friendly: 2, unknown: 3, wing: 4 }[o]; return tab == null ? no() : A('show ' + o, 'LIST', () => listAct({ tab })); }
+    if (v === 'next' && o === 'friendly' && !adj) return A('next friendly', 'LIST', () => nextFriendly());   /* AR's meaning: the next friendly fighter */
+    if ((v === 'next' || v === 'previous') && !adj) return A(v + ' ' + o, 'LIST', () => vgStep(o, v === 'next' ? 1 : -1));
+    return no(); }
+  if (o === 'target') return v === 'drop' && !adj ? A('drop target', 'LIST', () => { if (!target) { say('No target'); return; } target = null; sound.cue('radar'); say('Target cleared'); drawList(); }) : no();
+  if (VG_JAM.has(o)) { if (v !== 'jam' && v !== 'set' || adj || n != null || s) return no(); return A('jam ' + o, 'EW', () => o === 'spot' || o === 'barrage' ? ewSet(o, null, 'voice') : ewSet('spot', VC_BAND[o], 'voice')); }
+  if (VG_COMMS.has(o)) { if (v && v !== 'request' && v !== 'check' || adj || n != null || s) return no(); return A((v || 'request') + ' ' + o, 'COMMS', () => vgComm(o)); }
+  if (adj) return no();
+  const on = s || (v === 'show' || v === 'open' || v === 'activate' || v === 'start' ? 'on' : v === 'hide' || v === 'close' || v === 'stop' ? 'off' : null);
+  switch (o) {   /* a system or panel */
+    case 'jammer': if (band) return v && v !== 'set' && v !== 'jam' ? no() : A('jammer ' + band, 'EW', () => band === 'spot' || band === 'barrage' ? ewSet(band, null, 'voice') : ewSet('spot', VC_BAND[band], 'voice'));
+      if (on === 'off') return A('jammer off', 'EW', () => ewSet('off', null, 'voice')); if (on === 'on') return A('jammer on', 'EW', () => ewSet('spot', null, 'voice')); return no();
+    case 'radar': if (s === 'auto') return A('radar auto', 'DISPLAYS', () => { radarZ.mode = 'auto'; radarZ.i = 3; say('Radar range: AUTO'); });
+      if (!on || s && v && v !== 'set') return no(); return A('radar ' + on, 'EW', () => { const want = on === 'on' || on === 'active'; if (S.emcon === want) toggleEmcon(); else say('Radar already ' + (want ? 'on' : 'off')); });
+    case 'radar range': case 'range': if (v === 'start' && o === 'range' && n) return A('start range ' + n, 'TRAINING', () => vgBrief('r' + n));
+      if (v && v !== 'set') return no(); if (n) return A('radar range ' + n, 'DISPLAYS', () => vcRadar(n)); if (s === 'auto') return A('radar auto', 'DISPLAYS', () => { radarZ.mode = 'auto'; radarZ.i = 3; say('Radar range: AUTO'); }); return no();
+    case 'ew': return v === 'start' && n ? A('start EW ' + n, 'TRAINING', () => vgBrief('ew' + n)) : no();
+    case 'emcon': if (!on || s && v && v !== 'set') return no(); return A('emcon ' + on, 'EW', () => { const want = on === 'on' || on === 'passive'; if (S.emcon !== want) toggleEmcon(); else say('Emissions control already ' + (S.emcon ? 'passive' : 'active')); });
+    case 'warning': return v === 'mute' ? A('mute warning', 'EW', rwrMute) : no();
+    case 'comms': if (on === 'on') return A('open comms', 'COMMS', () => openComm(true)); if (on === 'off') return A('close comms', 'COMMS', () => openComm(false)); return v ? no() : A('comms', 'COMMS', () => openComm(!comm.open));
+    case 'list': return !v || v === 'next' || v === 'show' ? A('next list group', 'LIST', toggleList) : no();
+    case 'page': if (v === 'next' || v === 'previous') return A(v + ' page', 'LIST', () => listAct({ page: v === 'next' ? 1 : -1 })); return no();
+    case 'guide': if (on === 'off') return A('close guide', 'DISPLAYS', () => toggleGuide(false)); return !v || on === 'on' ? A('guide', 'DISPLAYS', () => vcGuide('controls')) : no();
+    case 'captions': if (v && !on && v !== 'set') return no(); return A('captions ' + (on || 'toggle'), 'DISPLAYS', () => vgState(on, capsOn, toggleCaps));
+    case 'camera': if (v && !on && v !== 'set') return no(); return A('rear camera ' + (on || 'next'), 'DISPLAYS', () => vcRear(on));
+    case 'card': if (v === 'next' || v === 'previous') return A(v + ' card page', 'CARD', () => { TC.page = (TC.page + (v === 'next' ? 1 : TC.pages.length - 1)) % TC.pages.length; TC.min = false; TC.key = ''; tcDraw(); say('Card page ' + (TC.page + 1)); });
+      if (v === 'start') return vgRun({ verb: 'start' }); if (on) return A((on === 'on' ? 'show' : 'hide') + ' card', 'CARD', () => { TC.min = on === 'off'; TC.key = ''; tcDraw(); }); return no();
+    case 'row': if (!n) return no();
+      if (v === 'track' || v === 'target' || v === 'select') return A('track row ' + n, 'LIST', () => { if (LISTV.tab === 4) { say('Show a list group first: the WING tab has no rows to track'); return; } vcTarget(LIST_ROWS[n - 1], 'row ' + n); });
+      if (v === 'tick' || v === 'fault') return A(v + ' row ' + n, 'CARD', () => { const r = vcRowOf(n); if (!r) return; const val = v === 'fault' ? 2 : 1; tcMark(r[0], val); TC.key = ''; tcDraw(); say('Row ' + n + ' ' + (val === 2 ? 'fault' : 'ticked')); });
+      if (v === 'record') return A('record row ' + n, 'CARD', () => { const r = vcRowOf(n); if (r) VC.row = r[1]; }); return no();
+    case 'note': case 'keyboard': if (on === 'off') return A('close keyboard', 'RECORDS', () => kbClose(true)); return !v || on === 'on' ? A('keyboard', 'RECORDS', () => { if (!KB.on) noteToggle(); }) : no();
+    case 'snapshot': return v ? no() : A('snapshot', 'RECORDS', () => { snapHold(true); setTimeout(() => snapHold(false), 700); });
+    case 'training': if (v === 'end' || v === 'stop') return A('end training', 'TRAINING', () => vcArm('endtrn', 'End training'));
+      if (on === 'off') return A('close training', 'TRAINING', () => { TRN.brief = null; trnToggle(false); }); return !v || on === 'on' ? A('training', 'TRAINING', () => trnToggle(true)) : no();
+    case 'instructor': if (!on || s && v && v !== 'set') return no(); return A('instructor ' + on, 'TRAINING', () => { const want = on === 'on' || on === 'active'; if (INS.on !== want) trnAct('ins'); else say('EW instructor already ' + (want ? 'on' : 'off')); });
+    case 'brief': if (v === 'close' || v === 'back' || v === 'hide') return vgRun({ verb: 'back' }); return no();
+    case 'seat': return v === 'recentre' ? vgRun({ verb: 'recentre' }) : no();
+    case 'flight': if (v === 'end' || v === 'stop') return A('end flight', 'SEAT', () => vcArm('end', 'End the flight and save the record')); if (v === 'restart') return vgRun({ verb: 'restart' }); return no(); }
+  return no(); }
+function vgBrief(id) { if (!ewtName(id)) { say('No training flight ' + id.toUpperCase().replace(/^R/, 'RANGE ').replace(/^EW/, 'EW ')); return; } TRN.brief = null; trnToggle(true); trnAct(id); }
+function vgRepeat() { const l = VG.last; if (!l) { say('Nothing to repeat'); return; } const m = vcMatch(l); if (m) { m.run(); say('Again: ' + m.label); } }
 // One phrase per command for on-device biasing, and the fixed phrases a near miss can snap to.
 const VC_FIXED = ['jammer off', 'spot jam', 'barrage', 'jam search', 'jam track', 'jam link', 'jam seeker', 'emcon on', 'emcon off', 'radar on', 'radar off', 'mute warning', 'comms', 'close comms',
   'target nearest hostile', 'target nearest friendly', 'next friendly', 'drop target', 'show all', 'show hostile', 'show friendly', 'show unknown', 'show wing', 'next page', 'previous page', 'traffic list',
   'radar auto', 'rear camera', 'rear camera off', 'captions', 'guide', 'close guide', 'what can i say', 'skip', 'training', 'fly', 'back', 'instructor on', 'instructor off', 'end training', 'close',
   'start', 'card page', 'minimise card', 'show card', 'snapshot', 'keyboard', 'end flight', 'recentre seat', 'restart', 'confirm', 'cancel'];
+const VC_BIAS = () => [...VC_FIXED, ...VG_VERB, ...VG_CTRL, ...VG_SYS, ...VG_CON, ...VG_ADJ, ...VG_JAM, ...VG_COMMS];
 // Try every alternative the recogniser offered, best first: an exact pattern, then a comms option, then a near miss on a fixed phrase.
 function vcMatch(alts) {
   const opts = commOptions().list.map((o, i) => [o.label.toLowerCase().replace(/[.,]/g, ''), i]);
+  let refuse = null;
   for (const raw of alts) { const t = vcNorm(raw); if (!t) continue;
+    const P = vgParse(t), G = P && vgRun(P); if (G && !G.refuse) return { t, ...G }; if (G && !refuse) refuse = { t, ...G };
     for (const c of VC_CMDS) { if (!c[2]) continue; const m = t.match(c[2]); if (m) return { t, g: c[0], label: c[1] || t, run: () => c[3](m) }; }
     for (const [lab, i] of opts) if (t === lab || vcNear(t, lab) || t === 'send ' + lab) return { t, g: 'COMMS', label: lab, run: () => { comm.opts = commOptions(); commSend(i); say('Sent: ' + comm.opts.list[i].label); } }; }
   for (const raw of alts) { const t = vcNorm(raw); if (!t || t.length < 4) continue;
     for (const f of VC_FIXED) if (vcNear(t, f)) return vcMatch([f]) && { ...vcMatch([f]), t }; }
-  const t0 = vcNorm(alts[0] || ''), nm = t0.match(/^(target|track) (.+)$/); if (nm) { const c = vcByName(nm[2]); if (c) return { t: t0, g: 'LIST', label: 'target ' + known(c).name, run: () => listSelect(c, true) }; }
-  return null; }
-function vcRun(alts, why) { const m = vcMatch(alts); if (!m) return null; const was = msg; VC.lastCmd = m.label;
+  return refuse; }
+function vcRun(alts, why) { const m = vcMatch(alts); if (!m) return null; const was = msg; VC.lastCmd = m.label; if (!m.refuse && !/^(repeat|confirm|cancel|end flight|end training|restart)/.test(m.label)) VG.last = [m.t];
   try { m.run(); } catch (e) { log('VOICE CMD error on "' + m.t + '": ' + e.message); say('Voice command failed: ' + m.label); return m; }
-  log('VOICE CMD: "' + alts[0] + '" -> ' + m.label + (why ? ' (' + why + ')' : '')); sound.cue('vcok'); if (msg === was) say('Voice: ' + m.t); return m; }
+  log('VOICE CMD: "' + alts[0] + '" -> ' + m.label + (why ? ' (' + why + ')' : '')); if (!m.refuse) sound.cue('vcok'); if (msg === was) say('Voice: ' + m.t); return m; }
 // ----- listening on the X press -----
 function vcBegin(id) { if (!VC.on || !VC_SR || !VOICE.stream) return; vcHold(true);
   const r = new VC_SR(); VC.rec = r; VC.id = id; VC.segs = []; VC.done = false; VC.err = ''; VC.out[id] = 'wait';
   r.lang = 'en-US'; r.continuous = true; r.interimResults = false; r.maxAlternatives = 5;
-  if (VC.local) { try { r.processLocally = true; } catch (e) {} try { if ('phrases' in r && window.SpeechRecognitionPhrase) r.phrases = VC_FIXED.map(p => new SpeechRecognitionPhrase(p, 3)); } catch (e) {} }
+  if (VC.local) { try { r.processLocally = true; } catch (e) {} try { if ('phrases' in r && window.SpeechRecognitionPhrase) r.phrases = [...new Set(VC_BIAS())].map(p => new SpeechRecognitionPhrase(p, 3)); } catch (e) {} }
   r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const res = e.results[i]; if (!res.isFinal) continue; const a = []; for (let j = 0; j < res.length; j++) a.push(res[j].transcript.trim()); VC.segs.push(a); } };
   r.onerror = e => { VC.err = e.error; if (e.error !== 'no-speech' && e.error !== 'aborted') log('voice commands: recogniser error ' + e.error + (VC.local ? ' (on-device)' : ' (online)'));
     if (e.error === 'network' && VC.net++ < 2) say('Voice commands: the speech service did not answer. The clip is kept as a voice note.'); if (e.error === 'not-allowed') say('Voice commands: microphone not allowed for speech'); };
@@ -4079,13 +4185,15 @@ vcLocalCheck(false); addEventListener('pointerdown', () => vcLocalCheck(true), {
 function vcStatus() { const el = $('vcstat'); if (!el) return; el.textContent = !VC_SR ? 'This browser has no speech recognition: voice commands are off. Use Edge or Chrome.' : !VC.on ? '' : VC.local ? 'Speech recognition: on this laptop (offline).' : 'Speech recognition: the browser\'s online service (needs internet).'; el.style.color = VC_SR ? '#9fe0a0' : '#ff8a7a'; }
 // ----- the VOICE page on the GUIDE card -----
 const VCG = { page: 'controls' };
-{ const f = drawGuide; drawGuide = function () { if (VCG.page !== 'voice') { f(); return; } const g = guideG, W = 1024; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.8)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
-    g.textAlign = 'left'; g.fillStyle = CY; g.font = '700 44px Oxanium, sans-serif'; g.fillText('VOICE COMMANDS', 36, 62); g.font = '500 24px Oxanium, sans-serif'; g.fillStyle = DIM; g.fillText('Hold X, speak, let go. Anything else stays a voice note. "Next page" turns the traffic list.', 36, 98);
-    const groups = []; for (const c of VC_CMDS) { if (!c[1]) continue; let gr = groups.find(x => x[0] === c[0]); if (!gr) groups.push(gr = [c[0], []]); gr[1].push(c[1]); }
-    let col = 0, y = 146; const colX = [36, 536], lh = 27, bottom = 990;
-    for (const [name, items] of groups) { const need = (items.length + 1) * lh + 10; if (y + need > bottom && col === 0) { col = 1; y = 146; }
-      g.fillStyle = AM; g.font = '700 25px Oxanium, sans-serif'; g.fillText(name, colX[col], y); y += lh;
-      g.fillStyle = TXT; g.font = '500 22px Oxanium, sans-serif'; for (const it of items) { let s = it; while (g.measureText(s).width > 470 && s.length > 8) s = s.slice(0, -2); g.fillText(s, colX[col] + 12, y); y += lh; } y += 10; }
+{ const f = drawGuide; drawGuide = function () { if (VCG.page !== 'voice') { f(); return; } const g = guideG, W = 1024; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.85)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
+    g.textAlign = 'left'; g.fillStyle = CY; g.font = '700 44px Oxanium, sans-serif'; g.fillText('VOICE COMMANDS', 36, 62); g.font = '500 24px Oxanium, sans-serif'; g.fillStyle = DIM; g.fillText('Hold X, speak, let go. Anything else stays a voice note.', 36, 98);
+    g.fillStyle = AM; g.font = '700 30px Oxanium, sans-serif'; g.fillText('VERB + ADJECTIVE + OBJECT + NUMBER OR STATE', 36, 146);
+    const sec = [['VERBS', [...VG_VERB, ...VG_CTRL].join('  ')], ['ADJECTIVES', [...VG_ADJ].join('  ')], ['CONTACTS', [...VG_CON].join('  ')], ['SYSTEMS', [...VG_SYS].join('  ')], ['JAMMER', [...VG_JAM].join('  ')],
+      ['STATES AND NUMBERS', [...VG_STATE].join('  ') + '   1 to 10, 20, 40'], ['COMMS', [...VG_COMMS].join('  ')],
+      ['EXAMPLES', 'track nearest threat  /  jam locking fighter  /  radar passive  /  set radar range 20  /  activate jammer  /  stop radar  /  tick row 4  /  request docking  /  start EW 2  /  show threats  /  end flight, then confirm']];
+    let y = 196; for (const [h, txt] of sec) { g.fillStyle = AM; g.font = '700 24px Oxanium, sans-serif'; g.fillText(h, 36, y); y += 32; g.fillStyle = TXT; g.font = '500 23px Oxanium, sans-serif';
+      let line = ''; for (const w of txt.split(' ')) { const tryL = line ? line + ' ' + w : w; if (g.measureText(tryL).width > W - 100) { g.fillText(line, 52, y); y += 29; line = w; } else line = tryL; } if (line) g.fillText(line, 52, y); y += 40; }
+    g.fillStyle = DIM; g.font = '500 22px Oxanium, sans-serif'; g.fillText('The fixed phrases of build AR still work, such as "mute warning" and "card page".', 36, Math.min(y + 4, 1000));
     guideT.needsUpdate = true; }; }
 { const f = toggleGuide; toggleGuide = function (v) { const was = guideOn; f(v); if (was && !guideOn) VCG.page = 'controls'; }; }
 if (Q.has('debug')) window.__vc = { VC, norm: vcNorm, match: a => { const m = vcMatch([].concat(a)); return m && m.label; }, run: a => { const m = vcRun([].concat(a), 'test'); return m && m.label; },
@@ -4210,7 +4318,7 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
 // ===== 13_testcard.js =====
 // ===== FLIGHT TEST CARD =====
 // Lives on the flight-test-card branch only; no part of the game. The rows are rewritten for each test flight to cover what is new in that build.
-// This set: build AR of 10 December 2026 (voice commands on the X press, first page; before that build AN of 9 December 2026: the EW test range, 320 km out, with seven cases on the two RANGE pages; before that build AM: Tov's adds from the AL flight: tooltips, waveform screen, pulsed and Doppler radars with aspect, the SEEN light, a record button on each row, the folder asked for on landing, and EW 4; before that build AL flight records save into a folder picked on the start page; from AK: the first EW slice: EW panel, jammer bands and modes, signature, receiver letters and touch-to-jam, link jamming both ways, emitter intel, the WING tab, and three EW training flights; AJ's rows carried over on the last page since AJ has not flown).
+// This set: build AS of 10 December 2026 (voice grammar: verb, adjective, object, number, first page; AR added voice commands on the X press; before that build AN of 9 December 2026: the EW test range, 320 km out, with seven cases on the two RANGE pages; before that build AM: Tov's adds from the AL flight: tooltips, waveform screen, pulsed and Doppler radars with aspect, the SEEN light, a record button on each row, the folder asked for on landing, and EW 4; before that build AL flight records save into a folder picked on the start page; from AK: the first EW slice: EW panel, jammer bands and modes, signature, receiver letters and touch-to-jam, link jamming both ways, emitter intel, the WING tab, and three EW training flights; AJ's rows carried over on the last page since AJ has not flown).
 // The card hangs on the right of the cockpit. A row ticks itself when the game sees the thing happen; rows marked TOUCH need the pilot's eye.
 // Hold a row for TC_HOLD seconds (point and hold A, or keep a fingertip pressed in) to step it: tick, fault, clear. A ring fills as you hold; a brush past changes nothing. Touch the title to fold the card away. PAGE turns to the other page.
 // It hooks the game by wrapping existing functions, so no other source file changes.
@@ -4218,7 +4326,7 @@ const TC = { s: {}, c: {}, hold: null, cid: null, thrT: -99, fn: new Set(), st: 
   // each page: title, rows, and its button [label, what it does, action]. Row: [id, text, 1 if it needs the pilot's eye (TOUCH)]
   // each page: title, rows, its button [label, what it does (text or a function), action], and for an EW training page the flight's id. Row: [id, text, 1 if it needs the pilot's eye (TOUCH)]
   // Build AM: the AL rows that passed on 8 Dec are gone; WING and the frame rows carry on. An EW page's rows stay locked until its flight has started.
-  pages: [['VOICE COMMANDS (AR)', [['vEW', 'EW BY VOICE: JAM, EMCON'], ['vCom', 'COMMS OPTION SENT BY VOICE'], ['vList', 'LIST OR TARGET BY VOICE'], ['vDisp', 'RADAR RANGE OR CAMERA BY VOICE'], ['vCard', 'CARD ROW TICKED BY VOICE'],
+  pages: [['VOICE GRAMMAR (AS)', [['vEW', 'EW BY VOICE: JAM, EMCON'], ['vCom', 'COMMS CALL SENT BY VOICE'], ['vList', 'TRACK NEAREST THREAT BY VOICE'], ['vAdj', 'LOCKING, HIGHEST PICK RIGHT SHIP', 1], ['vCard', 'CARD ROW TICKED BY VOICE'],
       ['vConf', 'END, RESTART ASK FOR CONFIRM', 1], ['vDuck', 'INSTRUCTOR WAITS WHILE X HELD', 1], ['vNote', 'OTHER SPEECH STAYS A NOTE'], ['vLag', 'DELAY AFTER LETTING GO OK', 1]], ['VOICE', 'COMMAND LIST', () => vcGuide('voice')]],
     ['NEW IN AM', [['tips', 'TIPS SAY WHAT S, T, L, M DO', 1], ['wave', 'WAVEFORM: PULSED VS DOPPLER', 1], ['rings', 'PLOT RINGS: DASHED, SOLID', 1], ['seen', 'SEEN LIGHT: WHO AND HOW'], ['rowrec', 'RECORD BUTTON TIES A CLIP'],
       ['wing', 'WING TAB: FLIGHTS, LINK AGE', 1], ['res', 'VR 50%: FRAMES, SHARPNESS', 1], ['perf', 'FRAME RATE']], ['THREAT', 'LOCK + MISSILE', () => tcThreat()]],
