@@ -20,7 +20,7 @@ function miclShow() { const b = $('micl'), t = $('micltext'); if (!b) return;
   t.textContent = MICL.ok ? 'Headset mic is the Windows default' + (MICL.helper ? '. It goes back to your usual mic when the game closes.' : '.')
     : MICL.ok === false ? 'Windows default mic is ' + MICL.def + '. Voice commands need the headset mic: click the light.'
     : 'Mic light waits for the microphone permission (tick Voice notes).';
-  if (!MICL.ok && MICL.asked && performance.now() - MICL.asked > 6000) t.textContent += ' Nothing changed: run "Install Shofar mic.cmd" in Downloads\\Shofar\\Tools once, then click again.'; }
+  if (!MICL.ok && MICL.asked && performance.now() - MICL.asked > 6000) t.textContent += ' Nothing changed: run "Install Shofar mic.cmd" in Downloads\\Shofar\\Tools\\Shofar mic once, then click again.'; }
 function miclClick() {
   if (MICL.ok) { miclRead(); return; }
   MICL.asked = performance.now(); log('mic light: asked the helper to switch to the headset mic');
