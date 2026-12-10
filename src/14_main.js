@@ -29,7 +29,7 @@ $('vrbtn').onclick = () => enterVR();
   if (!SHOT) { const fr = document.createElement('div'); lb.parentNode.appendChild(fr); frecCheck(fr); }
   $('tutbox').checked = false; }   /* the tutorial starts unticked (7 Dec 2026); tick it to fly the check ride */
 $('copylog').onclick = () => { navigator.clipboard?.writeText(LOG.join('\n')).catch(() => {}); };
-{ const b = document.createElement('button'); b.textContent = 'Save flight record'; b.title = 'Saves the log and any voice notes as one file, into the flight record folder if you picked one, else Downloads'; b.onclick = () => voiceSave('saved by hand'); $('copylog').after(b); }
+{ const b = document.createElement('button'); b.textContent = 'Save flight record'; b.title = 'Saves the log and any voice notes as one file, into the flight record folder if you picked one, else Downloads'; b.onclick = () => voiceSave('saved by hand', false, true); $('copylog').after(b); }
 if (PREV_LOG) { const d = document.createElement('details'); d.innerHTML = '<summary>Log of the previous run</summary><pre id="prevlog"></pre>'; $('copylog').parentNode.after(d); $('prevlog').textContent = PREV_LOG; }
 let xrOK = null, vrPending = false, vrStart = 0, xrErr = false, xrBlocked = false;
 function setStatus(t) { $('vrstatus').textContent = t; }

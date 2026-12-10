@@ -106,7 +106,7 @@ const VG_SAME = { bandit: 'hostile', bandits: 'hostile', enemy: 'hostile', enemi
 const VG_FILL = VG_W('the a an please my me to of');
 const VG = { seen: new Map(), last: null };
 setInterval(() => { if (typeof paused !== 'undefined' && paused) return; try { for (const r of tracks()) if (!VG.seen.has(r.c)) VG.seen.set(r.c, clockT); } catch (e) {} }, 1000);   /* first time each contact showed on the list, for "newest" */
-function vgParse(t) { const w = t.replace(/\b(shy low|shi lo|she low)\b/g, 'shilo').replace(/\brear (camera|cam|view)\b/g, 'camera').split(' ').map(x => x in VG_SAME ? VG_SAME[x] : x).filter(x => x && !VG_FILL.has(x));
+function vgParse(t) { const w = t.replace(/\b(turn|switch|power|put) on\b/g, 'activate').replace(/\b(turn|switch|power|shut) off\b/g, 'stop').replace(/^(turn|switch|put) /, 'set ').replace(/\b(turn|switch) (\w+) (on|off)\b/g, '$2 $3').replace(/\bnumber\b/g, '').replace(/\bcoms\b/g, 'comms').replace(/\b(shy low|shi lo|she low)\b/g, 'shilo').replace(/\brear (camera|cam|view)\b/g, 'camera').split(' ').map(x => x in VG_SAME ? VG_SAME[x] : x).filter(x => x && !VG_FILL.has(x));
   if (!w.length) return null; const P = { verb: null, adj: null, obj: null, band: null, num: null, state: null }; let i = 0;
   if (VG_VERB.has(w[0]) || VG_CTRL.has(w[0])) P.verb = w[i++];
   if (i < w.length && VG_ADJ.has(w[i])) P.adj = w[i++];
@@ -145,6 +145,7 @@ function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s } = P, 
     case 'stop': case 'activate': return R(v === 'stop' ? 'Stop what? Say stop jammer or stop radar' : 'Activate what? Say activate jammer or activate radar');
     default: return null; } }
   if (VG_CON.has(o)) { const what = o === 'shilo' ? 'Shilo' : (adj || 'nearest') + ' ' + o;   /* a contact word */
+    if (n != null && !s && !adj && o !== 'shilo' && (!v || ['target', 'track', 'select'].includes(v))) return vgRun({ verb: 'track', obj: 'row', num: n });   /* "track ship number 3" (10 Dec flight): row 3 of the list */
     if (n != null || s || (o === 'shilo' && (adj || (v && !['target', 'track', 'select'].includes(v))))) return no();
     if (!v || v === 'target' || v === 'track' || v === 'select') { if (!v && !adj) return null; return A('target ' + what, 'LIST', () => vcTarget(vgPick(adj, o), what)); }
     if (v === 'jam') return A('jam ' + what, 'EW', () => vgJamAt(vgPick(adj, o)));
@@ -213,17 +214,20 @@ function vcRun(alts, why) { const m = vcMatch(alts); if (!m) return null; const 
   log('VOICE CMD: "' + alts[0] + '" -> ' + m.label + (why ? ' (' + why + ')' : '')); if (!m.refuse) sound.cue('vcok'); if (msg === was) say('Voice: ' + m.t); return m; }
 // ----- listening on the X press -----
 function vcBegin(id) { if (!VC.on || !VC_SR || !VOICE.stream) return; vcHold(true);
-  const r = new VC_SR(); VC.rec = r; VC.id = id; VC.segs = []; VC.done = false; VC.err = ''; VC.out[id] = 'wait';
+  const r = new VC_SR(); VC.rec = r; VC.id = id; VC.segs = []; VC.done = false; VC.err = ''; VC.out[id] = 'wait'; VC.ev = { track: false, audio: false, sound: false, speech: false, n: 0, rel: 0 };
+  /* build AT: on 10 Dec most presses came back blank. Each press now logs what the recogniser did, to tell a dead mic feed from a deaf service. */
+  r.onaudiostart = () => { VC.ev.audio = true; }; r.onsoundstart = () => { VC.ev.sound = true; }; r.onspeechstart = () => { VC.ev.speech = true; };
   r.lang = 'en-US'; r.continuous = true; r.interimResults = false; r.maxAlternatives = 5;
   if (VC.local) { try { r.processLocally = true; } catch (e) {} try { if ('phrases' in r && window.SpeechRecognitionPhrase) r.phrases = [...new Set(VC_BIAS())].map(p => new SpeechRecognitionPhrase(p, 3)); } catch (e) {} }
-  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const res = e.results[i]; if (!res.isFinal) continue; const a = []; for (let j = 0; j < res.length; j++) a.push(res[j].transcript.trim()); VC.segs.push(a); } };
+  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const res = e.results[i]; if (!res.isFinal) continue; VC.ev.n++; const a = []; for (let j = 0; j < res.length; j++) a.push(res[j].transcript.trim()); VC.segs.push(a); } };
   r.onerror = e => { VC.err = e.error; if (e.error !== 'no-speech' && e.error !== 'aborted') log('voice commands: recogniser error ' + e.error + (VC.local ? ' (on-device)' : ' (online)'));
     if (e.error === 'network' && VC.net++ < 2) say('Voice commands: the speech service did not answer. The clip is kept as a voice note.'); if (e.error === 'not-allowed') say('Voice commands: microphone not allowed for speech'); };
   r.onend = () => vcFinish(r);
-  const tr = VOICE.stream.getAudioTracks()[0]; try { r.start(tr); } catch (e) { try { r.start(); } catch (e2) { log('voice commands: could not start the recogniser: ' + e2.message); VC.rec = null; VC.done = true; VC.out[id] = 'note'; vcHold(false); } } }
-function vcEnd() { if (!VC.held) return; vcHold(false); const r = VC.rec; if (!r) return; try { r.stop(); } catch (e) {} clearTimeout(VC.timer); VC.timer = setTimeout(() => { if (VC.rec === r && !VC.done) { log('voice commands: no answer from the recogniser in 6 s'); try { r.abort(); } catch (e) {} vcFinish(r); } }, 6000); }
+  const tr = VOICE.stream.getAudioTracks()[0]; try { r.start(tr); VC.ev.track = 'given'; } catch (e) { try { r.start(); VC.ev.track = 'refused, default mic'; } catch (e2) { log('voice commands: could not start the recogniser: ' + e2.message); VC.rec = null; VC.done = true; VC.out[id] = 'note'; vcHold(false); } } }
+function vcEnd() { if (!VC.held) return; const r = VC.rec; if (!r) { vcHold(false); return; } if (VC.ev) VC.ev.rel = performance.now();
+  setTimeout(() => { try { r.stop(); } catch (e) {} if (VC.rec === r || !VC.rec) vcHold(false); }, 450);   /* build AT: keep listening 0.45 s past the release, so the last word is not clipped */ clearTimeout(VC.timer); VC.timer = setTimeout(() => { if (VC.rec === r && !VC.done) { log('voice commands: no answer from the recogniser in 6 s'); try { r.abort(); } catch (e) {} vcFinish(r); } }, 6000); }
 function vcFinish(r) { if (VC.rec !== r || VC.done) return; VC.done = true; VC.rec = null; clearTimeout(VC.timer); vcHold(false);
-  const id = VC.id, segs = VC.segs; let alts = [];
+  const id = VC.id, segs = VC.segs; let alts = []; { const v = VC.ev || {}, yn = b => b ? 'yes' : 'no'; log('VOICE ' + id + ' recogniser (' + (VC.local ? 'on-device' : 'online') + '): mic track ' + v.track + ', audio ' + yn(v.audio) + ', sound ' + yn(v.sound) + ', speech ' + yn(v.speech) + ', results ' + v.n + (VC.err ? ', error ' + VC.err : '') + (v.rel ? ', ended ' + ((performance.now() - v.rel) / 1000).toFixed(1) + ' s after release' : '')); }
   if (segs.length === 1) alts = segs[0]; else if (segs.length > 1) alts = [segs.map(a => a[0]).join(' '), ...segs[segs.length - 1]];   /* several pauses: the whole run first, then the last phrase's own guesses */
   const heard = alts[0] || ''; let m = null; if (heard) m = vcRun(alts);
   VC.out[id] = m ? 'cmd' : 'note'; VC.heard = heard;
