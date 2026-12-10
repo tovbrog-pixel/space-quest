@@ -56,9 +56,9 @@ function voiceStart(aboutArg, latch) {
     VOICE.rec = null; VOICE.latch = false; VOICE.about = ''; if (secs < 0.4 || !blob.size) { log('VOICE ' + id + ': too short, dropped'); return; }
     VOICE.clips.push({ name, blob }); frecClip(name, blob); log('VOICE ' + id + (about ? ' on ' + about : '') + ': ' + secs.toFixed(1) + ' s, ' + name);
     if (KB.on && KB.about && KB.text.length < 128) { KB.text = (KB.text + ' [VOICE ' + id + ']').trim(); KB.key = ''; kbDraw(); }   // a comment being written on a row picks up the clip's number
-    say('Voice note ' + id + ' recorded'); };
-  rec.start(250); log('MARK V' + id + ': ' + kbSnap()); sound.cue('vstart'); }
-function voiceStop() { if (VOICE.rec && VOICE.rec.state !== 'inactive') { VOICE.rec.stop(); sound.cue('vstop'); } }
+    vcClip(id); };   /* says 'Voice note n recorded' once the recogniser has ruled out a command */
+  rec.start(250); log('MARK V' + id + ': ' + kbSnap()); sound.cue('vstart'); if (!latch) vcBegin(id); }   /* the same press listens for a voice command (12_xvoice.js) */
+function voiceStop() { if (VOICE.rec && VOICE.rec.state !== 'inactive') { VOICE.rec.stop(); sound.cue('vstop'); } vcEnd(); }
 // called every frame with whether the push-to-talk control is held; returns true while it has taken the press, so a long hold does not toggle cruise
 function voiceHold(down, dt) {
   if (down) { VOICE.held += dt; if (VOICE.on && VOICE.held >= VOICE_HOLD && !VOICE.rec) voiceStart(); if (VOICE.rec && (performance.now() - VOICE.t0) / 1000 > VOICE_MAX) voiceStop(); return VOICE.held >= VOICE_HOLD && VOICE.on; }

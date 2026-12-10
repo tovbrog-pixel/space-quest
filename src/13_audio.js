@@ -44,6 +44,8 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     else if (n === 'mlock') tone(1480, 1480, 0.07, 0.1, 'square');
     else if (n === 'vstart') { tone(880, 880, 0.06, 0.14); tone(1320, 1320, 0.08, 0.12); }   // microphone open
     else if (n === 'vstop') tone(1320, 660, 0.12, 0.12);
+    else if (n === 'vcok') { tone(1050, 1050, 0.05, 0.12); setTimeout(() => tone(1575, 1575, 0.07, 0.12), 70); }   // a voice command was understood
+    else if (n === 'vcmiss') tone(330, 260, 0.22, 0.12, 'triangle');   // a short phrase matched no command
     else if (n === 'snap') { tone(2400, 1800, 0.03, 0.12, 'square'); tone(1500, 900, 0.06, 0.1, 'square'); }   // a camera shutter   // microphone closed
     else if (n === 'rwrnew') tone(1250, 1250, 0.09, 0.1, 'square');   // the warning receiver has picked up a new radar
     else if (n === 'warble') { tone(980, 1500, 0.16, 0.13, 'square'); tone(1500, 980, 0.16, 0.0001, 'square'); }   // a hostile has its guns on you

@@ -21,7 +21,7 @@ function insSpeak(text, kind = 'step', caption) { text = text.replace(/(\d+)\.0\
   if (!window.speechSynthesis || !INS.voice) { say(text); return; }
   if (kind === 'fault' && INS.cur && INS.cur.kind !== 'fault') speechSynthesis.cancel();
   INS.q = INS.q.filter(x => x.kind !== kind); INS.q.push({ text, kind }); insNext(); }
-function insNext() { if (INS.cur || !INS.q.length || !window.speechSynthesis) return; const it = INS.q.shift(), u = new SpeechSynthesisUtterance(it.text); u.voice = INS.voice; u.lang = INS.voice.lang; u.rate = 1.04; u.pitch = 1; u.volume = 1;
+function insNext() { if (INS.cur || !INS.q.length || !window.speechSynthesis || (VC && VC.held)) return; const it = INS.q.shift(), u = new SpeechSynthesisUtterance(it.text); u.voice = INS.voice; u.lang = INS.voice.lang; u.rate = 1.04; u.pitch = 1; u.volume = 1;
   // Edge's online voices can hang: no start, or no end. Keep the utterance referenced, log errors, and a watchdog below frees the queue.
   it.u = u; it.t0 = performance.now(); it.started = false; INS.cur = it;
   u.onstart = () => { it.started = true; INS.stalls = 0; };
