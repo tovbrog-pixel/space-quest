@@ -143,3 +143,9 @@ Tick "Guided first flight" on the menu. Shofar Lead talks the pilot through 22 s
 - Turrets that turn to track.
 - The combat model design document, then jobs, pay and loadouts.
 
+
+## Build AU: headset mic light (10 December 2026)
+
+- The start screen shows a light beside the voice settings: green when the Windows default input is the Quest headset mic, red when it is anything else. Edge's speech recogniser listens to the Windows default, so red means voice commands will not hear you.
+- Clicking a red light opens a `shofar-mic:` link. Windows runs `tools/shofar-mic/ShofarMic.ps1`, which saves the current default, makes the headset mic the default for all three roles, and restores the old one when the game closes (goodbye beacon on tab close, or 90 s without the 3 s ping on 127.0.0.1:47321; if pings never arrive, 60 s with no browser window titled Shofar).
+- Install once per Windows user with `Install Shofar mic.cmd` (writes HKCU\Software\Classes\shofar-mic, no admin). `Uninstall Shofar mic.cmd` restores the mic and removes the link. Helper log: %LOCALAPPDATA%\Shofar\mic-helper.log.

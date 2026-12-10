@@ -26,6 +26,7 @@ $('vrbtn').onclick = () => enterVR();
   { const cb = document.createElement('label'); cb.innerHTML = '<input type="checkbox" id="vcbox"> Voice commands: the same X press (or P) also listens for a cockpit command, such as "jam track", "comms" or "show hostile". Needs voice notes on. In the headset, say "what can I say" for the list. <span id="vcstat" style="display:block"></span>'; cb.style.cssText = 'display:block;margin-top:8px;padding:6px 8px;border:1px solid #2f6f96;border-radius:4px'; vb.parentNode.insertBefore(cb, vb.nextSibling);
     try { VC.on = localStorage.getItem('shofarVc') !== '0'; } catch (e) {} if (!VC_SR) VC.on = false; $('vcbox').checked = VC.on; $('vcbox').disabled = !VC_SR; vcStatus();
     $('vcbox').onchange = () => { VC.on = $('vcbox').checked; try { localStorage.setItem('shofarVc', VC.on ? '1' : '0'); } catch (e) {} log('voice commands ' + (VC.on ? 'on' : 'off')); vcStatus(); }; }   /* build AR: on unless unticked */
+  miclInit();   /* build AU: headset mic light */
   if (!SHOT) { const fr = document.createElement('div'); lb.parentNode.appendChild(fr); frecCheck(fr); }
   $('tutbox').checked = false; }   /* the tutorial starts unticked (7 Dec 2026); tick it to fly the check ride */
 $('copylog').onclick = () => { navigator.clipboard?.writeText(LOG.join('\n')).catch(() => {}); };

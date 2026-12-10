@@ -1,0 +1,39 @@
+// ===== HEADSET MIC LIGHT (build AU) =====
+// Edge's speech recogniser listens to the Windows default microphone, whatever microphone the page opened. On 10 Dec 2026 that default was the laptop's
+// "Microphone Array (Realtek)" and the recogniser heard none of 17 commands, while the voice notes (opened on the Oculus headset mic) were clear.
+// The start screen shows a light: green when the Windows default input is the headset mic, red when it is anything else.
+// A web page cannot change Windows settings, so clicking the light asks Windows to run the Shofar mic helper (Tools\Shofar mic, installed once with
+// "Install Shofar mic.cmd"). The helper makes the headset mic the default, remembers the old default, and puts it back when the game closes:
+// the page pings the helper every 3 s and says goodbye when the tab closes; 90 s without a ping also counts as closed.
+const MICL = { def: '', ok: null, helper: false, asked: 0, timer: null, ping: null };
+const MICL_PORT = 47321, MICL_URL = 'http://127.0.0.1:' + MICL_PORT + '/';
+async function miclRead() {
+  try { const d = (await navigator.mediaDevices.enumerateDevices()).find(x => x.kind === 'audioinput' && x.deviceId === 'default');
+    const lab = d ? d.label.replace(/^Default\s*-\s*/i, '') : '';
+    if (lab !== MICL.def) { MICL.def = lab; if (lab) log('mic light: Windows default input is ' + lab); }
+    MICL.ok = lab ? /oculus|quest|meta|headset|rift/i.test(lab) && !MIC_BAD.test(lab) : null;
+  } catch (e) { MICL.ok = null; }
+  miclShow(); }
+function miclShow() { const b = $('micl'), t = $('micltext'); if (!b) return;
+  b.style.background = MICL.ok ? '#1f9d3a' : MICL.ok === false ? '#c62828' : '#555';
+  b.title = MICL.ok ? 'Windows uses the headset mic' : 'Click to make the headset mic the Windows default';
+  t.textContent = MICL.ok ? 'Headset mic is the Windows default' + (MICL.helper ? '. It goes back to your usual mic when the game closes.' : '.')
+    : MICL.ok === false ? 'Windows default mic is ' + MICL.def + '. Voice commands need the headset mic: click the light.'
+    : 'Mic light waits for the microphone permission (tick Voice notes).';
+  if (!MICL.ok && MICL.asked && performance.now() - MICL.asked > 6000) t.textContent += ' Nothing changed: run "Install Shofar mic.cmd" in Downloads\\Shofar\\Tools once, then click again.'; }
+function miclClick() {
+  if (MICL.ok) { miclRead(); return; }
+  MICL.asked = performance.now(); log('mic light: asked the helper to switch to the headset mic');
+  const a = document.createElement('a'); a.href = 'shofar-mic:set'; document.body.appendChild(a); a.click(); a.remove();   /* Windows runs the helper; Edge may ask once */
+  setTimeout(miclProbe, 2500); setTimeout(miclProbe, 6000); setTimeout(miclShow, 6500); }
+// Is the helper running? A refused connection rejects the fetch; any answer resolves it (the response itself is opaque).
+function miclProbe() { fetch(MICL_URL + 'hello', { mode: 'no-cors', cache: 'no-store' }).then(() => { if (!MICL.helper) { MICL.helper = true; log('mic light: helper running, pinging it'); }
+    if (!MICL.ping) MICL.ping = setInterval(() => fetch(MICL_URL + 'ping', { mode: 'no-cors', cache: 'no-store' }).catch(() => {}), 3000); miclShow(); }).catch(() => {}); }
+function miclInit() {
+  const vb = ($('vcbox') || $('voicebox')) && ($('vcbox') || $('voicebox')).parentNode; if (!vb || $('micl')) return;
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:8px;padding:6px 8px;border:1px solid #2f6f96;border-radius:4px';
+  row.innerHTML = '<button id="micl" style="width:22px;height:22px;border-radius:50%;border:2px solid #ddd;cursor:pointer;flex:none;background:#555"></button><span id="micltext"></span>';
+  vb.parentNode.insertBefore(row, vb.nextSibling); $('micl').onclick = miclClick;
+  if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', miclRead);
+  MICL.timer = setInterval(miclRead, 3000); miclRead(); miclProbe();
+  addEventListener('pagehide', () => { if (MICL.helper) try { navigator.sendBeacon(MICL_URL + 'bye', 'bye'); } catch (e) {} }); }
