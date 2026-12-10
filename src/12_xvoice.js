@@ -110,7 +110,8 @@ function vgParse(t) { const w = t.replace(/\b(shy low|shi lo|she low)\b/g, 'shil
   if (!w.length) return null; const P = { verb: null, adj: null, obj: null, band: null, num: null, state: null }; let i = 0;
   if (VG_VERB.has(w[0]) || VG_CTRL.has(w[0])) P.verb = w[i++];
   if (i < w.length && VG_ADJ.has(w[i])) P.adj = w[i++];
-  if (i < w.length && (VG_SYS.has(w[i]) || VG_CON.has(w[i]) || VG_JAM.has(w[i]) || VG_COMMS.has(w[i]) || w[i] === 'target')) P.obj = w[i++];
+  if (i + 1 < w.length && VG_JAM.has(w[i]) && w[i + 1] === 'jammer') { P.obj = 'jammer'; P.band = w[i]; i += 2; }   /* "activate link jammer": a band in front of jammer sets it (Tov, 10 Dec 2026) */
+  else if (i < w.length && (VG_SYS.has(w[i]) || VG_CON.has(w[i]) || VG_JAM.has(w[i]) || VG_COMMS.has(w[i]) || w[i] === 'target')) P.obj = w[i++];
   if (P.obj === 'radar' && w[i] === 'range') { P.obj = 'radar range'; i++; }
   if (P.obj === 'jammer' && i < w.length && VG_JAM.has(w[i])) P.band = w[i++];
   if (i < w.length && /^\d+$/.test(w[i])) P.num = +w[i++]; else if (i < w.length && VG_STATE.has(w[i])) P.state = w[i++];
@@ -157,7 +158,8 @@ function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s } = P, 
   if (adj) return no();
   const on = s || (v === 'show' || v === 'open' || v === 'activate' || v === 'start' ? 'on' : v === 'hide' || v === 'close' || v === 'stop' ? 'off' : null);
   switch (o) {   /* a system or panel */
-    case 'jammer': if (band) return v && v !== 'set' && v !== 'jam' ? no() : A('jammer ' + band, 'EW', () => band === 'spot' || band === 'barrage' ? ewSet(band, null, 'voice') : ewSet('spot', VC_BAND[band], 'voice'));
+    case 'jammer': if (band && on === 'off') return A('jammer off', 'EW', () => ewSet('off', null, 'voice'));
+      if (band) return v && !['set', 'jam', 'activate', 'start', 'open'].includes(v) ? no() : A('jammer ' + band, 'EW', () => band === 'spot' || band === 'barrage' ? ewSet(band, null, 'voice') : ewSet('spot', VC_BAND[band], 'voice'));
       if (on === 'off') return A('jammer off', 'EW', () => ewSet('off', null, 'voice')); if (on === 'on') return A('jammer on', 'EW', () => ewSet('spot', null, 'voice')); return no();
     case 'radar': if (s === 'auto') return A('radar auto', 'DISPLAYS', () => { radarZ.mode = 'auto'; radarZ.i = 3; say('Radar range: AUTO'); });
       if (!on || s && v && v !== 'set') return no(); return A('radar ' + on, 'EW', () => { const want = on === 'on' || on === 'active'; if (S.emcon === want) toggleEmcon(); else say('Radar already ' + (want ? 'on' : 'off')); });
@@ -226,6 +228,8 @@ function vcFinish(r) { if (VC.rec !== r || VC.done) return; VC.done = true; VC.r
   const heard = alts[0] || ''; let m = null; if (heard) m = vcRun(alts);
   VC.out[id] = m ? 'cmd' : 'note'; VC.heard = heard;
   if (heard) log('VOICE ' + id + ' heard: "' + heard + '"' + (m ? ' (command: ' + m.label + ')' : ''));
+  // Tov, 10 Dec 2026: every phrase the game would not take is reviewed after the flight, to decide whether the grammar should take it. MISS and REFUSED lines carry all the recogniser's guesses.
+  if (heard && (!m || m.refuse) && heard.split(' ').length <= 6) log('VOICE ' + (m ? 'REFUSED' : 'MISS') + ' ' + id + ': "' + heard + '"' + (alts.length > 1 ? ' (other guesses: ' + alts.slice(1).join(' | ') + ')' : '') + (m ? ' -> ' + m.label : ''));
   if (!m && heard && heard.split(' ').length <= 4) { sound.cue('vcmiss'); VC.miss = heard; }
   if (VC.waitClip === id) vcClipSay(id);
   if (m && VC.row) { const row = VC.row; VC.row = null; setTimeout(() => { voiceStart(row, true); if (VOICE.rec) say('Recording on ' + row.toLowerCase() + '. Press X to stop.'); }, 600); } }
@@ -251,7 +255,7 @@ const VCG = { page: 'controls' };
     g.fillStyle = AM; g.font = '700 30px Oxanium, sans-serif'; g.fillText('VERB + ADJECTIVE + OBJECT + NUMBER OR STATE', 36, 146);
     const sec = [['VERBS', [...VG_VERB, ...VG_CTRL].join('  ')], ['ADJECTIVES', [...VG_ADJ].join('  ')], ['CONTACTS', [...VG_CON].join('  ')], ['SYSTEMS', [...VG_SYS].join('  ')], ['JAMMER', [...VG_JAM].join('  ')],
       ['STATES AND NUMBERS', [...VG_STATE].join('  ') + '   1 to 10, 20, 40'], ['COMMS', [...VG_COMMS].join('  ')],
-      ['EXAMPLES', 'track nearest threat  /  jam locking fighter  /  radar passive  /  set radar range 20  /  activate jammer  /  stop radar  /  tick row 4  /  request docking  /  start EW 2  /  show threats  /  end flight, then confirm']];
+      ['EXAMPLES', 'track nearest threat  /  jam locking fighter  /  radar passive  /  set radar range 20  /  activate link jammer  /  stop radar  /  tick row 4  /  request docking  /  start EW 2  /  show threats  /  end flight, then confirm']];
     let y = 196; for (const [h, txt] of sec) { g.fillStyle = AM; g.font = '700 24px Oxanium, sans-serif'; g.fillText(h, 36, y); y += 32; g.fillStyle = TXT; g.font = '500 23px Oxanium, sans-serif';
       let line = ''; for (const w of txt.split(' ')) { const tryL = line ? line + ' ' + w : w; if (g.measureText(tryL).width > W - 100) { g.fillText(line, 52, y); y += 29; line = w; } else line = tryL; } if (line) g.fillText(line, 52, y); y += 40; }
     g.fillStyle = DIM; g.font = '500 22px Oxanium, sans-serif'; g.fillText('The fixed phrases of build AR still work, such as "mute warning" and "card page".', 36, Math.min(y + 4, 1000));
