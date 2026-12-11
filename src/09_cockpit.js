@@ -13,7 +13,7 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
 { const k = new Kit();
   // A seated pilot's eye is about 0.78 m above the seat pan and 1.05 m above his heels. The first tub put the floor 0.48 m below the eye,
   // which read as waist height in the headset. Floor, seat and consoles now sit at their true heights under EYE (y 1.32).
-  const FLOOR = 0.27, PAN = 0.54, CON = 0.82;
+  const FLOOR = 0.27, PAN = 0.54, CON = 0.82, NOSE_COAM = 0.74;   /* coaming was at 0.86 until 11 Dec 2026 and hid the nose, which sits 15 to 19 deg below the eye line */
   k.add('pit', box(1.5, 0.04, 2.9), [0, FLOOR - 0.02, -2.3]);                                       // tub floor, top at FLOOR
   for (let z = -3.4; z <= -1.2; z += 0.22) k.add('gunDark', box(1.1, 0.012, 0.03), [0, FLOOR + 0.006, z]);   // tread strips
   for (const s of [-1, 1]) { k.add('pit', bbox(0.22, CON - FLOOR, 1.9, 0.03), [s * 0.62, (CON + FLOOR) / 2, -2.05]);   // side consoles, floor to elbow height
@@ -28,7 +28,7 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
   k.add('gunDark', bbox(0.42, 0.14, 0.3, 0.02), [-0.3, CON + 0.2, -1.0]); k.add('gunDark', bbox(0.3, 0.1, 0.26, 0.02), [0.34, CON + 0.18, -0.98]); k.add('steel', cylZ(0.035, 0.035, 0.5, 10), [0.05, CON + 0.17, -0.62]);   // avionics boxes and an oxygen bottle bolted to the deck
   for (const s of [-1, 1]) k.add('pit', box(0.03, 0.14, 0.3), [s * 0.74, CON + 0.07, -1.18]);         // sill carried back to the rear deck
   k.add('pit', bbox(0.6, 0.12, 0.6, 0.04), [0, PAN - 0.06, -1.78]); k.add('pit', bbox(0.5, PAN - FLOOR - 0.12, 0.4, 0.03), [0, (PAN - 0.12 + FLOOR) / 2, -1.7]);   // seat pan on its pedestal
-  k.add('pit', bbox(1.7, 0.2, 0.3, 0.04), [0, 0.86, -3.1], [-0.5, 0, 0]);                           // coaming behind the screens
+  k.add('pit', bbox(1.7, 0.2, 0.3, 0.04), [0, NOSE_COAM, -3.1], [-0.5, 0, 0]);                      // coaming behind the screens, its top below your sight line to the nose
   k.add('pit', bbox(1.5, 0.55, 0.06, 0.02), [0, 0.56, -3.25]);                                      // forward bulkhead under the coaming
   k.add('pit', cylZ(0.04, 0.04, 0.05, 12), [0.6, CON, -2.25], [Math.PI / 2, 0, 0]);                 // side-stick base on the right console
   // no pilot's legs or lap in the cockpit: Tov found them distracting (7 December 2026)
@@ -81,13 +81,13 @@ const tilt = [-0.7, 0, 0];
 // screens 20% larger than the first cut, brought in front of the dash edge and curved round the pilot
 // Layout: the five screens sit on an arc centred on the pilot's eye, each turned square to it, with a gap between neighbours.
 // The first layout overlapped: the nav and target screens covered the inner edges of the radar and status screens.
-const ARC_R = 0.84, ARC_DOWN = 0.36;   // metres from the eye; radians below the horizon to the screen centres
+const ARC_R = 0.84, ARC_DOWN = 0.36, SCOPE_DOWN = 0.56;   /* the centre plot sits lower than the side screens (11 Dec 2026): at 0.36 its disc covered 8 to 33 deg below the eye line straight ahead, the band where your own nose shows over the dash. Its top edge is now under 20 deg, so the nose (15 to 19 deg down) shows above it. */   // metres from the eye; radians below the horizon to the screen centres
 function arcPlace(m, yawDeg, down = ARC_DOWN, R = ARC_R) { const a = yawDeg * D2R, hd = R * Math.cos(down); m.position.set(EYE.x + Math.sin(a) * hd, EYE.y - R * Math.sin(down), EYE.z - Math.cos(a) * hd); m.lookAt(EYE); return m; }
 function arcScreen(w, h, cw, ch, yawDeg, down = ARC_DOWN) { const s = screen(w, h, cw, ch, [0, 0, 0], [0, 0, 0]), bez = cockpit.children[cockpit.children.length - 1]; arcPlace(s.m, yawDeg, down);
   bez.quaternion.copy(s.m.quaternion); bez.position.copy(s.m.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(s.m.quaternion), 0.012); s.bez = bez; return s; }
 // Left to right from 6 Dec 2026: navigation (outboard), the traffic list on its own tall screen, the fused tactical plot (centre), target camera, status.
 // The old left radar screen is gone: its picture and the warning scope's were merged into the centre plot, and the warning job moved to a small receiver on the coaming.
-const SCR = { nav: arcScreen(0.408, 0.336, 400, 330, -54.5), scope: arcScreen(0.36, 0.36, 512, 512, 0), tgt: arcScreen(0.324, 0.264, 400, 330, 25.5), stat: arcScreen(0.408, 0.324, 512, 410, 53.5) };
+const SCR = { nav: arcScreen(0.408, 0.336, 400, 330, -54.5), scope: arcScreen(0.36, 0.36, 512, 512, 0, SCOPE_DOWN), tgt: arcScreen(0.324, 0.264, 400, 330, 25.5), stat: arcScreen(0.408, 0.324, 512, 410, 53.5) };
 // The centre plot is round (Tov, 7 Dec 2026): a disc screen in a round bezel, 36 cm across as before. Its square canvas maps onto the disc,
 // so touch positions on the plot are unchanged; the canvas corners simply fall outside the glass.
 SCR.scope.m.geometry.dispose(); SCR.scope.m.geometry = new THREE.CircleGeometry(0.18, 96); SCR.scope.bez.geometry.dispose(); SCR.scope.bez.geometry = new THREE.CylinderGeometry(0.196, 0.196, 0.02, 96).rotateX(Math.PI / 2);
