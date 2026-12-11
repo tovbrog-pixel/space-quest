@@ -17,7 +17,7 @@ const { chromium } = require('playwright'); const path = require('path');
   ok(s.svc && s.svcAt === 'yeh', 'crew out at Yehoshua: ' + s.carts.join(' '));
   const shiloCarts = await R(`return SITE_SHILO.crew.carts.map(c => c.kind + ':' + c.task);`); ok(!shiloCarts.some(c => /out/.test(c)), 'Shilo crew stays home: ' + shiloCarts.join(' '));
   const co = await R(`return commOptions();`); ok(co.who === 'YEHOSHUA DECK' && co.list[0].label === 'Request departure', 'comms: ' + co.who + ' / ' + co.list.map(x => x.label).join(', '));
-  s = await step(80); ok(s.msl === 2 && s.armor > 0.99 && !s.svc, 'rearmed and repaired: ' + JSON.stringify(s));
+  s = await step(80); ok(s.msl === 4 && s.armor > 0.99 && !s.svc, 'rearmed and repaired: ' + JSON.stringify(s));
   await p.evaluate(() => __yeh.yDepart()); s = await step(10); ok(!s.docked && s.at === null && s.door === 1, 'released and lifted, doors open: ' + JSON.stringify(s));
   // fly out down the bow at 60 m/s and check the doors close behind
   s = await R(` const S = __dbg.S; for (let t = 0; t < 20; t += 1 / 30) { S.pos.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), 60 / 30); clockT += 1 / 30; updateLife(1 / 30); } return __yeh.state(); `);

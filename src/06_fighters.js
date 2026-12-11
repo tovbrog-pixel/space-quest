@@ -76,7 +76,7 @@ function buildGidon(o = {}) {
     const load = o.stores || 'cap', inb = load === 'strike' ? 'torp' : 'msl', outb = load === 'ew' ? (s < 0 ? 'jam' : 'eye') : 'msl';
     // Your own ship (o.live) carries four missiles on rails on top of the wings, two a side, where you can see them from the seat (Tov, 11 Dec 2026).
     // Before build AZ it carried two on the inboard pylons under the wings, out of sight. The pods stay on the outboard pylons underneath.
-    if (o.live) for (const [mx, mz] of [[4.6, 4.2], [3.9, 3.3]]) { const x = s * mx, yt = -0.23 - 0.07 * mx;   /* top of the drooping wing here. Outboard on purpose: the hull top sits only 0.4 m under your eye, so rails nearer the root stay hidden behind it; these show when you lean toward that wing */
+    if (o.live) for (const [mx, mz] of [[4.6, 4.0], [3.6, 4.3]]) { const x = s * mx, yt = -0.23 - 0.07 * mx;   /* top of the drooping wing here. Outboard on purpose: the hull top sits only 0.4 m under your eye, so rails nearer the root stay hidden behind it; these show when you lean toward that wing */
       k.add('gunDark', profile([[mz - 0.85, 0], [mz + 0.75, 0], [mz + 0.55, 0.51], [mz - 0.6, 0.51]], 0.07, 0.015), [x, yt - 0.02, 0]);   // dorsal pylon blade: lifts the round half a metre so it shows over your own hull: look back over your shoulder and lean a little toward that wing
       k.add('steel', box(0.06, 0.04, 1.9), [x, yt + 0.51, mz]);   // launch rail
       grp.userData.rails ||= []; grp.userData.rails.push([x, yt + 0.64, mz]); }

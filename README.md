@@ -157,3 +157,16 @@ Tick "Guided first flight" on the menu. Shofar Lead talks the pilot through 22 s
 - The mic is tapped from the voice-note stream while X is held; Whisper runs 0.35 s after release. Repeats Whisper sometimes produces on short clips ("jam link jam link") are cut to the first copy. Logs read `VOICE n recogniser (whisper, N ms)`.
 - Mic light: when Edge lists microphones without names (file pages), the light reads the default device's own track name instead.
 - **Build AX (11 Dec 2026), after the first Whisper flight (AV, 10 Dec 20:34):** 9 of 13 short presses ran a command, about 1.7 s after release. Fixes: a repeat whose last copy is cut short ("jammer on jammer on jam") now reduces to one copy; presses over 6.5 s are notes only and skip Whisper; each Whisper job keeps its own press number (a 12 s note's words were logged under the next press); "open con" means open comms.
+
+## Build AZ: fixes from the AY flight (11 December 2026)
+Combined build: AY plus the cockpit and model fixes, the voice picks, and the Yehoshua and navigation work.
+- **Canopy stop:** your view stays about 9 cm inside the canopy glass, so lifting or leaning your head out stops at the glass. The log notes each stop (`canopy: stopped your head`).
+- **Four missiles:** two a side on half-metre pylons on top of the wings. Look back over your shoulder and lean toward a wing to see them. Shots alternate left and right across reloads; each round lifts and kicks out from its own wing for 0.7 s before it turns, and its rail stays empty until the ground crew re-hangs it.
+- **Test card:** BACK and NEXT buttons; the page number sits on the title line. "Previous card page" works by voice.
+- **Hull plates:** the armour plates on every Gidon lie on the hull. They hung up to 18 cm over the nose (the "objects in front of my cockpit").
+- **Shilo docking clamp:** a yoke and two jaws now reach Benayahu's deck; the clamp hung 30 m above her.
+- **Voice:** comm/count, jammer on barrage or spot, request clearance, clear RWR, intercept, return to Shilo, card row N.
+- **Yehoshua refit bay:** bow hangar with corrugated blast doors that split at the centre; pad, clamps, deck crew, klaxon; rearm and repair as at Shilo. Comms: Yehoshua Deck.
+- **Shilo bay field:** a shimmering force field across the bay mouth that drops while a ship passes.
+- **Bay pips:** after landing clearance, a pip marks the bay you were cleared to.
+- **EW range vector:** Shilo Control comms, "Request vector to the range", puts a marker on the EW test range.
