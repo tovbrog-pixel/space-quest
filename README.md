@@ -149,3 +149,10 @@ Tick "Guided first flight" on the menu. Shofar Lead talks the pilot through 22 s
 - The start screen shows a light beside the voice settings: green when the Windows default input is the Quest headset mic, red when it is anything else. Edge's speech recogniser listens to the Windows default, so red means voice commands will not hear you.
 - Clicking a red light opens a `shofar-mic:` link. Windows runs `tools/shofar-mic/ShofarMic.ps1`, which saves the current default, makes the headset mic the default for all three roles, and restores the old one when the game closes (goodbye beacon on tab close, or 90 s without the 3 s ping on 127.0.0.1:47321; if pings never arrive, 60 s with no browser window titled Shofar).
 - Install once per Windows user with `Install Shofar mic.cmd` (writes HKCU\Software\Classes\shofar-mic, no admin). `Uninstall Shofar mic.cmd` restores the mic and removes the link. Helper log: %LOCALAPPDATA%\Shofar\mic-helper.log.
+
+## Build AV: Whisper voice commands (10 December 2026)
+
+- The X press now runs Whisper inside the page: whisper.cpp compiled to WebAssembly (`src/12_xwhisper_wasm.js`, built by `tools/whisper-wasm/build.sh` with zig), single-threaded with SIMD, in a worker. It works offline. Edge's online recogniser heard none of the commands on the 10 Dec flights; Whisper base.en heard all of them.
+- The model is `ggml-base.en-q5_1.bin` (60 MB, quantized from base.en). Pick it once with Load Whisper model on the start screen; the browser keeps it (IndexedDB `shofarWhisper`). Until a model is loaded, Edge's recogniser is the fallback.
+- The mic is tapped from the voice-note stream while X is held; Whisper runs 0.35 s after release. Repeats Whisper sometimes produces on short clips ("jam link jam link") are cut to the first copy. Logs read `VOICE n recogniser (whisper, N ms)`.
+- Mic light: when Edge lists microphones without names (file pages), the light reads the default device's own track name instead.

@@ -5,11 +5,16 @@
 // A web page cannot change Windows settings, so clicking the light asks Windows to run the Shofar mic helper (Tools\Shofar mic, installed once with
 // "Install Shofar mic.cmd"). The helper makes the headset mic the default, remembers the old default, and puts it back when the game closes:
 // the page pings the helper every 3 s and says goodbye when the tab closes; 90 s without a ping also counts as closed.
-const MICL = { def: '', ok: null, helper: false, asked: 0, timer: null, ping: null };
+const MICL = { def: '', lastLab: '', probeT: 0, ok: null, helper: false, asked: 0, timer: null, ping: null };
 const MICL_PORT = 47321, MICL_URL = 'http://127.0.0.1:' + MICL_PORT + '/';
 async function miclRead() {
   try { const d = (await navigator.mediaDevices.enumerateDevices()).find(x => x.kind === 'audioinput' && x.deviceId === 'default');
-    const lab = d ? d.label.replace(/^Default\s*-\s*/i, '') : '';
+    let lab = d ? d.label.replace(/^Default\s*-\s*/i, '') : '';
+    // build AV: on the AU flight Edge listed the microphones without names (a page opened from a file), so the light never knew. The default device's own
+    // track carries its name: open it briefly. Only when the list has no names, and not more often than every 10 s.
+    if (!lab && (!MICL.probeT || performance.now() - MICL.probeT > 10000)) { MICL.probeT = performance.now();
+      try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }), t = s.getAudioTracks()[0]; lab = t ? t.label : ''; s.getTracks().forEach(x => x.stop()); MICL.lastLab = lab; } catch (e) {} }
+    else if (!lab) lab = MICL.lastLab || '';
     if (lab !== MICL.def) { MICL.def = lab; if (lab) log('mic light: Windows default input is ' + lab); }
     MICL.ok = lab ? /oculus|quest|meta|headset|rift/i.test(lab) && !MIC_BAD.test(lab) : null;
   } catch (e) { MICL.ok = null; }
@@ -25,7 +30,7 @@ function miclClick() {
   if (MICL.ok) { miclRead(); return; }
   MICL.asked = performance.now(); log('mic light: asked the helper to switch to the headset mic');
   const a = document.createElement('a'); a.href = 'shofar-mic:set'; document.body.appendChild(a); a.click(); a.remove();   /* Windows runs the helper; Edge may ask once */
-  setTimeout(miclProbe, 2500); setTimeout(miclProbe, 6000); setTimeout(miclShow, 6500); }
+  setTimeout(miclProbe, 2500); setTimeout(miclProbe, 6000); setTimeout(() => { MICL.probeT = 0; miclRead(); }, 3000); setTimeout(() => { MICL.probeT = 0; miclRead(); }, 7000); setTimeout(miclShow, 6500); }
 // Is the helper running? A refused connection rejects the fetch; any answer resolves it (the response itself is opaque).
 function miclProbe() { fetch(MICL_URL + 'hello', { mode: 'no-cors', cache: 'no-store' }).then(() => { if (!MICL.helper) { MICL.helper = true; log('mic light: helper running, pinging it'); }
     if (!MICL.ping) MICL.ping = setInterval(() => fetch(MICL_URL + 'ping', { mode: 'no-cors', cache: 'no-store' }).catch(() => {}), 3000); miclShow(); }).catch(() => {}); }
