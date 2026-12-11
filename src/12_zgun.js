@@ -42,10 +42,14 @@ function gunSees(c, lim) { if (!c || !c.obj || !c.obj.visible) return ''; const 
   if (Math.acos(clamp(-rel.z, -1, 1)) > lim) return ''; const k = gunSize(c, e);
   if (d < (GUN_IR[0] + GUN_IR[1] * gunHeat(e)) * k) return 'IR'; if (d < GUN_EO * k) return 'EO'; return ''; }
 // which contact the head works on: your selected target if it can see it, else the hostile nearest the nose that it can see
-function gunPick() { if (target && gunSees(target, GUN_FOR)) return target; let best = null, bs = 1e9;
+function gunPick() { if (target && gunFoe(target) && gunSees(target, GUN_FOR)) return target; let best = null, bs = 1e9;
   for (const e of ENTS) { if (e.fac !== 'mid' || e.dead || e.gone || e.down || !e.contact || !e.obj.visible) continue; const c = e.contact; if (!gunSees(c, GUN_FOR)) continue;
     const rel = gunRel(c, _gn1), d = rel.length(); _gnq.copy(S.q).invert(); rel.applyQuaternion(_gnq).divideScalar(d); const sc = Math.acos(clamp(-rel.z, -1, 1)) * 4000 + d; if (sc < bs) { bs = sc; best = c; } }
   return best; }
+// only Midianite hulls: the head never tracks a friendly ship, a station or civilian traffic (Tov's BA flight, 11 Dec 2026: it locked Yehoshua on approach)
+function gunFoe(c) { const e = gunEnt(c); return !!(e && e.fac === 'mid'); }
+// docking: from clearance (Shilo or Yehoshua) until you are back out, the head is off and the gunsight shows no ring, box or lock (Tov, same flight)
+function gunDocking() { return !!(S.docked || S.lane || BAY.cleared || BAY.phase || (typeof YB !== 'undefined' && (YB.cleared || YB.phase))); }
 function gunRadarHas(c) { return !S.emcon && gunRel(c, _gn1).length() < 12000; }
 // lead point for the bolts, relative to you in craft space; sets GUN.ld (metres to the lead point)
 function gunLeadDir(c, out) { const e = gunEnt(c), rel = gunRel(c, _gn2), vr = _gn3.copy(e && e.vel ? e.vel : _gn3.set(0, 0, 0)).sub(S.vel), sp = BOLT.gun.speed;
@@ -54,10 +58,10 @@ function gunLeadDir(c, out) { const e = gunEnt(c), rel = gunRel(c, _gn2), vr = _
 function gunClamp(v, lim) { const a = Math.acos(clamp(-v.z, -1, 1)); if (a <= lim) return v; const h = Math.hypot(v.x, v.y) || 1; return v.set(v.x / h * Math.sin(lim), v.y / h * Math.sin(lim), -Math.cos(lim)); }
 function gunSay(t) { say(t); log('guns: ' + t); }
 function gunTrack(dt) {
-  if (S.dead || S.docked || S.lane) { if (GUN.st !== 'search') { GUN.st = 'search'; GUN.c = null; } GUN.on = false; GUN.want.set(0, 0, -1); }
+  if (S.dead || gunDocking()) { if (GUN.st !== 'search') { if (GUN.st === 'lock' && GUN.c) log('EO/IR: off for docking, dropped ' + known(GUN.c).name); GUN.st = 'search'; GUN.c = null; } GUN.on = false; GUN.want.set(0, 0, -1); }
   else {
     // hold what it has while the head still sees it (a little past the field of regard, so a jink at the edge does not drop it); else look again
-    const keep = GUN.c && gunSees(GUN.c, GUN_FOR + 3 * D2R) && (!target || GUN.c === target || !gunSees(target, GUN_FOR));
+    const keep = GUN.c && gunFoe(GUN.c) && gunSees(GUN.c, GUN_FOR + 3 * D2R) && (!target || GUN.c === target || !gunFoe(target) || !gunSees(target, GUN_FOR));
     if (!keep) { const was = GUN.st === 'lock' ? GUN.c : null, c = gunPick();
       if (was && c !== was) log('EO/IR: lost ' + known(was).name);
       GUN.c = c; GUN.st = c ? 'track' : 'search'; GUN.t = 0; }
@@ -77,10 +81,22 @@ playerFire = function (dt, trigger) { gunTrack(dt); S.gunT -= dt; S.gunE = Math.
   if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; S.kick = 1; buzz(1, 170, 0.55);
   const step = GUN.step = ((GUN.step ?? -1) + 1) % 3, aimW = _gn1.copy(GUN.aim).applyQuaternion(S.q), R = GUN.st === 'lock' && GUN.mode === 'gimbal' ? clamp(GUN.ld, 200, 3400) : (S.aimD || 700);
   const tgt = _gn2.copy(S.pos).addScaledVector(aimW, R);   /* every gun converges on one point: the lead point when the gimbals are on, else the fixed crossing range */
-  const fire = (p, mi) => { const dir = tgt.clone().sub(p).normalize(); shoot('gun', p, dir, S.vel, 'player'); S.shots = (S.shots || 0) + 1; MUZZLES[mi].material.opacity = 1; };
+  const fire = (p, mi) => { const dir = tgt.clone().sub(p).normalize(); shoot('gun', p, dir, S.vel, 'player'); S.shots = (S.shots || 0) + 1; MUZZLES[mi].material.opacity = 1; GUN_TAL.shots[GUN.mode]++; GUN_TAL.b.shots++; GUN_TAL.b.mode = GUN.mode; GUN_TAL.lastT = clockT; };
   if (step < 2) for (const i of [step * 2, step * 2 + 1]) fire(new THREE.Vector3(...GUN_MOUNTS[i]).applyQuaternion(S.q).add(S.pos), i);
   else { GUN_TUR.pitG.updateWorldMatrix(true, false); for (let j = 0; j < 2; j++) { const p = world.worldToLocal(GUN_TUR.mz[j].getWorldPosition(new THREE.Vector3())); fire(p, 4 + j); } }
   sound.cue('cannon'); };
+
+// ----- shot and hit tally for the flight log (build BC; Tov asked after BA how many of his shots hit raiders, and the log only counted on kills) -----
+// A burst line once the guns have been quiet for 2 s: shots, mode and hits by target. A total line when the flight ends.
+const GUN_TAL = { shots: { gimbal: 0, fixed: 0 }, hits: { drone: 0, raider: 0, ship: 0, friendly: 0 }, b: { shots: 0, mode: '', on: new Map() }, lastT: -1e9 };
+function gunKind(e) { return e.drone ? 'drone' : e.fac !== 'mid' ? 'friendly' : e.kind === 'fighter' ? 'raider' : 'ship'; }
+{ const f = hurt; hurt = function (e, dmg, by, at) { if (!e.dead && by === 'player' && hurtSrc === 'gun') { GUN_TAL.hits[gunKind(e)]++; const n = (e.contact && known(e.contact).name) || e.kind; GUN_TAL.b.on.set(n, (GUN_TAL.b.on.get(n) || 0) + 1); } return f.apply(this, arguments); }; }
+function gunBurstLog() { const b = GUN_TAL.b; if (!b.shots || clockT - GUN_TAL.lastT < 2) return; let h = 0; const on = []; for (const [n, k] of b.on) { h += k; on.push(n + ' ' + k); }
+  log('guns: burst ' + b.shots + ' shots (' + b.mode.toUpperCase() + '), ' + h + ' hits' + (on.length ? ': ' + on.join(', ') : '')); b.shots = 0; b.on.clear(); }
+{ const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(m)) { if (!GUN_TAL.done) { GUN_TAL.lastT = -1e9; gunBurstLog(); const T = GUN_TAL.shots, H = GUN_TAL.hits; GUN_TAL.done = true;
+      f('guns total: ' + (T.gimbal + T.fixed) + ' shots (' + T.gimbal + ' GIMBAL, ' + T.fixed + ' FIXED), ' + (H.drone + H.raider + H.ship + H.friendly) + ' hits: drones ' + H.drone + ', raiders ' + H.raider + ', ships ' + H.ship + ', friendly ' + H.friendly); } }
+    return f.apply(this, arguments); }; }
+setInterval(() => { try { gunBurstLog(); } catch (e) {} }, 500);
 
 // ----- the switch -----
 function gunSet(mode, why) { if (mode === GUN.mode) { say('Guns already ' + mode.toUpperCase()); return; } GUN.mode = mode; sound.cue('thunk'); gunSay(mode === 'gimbal' ? 'Guns GIMBAL: auto-track on EO/IR' : 'Guns FIXED: boresight'); if (why) log('guns: switched by ' + why); gunPanelDraw(); }
@@ -93,7 +109,7 @@ const gunC = document.createElement('canvas'); gunC.width = 256; gunC.height = 2
 const gunPanel = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1125), new THREE.MeshBasicMaterial({ map: gunT, transparent: true, toneMapped: false })), -17.5, -0.05, 0.8); gunPanel.renderOrder = 5; cockpit.add(gunPanel);
 { const plate = new THREE.Mesh(bbox(0.112, 0.124, 0.02, 0.006), M.pit); plate.quaternion.copy(gunPanel.quaternion); plate.position.copy(gunPanel.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(gunPanel.quaternion), 0.012); cockpit.add(plate); }
 let gunKey = '';
-function gunPanelDraw() { const key = GUN.mode + GUN.st + (GUN.st === 'lock' ? GUN.how : '') + (GUN.on ? 1 : 0) + (PT.hover.right === 'gunsw' || PT.hover.left === 'gunsw' ? 'h' : ''); if (key === gunKey) return; gunKey = key;
+function gunPanelDraw() { const dk = gunDocking(), key = GUN.mode + (dk ? 'dock' : GUN.st) + (GUN.st === 'lock' ? GUN.how : '') + (GUN.on ? 1 : 0) + (PT.hover.right === 'gunsw' || PT.hover.left === 'gunsw' ? 'h' : ''); if (key === gunKey) return; gunKey = key;
   const g = gunG, W = 256, H = 288, gim = GUN.mode === 'gimbal', hov = key.endsWith('h'); g.clearRect(0, 0, W, H); g.fillStyle = '#0a141c'; g.fillRect(0, 0, W, H); g.strokeStyle = hov ? '#ffffff' : '#6fc8ff'; g.lineWidth = hov ? 6 : 3; g.strokeRect(3, 3, W - 6, H - 6);
   g.textAlign = 'center'; g.fillStyle = '#8fa2b4'; g.font = '700 26px Oxanium, sans-serif'; g.fillText('GUNS', W / 2, 36);
   // the two positions, the lit one in amber
@@ -102,7 +118,7 @@ function gunPanelDraw() { const key = GUN.mode + GUN.st + (GUN.st === 'lock' ? G
   g.fillStyle = '#1b2a36'; g.fillRect(48, 58, 26, 120); g.strokeStyle = '#3a4a58'; g.lineWidth = 2; g.strokeRect(48, 58, 26, 120);
   g.fillStyle = '#c9d3dc'; g.beginPath(); g.arc(61, 118, 13, 0, 7); g.fill(); g.strokeStyle = '#c9d3dc'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(61, 118); g.lineTo(61, gim ? 66 : 170); g.stroke(); g.lineCap = 'butt';
   // the EO/IR lamp
-  const lamp = GUN.st === 'lock' ? (GUN.on ? '#ff3b30' : '#5fe08a') : GUN.st === 'track' ? '#ffb347' : '#2a3a46', txt = GUN.st === 'lock' ? (GUN.on ? 'ON TARGET' : GUN.how + ' LOCK') : GUN.st === 'track' ? 'TRACKING' : 'EO/IR SEARCH';
+  const lamp = GUN.st === 'lock' ? (GUN.on ? '#ff3b30' : '#5fe08a') : GUN.st === 'track' ? '#ffb347' : '#2a3a46', txt = dk ? 'EO/IR OFF' : GUN.st === 'lock' ? (GUN.on ? 'ON TARGET' : GUN.how + ' LOCK') : GUN.st === 'track' ? 'TRACKING' : 'EO/IR SEARCH';
   g.fillStyle = lamp; g.beginPath(); g.arc(40, 230, 16, 0, 7); g.fill(); g.textAlign = 'left'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = GUN.st === 'search' ? '#8fa2b4' : lamp; g.fillText(txt, 66, 239);
   gunT.needsUpdate = true; }
 gunPanelDraw();
@@ -112,6 +128,7 @@ gunPanelDraw();
 // ----- the gunsight shows the lock -----
 const GUN_RING = Math.tan(GUN_CONE) * 1.6 / 1.3 * 1024;   // the cone's radius on the glass, in canvas pixels (hudPt's projection)
 { const f = drawHud; drawHud = function () { f(); const g = hudG; gunPanelDraw(); if (S.dead || S.docked) { hudT.needsUpdate = true; return; }
+  if (gunDocking()) { g.save(); g.textAlign = 'center'; g.font = '700 20px Oxanium, sans-serif'; g.fillStyle = '#5a6c7a'; g.fillText('EO/IR OFF  DOCKING', 512, 512 + GUN_RING + 30); g.restore(); hudT.needsUpdate = true; return; }
   const gim = GUN.mode === 'gimbal', lock = GUN.st === 'lock', col = lock ? (GUN.on ? '#ff3b30' : '#5fe08a') : GUN.st === 'track' ? '#ffb347' : '#7fd0ff', blink = (clockT * 4 % 1) < 0.6;
   g.save(); g.textAlign = 'center';
   if (gim) { g.strokeStyle = col; g.globalAlpha = lock ? 0.95 : 0.45; g.lineWidth = lock ? 4 : 2; g.setLineDash(lock ? [] : [14, 12]); g.beginPath(); g.arc(512, 512, GUN_RING, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }

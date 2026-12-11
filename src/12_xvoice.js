@@ -15,7 +15,10 @@ function vcNorm(t) { let s = (' ' + String(t).toLowerCase() + ' ').replace(/[.,!
     .replace(/\b(garage|bar rage|barrage|barrel|baroque|baraz|barra)\b/g, 'barrage')
     .replace(/\b(?:(?:spot|search|track|link|seeker) )?(?:jammer|jam) (?:on )?(barrage|spot)\b/g, 'jammer $1')   /* Tov 11 Dec: "link jammer on barrage", "jammer on spot" switch the mode */.replace(/\b(re ?cent(er|re)|recenter|recentre|re center)\b/g, 'recentre')
     .replace(/\b(comes|coms|calms|comm|com)\b/g, 'comms').replace(/\b(open|close|show|hide) (con|cons|khan|calm|count|counts)\b/g, '$1 comms').replace(/\b(seeker|seekers|sika|seeka)\b/g, 'seeker').replace(/\b(jammed|jamb|gem|jan)\b/g, 'jam')
-    .replace(/\b(minimise|minimize|minimised|minimized)\b/g, 'minimise').replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
+    .replace(/\b(minimise|minimize|minimised|minimized)\b/g, 'minimise')
+    /* Tov's BA flight (11 Dec 2026): Whisper heard Shilo as sealove, silo and Sheila, and docking as knocking */
+    .replace(/\b(sheila|shiloh|shila|sheela|shilow|silo|sealove|sea love|see love|she love|shy lo|shy low|shi lo|she lo|she low)\b/g, 'shilo')
+    .replace(/\b(yehoshuah|yehoshuwa|yehoshwa|yahoshua|yahushua|yehushua|yeshua|joshua|yeho shua|ye hoshua|yo shua|yah shua)\b/g, 'yehoshua').replace(/\b(knocking|knock)\b/g, 'docking').replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
     .replace(/^\s*(uh|um|er|ok|okay|please|shofar|computer|so)\s+/, ' ').replace(/\s+please\s*$/, ' ').replace(/\s+/g, ' ').trim();
   const w = s.split(' '); for (let i = 1; i < w.length; i++) { const prev = w[i - 1] === 'range' && w[i - 2] === 'radar' ? 'radar range' : w[i - 1]; if (VC_NUMCTX.test(prev) && w[i] in VC_NUM) w[i] = String(VC_NUM[w[i]]); }
   return w.join(' ').replace(/\bew (\d)/g, 'ew $1'); }
@@ -100,7 +103,7 @@ const VG_W = s => new Set(s.split(' '));
 const VG_VERB = VG_W('target track activate drop show stop open close jam mute set request check next previous start end restart record tick fault skip recentre fly back');
 const VG_CTRL = VG_W('confirm cancel repeat help');
 const VG_SYS = VG_W('jammer radar emcon warning comms list page guide captions camera card row note snapshot keyboard training instructor brief seat flight range ew');
-const VG_CON = VG_W('hostile threat friendly unknown wing all shilo fighter ship');
+const VG_CON = VG_W('hostile threat friendly unknown wing all shilo yehoshua fighter ship');   /* yehoshua joined after the BA flight (Tov, 11 Dec 2026) */
 const VG_ADJ = VG_W('nearest farthest highest fastest locking attacking closing newest');
 const VG_JAM = VG_W('spot barrage search track link seeker');
 const VG_STATE = VG_W('on off auto active passive');
@@ -109,17 +112,18 @@ const VG_COMMS = VG_W('docking departure lane approach escort intentions squawk 
 const VG_SAME = { bandit: 'hostile', bandits: 'hostile', enemy: 'hostile', enemies: 'hostile', raider: 'hostile', raiders: 'hostile', hostiles: 'hostile', threats: 'threat', friendlies: 'friendly', friends: 'friendly', friend: 'friendly',
   unknowns: 'unknown', fighters: 'fighter', ships: 'ship', shiloh: 'shilo', closest: 'nearest', furthest: 'farthest', prev: 'previous', last: 'previous', cam: 'camera', caption: 'captions', jamming: 'jam', jammers: 'jammer',
   rwr: 'warning', alarm: 'warning', notes: 'note', snap: 'snapshot', picture: 'snapshot', briefing: 'brief', pages: 'page', rows: 'row', targets: 'target', tracking: 'track', tracks: 'track', dock: 'docking', depart: 'departure',
-  intention: 'intentions', identify: 'identity', identification: 'identity', squak: 'squawk', escorts: 'escort', done: 'tick', ticked: 'tick', faulty: 'fault', failed: 'fault', biggest: 'highest', select: 'target', hide: 'close', deactivate: 'stop', enable: 'activate', disable: 'stop', engage: 'activate', quickest: 'fastest', latest: 'newest' };
+  intention: 'intentions', identify: 'identity', identification: 'identity', squak: 'squawk', escorts: 'escort', done: 'tick', ticked: 'tick', faulty: 'fault', failed: 'fault', biggest: 'highest', select: 'target', find: 'target', hide: 'close', deactivate: 'stop', enable: 'activate', disable: 'stop', engage: 'activate', quickest: 'fastest', latest: 'newest' };
 const VG_FILL = VG_W('the a an please my me to of');
 const VG = { seen: new Map(), last: null };
 setInterval(() => { if (typeof paused !== 'undefined' && paused) return; try { for (const r of tracks()) if (!VG.seen.has(r.c)) VG.seen.set(r.c, clockT); } catch (e) {} }, 1000);   /* first time each contact showed on the list, for "newest" */
 function vgParse(t) { const w = t.replace(/\b(turn|switch|power|put) on\b/g, 'activate').replace(/\b(turn|switch|power|shut) off\b/g, 'stop').replace(/^(turn|switch|put) /, 'set ').replace(/\b(turn|switch) (\w+) (on|off)\b/g, '$2 $3').replace(/\bnumber\b/g, '').replace(/\bcoms\b/g, 'comms').replace(/\b(shy low|shi lo|she low)\b/g, 'shilo').replace(/\brear (camera|cam|view)\b/g, 'camera').split(' ').map(x => x in VG_SAME ? VG_SAME[x] : x).filter(x => x && !VG_FILL.has(x));
-  if (!w.length) return null; const P = { verb: null, adj: null, obj: null, band: null, num: null, state: null }; let i = 0;
+  if (!w.length) return null; const P = { verb: null, adj: null, obj: null, band: null, num: null, state: null, ship: null }; let i = 0;
   if (VG_VERB.has(w[0]) || VG_CTRL.has(w[0])) P.verb = w[i++];
   if (i < w.length && VG_ADJ.has(w[i])) P.adj = w[i++];
   if (i + 1 < w.length && VG_JAM.has(w[i]) && w[i + 1] === 'jammer') { P.obj = 'jammer'; P.band = w[i]; i += 2; }   /* "activate link jammer": a band in front of jammer sets it (Tov, 10 Dec 2026) */
   else if (i < w.length && (VG_SYS.has(w[i]) || VG_CON.has(w[i]) || VG_JAM.has(w[i]) || VG_COMMS.has(w[i]) || w[i] === 'target')) P.obj = w[i++];
   if (P.obj === 'radar' && w[i] === 'range') { P.obj = 'radar range'; i++; }
+  if (VG_COMMS.has(P.obj)) { if (w[i] === 'clearance') i++; if (['at', 'with', 'on', 'from', 'aboard'].includes(w[i])) i++; if (VG_SHIP[w[i]]) P.ship = w[i++]; }   /* "request docking Shilo" (BA flight) */
   if (P.obj === 'jammer' && i < w.length && VG_JAM.has(w[i])) P.band = w[i++];
   if (i < w.length && /^\d+$/.test(w[i])) P.num = +w[i++]; else if (i < w.length && VG_STATE.has(w[i])) P.state = w[i++];
   if (i !== w.length || (!P.verb && !P.obj)) return null; return P; }
@@ -132,14 +136,15 @@ function vgRows(adj, cls) { let rows = tracks().filter(r => vgIs(r, cls)); const
   if (adj === 'locking') rows = rows.filter(r => L.has(r.c)); else if (adj === 'attacking') rows = rows.filter(r => r.onYou); else if (adj === 'closing') rows = rows.filter(r => (r.clos ?? 0) > 1);
   const k = { farthest: r => -r.rng, fastest: r => -vgSpeed(r.c), closing: r => -r.clos, newest: r => -(VG.seen.get(r.c) ?? 0), highest: r => (L.has(r.c) ? 0 : r.onYou ? 1e6 : (r.clos ?? 0) > 1 ? 2e6 : 3e6) + r.rng }[adj] || (r => r.rng);
   return rows.sort((a, b) => k(a) - k(b) || a.rng - b.rng); }
-function vgPick(adj, cls) { if (cls === 'shilo') return CONTACTS.find(c => c.obj === station && c.obj.visible) || null; const r = vgRows(adj, cls)[0]; return r ? r.c : null; }
+const VG_SHIP = { shilo: () => station, yehoshua: () => yehoshua };   /* the ships voice names: select / find / target / track Shilo or Yehoshua */
+function vgPick(adj, cls) { if (VG_SHIP[cls]) { const o = VG_SHIP[cls](); return CONTACTS.find(c => c.obj === o && c.obj.visible) || null; } const r = vgRows(adj, cls)[0]; return r ? r.c : null; }
 function vgStep(cls, dir) { const rows = vgRows(null, cls); if (!rows.length) { say('No ' + cls + ' on the list'); return; } const i = rows.findIndex(r => r.c === target); listSelect(rows[((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + rows.length) % rows.length].c, true); }
 function vgJamAt(c) { if (!c) { say('No such ship on the list'); return; } const m = (EW.em || []).find(x => x.c === c), b = m ? ewBandOf(m.letter) : null; if (!b) { say('No radar heard from ' + known(c).name + ' to jam'); return; } ewSet('spot', b, 'voice: ' + known(c).name); }
 const VG_COMRE = { docking: /dock/i, departure: /depart/i, lane: /lane/i, approach: /approach/i, escort: /escort/i, intentions: /intentions/i, squawk: /squawk/i, radio: /radio check/i, report: /report/i, identity: /identify/i };
 function vgComm(word) { const L = commOptions().list, i = L.findIndex(o => VG_COMRE[word].test(o.label)); if (i < 0) { say('No ' + word + ' call to this ' + (target ? 'ship' : 'station')); return; } comm.opts = commOptions(); commSend(i); say('Sent: ' + L[i].label); }
 function vgState(s, cur, fn) { const want = s === 'on' || s === 'active' ? true : s === 'off' || s === 'passive' ? false : !cur; if (want !== cur) fn(); }
 // the grammar's answer: { label, g (test card group), run } ; refuse marks a parsed phrase that makes no sense, said out loud only if no AR phrase matches either
-function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s } = P, A = (label, g, run) => ({ label, g, run }), R = t => ({ label: t, refuse: true, run: () => { say(t); sound.cue('vcmiss'); } });
+function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s, ship } = P, A = (label, g, run) => ({ label, g, run }), R = t => ({ label: t, refuse: true, run: () => { say(t); sound.cue('vcmiss'); } });
   const no = () => R("Can't " + [v, adj, o, n, s].filter(x => x != null).join(' '));
   if (!o) { switch (v) {   /* a verb alone */
     case 'confirm': return A('confirm', 'SEAT', vcConfirm); case 'cancel': return A('cancel', 'SEAT', () => { if (VC.arm) { VC.arm = null; say('Cancelled'); } else say('Nothing to cancel'); });
@@ -151,9 +156,9 @@ function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s } = P, 
     case 'start': return A('start', 'CARD', () => { const b = TC.pages[TC.page][2]; if (!b || typeof b[2] !== 'function') { say('This card page has no START'); return; } b[2](); TC.thrT = tcNow(); TC.key = ''; tcDraw(); });
     case 'stop': case 'activate': return R(v === 'stop' ? 'Stop what? Say stop jammer or stop radar' : 'Activate what? Say activate jammer or activate radar');
     default: return null; } }
-  if (VG_CON.has(o)) { const what = o === 'shilo' ? 'Shilo' : (adj || 'nearest') + ' ' + o;   /* a contact word */
-    if (n != null && !s && !adj && o !== 'shilo' && (!v || ['target', 'track', 'select'].includes(v))) return vgRun({ verb: 'track', obj: 'row', num: n });   /* "track ship number 3" (10 Dec flight): row 3 of the list */
-    if (n != null || s || (o === 'shilo' && (adj || (v && !['target', 'track', 'select'].includes(v))))) return no();
+  if (VG_CON.has(o)) { const named = !!VG_SHIP[o], what = named ? o[0].toUpperCase() + o.slice(1) : (adj || 'nearest') + ' ' + o;   /* a contact word */
+    if (n != null && !s && !adj && !named && (!v || ['target', 'track', 'select'].includes(v))) return vgRun({ verb: 'track', obj: 'row', num: n });   /* "track ship number 3" (10 Dec flight): row 3 of the list */
+    if (n != null || s || (named && (adj || (v && !['target', 'track', 'select'].includes(v))))) return no();
     if (!v || v === 'target' || v === 'track' || v === 'select') { if (!v && !adj) return null; return A('target ' + what, 'LIST', () => vcTarget(vgPick(adj, o), what)); }
     if (v === 'jam') return A('jam ' + what, 'EW', () => vgJamAt(vgPick(adj, o)));
     if ((v === 'show' || v === 'open') && !adj) { const tab = { all: 0, hostile: 1, threat: 1, friendly: 2, unknown: 3, wing: 4 }[o]; return tab == null ? no() : A('show ' + o, 'LIST', () => listAct({ tab })); }
@@ -162,7 +167,9 @@ function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s } = P, 
     return no(); }
   if (o === 'target') return v === 'drop' && !adj ? A('drop target', 'LIST', () => { if (!target) { say('No target'); return; } target = null; sound.cue('radar'); say('Target cleared'); drawList(); }) : no();
   if (VG_JAM.has(o)) { if (v !== 'jam' && v !== 'set' || adj || n != null || s) return no(); return A('jam ' + o, 'EW', () => o === 'spot' || o === 'barrage' ? ewSet(o, null, 'voice') : ewSet('spot', VC_BAND[o], 'voice')); }
-  if (VG_COMMS.has(o)) { if (v && v !== 'request' && v !== 'check' || adj || n != null || s) return no(); return A((v || 'request') + ' ' + o, 'COMMS', () => vgComm(o)); }
+  if (VG_COMMS.has(o)) { if (v && v !== 'request' && v !== 'check' || adj || n != null || s) return no();
+    if (ship) return A((v || 'request') + ' ' + o + ' ' + ship, 'COMMS', () => { const c = vgPick(null, ship); if (!c) { say(ship[0].toUpperCase() + ship.slice(1) + ' is not on the list'); return; } listSelect(c, true); vgComm(o); });
+    return A((v || 'request') + ' ' + o, 'COMMS', () => vgComm(o)); }
   if (adj) return no();
   const on = s || (v === 'show' || v === 'open' || v === 'activate' || v === 'start' ? 'on' : v === 'hide' || v === 'close' || v === 'stop' ? 'off' : null);
   switch (o) {   /* a system or panel */
@@ -201,7 +208,7 @@ function vgBrief(id) { if (!ewtName(id)) { say('No training flight ' + id.toUppe
 function vgRepeat() { const l = VG.last; if (!l) { say('Nothing to repeat'); return; } const m = vcMatch(l); if (m) { m.run(); say('Again: ' + m.label); } }
 // One phrase per command for on-device biasing, and the fixed phrases a near miss can snap to.
 const VC_FIXED = ['jammer off', 'spot jam', 'barrage', 'jam search', 'jam track', 'jam link', 'jam seeker', 'emcon on', 'emcon off', 'radar on', 'radar off', 'mute warning', 'comms', 'close comms',
-  'target nearest hostile', 'target nearest friendly', 'next friendly', 'drop target', 'show all', 'show hostile', 'show friendly', 'show unknown', 'show wing', 'next page', 'previous page', 'traffic list',
+  'target nearest hostile', 'target nearest friendly', 'select shilo', 'select yehoshua', 'find shilo', 'find yehoshua', 'next friendly', 'drop target', 'show all', 'show hostile', 'show friendly', 'show unknown', 'show wing', 'next page', 'previous page', 'traffic list',
   'radar auto', 'rear camera', 'rear camera off', 'captions', 'guide', 'close guide', 'what can i say', 'skip', 'training', 'fly', 'back', 'instructor on', 'instructor off', 'end training', 'close',
   'start', 'card page', 'minimise card', 'show card', 'snapshot', 'keyboard', 'end flight', 'recentre seat', 'restart', 'confirm', 'cancel'];
 const VC_BIAS = () => [...VC_FIXED, ...VG_VERB, ...VG_CTRL, ...VG_SYS, ...VG_CON, ...VG_ADJ, ...VG_JAM, ...VG_COMMS];
@@ -266,7 +273,7 @@ const VCG = { page: 'controls' };
     g.fillStyle = AM; g.font = '700 30px Oxanium, sans-serif'; g.fillText('VERB + ADJECTIVE + OBJECT + NUMBER OR STATE', 36, 146);
     const sec = [['VERBS', [...VG_VERB, ...VG_CTRL].join('  ')], ['ADJECTIVES', [...VG_ADJ].join('  ')], ['CONTACTS', [...VG_CON].join('  ')], ['SYSTEMS', [...VG_SYS].join('  ')], ['JAMMER', [...VG_JAM].join('  ')],
       ['STATES AND NUMBERS', [...VG_STATE].join('  ') + '   1 to 10, 20, 40'], ['COMMS', [...VG_COMMS].join('  ')],
-      ['EXAMPLES', 'track nearest threat  /  jam locking fighter  /  radar passive  /  set radar range 20  /  activate link jammer  /  stop radar  /  tick row 4  /  request docking  /  start EW 2  /  show threats  /  end flight, then confirm']];
+      ['EXAMPLES', 'track nearest threat  /  jam locking fighter  /  radar passive  /  set radar range 20  /  activate link jammer  /  stop radar  /  tick row 4  /  request docking  /  select Yehoshua  /  find Shilo  /  start EW 2  /  show threats  /  end flight, then confirm']];
     let y = 196; for (const [h, txt] of sec) { g.fillStyle = AM; g.font = '700 24px Oxanium, sans-serif'; g.fillText(h, 36, y); y += 32; g.fillStyle = TXT; g.font = '500 23px Oxanium, sans-serif';
       let line = ''; for (const w of txt.split(' ')) { const tryL = line ? line + ' ' + w : w; if (g.measureText(tryL).width > W - 100) { g.fillText(line, 52, y); y += 29; line = w; } else line = tryL; } if (line) g.fillText(line, 52, y); y += 40; }
     g.fillStyle = DIM; g.font = '500 22px Oxanium, sans-serif'; g.fillText('The fixed phrases of build AR still work, such as "mute warning" and "card page".', 36, Math.min(y + 4, 1000));

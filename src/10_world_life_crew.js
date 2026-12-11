@@ -13,24 +13,38 @@ const SITE_SHILO = { id: 'shilo', name: 'Shilo', par: station, pad: () => BAY.pa
   inside: () => insideBay(S.pos, 0), here: () => (S.docked && S.dockAt !== 'yeh') || !!BAY.phase, near: () => S.pos.distanceTo(BAY.c) < 2000, hauler: true, crew: { carts: [], hauler: null, cable: null } };
 const SITES = [SITE_SHILO]; let CS = SITE_SHILO;
 const _cw1 = new THREE.Vector3(), _cw2 = new THREE.Vector3(), _cwQ = new THREE.Quaternion();
-function buildCart(kind) { const k = new Kit(), g = new THREE.Group();
-  k.add('frtYel', bbox(2.4, 1.0, 3.6, 0.15), [0, 0.75, 0]); k.add('stnDark', bbox(2.0, 1.1, 1.1, 0.12), [0, 1.65, -1.1]); k.add('glass', bbox(1.8, 0.55, 0.08, 0.02), [0, 1.85, -1.66]);
-  for (const x of [-1.15, 1.15]) for (const z of [-1.2, 1.2]) k.add('black', cylZ(0.38, 0.38, 0.3, 12), [x, 0.38, z], [0, Math.PI / 2, 0]);
-  k.add('hazard', new THREE.BoxGeometry(2.45, 0.22, 0.2), [0, 0.5, 1.85]);
+// mil (Yehoshua's hangar, build BC): Tov on the BA flight wanted them to look military, not like Shilo's. Olive drab armour, a low cab with vision slits,
+// six wheels behind side skirts, a push bar, a whip aerial and a hull number; payloads in drab or gunmetal. Shilo's yellow carts are unchanged.
+function buildCart(kind, mil) { const k = new Kit(), g = new THREE.Group(), body = mil ? 'milDrab' : 'frtYel';
+  if (!mil) { k.add('frtYel', bbox(2.4, 1.0, 3.6, 0.15), [0, 0.75, 0]); k.add('stnDark', bbox(2.0, 1.1, 1.1, 0.12), [0, 1.65, -1.1]); k.add('glass', bbox(1.8, 0.55, 0.08, 0.02), [0, 1.85, -1.66]);
+    for (const x of [-1.15, 1.15]) for (const z of [-1.2, 1.2]) k.add('black', cylZ(0.38, 0.38, 0.3, 12), [x, 0.38, z], [0, Math.PI / 2, 0]);
+    k.add('hazard', new THREE.BoxGeometry(2.45, 0.22, 0.2), [0, 0.5, 1.85]); }
+  else { k.add('milDrab', bbox(2.7, 0.95, 4.0, 0.06), [0, 0.85, 0]);   /* hull: wider and lower, hard edges */
+    k.add('milDrab', box(2.6, 0.12, 0.9), [0, 1.12, -2.25], [-0.55, 0, 0]);   /* sloped glacis at the nose */
+    k.add('milDrab', bbox(2.1, 0.75, 1.3, 0.05), [0, 1.68, -1.15]); k.add('milDrab', box(2.0, 0.1, 0.5), [0, 1.62, -1.95], [-0.7, 0, 0]);   /* low armoured cab, raked front */
+    k.add('black', box(1.5, 0.12, 0.06), [0, 1.82, -1.82]); for (const x of [-1.07, 1.07]) k.add('black', box(0.06, 0.12, 0.7), [x, 1.82, -1.15]);   /* vision slits */
+    for (const x of [-1.32, 1.32]) for (const z of [-1.35, 0, 1.35]) { k.add('black', cylZ(0.44, 0.44, 0.36, 12), [x, 0.44, z], [0, Math.PI / 2, 0]); k.add('gunDark', cylZ(0.2, 0.2, 0.38, 8), [x, 0.44, z], [0, Math.PI / 2, 0]); }
+    for (const x of [-1.42, 1.42]) k.add('gunDark', box(0.06, 0.4, 3.9), [x, 0.95, 0]);   /* side skirts over the wheel tops */
+    k.add('gunDark', box(2.4, 0.16, 0.16), [0, 0.6, -2.35]); for (const x of [-0.9, 0.9]) k.add('gunDark', box(0.16, 0.5, 0.16), [x, 0.75, -2.3]);   /* push bar */
+    k.add('gunDark', box(2.7, 0.2, 0.25), [0, 0.5, 2.05]); k.add('steel', cylZ(0.015, 0.025, 2.2, 5).rotateX(Math.PI / 2), [-0.85, 3.15, -0.7]);   /* rear bumper, whip aerial */
+    for (const x of [-1.37, 1.37]) k.add('milDrab', box(0.2, 0.5, 0.36), [x * 1.0, 1.55, 1.75]);   /* stowage boxes */
+    const nc = document.createElement('canvas'); nc.width = 128; nc.height = 64; const ng = nc.getContext('2d'); ng.fillStyle = '#e8e4d2'; ng.font = '700 46px Oxanium, sans-serif'; ng.textAlign = 'center';
+    ng.fillText({ msl: '1-04', fuel: '1-07', fix: '1-11', diag: '1-02', haul: '1-15' }[kind] || '1-00', 64, 48); const nt = new THREE.CanvasTexture(nc); nt.colorSpace = THREE.SRGBColorSpace;
+    for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: nt, transparent: true, toneMapped: false })); n.position.set(s * 1.36, 1.0, 0.6); n.rotation.y = s * Math.PI / 2; g.add(n); } }
   if (kind === 'msl') { k.add('stnDark', bbox(1.8, 0.2, 2.2, 0.05), [0, 1.35, 0.6]); for (const x of [-0.45, 0.45]) { k.add('ord', cylZ(0.11, 0.11, 2.4, 10), [x, 1.6, 0.6]); k.add('red', new THREE.SphereGeometry(0.11, 8, 6), [x, 1.6, -0.6]); } k.add('steel', bbox(0.3, 1.6, 0.3, 0.05), [0.9, 2.0, 1.5]); }
-  if (kind === 'fuel') { k.add('stnRust', cylZ(0.75, 0.75, 2.4, 16), [0, 1.75, 0.6]); k.add('black', cylZ(0.12, 0.12, 0.8, 8), [0.9, 1.4, 1.7], [0, Math.PI / 2, 0]); }
+  if (kind === 'fuel') { k.add(mil ? 'milDrab' : 'stnRust', cylZ(0.75, 0.75, 2.4, 16), [0, 1.75, 0.6]); k.add('black', cylZ(0.12, 0.12, 0.8, 8), [0.9, 1.4, 1.7], [0, Math.PI / 2, 0]); }
   if (kind === 'fix') { k.add('stnDark', bbox(1.9, 0.9, 1.8, 0.1), [0, 1.7, 0.7]); k.add('steel', bbox(0.25, 2.2, 0.25, 0.05), [0.7, 2.6, 1.3]); k.add('steel', bbox(0.2, 0.2, 1.8, 0.05), [0.7, 3.6, 0.5]); }
-  if (kind === 'diag') { k.add('shWhite', bbox(2.6, 1.1, 3.0, 0.3), [0, 0.8, 0]); k.add('capTek', box(2.66, 0.25, 3.05), [0, 1.05, 0]); k.add('shWhite', bbox(2.0, 0.9, 1.4, 0.3), [0, 1.75, 0.6]);
+  if (kind === 'diag') { const sh = mil ? 'milDrab' : 'shWhite'; if (!mil) { k.add(sh, bbox(2.6, 1.1, 3.0, 0.3), [0, 0.8, 0]); k.add('capTek', box(2.66, 0.25, 3.05), [0, 1.05, 0]); } k.add(sh, bbox(2.0, 0.9, 1.4, mil ? 0.05 : 0.3), [0, mil ? 1.75 : 1.75, 0.6]);
     k.add('steel', bbox(0.24, 3.4, 0.24, 0.05), [0, 3.6, 0.9]);   /* a tall mast, so the screen shows over your nose */ k.add('steel', bbox(0.2, 0.2, 1.6, 0.05), [0, 1.6, -1.9]); k.add('stnDark', bbox(0.5, 0.5, 0.4, 0.1), [0, 1.6, -2.7]);
     const sc = document.createElement('canvas'); sc.width = 256; sc.height = 128; const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: st, toneMapped: false })); scr.position.set(0, 5.0, 0.95); scr.rotation.set(-0.15, Math.PI, 0); g.add(scr);   // faces the ship it serves
     k.add('stnDark', bbox(2.75, 1.45, 0.12, 0.04), [0, 5.0, 1.02]); g.userData.screen = { c: sc, g: sc.getContext('2d'), t: st, k: '' }; for (const x of [-1.15, 1.15]) glow(0x5ab8ff, 1.1, [x, 1.4, -1.5], g, 0.9); glow(0x5ab8ff, 1.6, [0, 5.85, 0.9], g, 0.8); }
   if (kind === 'haul') { k.add('stnDark', bbox(2.2, 0.15, 2.4, 0.05), [0, 1.3, 0.5]); g.userData.load = new THREE.Mesh(bbox(1.8, 1.4, 1.8, 0.1), MATS.stnRust); g.userData.load.position.set(0, 2.1, 0.5); g.add(g.userData.load); }
   g.add(k.build(false)); g.userData.beacon = glow(0xffa020, 1.6, [0, 2.35, -1.1], g, 0); return g; }
-// a warship's cart: gunmetal grey where Shilo's are yellow, a red beacon where Shilo's is amber
-function cartMil(g) { g.traverse(o => { if (o.isMesh && o.material === M.frtYel) o.material = M.gunDark; }); if (g.userData.beacon) g.userData.beacon.material.color.setHex(0xff3a2a); }
+// a warship's cart: built military (buildCart's mil branch), with a red beacon where Shilo's is amber
+function cartMil(g) { if (g.userData.beacon) g.userData.beacon.material.color.setHex(0xff3a2a); }
 function crewInit() { const K = CS.crew, back = CS.back(), pad = CS.pad(), P = CS.par, mil = !!CS.mil;
-  [['msl', -14], ['fuel', 10], ['fix', 24], ['diag', -30]].forEach(([kind, dx]) => { const g = buildCart(kind), home = new THREE.Vector3(pad.x + dx, CS.floor(), back); if (mil) cartMil(g); g.position.copy(home); P.add(g);
+  [['msl', -14], ['fuel', 10], ['fix', 24], ['diag', -30]].forEach(([kind, dx]) => { const g = buildCart(kind, mil), home = new THREE.Vector3(pad.x + dx, CS.floor(), back); if (mil) cartMil(g); g.position.copy(home); P.add(g);
     K.carts.push({ kind, g, home, path: [], task: null, t: 0, spd: 0 }); });
   K.cable = new THREE.Mesh(new THREE.BufferGeometry(), MATS.black || new THREE.MeshStandardMaterial({ color: 0x111111 })); K.cable.visible = false; P.add(K.cable); diagScreen(K.carts.find(x => x.kind === 'diag'), 0); if (!CS.hauler) return;
   const hg = buildCart('haul'), hh = new THREE.Vector3(BAY.c.x + 60, BAY.floor, back); hg.position.copy(hh); station.add(hg); K.hauler = { kind: 'haul', g: hg, home: hh, path: [], t: 6, spd: 0, out: false }; }

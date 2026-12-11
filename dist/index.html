@@ -237,6 +237,7 @@ const TEKHELET = 0x3a6fb4;
 const M = {
   gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.5, rough: 0.7, env: 1.2 }),                                  // fighter gunmetal
   gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.6, rough: 0.64, grime: 0.5, env: 1.2 }),
+  milDrab: hullMat({ paint: 0x4d5436, scale: 5.5, metal: 0.3, rough: 0.78, grime: 0.6, env: 0.9 }),   // olive drab for Yehoshua's hangar carts (build BC)
   pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.0015, env: 0.5, set: HTP }),   /* finer seams and a shallower bump than the hulls (bump was 0.004) */
   tek: hullMat({ paint: TEKHELET, scale: 5.5, grime: 0.5, chip: 1.0, metal: 0.45, rough: 0.7 }),
   orev: hullMat({ paint: 0x5b5048, scale: 4.5, grime: 1.7, chip: 1.6, grimeCol: 0x5a2810, bare: 0x8a8a86, }),
@@ -1584,24 +1585,38 @@ const SITE_SHILO = { id: 'shilo', name: 'Shilo', par: station, pad: () => BAY.pa
   inside: () => insideBay(S.pos, 0), here: () => (S.docked && S.dockAt !== 'yeh') || !!BAY.phase, near: () => S.pos.distanceTo(BAY.c) < 2000, hauler: true, crew: { carts: [], hauler: null, cable: null } };
 const SITES = [SITE_SHILO]; let CS = SITE_SHILO;
 const _cw1 = new THREE.Vector3(), _cw2 = new THREE.Vector3(), _cwQ = new THREE.Quaternion();
-function buildCart(kind) { const k = new Kit(), g = new THREE.Group();
-  k.add('frtYel', bbox(2.4, 1.0, 3.6, 0.15), [0, 0.75, 0]); k.add('stnDark', bbox(2.0, 1.1, 1.1, 0.12), [0, 1.65, -1.1]); k.add('glass', bbox(1.8, 0.55, 0.08, 0.02), [0, 1.85, -1.66]);
-  for (const x of [-1.15, 1.15]) for (const z of [-1.2, 1.2]) k.add('black', cylZ(0.38, 0.38, 0.3, 12), [x, 0.38, z], [0, Math.PI / 2, 0]);
-  k.add('hazard', new THREE.BoxGeometry(2.45, 0.22, 0.2), [0, 0.5, 1.85]);
+// mil (Yehoshua's hangar, build BC): Tov on the BA flight wanted them to look military, not like Shilo's. Olive drab armour, a low cab with vision slits,
+// six wheels behind side skirts, a push bar, a whip aerial and a hull number; payloads in drab or gunmetal. Shilo's yellow carts are unchanged.
+function buildCart(kind, mil) { const k = new Kit(), g = new THREE.Group(), body = mil ? 'milDrab' : 'frtYel';
+  if (!mil) { k.add('frtYel', bbox(2.4, 1.0, 3.6, 0.15), [0, 0.75, 0]); k.add('stnDark', bbox(2.0, 1.1, 1.1, 0.12), [0, 1.65, -1.1]); k.add('glass', bbox(1.8, 0.55, 0.08, 0.02), [0, 1.85, -1.66]);
+    for (const x of [-1.15, 1.15]) for (const z of [-1.2, 1.2]) k.add('black', cylZ(0.38, 0.38, 0.3, 12), [x, 0.38, z], [0, Math.PI / 2, 0]);
+    k.add('hazard', new THREE.BoxGeometry(2.45, 0.22, 0.2), [0, 0.5, 1.85]); }
+  else { k.add('milDrab', bbox(2.7, 0.95, 4.0, 0.06), [0, 0.85, 0]);   /* hull: wider and lower, hard edges */
+    k.add('milDrab', box(2.6, 0.12, 0.9), [0, 1.12, -2.25], [-0.55, 0, 0]);   /* sloped glacis at the nose */
+    k.add('milDrab', bbox(2.1, 0.75, 1.3, 0.05), [0, 1.68, -1.15]); k.add('milDrab', box(2.0, 0.1, 0.5), [0, 1.62, -1.95], [-0.7, 0, 0]);   /* low armoured cab, raked front */
+    k.add('black', box(1.5, 0.12, 0.06), [0, 1.82, -1.82]); for (const x of [-1.07, 1.07]) k.add('black', box(0.06, 0.12, 0.7), [x, 1.82, -1.15]);   /* vision slits */
+    for (const x of [-1.32, 1.32]) for (const z of [-1.35, 0, 1.35]) { k.add('black', cylZ(0.44, 0.44, 0.36, 12), [x, 0.44, z], [0, Math.PI / 2, 0]); k.add('gunDark', cylZ(0.2, 0.2, 0.38, 8), [x, 0.44, z], [0, Math.PI / 2, 0]); }
+    for (const x of [-1.42, 1.42]) k.add('gunDark', box(0.06, 0.4, 3.9), [x, 0.95, 0]);   /* side skirts over the wheel tops */
+    k.add('gunDark', box(2.4, 0.16, 0.16), [0, 0.6, -2.35]); for (const x of [-0.9, 0.9]) k.add('gunDark', box(0.16, 0.5, 0.16), [x, 0.75, -2.3]);   /* push bar */
+    k.add('gunDark', box(2.7, 0.2, 0.25), [0, 0.5, 2.05]); k.add('steel', cylZ(0.015, 0.025, 2.2, 5).rotateX(Math.PI / 2), [-0.85, 3.15, -0.7]);   /* rear bumper, whip aerial */
+    for (const x of [-1.37, 1.37]) k.add('milDrab', box(0.2, 0.5, 0.36), [x * 1.0, 1.55, 1.75]);   /* stowage boxes */
+    const nc = document.createElement('canvas'); nc.width = 128; nc.height = 64; const ng = nc.getContext('2d'); ng.fillStyle = '#e8e4d2'; ng.font = '700 46px Oxanium, sans-serif'; ng.textAlign = 'center';
+    ng.fillText({ msl: '1-04', fuel: '1-07', fix: '1-11', diag: '1-02', haul: '1-15' }[kind] || '1-00', 64, 48); const nt = new THREE.CanvasTexture(nc); nt.colorSpace = THREE.SRGBColorSpace;
+    for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: nt, transparent: true, toneMapped: false })); n.position.set(s * 1.36, 1.0, 0.6); n.rotation.y = s * Math.PI / 2; g.add(n); } }
   if (kind === 'msl') { k.add('stnDark', bbox(1.8, 0.2, 2.2, 0.05), [0, 1.35, 0.6]); for (const x of [-0.45, 0.45]) { k.add('ord', cylZ(0.11, 0.11, 2.4, 10), [x, 1.6, 0.6]); k.add('red', new THREE.SphereGeometry(0.11, 8, 6), [x, 1.6, -0.6]); } k.add('steel', bbox(0.3, 1.6, 0.3, 0.05), [0.9, 2.0, 1.5]); }
-  if (kind === 'fuel') { k.add('stnRust', cylZ(0.75, 0.75, 2.4, 16), [0, 1.75, 0.6]); k.add('black', cylZ(0.12, 0.12, 0.8, 8), [0.9, 1.4, 1.7], [0, Math.PI / 2, 0]); }
+  if (kind === 'fuel') { k.add(mil ? 'milDrab' : 'stnRust', cylZ(0.75, 0.75, 2.4, 16), [0, 1.75, 0.6]); k.add('black', cylZ(0.12, 0.12, 0.8, 8), [0.9, 1.4, 1.7], [0, Math.PI / 2, 0]); }
   if (kind === 'fix') { k.add('stnDark', bbox(1.9, 0.9, 1.8, 0.1), [0, 1.7, 0.7]); k.add('steel', bbox(0.25, 2.2, 0.25, 0.05), [0.7, 2.6, 1.3]); k.add('steel', bbox(0.2, 0.2, 1.8, 0.05), [0.7, 3.6, 0.5]); }
-  if (kind === 'diag') { k.add('shWhite', bbox(2.6, 1.1, 3.0, 0.3), [0, 0.8, 0]); k.add('capTek', box(2.66, 0.25, 3.05), [0, 1.05, 0]); k.add('shWhite', bbox(2.0, 0.9, 1.4, 0.3), [0, 1.75, 0.6]);
+  if (kind === 'diag') { const sh = mil ? 'milDrab' : 'shWhite'; if (!mil) { k.add(sh, bbox(2.6, 1.1, 3.0, 0.3), [0, 0.8, 0]); k.add('capTek', box(2.66, 0.25, 3.05), [0, 1.05, 0]); } k.add(sh, bbox(2.0, 0.9, 1.4, mil ? 0.05 : 0.3), [0, mil ? 1.75 : 1.75, 0.6]);
     k.add('steel', bbox(0.24, 3.4, 0.24, 0.05), [0, 3.6, 0.9]);   /* a tall mast, so the screen shows over your nose */ k.add('steel', bbox(0.2, 0.2, 1.6, 0.05), [0, 1.6, -1.9]); k.add('stnDark', bbox(0.5, 0.5, 0.4, 0.1), [0, 1.6, -2.7]);
     const sc = document.createElement('canvas'); sc.width = 256; sc.height = 128; const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: st, toneMapped: false })); scr.position.set(0, 5.0, 0.95); scr.rotation.set(-0.15, Math.PI, 0); g.add(scr);   // faces the ship it serves
     k.add('stnDark', bbox(2.75, 1.45, 0.12, 0.04), [0, 5.0, 1.02]); g.userData.screen = { c: sc, g: sc.getContext('2d'), t: st, k: '' }; for (const x of [-1.15, 1.15]) glow(0x5ab8ff, 1.1, [x, 1.4, -1.5], g, 0.9); glow(0x5ab8ff, 1.6, [0, 5.85, 0.9], g, 0.8); }
   if (kind === 'haul') { k.add('stnDark', bbox(2.2, 0.15, 2.4, 0.05), [0, 1.3, 0.5]); g.userData.load = new THREE.Mesh(bbox(1.8, 1.4, 1.8, 0.1), MATS.stnRust); g.userData.load.position.set(0, 2.1, 0.5); g.add(g.userData.load); }
   g.add(k.build(false)); g.userData.beacon = glow(0xffa020, 1.6, [0, 2.35, -1.1], g, 0); return g; }
-// a warship's cart: gunmetal grey where Shilo's are yellow, a red beacon where Shilo's is amber
-function cartMil(g) { g.traverse(o => { if (o.isMesh && o.material === M.frtYel) o.material = M.gunDark; }); if (g.userData.beacon) g.userData.beacon.material.color.setHex(0xff3a2a); }
+// a warship's cart: built military (buildCart's mil branch), with a red beacon where Shilo's is amber
+function cartMil(g) { if (g.userData.beacon) g.userData.beacon.material.color.setHex(0xff3a2a); }
 function crewInit() { const K = CS.crew, back = CS.back(), pad = CS.pad(), P = CS.par, mil = !!CS.mil;
-  [['msl', -14], ['fuel', 10], ['fix', 24], ['diag', -30]].forEach(([kind, dx]) => { const g = buildCart(kind), home = new THREE.Vector3(pad.x + dx, CS.floor(), back); if (mil) cartMil(g); g.position.copy(home); P.add(g);
+  [['msl', -14], ['fuel', 10], ['fix', 24], ['diag', -30]].forEach(([kind, dx]) => { const g = buildCart(kind, mil), home = new THREE.Vector3(pad.x + dx, CS.floor(), back); if (mil) cartMil(g); g.position.copy(home); P.add(g);
     K.carts.push({ kind, g, home, path: [], task: null, t: 0, spd: 0 }); });
   K.cable = new THREE.Mesh(new THREE.BufferGeometry(), MATS.black || new THREE.MeshStandardMaterial({ color: 0x111111 })); K.cable.visible = false; P.add(K.cable); diagScreen(K.carts.find(x => x.kind === 'diag'), 0); if (!CS.hauler) return;
   const hg = buildCart('haul'), hh = new THREE.Vector3(BAY.c.x + 60, BAY.floor, back); hg.position.copy(hh); station.add(hg); K.hauler = { kind: 'haul', g: hg, home: hh, path: [], t: 6, spd: 0, out: false }; }
@@ -2163,11 +2178,14 @@ for (const c of CONTACTS) { if (c.plan === 'gate') continue;
   const big = c.obj === station ? { shMax: 1e9, hlMax: 1e9, kind: 'station' } : c.kind === 'W' ? { shMax: 4e4, hlMax: 1.5e5, kind: 'capital' } : c.F ? { shMax: 1500, hlMax: 3000, kind: 'freighter', r: 45 } : null;
   if (big) c.ent = addEnt(c.obj, Object.assign({ fac: 'isr', contact: c, r: c.r, F: c.F }, big)); }
 // ----- fighter flight and AI -----
-const FIGHTER = { rate: 1.25, angAcc: 3.2, acc: 70, cruise: 210, max: 330 };
+const FIGHTER = { rate: 1.25, angAcc: 3.2, acc: 70, cruise: 210, max: 330,
+  // raiders (build BC, Tov 11 Dec 2026: "very difficult to get a fighter in front of me"): top rate 1.05 rad/s (60 deg/s, was 72), and a turn limited by
+  // sideways acceleration, so rate = midG / speed: 60 deg/s up to 180 m/s, 52 at cruise 210, 33 at 330. A fast raider turns wide; your pitch is 66 deg/s at any speed. First pass.
+  midRate: 1.05, midG: 190 };
 const _fa = new THREE.Vector3(), _ff = new THREE.Vector3(), _fu = new THREE.Vector3(), _fw = new THREE.Vector3(), _fq = new THREE.Quaternion();
 function flyFighter(e, dt, want, spdWant) { const q = e.obj.quaternion; _ff.set(0, 0, -1).applyQuaternion(q); _fu.set(0, 1, 0).applyQuaternion(q);
   _fa.crossVectors(_ff, want); let sn = _fa.length(); const cs = _ff.dot(want); if (sn < 1e-6) { if (cs > 0) _fa.set(0, 0, 0); else { _fa.copy(_fu); sn = 1; } }
-  const ang = Math.atan2(sn, cs); const RATE = e.calm ? e.calmRate || 0.16 : FIGHTER.rate, AACC = e.calm ? 0.6 : FIGHTER.angAcc; /* a flight that is not fighting flies smoothly: 2 g turns, no snap */ _fw.copy(_fa).normalize().multiplyScalar(Math.min(RATE, Math.sqrt(2 * AACC * ang) * 0.9));
+  const ang = Math.atan2(sn, cs); const RATE = e.calm ? e.calmRate || 0.16 : e.fac === 'mid' ? Math.min(FIGHTER.midRate, FIGHTER.midG / Math.max(60, e.spd || 0)) : FIGHTER.rate, AACC = e.calm ? 0.6 : FIGHTER.angAcc; /* a flight that is not fighting flies smoothly: 2 g turns, no snap */ _fw.copy(_fa).normalize().multiplyScalar(Math.min(RATE, Math.sqrt(2 * AACC * ang) * 0.9));
   // bank into the turn like an aircraft: roll so the lift vector points into the turn
   const side = _fa.lengthSq() > 1e-8 ? _fa.clone().cross(_ff).normalize() : null;
   const upWant = side && ang > 0.05 ? _fu.clone().lerp(side.negate(), Math.min(1, ang * 1.5)).normalize() : new THREE.Vector3(0, 1, 0).addScaledVector(_ff, -_ff.y).normalize();
@@ -2263,10 +2281,26 @@ function aiFighter(e, dt) {
       if (e.burst <= 0) e.fireT = 0.5 + Math.random() * 0.5; }
     if (d < 260 || (clockT - e.lastHit < 0.6 && Math.random() < dt * 2)) { e.st = 'break'; e.t = 0; const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
       e.breakDir = r.addScaledVector(want, -r.dot(want)).normalize().addScaledVector(want, 0.3).normalize(); } }
+  if (e.fac === 'mid' && want && e.st !== 'patrol' && e.st !== 'flee' && !e.calm) want = raiderJink(e, dt, want);
   flyFighter(e, dt, want, spd);
   // keep fighters out of the big hulls
   if (!e.noAvoid) fighterAvoid(e, dt);   // along the hull's surface normal; inside the fighter bay, held off the walls (11_xbay.js)
   for (const gl of e.obj.userData.glows || []) gl.material.opacity = 0.5 + 0.5 * clamp(e.spd / FIGHTER.max, 0, 1); }
+// ----- raider jinks (build BC, Tov 11 Dec 2026): random jinks within the turn limits, more often the more experienced the pilot -----
+// Each raider gets an experience at first sight: rookie 0.2, regular 0.5 or veteran 0.9 (40/40/20). A jink throws its heading 15 to 45 deg off for 0.5 to 1.4 s;
+// flyFighter's turn limit (midRate, midG) still caps how hard it can follow that. With you inside 3 km and your nose within 25 deg of it, a veteran jinks about
+// every 1.4 s and a rookie about every 3.5 s; otherwise a third as often.
+const RXP = [[0.2, 'rookie'], [0.5, 'regular'], [0.9, 'veteran']];
+function raiderXp(e) { if (e.xp == null) { const r = Math.random(); e.xp = r < 0.4 ? 0.2 : r < 0.8 ? 0.5 : 0.9; } return e.xp; }
+function raiderJink(e, dt, want) { const xp = raiderXp(e), P = e.obj.position, rel = _ad.copy(P).sub(S.pos), d = rel.length();
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), threat = !S.dead && d < 3000 && fwd.dot(rel.divideScalar(d || 1)) > Math.cos(25 * Math.PI / 180);
+  if (e.jk && clockT < e.jk.end) return want.clone().addScaledVector(e.jk.v, e.jk.k).normalize();
+  const every = (4.2 - 3.1 * xp) * (threat ? 1 : 3); if (Math.random() < dt / every) {
+    const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5); r.addScaledVector(want, -r.dot(want)).normalize();
+    const a = (15 + Math.random() * 30) * Math.PI / 180; e.jk = { v: r, k: Math.tan(a), end: clockT + 0.5 + Math.random() * 0.9 }; e.jinks = (e.jinks || 0) + 1; }
+  return want; }
+{ const f = spawnRaid; spawnRaid = function () { const r = f.apply(this, arguments); try { const n = { rookie: 0, regular: 0, veteran: 0 }; for (const e of raid.list) n[RXP.find(x => x[0] === raiderXp(e))[1]]++;
+  log('raid pilots: ' + n.veteran + ' veteran, ' + n.regular + ' regular, ' + n.rookie + ' rookie'); } catch (err) {} return r; }; }
 // ----- per-frame update -----
 const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3(), _bz = new THREE.Vector3(0, 0, 1), _seg = new THREE.Vector3(), _rel = new THREE.Vector3();
 function segHit(p0, d, len, c, r) { _rel.copy(c).sub(p0); const t = clamp(_rel.dot(d), 0, len); return _rel.addScaledVector(d, -t).lengthSq() < r * r ? t : -1; }
@@ -4390,7 +4424,10 @@ function vcNorm(t) { let s = (' ' + String(t).toLowerCase() + ' ').replace(/[.,!
     .replace(/\b(garage|bar rage|barrage|barrel|baroque|baraz|barra)\b/g, 'barrage')
     .replace(/\b(?:(?:spot|search|track|link|seeker) )?(?:jammer|jam) (?:on )?(barrage|spot)\b/g, 'jammer $1')   /* Tov 11 Dec: "link jammer on barrage", "jammer on spot" switch the mode */.replace(/\b(re ?cent(er|re)|recenter|recentre|re center)\b/g, 'recentre')
     .replace(/\b(comes|coms|calms|comm|com)\b/g, 'comms').replace(/\b(open|close|show|hide) (con|cons|khan|calm|count|counts)\b/g, '$1 comms').replace(/\b(seeker|seekers|sika|seeka)\b/g, 'seeker').replace(/\b(jammed|jamb|gem|jan)\b/g, 'jam')
-    .replace(/\b(minimise|minimize|minimised|minimized)\b/g, 'minimise').replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
+    .replace(/\b(minimise|minimize|minimised|minimized)\b/g, 'minimise')
+    /* Tov's BA flight (11 Dec 2026): Whisper heard Shilo as sealove, silo and Sheila, and docking as knocking */
+    .replace(/\b(sheila|shiloh|shila|sheela|shilow|silo|sealove|sea love|see love|she love|shy lo|shy low|shi lo|she lo|she low)\b/g, 'shilo')
+    .replace(/\b(yehoshuah|yehoshuwa|yehoshwa|yahoshua|yahushua|yehushua|yeshua|joshua|yeho shua|ye hoshua|yo shua|yah shua)\b/g, 'yehoshua').replace(/\b(knocking|knock)\b/g, 'docking').replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
     .replace(/^\s*(uh|um|er|ok|okay|please|shofar|computer|so)\s+/, ' ').replace(/\s+please\s*$/, ' ').replace(/\s+/g, ' ').trim();
   const w = s.split(' '); for (let i = 1; i < w.length; i++) { const prev = w[i - 1] === 'range' && w[i - 2] === 'radar' ? 'radar range' : w[i - 1]; if (VC_NUMCTX.test(prev) && w[i] in VC_NUM) w[i] = String(VC_NUM[w[i]]); }
   return w.join(' ').replace(/\bew (\d)/g, 'ew $1'); }
@@ -4475,7 +4512,7 @@ const VG_W = s => new Set(s.split(' '));
 const VG_VERB = VG_W('target track activate drop show stop open close jam mute set request check next previous start end restart record tick fault skip recentre fly back');
 const VG_CTRL = VG_W('confirm cancel repeat help');
 const VG_SYS = VG_W('jammer radar emcon warning comms list page guide captions camera card row note snapshot keyboard training instructor brief seat flight range ew');
-const VG_CON = VG_W('hostile threat friendly unknown wing all shilo fighter ship');
+const VG_CON = VG_W('hostile threat friendly unknown wing all shilo yehoshua fighter ship');   /* yehoshua joined after the BA flight (Tov, 11 Dec 2026) */
 const VG_ADJ = VG_W('nearest farthest highest fastest locking attacking closing newest');
 const VG_JAM = VG_W('spot barrage search track link seeker');
 const VG_STATE = VG_W('on off auto active passive');
@@ -4484,17 +4521,18 @@ const VG_COMMS = VG_W('docking departure lane approach escort intentions squawk 
 const VG_SAME = { bandit: 'hostile', bandits: 'hostile', enemy: 'hostile', enemies: 'hostile', raider: 'hostile', raiders: 'hostile', hostiles: 'hostile', threats: 'threat', friendlies: 'friendly', friends: 'friendly', friend: 'friendly',
   unknowns: 'unknown', fighters: 'fighter', ships: 'ship', shiloh: 'shilo', closest: 'nearest', furthest: 'farthest', prev: 'previous', last: 'previous', cam: 'camera', caption: 'captions', jamming: 'jam', jammers: 'jammer',
   rwr: 'warning', alarm: 'warning', notes: 'note', snap: 'snapshot', picture: 'snapshot', briefing: 'brief', pages: 'page', rows: 'row', targets: 'target', tracking: 'track', tracks: 'track', dock: 'docking', depart: 'departure',
-  intention: 'intentions', identify: 'identity', identification: 'identity', squak: 'squawk', escorts: 'escort', done: 'tick', ticked: 'tick', faulty: 'fault', failed: 'fault', biggest: 'highest', select: 'target', hide: 'close', deactivate: 'stop', enable: 'activate', disable: 'stop', engage: 'activate', quickest: 'fastest', latest: 'newest' };
+  intention: 'intentions', identify: 'identity', identification: 'identity', squak: 'squawk', escorts: 'escort', done: 'tick', ticked: 'tick', faulty: 'fault', failed: 'fault', biggest: 'highest', select: 'target', find: 'target', hide: 'close', deactivate: 'stop', enable: 'activate', disable: 'stop', engage: 'activate', quickest: 'fastest', latest: 'newest' };
 const VG_FILL = VG_W('the a an please my me to of');
 const VG = { seen: new Map(), last: null };
 setInterval(() => { if (typeof paused !== 'undefined' && paused) return; try { for (const r of tracks()) if (!VG.seen.has(r.c)) VG.seen.set(r.c, clockT); } catch (e) {} }, 1000);   /* first time each contact showed on the list, for "newest" */
 function vgParse(t) { const w = t.replace(/\b(turn|switch|power|put) on\b/g, 'activate').replace(/\b(turn|switch|power|shut) off\b/g, 'stop').replace(/^(turn|switch|put) /, 'set ').replace(/\b(turn|switch) (\w+) (on|off)\b/g, '$2 $3').replace(/\bnumber\b/g, '').replace(/\bcoms\b/g, 'comms').replace(/\b(shy low|shi lo|she low)\b/g, 'shilo').replace(/\brear (camera|cam|view)\b/g, 'camera').split(' ').map(x => x in VG_SAME ? VG_SAME[x] : x).filter(x => x && !VG_FILL.has(x));
-  if (!w.length) return null; const P = { verb: null, adj: null, obj: null, band: null, num: null, state: null }; let i = 0;
+  if (!w.length) return null; const P = { verb: null, adj: null, obj: null, band: null, num: null, state: null, ship: null }; let i = 0;
   if (VG_VERB.has(w[0]) || VG_CTRL.has(w[0])) P.verb = w[i++];
   if (i < w.length && VG_ADJ.has(w[i])) P.adj = w[i++];
   if (i + 1 < w.length && VG_JAM.has(w[i]) && w[i + 1] === 'jammer') { P.obj = 'jammer'; P.band = w[i]; i += 2; }   /* "activate link jammer": a band in front of jammer sets it (Tov, 10 Dec 2026) */
   else if (i < w.length && (VG_SYS.has(w[i]) || VG_CON.has(w[i]) || VG_JAM.has(w[i]) || VG_COMMS.has(w[i]) || w[i] === 'target')) P.obj = w[i++];
   if (P.obj === 'radar' && w[i] === 'range') { P.obj = 'radar range'; i++; }
+  if (VG_COMMS.has(P.obj)) { if (w[i] === 'clearance') i++; if (['at', 'with', 'on', 'from', 'aboard'].includes(w[i])) i++; if (VG_SHIP[w[i]]) P.ship = w[i++]; }   /* "request docking Shilo" (BA flight) */
   if (P.obj === 'jammer' && i < w.length && VG_JAM.has(w[i])) P.band = w[i++];
   if (i < w.length && /^\d+$/.test(w[i])) P.num = +w[i++]; else if (i < w.length && VG_STATE.has(w[i])) P.state = w[i++];
   if (i !== w.length || (!P.verb && !P.obj)) return null; return P; }
@@ -4507,14 +4545,15 @@ function vgRows(adj, cls) { let rows = tracks().filter(r => vgIs(r, cls)); const
   if (adj === 'locking') rows = rows.filter(r => L.has(r.c)); else if (adj === 'attacking') rows = rows.filter(r => r.onYou); else if (adj === 'closing') rows = rows.filter(r => (r.clos ?? 0) > 1);
   const k = { farthest: r => -r.rng, fastest: r => -vgSpeed(r.c), closing: r => -r.clos, newest: r => -(VG.seen.get(r.c) ?? 0), highest: r => (L.has(r.c) ? 0 : r.onYou ? 1e6 : (r.clos ?? 0) > 1 ? 2e6 : 3e6) + r.rng }[adj] || (r => r.rng);
   return rows.sort((a, b) => k(a) - k(b) || a.rng - b.rng); }
-function vgPick(adj, cls) { if (cls === 'shilo') return CONTACTS.find(c => c.obj === station && c.obj.visible) || null; const r = vgRows(adj, cls)[0]; return r ? r.c : null; }
+const VG_SHIP = { shilo: () => station, yehoshua: () => yehoshua };   /* the ships voice names: select / find / target / track Shilo or Yehoshua */
+function vgPick(adj, cls) { if (VG_SHIP[cls]) { const o = VG_SHIP[cls](); return CONTACTS.find(c => c.obj === o && c.obj.visible) || null; } const r = vgRows(adj, cls)[0]; return r ? r.c : null; }
 function vgStep(cls, dir) { const rows = vgRows(null, cls); if (!rows.length) { say('No ' + cls + ' on the list'); return; } const i = rows.findIndex(r => r.c === target); listSelect(rows[((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + rows.length) % rows.length].c, true); }
 function vgJamAt(c) { if (!c) { say('No such ship on the list'); return; } const m = (EW.em || []).find(x => x.c === c), b = m ? ewBandOf(m.letter) : null; if (!b) { say('No radar heard from ' + known(c).name + ' to jam'); return; } ewSet('spot', b, 'voice: ' + known(c).name); }
 const VG_COMRE = { docking: /dock/i, departure: /depart/i, lane: /lane/i, approach: /approach/i, escort: /escort/i, intentions: /intentions/i, squawk: /squawk/i, radio: /radio check/i, report: /report/i, identity: /identify/i };
 function vgComm(word) { const L = commOptions().list, i = L.findIndex(o => VG_COMRE[word].test(o.label)); if (i < 0) { say('No ' + word + ' call to this ' + (target ? 'ship' : 'station')); return; } comm.opts = commOptions(); commSend(i); say('Sent: ' + L[i].label); }
 function vgState(s, cur, fn) { const want = s === 'on' || s === 'active' ? true : s === 'off' || s === 'passive' ? false : !cur; if (want !== cur) fn(); }
 // the grammar's answer: { label, g (test card group), run } ; refuse marks a parsed phrase that makes no sense, said out loud only if no AR phrase matches either
-function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s } = P, A = (label, g, run) => ({ label, g, run }), R = t => ({ label: t, refuse: true, run: () => { say(t); sound.cue('vcmiss'); } });
+function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s, ship } = P, A = (label, g, run) => ({ label, g, run }), R = t => ({ label: t, refuse: true, run: () => { say(t); sound.cue('vcmiss'); } });
   const no = () => R("Can't " + [v, adj, o, n, s].filter(x => x != null).join(' '));
   if (!o) { switch (v) {   /* a verb alone */
     case 'confirm': return A('confirm', 'SEAT', vcConfirm); case 'cancel': return A('cancel', 'SEAT', () => { if (VC.arm) { VC.arm = null; say('Cancelled'); } else say('Nothing to cancel'); });
@@ -4526,9 +4565,9 @@ function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s } = P, 
     case 'start': return A('start', 'CARD', () => { const b = TC.pages[TC.page][2]; if (!b || typeof b[2] !== 'function') { say('This card page has no START'); return; } b[2](); TC.thrT = tcNow(); TC.key = ''; tcDraw(); });
     case 'stop': case 'activate': return R(v === 'stop' ? 'Stop what? Say stop jammer or stop radar' : 'Activate what? Say activate jammer or activate radar');
     default: return null; } }
-  if (VG_CON.has(o)) { const what = o === 'shilo' ? 'Shilo' : (adj || 'nearest') + ' ' + o;   /* a contact word */
-    if (n != null && !s && !adj && o !== 'shilo' && (!v || ['target', 'track', 'select'].includes(v))) return vgRun({ verb: 'track', obj: 'row', num: n });   /* "track ship number 3" (10 Dec flight): row 3 of the list */
-    if (n != null || s || (o === 'shilo' && (adj || (v && !['target', 'track', 'select'].includes(v))))) return no();
+  if (VG_CON.has(o)) { const named = !!VG_SHIP[o], what = named ? o[0].toUpperCase() + o.slice(1) : (adj || 'nearest') + ' ' + o;   /* a contact word */
+    if (n != null && !s && !adj && !named && (!v || ['target', 'track', 'select'].includes(v))) return vgRun({ verb: 'track', obj: 'row', num: n });   /* "track ship number 3" (10 Dec flight): row 3 of the list */
+    if (n != null || s || (named && (adj || (v && !['target', 'track', 'select'].includes(v))))) return no();
     if (!v || v === 'target' || v === 'track' || v === 'select') { if (!v && !adj) return null; return A('target ' + what, 'LIST', () => vcTarget(vgPick(adj, o), what)); }
     if (v === 'jam') return A('jam ' + what, 'EW', () => vgJamAt(vgPick(adj, o)));
     if ((v === 'show' || v === 'open') && !adj) { const tab = { all: 0, hostile: 1, threat: 1, friendly: 2, unknown: 3, wing: 4 }[o]; return tab == null ? no() : A('show ' + o, 'LIST', () => listAct({ tab })); }
@@ -4537,7 +4576,9 @@ function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s } = P, 
     return no(); }
   if (o === 'target') return v === 'drop' && !adj ? A('drop target', 'LIST', () => { if (!target) { say('No target'); return; } target = null; sound.cue('radar'); say('Target cleared'); drawList(); }) : no();
   if (VG_JAM.has(o)) { if (v !== 'jam' && v !== 'set' || adj || n != null || s) return no(); return A('jam ' + o, 'EW', () => o === 'spot' || o === 'barrage' ? ewSet(o, null, 'voice') : ewSet('spot', VC_BAND[o], 'voice')); }
-  if (VG_COMMS.has(o)) { if (v && v !== 'request' && v !== 'check' || adj || n != null || s) return no(); return A((v || 'request') + ' ' + o, 'COMMS', () => vgComm(o)); }
+  if (VG_COMMS.has(o)) { if (v && v !== 'request' && v !== 'check' || adj || n != null || s) return no();
+    if (ship) return A((v || 'request') + ' ' + o + ' ' + ship, 'COMMS', () => { const c = vgPick(null, ship); if (!c) { say(ship[0].toUpperCase() + ship.slice(1) + ' is not on the list'); return; } listSelect(c, true); vgComm(o); });
+    return A((v || 'request') + ' ' + o, 'COMMS', () => vgComm(o)); }
   if (adj) return no();
   const on = s || (v === 'show' || v === 'open' || v === 'activate' || v === 'start' ? 'on' : v === 'hide' || v === 'close' || v === 'stop' ? 'off' : null);
   switch (o) {   /* a system or panel */
@@ -4576,7 +4617,7 @@ function vgBrief(id) { if (!ewtName(id)) { say('No training flight ' + id.toUppe
 function vgRepeat() { const l = VG.last; if (!l) { say('Nothing to repeat'); return; } const m = vcMatch(l); if (m) { m.run(); say('Again: ' + m.label); } }
 // One phrase per command for on-device biasing, and the fixed phrases a near miss can snap to.
 const VC_FIXED = ['jammer off', 'spot jam', 'barrage', 'jam search', 'jam track', 'jam link', 'jam seeker', 'emcon on', 'emcon off', 'radar on', 'radar off', 'mute warning', 'comms', 'close comms',
-  'target nearest hostile', 'target nearest friendly', 'next friendly', 'drop target', 'show all', 'show hostile', 'show friendly', 'show unknown', 'show wing', 'next page', 'previous page', 'traffic list',
+  'target nearest hostile', 'target nearest friendly', 'select shilo', 'select yehoshua', 'find shilo', 'find yehoshua', 'next friendly', 'drop target', 'show all', 'show hostile', 'show friendly', 'show unknown', 'show wing', 'next page', 'previous page', 'traffic list',
   'radar auto', 'rear camera', 'rear camera off', 'captions', 'guide', 'close guide', 'what can i say', 'skip', 'training', 'fly', 'back', 'instructor on', 'instructor off', 'end training', 'close',
   'start', 'card page', 'minimise card', 'show card', 'snapshot', 'keyboard', 'end flight', 'recentre seat', 'restart', 'confirm', 'cancel'];
 const VC_BIAS = () => [...VC_FIXED, ...VG_VERB, ...VG_CTRL, ...VG_SYS, ...VG_CON, ...VG_ADJ, ...VG_JAM, ...VG_COMMS];
@@ -4641,7 +4682,7 @@ const VCG = { page: 'controls' };
     g.fillStyle = AM; g.font = '700 30px Oxanium, sans-serif'; g.fillText('VERB + ADJECTIVE + OBJECT + NUMBER OR STATE', 36, 146);
     const sec = [['VERBS', [...VG_VERB, ...VG_CTRL].join('  ')], ['ADJECTIVES', [...VG_ADJ].join('  ')], ['CONTACTS', [...VG_CON].join('  ')], ['SYSTEMS', [...VG_SYS].join('  ')], ['JAMMER', [...VG_JAM].join('  ')],
       ['STATES AND NUMBERS', [...VG_STATE].join('  ') + '   1 to 10, 20, 40'], ['COMMS', [...VG_COMMS].join('  ')],
-      ['EXAMPLES', 'track nearest threat  /  jam locking fighter  /  radar passive  /  set radar range 20  /  activate link jammer  /  stop radar  /  tick row 4  /  request docking  /  start EW 2  /  show threats  /  end flight, then confirm']];
+      ['EXAMPLES', 'track nearest threat  /  jam locking fighter  /  radar passive  /  set radar range 20  /  activate link jammer  /  stop radar  /  tick row 4  /  request docking  /  select Yehoshua  /  find Shilo  /  start EW 2  /  show threats  /  end flight, then confirm']];
     let y = 196; for (const [h, txt] of sec) { g.fillStyle = AM; g.font = '700 24px Oxanium, sans-serif'; g.fillText(h, 36, y); y += 32; g.fillStyle = TXT; g.font = '500 23px Oxanium, sans-serif';
       let line = ''; for (const w of txt.split(' ')) { const tryL = line ? line + ' ' + w : w; if (g.measureText(tryL).width > W - 100) { g.fillText(line, 52, y); y += 29; line = w; } else line = tryL; } if (line) g.fillText(line, 52, y); y += 40; }
     g.fillStyle = DIM; g.font = '500 22px Oxanium, sans-serif'; g.fillText('The fixed phrases of build AR still work, such as "mute warning" and "card page".', 36, Math.min(y + 4, 1000));
@@ -4786,10 +4827,14 @@ function gunSees(c, lim) { if (!c || !c.obj || !c.obj.visible) return ''; const 
   if (Math.acos(clamp(-rel.z, -1, 1)) > lim) return ''; const k = gunSize(c, e);
   if (d < (GUN_IR[0] + GUN_IR[1] * gunHeat(e)) * k) return 'IR'; if (d < GUN_EO * k) return 'EO'; return ''; }
 // which contact the head works on: your selected target if it can see it, else the hostile nearest the nose that it can see
-function gunPick() { if (target && gunSees(target, GUN_FOR)) return target; let best = null, bs = 1e9;
+function gunPick() { if (target && gunFoe(target) && gunSees(target, GUN_FOR)) return target; let best = null, bs = 1e9;
   for (const e of ENTS) { if (e.fac !== 'mid' || e.dead || e.gone || e.down || !e.contact || !e.obj.visible) continue; const c = e.contact; if (!gunSees(c, GUN_FOR)) continue;
     const rel = gunRel(c, _gn1), d = rel.length(); _gnq.copy(S.q).invert(); rel.applyQuaternion(_gnq).divideScalar(d); const sc = Math.acos(clamp(-rel.z, -1, 1)) * 4000 + d; if (sc < bs) { bs = sc; best = c; } }
   return best; }
+// only Midianite hulls: the head never tracks a friendly ship, a station or civilian traffic (Tov's BA flight, 11 Dec 2026: it locked Yehoshua on approach)
+function gunFoe(c) { const e = gunEnt(c); return !!(e && e.fac === 'mid'); }
+// docking: from clearance (Shilo or Yehoshua) until you are back out, the head is off and the gunsight shows no ring, box or lock (Tov, same flight)
+function gunDocking() { return !!(S.docked || S.lane || BAY.cleared || BAY.phase || (typeof YB !== 'undefined' && (YB.cleared || YB.phase))); }
 function gunRadarHas(c) { return !S.emcon && gunRel(c, _gn1).length() < 12000; }
 // lead point for the bolts, relative to you in craft space; sets GUN.ld (metres to the lead point)
 function gunLeadDir(c, out) { const e = gunEnt(c), rel = gunRel(c, _gn2), vr = _gn3.copy(e && e.vel ? e.vel : _gn3.set(0, 0, 0)).sub(S.vel), sp = BOLT.gun.speed;
@@ -4798,10 +4843,10 @@ function gunLeadDir(c, out) { const e = gunEnt(c), rel = gunRel(c, _gn2), vr = _
 function gunClamp(v, lim) { const a = Math.acos(clamp(-v.z, -1, 1)); if (a <= lim) return v; const h = Math.hypot(v.x, v.y) || 1; return v.set(v.x / h * Math.sin(lim), v.y / h * Math.sin(lim), -Math.cos(lim)); }
 function gunSay(t) { say(t); log('guns: ' + t); }
 function gunTrack(dt) {
-  if (S.dead || S.docked || S.lane) { if (GUN.st !== 'search') { GUN.st = 'search'; GUN.c = null; } GUN.on = false; GUN.want.set(0, 0, -1); }
+  if (S.dead || gunDocking()) { if (GUN.st !== 'search') { if (GUN.st === 'lock' && GUN.c) log('EO/IR: off for docking, dropped ' + known(GUN.c).name); GUN.st = 'search'; GUN.c = null; } GUN.on = false; GUN.want.set(0, 0, -1); }
   else {
     // hold what it has while the head still sees it (a little past the field of regard, so a jink at the edge does not drop it); else look again
-    const keep = GUN.c && gunSees(GUN.c, GUN_FOR + 3 * D2R) && (!target || GUN.c === target || !gunSees(target, GUN_FOR));
+    const keep = GUN.c && gunFoe(GUN.c) && gunSees(GUN.c, GUN_FOR + 3 * D2R) && (!target || GUN.c === target || !gunFoe(target) || !gunSees(target, GUN_FOR));
     if (!keep) { const was = GUN.st === 'lock' ? GUN.c : null, c = gunPick();
       if (was && c !== was) log('EO/IR: lost ' + known(was).name);
       GUN.c = c; GUN.st = c ? 'track' : 'search'; GUN.t = 0; }
@@ -4821,10 +4866,22 @@ playerFire = function (dt, trigger) { gunTrack(dt); S.gunT -= dt; S.gunE = Math.
   if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; S.kick = 1; buzz(1, 170, 0.55);
   const step = GUN.step = ((GUN.step ?? -1) + 1) % 3, aimW = _gn1.copy(GUN.aim).applyQuaternion(S.q), R = GUN.st === 'lock' && GUN.mode === 'gimbal' ? clamp(GUN.ld, 200, 3400) : (S.aimD || 700);
   const tgt = _gn2.copy(S.pos).addScaledVector(aimW, R);   /* every gun converges on one point: the lead point when the gimbals are on, else the fixed crossing range */
-  const fire = (p, mi) => { const dir = tgt.clone().sub(p).normalize(); shoot('gun', p, dir, S.vel, 'player'); S.shots = (S.shots || 0) + 1; MUZZLES[mi].material.opacity = 1; };
+  const fire = (p, mi) => { const dir = tgt.clone().sub(p).normalize(); shoot('gun', p, dir, S.vel, 'player'); S.shots = (S.shots || 0) + 1; MUZZLES[mi].material.opacity = 1; GUN_TAL.shots[GUN.mode]++; GUN_TAL.b.shots++; GUN_TAL.b.mode = GUN.mode; GUN_TAL.lastT = clockT; };
   if (step < 2) for (const i of [step * 2, step * 2 + 1]) fire(new THREE.Vector3(...GUN_MOUNTS[i]).applyQuaternion(S.q).add(S.pos), i);
   else { GUN_TUR.pitG.updateWorldMatrix(true, false); for (let j = 0; j < 2; j++) { const p = world.worldToLocal(GUN_TUR.mz[j].getWorldPosition(new THREE.Vector3())); fire(p, 4 + j); } }
   sound.cue('cannon'); };
+
+// ----- shot and hit tally for the flight log (build BC; Tov asked after BA how many of his shots hit raiders, and the log only counted on kills) -----
+// A burst line once the guns have been quiet for 2 s: shots, mode and hits by target. A total line when the flight ends.
+const GUN_TAL = { shots: { gimbal: 0, fixed: 0 }, hits: { drone: 0, raider: 0, ship: 0, friendly: 0 }, b: { shots: 0, mode: '', on: new Map() }, lastT: -1e9 };
+function gunKind(e) { return e.drone ? 'drone' : e.fac !== 'mid' ? 'friendly' : e.kind === 'fighter' ? 'raider' : 'ship'; }
+{ const f = hurt; hurt = function (e, dmg, by, at) { if (!e.dead && by === 'player' && hurtSrc === 'gun') { GUN_TAL.hits[gunKind(e)]++; const n = (e.contact && known(e.contact).name) || e.kind; GUN_TAL.b.on.set(n, (GUN_TAL.b.on.get(n) || 0) + 1); } return f.apply(this, arguments); }; }
+function gunBurstLog() { const b = GUN_TAL.b; if (!b.shots || clockT - GUN_TAL.lastT < 2) return; let h = 0; const on = []; for (const [n, k] of b.on) { h += k; on.push(n + ' ' + k); }
+  log('guns: burst ' + b.shots + ' shots (' + b.mode.toUpperCase() + '), ' + h + ' hits' + (on.length ? ': ' + on.join(', ') : '')); b.shots = 0; b.on.clear(); }
+{ const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(m)) { if (!GUN_TAL.done) { GUN_TAL.lastT = -1e9; gunBurstLog(); const T = GUN_TAL.shots, H = GUN_TAL.hits; GUN_TAL.done = true;
+      f('guns total: ' + (T.gimbal + T.fixed) + ' shots (' + T.gimbal + ' GIMBAL, ' + T.fixed + ' FIXED), ' + (H.drone + H.raider + H.ship + H.friendly) + ' hits: drones ' + H.drone + ', raiders ' + H.raider + ', ships ' + H.ship + ', friendly ' + H.friendly); } }
+    return f.apply(this, arguments); }; }
+setInterval(() => { try { gunBurstLog(); } catch (e) {} }, 500);
 
 // ----- the switch -----
 function gunSet(mode, why) { if (mode === GUN.mode) { say('Guns already ' + mode.toUpperCase()); return; } GUN.mode = mode; sound.cue('thunk'); gunSay(mode === 'gimbal' ? 'Guns GIMBAL: auto-track on EO/IR' : 'Guns FIXED: boresight'); if (why) log('guns: switched by ' + why); gunPanelDraw(); }
@@ -4837,7 +4894,7 @@ const gunC = document.createElement('canvas'); gunC.width = 256; gunC.height = 2
 const gunPanel = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1125), new THREE.MeshBasicMaterial({ map: gunT, transparent: true, toneMapped: false })), -17.5, -0.05, 0.8); gunPanel.renderOrder = 5; cockpit.add(gunPanel);
 { const plate = new THREE.Mesh(bbox(0.112, 0.124, 0.02, 0.006), M.pit); plate.quaternion.copy(gunPanel.quaternion); plate.position.copy(gunPanel.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(gunPanel.quaternion), 0.012); cockpit.add(plate); }
 let gunKey = '';
-function gunPanelDraw() { const key = GUN.mode + GUN.st + (GUN.st === 'lock' ? GUN.how : '') + (GUN.on ? 1 : 0) + (PT.hover.right === 'gunsw' || PT.hover.left === 'gunsw' ? 'h' : ''); if (key === gunKey) return; gunKey = key;
+function gunPanelDraw() { const dk = gunDocking(), key = GUN.mode + (dk ? 'dock' : GUN.st) + (GUN.st === 'lock' ? GUN.how : '') + (GUN.on ? 1 : 0) + (PT.hover.right === 'gunsw' || PT.hover.left === 'gunsw' ? 'h' : ''); if (key === gunKey) return; gunKey = key;
   const g = gunG, W = 256, H = 288, gim = GUN.mode === 'gimbal', hov = key.endsWith('h'); g.clearRect(0, 0, W, H); g.fillStyle = '#0a141c'; g.fillRect(0, 0, W, H); g.strokeStyle = hov ? '#ffffff' : '#6fc8ff'; g.lineWidth = hov ? 6 : 3; g.strokeRect(3, 3, W - 6, H - 6);
   g.textAlign = 'center'; g.fillStyle = '#8fa2b4'; g.font = '700 26px Oxanium, sans-serif'; g.fillText('GUNS', W / 2, 36);
   // the two positions, the lit one in amber
@@ -4846,7 +4903,7 @@ function gunPanelDraw() { const key = GUN.mode + GUN.st + (GUN.st === 'lock' ? G
   g.fillStyle = '#1b2a36'; g.fillRect(48, 58, 26, 120); g.strokeStyle = '#3a4a58'; g.lineWidth = 2; g.strokeRect(48, 58, 26, 120);
   g.fillStyle = '#c9d3dc'; g.beginPath(); g.arc(61, 118, 13, 0, 7); g.fill(); g.strokeStyle = '#c9d3dc'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(61, 118); g.lineTo(61, gim ? 66 : 170); g.stroke(); g.lineCap = 'butt';
   // the EO/IR lamp
-  const lamp = GUN.st === 'lock' ? (GUN.on ? '#ff3b30' : '#5fe08a') : GUN.st === 'track' ? '#ffb347' : '#2a3a46', txt = GUN.st === 'lock' ? (GUN.on ? 'ON TARGET' : GUN.how + ' LOCK') : GUN.st === 'track' ? 'TRACKING' : 'EO/IR SEARCH';
+  const lamp = GUN.st === 'lock' ? (GUN.on ? '#ff3b30' : '#5fe08a') : GUN.st === 'track' ? '#ffb347' : '#2a3a46', txt = dk ? 'EO/IR OFF' : GUN.st === 'lock' ? (GUN.on ? 'ON TARGET' : GUN.how + ' LOCK') : GUN.st === 'track' ? 'TRACKING' : 'EO/IR SEARCH';
   g.fillStyle = lamp; g.beginPath(); g.arc(40, 230, 16, 0, 7); g.fill(); g.textAlign = 'left'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = GUN.st === 'search' ? '#8fa2b4' : lamp; g.fillText(txt, 66, 239);
   gunT.needsUpdate = true; }
 gunPanelDraw();
@@ -4856,6 +4913,7 @@ gunPanelDraw();
 // ----- the gunsight shows the lock -----
 const GUN_RING = Math.tan(GUN_CONE) * 1.6 / 1.3 * 1024;   // the cone's radius on the glass, in canvas pixels (hudPt's projection)
 { const f = drawHud; drawHud = function () { f(); const g = hudG; gunPanelDraw(); if (S.dead || S.docked) { hudT.needsUpdate = true; return; }
+  if (gunDocking()) { g.save(); g.textAlign = 'center'; g.font = '700 20px Oxanium, sans-serif'; g.fillStyle = '#5a6c7a'; g.fillText('EO/IR OFF  DOCKING', 512, 512 + GUN_RING + 30); g.restore(); hudT.needsUpdate = true; return; }
   const gim = GUN.mode === 'gimbal', lock = GUN.st === 'lock', col = lock ? (GUN.on ? '#ff3b30' : '#5fe08a') : GUN.st === 'track' ? '#ffb347' : '#7fd0ff', blink = (clockT * 4 % 1) < 0.6;
   g.save(); g.textAlign = 'center';
   if (gim) { g.strokeStyle = col; g.globalAlpha = lock ? 0.95 : 0.45; g.lineWidth = lock ? 4 : 2; g.setLineDash(lock ? [] : [14, 12]); g.beginPath(); g.arc(512, 512, GUN_RING, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
@@ -5160,16 +5218,28 @@ function tcThreat() { const live = () => ENTS.find(x => x.fac === 'mid' && !x.de
   setTimeout(() => { const from = S.pos.clone().add(new THREE.Vector3(2500, 600, -5400).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai'); homers[homers.length - 1].life = 6; _tcLog('test card: dummy missile fired'); }, 4000); TC.key = ''; tcDraw(); }
 // CHASE (page 2): a target drone 800 m ahead on your heading, flying away at about your speed (Tov's note of 7 Dec 2026: practice chasing, closing and shooting
 // without the fleet shooting it first). The fleet leaves drones alone and they never shoot back. It weaves, gently at first and harder each minute, and paces you:
-// it speeds up when you close inside 700 m and eases off past 1.5 km. Press CHASE again for a fresh drone; a kill logs the gun kill time and pays nothing.
+// it speeds up when you close inside 700 m and eases off past 1.5 km. From build BC it also flies random manoeuvres (tcDroneJink). Press CHASE again for a fresh drone; a kill logs the gun kill time and pays nothing.
 const TCD = { d: null };
 function tcDroneOff() { const d = TCD.d; if (!d) return; TCD.d = null; world.remove(d.o); let i = ENTS.indexOf(d.e); if (i >= 0) ENTS.splice(i, 1); i = CONTACTS.indexOf(d.ct); if (i >= 0) CONTACTS.splice(i, 1); if (target === d.ct) target = null; }
 function tcChase() { tcDroneOff(); const o = buildOrev(); world.add(o); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), sp = clamp(S.vel.length(), 120, 230);
   const ct = { name: 'Target drone', he: 'מטרה', cls: 'Target drone, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 2, r: 7, plan: 'fighter', sq: { code: '0041', call: 'DRONE', type: 'Target drone', fac: 'Israelite' } };
   CONTACTS.push(ct); const e = makeFighter(o, 'mid', { contact: ct, drone: true, st: 'drone' }); ct.ent = e; o.position.copy(S.pos).addScaledVector(f, 800); o.quaternion.copy(S.q); e.vel.copy(f).multiplyScalar(sp);
   TCD.d = { o, ct, e, t: 0, sp }; target = ct; TC.thrT = tcNow(); say('Target drone 800 metres ahead. Guns.'); _tcLog('test card: CHASE staged, target drone 800 m ahead at ' + Math.round(sp) + ' m/s'); TC.key = ''; tcDraw(); }
-function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcLog('test card: CHASE drone down after ' + d.t.toFixed(1) + ' s'); TCD.d = null; return; }
+// Random manoeuvres (Tov's BA flight, 11 Dec 2026): every 2 to 5 s the drone picks a break, jink, climb, dive, roll, burst or brake at random, 1.2 to 3 s long,
+// turning at 20 to 40 deg/s at first and up to 60 deg/s after two minutes. The log counts them when the drone goes down.
+const TCD_MOVES = ['break', 'jink', 'climb', 'dive', 'roll', 'burst', 'brake'];
+function tcDroneJink(d, dt, A) { if (d.t < (d.next ?? 2.5)) return; const r = (a, b) => a + Math.random() * (b - a), sg = () => Math.random() < 0.5 ? -1 : 1, k = TCD_MOVES[Math.floor(Math.random() * TCD_MOVES.length)];
+  const w = (0.35 + Math.min(0.7, d.t / 170)) * r(1, 1.15), dur = k === 'jink' ? r(1.2, 1.8) : r(1.6, 3);
+  const m = { k, t0: d.t, end: d.t + dur, yaw: 0, pitch: 0, roll: 0, dv: 0 };
+  if (k === 'break') { m.yaw = sg() * w; m.pitch = r(-0.3, 0.3) * w; } else if (k === 'jink') { m.yaw = sg() * w * 1.2; m.pitch = sg() * w * 0.8; }
+  else if (k === 'climb') m.pitch = w; else if (k === 'dive') m.pitch = -w; else if (k === 'roll') { m.roll = sg() * 2.5; m.yaw = sg() * w * 0.4; }
+  else if (k === 'burst') m.dv = 70; else m.dv = -60;
+  d.m = m; d.n = (d.n || 0) + 1; d.next = m.end + r(1, 2.5) * (1.3 - Math.min(0.5, A)); }
+function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcLog('test card: CHASE drone down after ' + d.t.toFixed(1) + ' s, ' + (d.n || 0) + ' random manoeuvres'); TCD.d = null; return; }
   d.t += dt; const A = 0.25 + Math.min(0.6, d.t / 100), dist = d.o.position.distanceTo(S.pos), want = clamp(S.vel.length() + (dist < 700 ? 30 : dist > 1500 ? -40 : 0), 100, 300);
-  d.sp += clamp(want - d.sp, -dt * 25, dt * 25); d.o.rotateY(A * Math.sin(d.t * Math.PI / 3) * dt); d.o.rotateX(A * 0.6 * Math.sin(d.t * Math.PI / 4.5) * dt); d.o.updateMatrixWorld(true);
+  tcDroneJink(d, dt, A); const m = d.m, on = m && d.t < m.end ? Math.sin(Math.PI * (d.t - m.t0) / (m.end - m.t0)) : 0;   /* each manoeuvre eases in and out */
+  d.sp += clamp(want + (on ? m.dv * on : 0) - d.sp, -dt * 40, dt * 40); d.o.rotateY((A * 0.5 * Math.sin(d.t * Math.PI / 3) + (on ? m.yaw * on : 0)) * dt); d.o.rotateX((A * 0.3 * Math.sin(d.t * Math.PI / 4.5) + (on ? m.pitch * on : 0)) * dt);
+  if (on) d.o.rotateZ(m.roll * on * dt); d.o.updateMatrixWorld(true);
   d.e.vel.set(0, 0, -1).applyQuaternion(d.o.quaternion).multiplyScalar(d.sp); d.o.position.addScaledVector(d.e.vel, dt); }
 // ----- hooks: each wraps a game function, calls it unchanged, and notes what happened -----
 { const f = vcRun, row = { EW: 'vEW', COMMS: 'vCom', LIST: 'vList', DISPLAYS: 'vDisp', CARD: 'vCard' }; vcRun = function (alts, why) { const m = f(alts, why); if (m && row[m.g] && why !== 'test') tcMark(row[m.g], 1); return m; }; }

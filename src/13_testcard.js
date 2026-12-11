@@ -93,16 +93,28 @@ function tcThreat() { const live = () => ENTS.find(x => x.fac === 'mid' && !x.de
   setTimeout(() => { const from = S.pos.clone().add(new THREE.Vector3(2500, 600, -5400).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai'); homers[homers.length - 1].life = 6; _tcLog('test card: dummy missile fired'); }, 4000); TC.key = ''; tcDraw(); }
 // CHASE (page 2): a target drone 800 m ahead on your heading, flying away at about your speed (Tov's note of 7 Dec 2026: practice chasing, closing and shooting
 // without the fleet shooting it first). The fleet leaves drones alone and they never shoot back. It weaves, gently at first and harder each minute, and paces you:
-// it speeds up when you close inside 700 m and eases off past 1.5 km. Press CHASE again for a fresh drone; a kill logs the gun kill time and pays nothing.
+// it speeds up when you close inside 700 m and eases off past 1.5 km. From build BC it also flies random manoeuvres (tcDroneJink). Press CHASE again for a fresh drone; a kill logs the gun kill time and pays nothing.
 const TCD = { d: null };
 function tcDroneOff() { const d = TCD.d; if (!d) return; TCD.d = null; world.remove(d.o); let i = ENTS.indexOf(d.e); if (i >= 0) ENTS.splice(i, 1); i = CONTACTS.indexOf(d.ct); if (i >= 0) CONTACTS.splice(i, 1); if (target === d.ct) target = null; }
 function tcChase() { tcDroneOff(); const o = buildOrev(); world.add(o); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), sp = clamp(S.vel.length(), 120, 230);
   const ct = { name: 'Target drone', he: 'מטרה', cls: 'Target drone, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 2, r: 7, plan: 'fighter', sq: { code: '0041', call: 'DRONE', type: 'Target drone', fac: 'Israelite' } };
   CONTACTS.push(ct); const e = makeFighter(o, 'mid', { contact: ct, drone: true, st: 'drone' }); ct.ent = e; o.position.copy(S.pos).addScaledVector(f, 800); o.quaternion.copy(S.q); e.vel.copy(f).multiplyScalar(sp);
   TCD.d = { o, ct, e, t: 0, sp }; target = ct; TC.thrT = tcNow(); say('Target drone 800 metres ahead. Guns.'); _tcLog('test card: CHASE staged, target drone 800 m ahead at ' + Math.round(sp) + ' m/s'); TC.key = ''; tcDraw(); }
-function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcLog('test card: CHASE drone down after ' + d.t.toFixed(1) + ' s'); TCD.d = null; return; }
+// Random manoeuvres (Tov's BA flight, 11 Dec 2026): every 2 to 5 s the drone picks a break, jink, climb, dive, roll, burst or brake at random, 1.2 to 3 s long,
+// turning at 20 to 40 deg/s at first and up to 60 deg/s after two minutes. The log counts them when the drone goes down.
+const TCD_MOVES = ['break', 'jink', 'climb', 'dive', 'roll', 'burst', 'brake'];
+function tcDroneJink(d, dt, A) { if (d.t < (d.next ?? 2.5)) return; const r = (a, b) => a + Math.random() * (b - a), sg = () => Math.random() < 0.5 ? -1 : 1, k = TCD_MOVES[Math.floor(Math.random() * TCD_MOVES.length)];
+  const w = (0.35 + Math.min(0.7, d.t / 170)) * r(1, 1.15), dur = k === 'jink' ? r(1.2, 1.8) : r(1.6, 3);
+  const m = { k, t0: d.t, end: d.t + dur, yaw: 0, pitch: 0, roll: 0, dv: 0 };
+  if (k === 'break') { m.yaw = sg() * w; m.pitch = r(-0.3, 0.3) * w; } else if (k === 'jink') { m.yaw = sg() * w * 1.2; m.pitch = sg() * w * 0.8; }
+  else if (k === 'climb') m.pitch = w; else if (k === 'dive') m.pitch = -w; else if (k === 'roll') { m.roll = sg() * 2.5; m.yaw = sg() * w * 0.4; }
+  else if (k === 'burst') m.dv = 70; else m.dv = -60;
+  d.m = m; d.n = (d.n || 0) + 1; d.next = m.end + r(1, 2.5) * (1.3 - Math.min(0.5, A)); }
+function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcLog('test card: CHASE drone down after ' + d.t.toFixed(1) + ' s, ' + (d.n || 0) + ' random manoeuvres'); TCD.d = null; return; }
   d.t += dt; const A = 0.25 + Math.min(0.6, d.t / 100), dist = d.o.position.distanceTo(S.pos), want = clamp(S.vel.length() + (dist < 700 ? 30 : dist > 1500 ? -40 : 0), 100, 300);
-  d.sp += clamp(want - d.sp, -dt * 25, dt * 25); d.o.rotateY(A * Math.sin(d.t * Math.PI / 3) * dt); d.o.rotateX(A * 0.6 * Math.sin(d.t * Math.PI / 4.5) * dt); d.o.updateMatrixWorld(true);
+  tcDroneJink(d, dt, A); const m = d.m, on = m && d.t < m.end ? Math.sin(Math.PI * (d.t - m.t0) / (m.end - m.t0)) : 0;   /* each manoeuvre eases in and out */
+  d.sp += clamp(want + (on ? m.dv * on : 0) - d.sp, -dt * 40, dt * 40); d.o.rotateY((A * 0.5 * Math.sin(d.t * Math.PI / 3) + (on ? m.yaw * on : 0)) * dt); d.o.rotateX((A * 0.3 * Math.sin(d.t * Math.PI / 4.5) + (on ? m.pitch * on : 0)) * dt);
+  if (on) d.o.rotateZ(m.roll * on * dt); d.o.updateMatrixWorld(true);
   d.e.vel.set(0, 0, -1).applyQuaternion(d.o.quaternion).multiplyScalar(d.sp); d.o.position.addScaledVector(d.e.vel, dt); }
 // ----- hooks: each wraps a game function, calls it unchanged, and notes what happened -----
 { const f = vcRun, row = { EW: 'vEW', COMMS: 'vCom', LIST: 'vList', DISPLAYS: 'vDisp', CARD: 'vCard' }; vcRun = function (alts, why) { const m = f(alts, why); if (m && row[m.g] && why !== 'test') tcMark(row[m.g], 1); return m; }; }

@@ -30,11 +30,14 @@ for (const c of CONTACTS) { if (c.plan === 'gate') continue;
   const big = c.obj === station ? { shMax: 1e9, hlMax: 1e9, kind: 'station' } : c.kind === 'W' ? { shMax: 4e4, hlMax: 1.5e5, kind: 'capital' } : c.F ? { shMax: 1500, hlMax: 3000, kind: 'freighter', r: 45 } : null;
   if (big) c.ent = addEnt(c.obj, Object.assign({ fac: 'isr', contact: c, r: c.r, F: c.F }, big)); }
 // ----- fighter flight and AI -----
-const FIGHTER = { rate: 1.25, angAcc: 3.2, acc: 70, cruise: 210, max: 330 };
+const FIGHTER = { rate: 1.25, angAcc: 3.2, acc: 70, cruise: 210, max: 330,
+  // raiders (build BC, Tov 11 Dec 2026: "very difficult to get a fighter in front of me"): top rate 1.05 rad/s (60 deg/s, was 72), and a turn limited by
+  // sideways acceleration, so rate = midG / speed: 60 deg/s up to 180 m/s, 52 at cruise 210, 33 at 330. A fast raider turns wide; your pitch is 66 deg/s at any speed. First pass.
+  midRate: 1.05, midG: 190 };
 const _fa = new THREE.Vector3(), _ff = new THREE.Vector3(), _fu = new THREE.Vector3(), _fw = new THREE.Vector3(), _fq = new THREE.Quaternion();
 function flyFighter(e, dt, want, spdWant) { const q = e.obj.quaternion; _ff.set(0, 0, -1).applyQuaternion(q); _fu.set(0, 1, 0).applyQuaternion(q);
   _fa.crossVectors(_ff, want); let sn = _fa.length(); const cs = _ff.dot(want); if (sn < 1e-6) { if (cs > 0) _fa.set(0, 0, 0); else { _fa.copy(_fu); sn = 1; } }
-  const ang = Math.atan2(sn, cs); const RATE = e.calm ? e.calmRate || 0.16 : FIGHTER.rate, AACC = e.calm ? 0.6 : FIGHTER.angAcc; /* a flight that is not fighting flies smoothly: 2 g turns, no snap */ _fw.copy(_fa).normalize().multiplyScalar(Math.min(RATE, Math.sqrt(2 * AACC * ang) * 0.9));
+  const ang = Math.atan2(sn, cs); const RATE = e.calm ? e.calmRate || 0.16 : e.fac === 'mid' ? Math.min(FIGHTER.midRate, FIGHTER.midG / Math.max(60, e.spd || 0)) : FIGHTER.rate, AACC = e.calm ? 0.6 : FIGHTER.angAcc; /* a flight that is not fighting flies smoothly: 2 g turns, no snap */ _fw.copy(_fa).normalize().multiplyScalar(Math.min(RATE, Math.sqrt(2 * AACC * ang) * 0.9));
   // bank into the turn like an aircraft: roll so the lift vector points into the turn
   const side = _fa.lengthSq() > 1e-8 ? _fa.clone().cross(_ff).normalize() : null;
   const upWant = side && ang > 0.05 ? _fu.clone().lerp(side.negate(), Math.min(1, ang * 1.5)).normalize() : new THREE.Vector3(0, 1, 0).addScaledVector(_ff, -_ff.y).normalize();
@@ -130,10 +133,26 @@ function aiFighter(e, dt) {
       if (e.burst <= 0) e.fireT = 0.5 + Math.random() * 0.5; }
     if (d < 260 || (clockT - e.lastHit < 0.6 && Math.random() < dt * 2)) { e.st = 'break'; e.t = 0; const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
       e.breakDir = r.addScaledVector(want, -r.dot(want)).normalize().addScaledVector(want, 0.3).normalize(); } }
+  if (e.fac === 'mid' && want && e.st !== 'patrol' && e.st !== 'flee' && !e.calm) want = raiderJink(e, dt, want);
   flyFighter(e, dt, want, spd);
   // keep fighters out of the big hulls
   if (!e.noAvoid) fighterAvoid(e, dt);   // along the hull's surface normal; inside the fighter bay, held off the walls (11_xbay.js)
   for (const gl of e.obj.userData.glows || []) gl.material.opacity = 0.5 + 0.5 * clamp(e.spd / FIGHTER.max, 0, 1); }
+// ----- raider jinks (build BC, Tov 11 Dec 2026): random jinks within the turn limits, more often the more experienced the pilot -----
+// Each raider gets an experience at first sight: rookie 0.2, regular 0.5 or veteran 0.9 (40/40/20). A jink throws its heading 15 to 45 deg off for 0.5 to 1.4 s;
+// flyFighter's turn limit (midRate, midG) still caps how hard it can follow that. With you inside 3 km and your nose within 25 deg of it, a veteran jinks about
+// every 1.4 s and a rookie about every 3.5 s; otherwise a third as often.
+const RXP = [[0.2, 'rookie'], [0.5, 'regular'], [0.9, 'veteran']];
+function raiderXp(e) { if (e.xp == null) { const r = Math.random(); e.xp = r < 0.4 ? 0.2 : r < 0.8 ? 0.5 : 0.9; } return e.xp; }
+function raiderJink(e, dt, want) { const xp = raiderXp(e), P = e.obj.position, rel = _ad.copy(P).sub(S.pos), d = rel.length();
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), threat = !S.dead && d < 3000 && fwd.dot(rel.divideScalar(d || 1)) > Math.cos(25 * Math.PI / 180);
+  if (e.jk && clockT < e.jk.end) return want.clone().addScaledVector(e.jk.v, e.jk.k).normalize();
+  const every = (4.2 - 3.1 * xp) * (threat ? 1 : 3); if (Math.random() < dt / every) {
+    const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5); r.addScaledVector(want, -r.dot(want)).normalize();
+    const a = (15 + Math.random() * 30) * Math.PI / 180; e.jk = { v: r, k: Math.tan(a), end: clockT + 0.5 + Math.random() * 0.9 }; e.jinks = (e.jinks || 0) + 1; }
+  return want; }
+{ const f = spawnRaid; spawnRaid = function () { const r = f.apply(this, arguments); try { const n = { rookie: 0, regular: 0, veteran: 0 }; for (const e of raid.list) n[RXP.find(x => x[0] === raiderXp(e))[1]]++;
+  log('raid pilots: ' + n.veteran + ' veteran, ' + n.regular + ' regular, ' + n.rookie + ' rookie'); } catch (err) {} return r; }; }
 // ----- per-frame update -----
 const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3(), _bz = new THREE.Vector3(0, 0, 1), _seg = new THREE.Vector3(), _rel = new THREE.Vector3();
 function segHit(p0, d, len, c, r) { _rel.copy(c).sub(p0); const t = clamp(_rel.dot(d), 0, len); return _rel.addScaledVector(d, -t).lengthSq() < r * r ? t : -1; }
