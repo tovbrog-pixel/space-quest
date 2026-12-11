@@ -189,6 +189,8 @@ function updateDock(dt) { const pad = BAY.pads[1], rest = _lv.copy(pad).add(new 
   if (insideBay(S.pos, 4)) { const v = S.lane ? S.spd : S.vel.length(), dx = Math.abs(S.pos.x - pad.x), dz = Math.abs(S.pos.z - pad.z);
     if (!BAY.cleared && !BAY.warned) { BAY.warned = true; say('No docking clearance. Comms: Request docking.'); }
     if (BAY.cleared && v < 10 && dx < 34 && dz < 44) { BAY.phase = 'settle'; BAY.t = 0; sound.cue('lock'); say('Pad two has you. Hands off.'); } } else BAY.warned = false; }
+// a ship whose pad holds you (or is settling you) is no solid to you; Yehoshua's hangar (11_xyeh.js) sets its own test in userData.dockHeld
+function dockHeld(o) { return o === station ? !!((S.docked && S.dockAt !== 'yeh') || BAY.phase) : !!(o.userData.dockHeld && o.userData.dockHeld()); }
 const DOCK_RANGE = () => Math.round(S.pos.distanceTo(_lv.set(BAY.c.x, BAY.c.y, BAY.mouth)));
 
 // ----- once the combat module is up: give the craft hit points and hand the ship flights to the fighter AI -----

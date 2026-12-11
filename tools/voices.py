@@ -11,7 +11,7 @@ VOICE = {'ctlA': ('am_michael', 'en-us'), 'ctlB': ('bf_emma', 'en-gb'), 'zev71':
 IPA = {"arba-echad": "ˈɑːɹbɑː eɪhˈɑːd", "sheva-echad": "ʃˈɛvɑː eɪhˈɑːd", "sheva-shtayim": "ʃˈɛvɑː ʃtˈaɪjim", "sheva-shalosh": "ʃˈɛvɑː ʃɑːlˈoʊʃ",
        "Sheva-echad": "ʃˈɛvɑː eɪhˈɑːd", "Sheva-shtayim": "ʃˈɛvɑː ʃtˈaɪjim", "B'hatzlacha": "bəhɑːtslˈɑːhɑː", "Mazal tov": "mˈɑːzɑːl tˈoʊv",
        "Shofar": "ʃoʊfˈɑːɹ", "Magen": "mɑːɡˈɛn", "Kibalti": "kibˈɑːlti", "kibalti": "kibˈɑːlti", "Todah": "toʊdˈɑː", "Shilo": "ʃiːlˈoʊ", "Gilad": "ɡiːlˈɑːd", "Zevulun": "zəvuːlˈuːn",
-       "Yehoshua": "jəhoʊʃˈuːɑː", "Benayahu": "bənɑːjˈɑːhuː", "Yoav": "joʊˈɑːv", "Kinor": "kinˈoʊɹ", "Ken": "kˈɛn", "rega": "ɹˈɛɡɑː", "Gidons": "ɡidˈoʊnz", "Shalom": "ʃɑːlˈoʊm"}
+       "Yehoshua": "jəhoʊʃˈuːɑː", "Benayahu": "bənɑːjˈɑːhuː", "Yoav": "joʊˈɑːv", "Kinor": "kinˈoʊɹ", "Ken": "kˈɛn", "rega": "ɹˈɛɡɑː", "Gidons": "ɡidˈoʊnz", "Shalom": "ʃɑːlˈoʊm", "bow": "bˈaʊ"}   # bow: the ship's front, never the ribbon
 PAT = re.compile(r"(?<![\w'])(" + "|".join(re.escape(w) for w in sorted(IPA, key=len, reverse=True)) + r")(?![\w-])")
 def phonemes(text, lang):
     out, pos = [], 0

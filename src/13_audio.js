@@ -4,7 +4,7 @@
 function audioCheck(why) { const C = sound.ctx; if (!C) { log('audio ' + why + ': not started'); return; } if (C.state !== 'running') C.resume(); log('audio ' + why + ': ' + C.state + ', ' + C.sampleRate + ' Hz, output ' + (C.sinkId && typeof C.sinkId === 'string' ? C.sinkId : 'system default')); }
 function restartAudio(why) { const old = sound.ctx; if (!old) return; sound.ctx = null; startAudio(); try { old.close(); } catch (e) {} audioCheck('rebuilt, ' + why); }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) { let t = 0; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(t); t = setTimeout(() => restartAudio('sound devices changed'), 1200); }); }
-const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; }, bay() {} };
+const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; }, bay() {}, klaxon() {}, clamp() {}, door() {}, field() {} };
 function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const C = new (window.AudioContext || window.webkitAudioContext)(); sound.ctx = C;
   const comp = C.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(C.destination);
@@ -24,7 +24,7 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const sh = C.createWaveShaper(); const cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 1.4) / Math.tanh(1.4); } sh.curve = cv;
   rbus.connect(hp); hp.connect(lp); lp.connect(sh); sh.connect(master); sound.radioBus = rbus;
   const burst = (len, g0) => { const s = C.createBufferSource(); s.buffer = nb; const g = C.createGain(); const t = C.currentTime; g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(g); g.connect(rbus); s.start(t, Math.random()); s.stop(t + len + 0.05); };
-  const tone = (f0, f1, len, g0, type = 'sine', bus = master) => { const o = C.createOscillator(); o.type = type; const g = C.createGain(); const t = C.currentTime; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+  const tone = (f0, f1, len, g0, type = 'sine', bus = master, delay = 0) => { const o = C.createOscillator(); o.type = type; const g = C.createGain(); const t = C.currentTime + delay; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); };
   // a filtered noise thump for gunfire, hits and explosions
   const thump = (len, g0, f) => { const s = C.createBufferSource(); s.buffer = nb; const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f; const g = C.createGain(); const t = C.currentTime;
@@ -79,13 +79,22 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     if (k < 0.4) { const n = 8 + (Math.random() * 10 | 0); for (let i = 0; i < n; i++) { nhit(t + i * 0.045, 0.03, 2600, 3, 0.12, out); } tone(120, 110, n * 0.045, 0.03, 'square', out); }   // impact wrench
     else if (k < 0.75) { for (let i = 0; i < 10; i++) nhit(t + i * 0.08, 0.012, 3800, 8, 0.1, out); }   // ratchet
     else nhit(t, 1.0 + Math.random(), 4200, 0.9, 0.05, out); };   // air hiss
-  const babble = () => { const ids = Object.keys(bufs).filter(id => LINES[id] && /^ctl/.test(LINES[id].v));   /* Shilo's own controllers, slowed and muffled */ const pool = ids.length ? ids : Object.keys(bufs); if (!pool.length) return; const t = C.currentTime + 0.9, out = pan();
-    tone(660, 660, 0.3, 0.04, 'sine', out); setTimeout(() => tone(520, 520, 0.4, 0.04, 'sine', out), 330);   // the PA chime, then a voice too muffled to make out
+  let milNow = false;
+  const babble = () => { const ids = Object.keys(bufs).filter(id => LINES[id] && (milNow ? LINES[id].v === 'yehoshua' : /^ctl/.test(LINES[id].v)));   /* on Yehoshua her own deck voice */   /* Shilo's own controllers, slowed and muffled */ const pool = ids.length ? ids : Object.keys(bufs); if (!pool.length) return; const t = C.currentTime + 0.9, out = pan();
+    if (milNow) { for (let i = 0; i < 3; i++) tone(880, 880, 0.12, 0.05, 'square', out, i * 0.18); } else { tone(660, 660, 0.3, 0.04, 'sine', out); setTimeout(() => tone(520, 520, 0.4, 0.04, 'sine', out), 330); }   // Yehoshua: three hard pips; Shilo: the two-note chime   // the PA chime, then a voice too muffled to make out
     for (const [rate, off] of [[0.9, 0], [0.84, 0.35]]) { const b = bufs[pool[(Math.random() * pool.length) | 0]]; const s = C.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
       const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = 0.9; const lp2 = C.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 850; const g = C.createGain(); g.gain.value = 0.55;
       s.connect(bp); bp.connect(lp2); lp2.connect(g); g.connect(out); s.start(t + off); s.stop(t + off + Math.min(3.5, b.duration)); } };
   const BAYT = { pa: 6, clank: 2, tool: 3 };
-  sound.bay = (level, moving, work, dt) => { const t = C.currentTime; bayG.gain.setTargetAtTime(paused ? 0 : level * 0.8, t, 0.6); motG.gain.setTargetAtTime(level * Math.min(2, moving) * 0.035, t, 0.3); motor.frequency.setTargetAtTime(120 + moving * 25, t, 0.4);
+  // Yehoshua's deck klaxon (build AZ): a two-tone square horn, harder than anything on Shilo, when you are cleared, clamped and released
+  sound.klaxon = (n = 3) => { const out = pan(); for (let i = 0; i < n; i++) { tone(420, 420, 0.32, 0.07, 'square', out, i * 0.7); tone(330, 330, 0.32, 0.07, 'square', out, i * 0.7 + 0.35); } };
+  // the clamps closing: a deep metal slam with a ring after it
+  sound.clamp = () => { const out = pan(), t = C.currentTime; nhit(t, 0.25, 600, 2, 0.4, out); tone(70, 45, 0.6, 0.18, 'triangle', out); tone(1240, 1210, 0.9, 0.03, 'sine', out); };
+  // Yehoshua's blast doors running: a long low grind (heard outside the hangar too, through the hull and your own)
+  sound.door = () => { tone(52, 46, 6.5, 0.09, 'sawtooth'); tone(104, 92, 6.5, 0.03, 'square'); };
+  // Shilo's bay field: a falling crackle as it drops, a rising hum as it comes back
+  sound.field = up => { tone(up ? 180 : 900, up ? 900 : 160, up ? 0.9 : 0.4, 0.035, 'sawtooth'); };
+  sound.bay = (level, moving, work, dt, mil) => { milNow = !!mil; if (mil) { BAYT.clank = Math.min(BAYT.clank, 2.5); } const t = C.currentTime; bayG.gain.setTargetAtTime(paused ? 0 : level * 0.8, t, 0.6); motG.gain.setTargetAtTime(level * Math.min(2, moving) * 0.035, t, 0.3); motor.frequency.setTargetAtTime(120 + moving * 25, t, 0.4);
     if (!level || paused) return; if ((BAYT.pa -= dt) < 0) { BAYT.pa = 14 + Math.random() * 18; babble(); } if ((BAYT.clank -= dt) < 0) { BAYT.clank = 1.5 + Math.random() * 4; clank(); }
     if ((BAYT.tool -= dt) < 0) { BAYT.tool = work ? 0.8 + Math.random() * 1.8 : 6 + Math.random() * 7; tool(); } };
   // recorded radio voices: decoded once, each played from the direction of the ship or station that speaks it

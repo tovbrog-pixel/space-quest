@@ -23,7 +23,7 @@ function ptTargets() { fnDraw(); if (KB.on) kbDraw(); const L = [fnPanel, endPan
 // what the hit means: a key that names the thing under the finger, and what the trigger does to it
 function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === listPanel) { const h = listAt(u.x, u.y); return h ? { key: listKey(h), row: h.row || null, enter: h.row ? null : drawList, act: () => listAct(h) } : null; }
-  if (m === commPanel) { const i = Math.floor(((1 - u.y) * 400 - 60) / 66), o = comm.opts; return o && i >= 0 && i < o.list.length ? { key: 'comm' + i, enter: () => { comm.sel = i; comm.idle = 0; drawComm(); }, act: () => commSend(i) } : null; }
+  if (m === commPanel) { const o = comm.opts, i = o ? Math.floor(((1 - u.y) * 400 - 60) / (o.list.length > 4 ? 54 : 66)) : -1; return o && i >= 0 && i < o.list.length ? { key: 'comm' + i, enter: () => { comm.sel = i; comm.idle = 0; drawComm(); }, act: () => commSend(i) } : null; }
   if (m === kbPanel) { const k = kbAt(u.x, u.y); return k ? { key: 'kb' + k.id, enter: kbDraw, act: () => kbPress(k) } : null; }
   if (m === endPanel) return { key: 'end', enter: endDraw, act: endFlight };
   if (m === fnPanel) { const i = clamp(Math.floor(u.x * FN.length), 0, FN.length - 1); return { key: 'fn' + i, fn: i, act: FN[i][1] }; }

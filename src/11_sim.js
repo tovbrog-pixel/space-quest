@@ -22,7 +22,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
   if (e.code === 'KeyH') helpOn = !helpOn; if (e.code === 'KeyR') reset(); if (e.code === 'KeyV') enterVR(); if (e.code === 'Escape') { paused = true; showMenu(true); }
   if (e.code === 'KeyE') toggleEmcon(); if (e.code === 'KeyK') toggleGuide();
   if (e.code === 'KeyB') openComm(!comm.open);
-  if (comm.open && /^Digit[1-4]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
+  if (comm.open && /^Digit[1-5]$/.test(e.code)) commSend(+e.code.slice(5) - 1);
   if (e.code === 'KeyX') toggleMatch();
   if (e.code === 'KeyP' && !e.repeat) voiceStart(); if (e.code === 'KeyI' && !e.repeat) snapHold(true); if (e.code === 'KeyL') toggleList(); if (e.code === 'KeyU') toggleAssist(); if (e.code === 'KeyN') stepRadarRange(); if (e.code === 'KeyO') tutSkip(); if (e.code === 'KeyY') nextFriendly(); if (e.code === 'KeyZ') stepRearCam();
   if (e.code === 'KeyG') toggleCaps();
@@ -139,7 +139,7 @@ function goalClear(p) { let moved = false; for (let it = 0; it < 2; it++) for (c
 const HM = { so: null, L: 0, sd: 0 };
 // the first place along a course that comes within 'keep' of a hull (the margin widens with distance); null when the way is clear
 function hullMarch(aim, dGoal, keep, look) { const N = 8; let hL = 1e9, found = false;
-  for (let i = 0; i <= SOLIDS.length; i++) { const so = SOLIDS[i] || null; if (so) { if (!so.o.visible) continue; if (so.o === station && (S.docked || BAY.phase)) continue; if (target && so.o === target.obj) continue; /* the ship you are joining is no obstacle: your slot beside it sets that distance */ }
+  for (let i = 0; i <= SOLIDS.length; i++) { const so = SOLIDS[i] || null; if (so) { if (!so.o.visible) continue; if (dockHeld(so.o)) continue; if (target && so.o === target.obj) continue; /* the ship you are joining is no obstacle: your slot beside it sets that distance */ }
     const reach = so ? look : look * 2;
     for (let k = 0; k <= N; k++) { const L = reach * k / N; if (L > dGoal || L >= hL) break; const sd = hullSd(so, _ah.copy(S.pos).addScaledVector(aim, L)); if (sd < keep + L * 0.12) { HM.so = so; HM.L = hL = L; HM.sd = sd - L * 0.12; found = true; break; } } }
   return found ? HM : null; }
@@ -375,7 +375,7 @@ function flight(dt) {
   if (Math.abs(ax) < 60 && radial < 140 && S.vel.dot(LANE_D) > S.vel.length() * 0.6 && S.vel.length() > 20) { S.lane = { t: 0 }; S.cruiseOn = false; say('Lane engaged. Hands off; the lane flies you.'); sound.cue('laneIn');
     radioId('laneIn'); }
   // collisions
-  collideT -= dt; for (const so of SOLIDS) { if (!so.o.visible) continue; if (so.o === station && (S.docked || BAY.phase)) continue; /* on the pad the bay has you */ const lp = so.o.worldToLocal(S.pos.clone().add(world.position)); const d = so.sd(lp);
+  collideT -= dt; for (const so of SOLIDS) { if (!so.o.visible) continue; if (dockHeld(so.o)) continue; /* on the pad the bay has you */ const lp = so.o.worldToLocal(S.pos.clone().add(world.position)); const d = so.sd(lp);
     if (d < 12) { const e = 2; const g = new THREE.Vector3(so.sd(lp.clone().add(new THREE.Vector3(e, 0, 0))) - so.sd(lp.clone().add(new THREE.Vector3(-e, 0, 0))),
         so.sd(lp.clone().add(new THREE.Vector3(0, e, 0))) - so.sd(lp.clone().add(new THREE.Vector3(0, -e, 0))), so.sd(lp.clone().add(new THREE.Vector3(0, 0, e))) - so.sd(lp.clone().add(new THREE.Vector3(0, 0, -e)))).normalize();
       g.transformDirection(so.o.matrixWorld); S.pos.addScaledVector(g, 12 - d); const vn = S.vel.dot(g); if (vn < 0) S.vel.addScaledVector(g, -vn * 1.4); S.spd *= 0.5;
