@@ -28,7 +28,7 @@ function flightOnStation(F, frac, vulLeft) { const P = 2 * F.leg + 2 * Math.PI *
   L.obj.lookAt(_wgb.copy(L.obj.position).sub(_wga)); L.vel.copy(_wga).multiplyScalar(WING.CAP); L.spd = WING.CAP; L.down = false; L.obj.visible = true; L.st = 'patrol'; L.tgt = null;
   if (F.wing) { const W = F.wing; W.obj.quaternion.copy(L.obj.quaternion); W.obj.position.copy(_wgb.set(170, 0, 100).applyQuaternion(L.obj.quaternion).add(L.obj.position)); W.vel.copy(L.vel); W.spd = WING.CAP; W.down = false; W.obj.visible = true; W.st = 'patrol'; W.tgt = null; } }
 function flightDown(F, rest) { F.phase = 'down'; F.t = F.single && WING.ready2 ? 40 + Math.random() * 520 : rest; F.go = false; F.ferry = null; for (const e of F.members) if (!e.dead) wingPark(F, e); }
-function wingPark(F, e) { e.down = true; e.tgt = null; e.st = 'patrol'; e.vel.set(0, 0, 0); e.spd = 0; e.w.set(0, 0, 0); e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = !!F.alert;
+function wingPark(F, e) { e.down = true; e.tgt = null; e.st = 'patrol'; e.vel.set(0, 0, 0); e.spd = 0; e.w.set(0, 0, 0); e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = !!F.alert && e.obj.visible;   /* a replacement stays below decks: no ship pops onto a pad (11_xbay.js) */
   if (F.alert) { const i = F.members.indexOf(e); e.obj.position.copy(BAY.pads[i ? 2 : 0]).add(_wga.set(0, 2.2, 0)); e.obj.rotation.set(0, Math.PI, 0); } }
 // a single ship picks its own errand each time it goes out: a training racetrack somewhere in the sector, or a ferry run to another deck
 function singleErrand(F) { const others = WING.homes.filter(h => h !== F.home);
@@ -36,14 +36,17 @@ function singleErrand(F) { const others = WING.homes.filter(h => h !== F.home);
   const a = Math.random() * Math.PI * 2, r = 7000 + Math.random() * 16000, door = F.home.door(_wga); F.ferry = null; F.note = 'Training flight, single ship';
   F.c = new THREE.Vector3(door.x + Math.cos(a) * r, door.y + (Math.random() - 0.3) * 4000, door.z + Math.sin(a) * r); const ax = Math.random() * Math.PI; F.a.set(Math.cos(ax), 0, Math.sin(ax)); F.b.crossVectors(_wUp, F.a).normalize();
   F.leg = 8000 + Math.random() * 14000; F.vul = 240 + Math.random() * 480; }
-function flightLaunch(F) { if (F.single) singleErrand(F); const door = F.home.door(_wga).clone(), out = F.home.out(_wgb).clone().sub(door).normalize(); F.phase = 'out'; F.go = false; let k = 0;
-  for (const e of F.members) { if (e.dead) continue; e.down = false; e.obj.visible = true; e.st = 'patrol'; e.tgt = null; e.s = 0;
+function flightLaunch(F) { if (F.home.bay && !bayLaunchOK(F)) return;   // both lift plates busy: wait
+  if (F.single) singleErrand(F); const door = F.home.door(_wga).clone(), out = F.home.out(_wgb).clone().sub(door).normalize(); F.phase = 'out'; F.go = false; let k = 0;
+  for (const e of F.members) { if (e.dead) continue; e.down = false; e.s = 0;
+    if (F.home.bay) { bayLaunch(F, e); continue; }   // off the pads or up the lifts and out along the lanes (11_xbay.js)
+    e.obj.visible = true; e.st = 'patrol'; e.tgt = null;
     if (!F.alert) { e.obj.position.copy(door).addScaledVector(out, -70 * k); e.obj.lookAt(_wgc.copy(e.obj.position).sub(out)); }
     e.spd = F.alert ? 20 : 120; e.vel.copy(out).multiplyScalar(e.spd); e.launchT = clockT + k * 2.5; k++; }
   log(F.name + ' ' + (F.single ? F.lead.contact.name.split(' ')[1] + ': ' + F.note : 'flight') + ' launched'); if (F.onLaunch) F.onLaunch(); }
 function wingInit() { WING.ready = true; const gate = gates[2].position, toGate = gate.clone().sub(station.position).setY(0).normalize(), across = new THREE.Vector3().crossVectors(_wUp, toGate).normalize();
-  const bayHome = { name: 'Shilo', door: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 60), out: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 1800) };
-  const shipHome = (ship, side) => ({ name: CONTACTS.find(c => c.obj === ship).name, door: v => v.set(side * 160, -90, 0).applyQuaternion(ship.quaternion).add(ship.position), out: v => v.set(side * 1700, -200, 0).applyQuaternion(ship.quaternion).add(ship.position) });
+  const bayHome = { name: 'Shilo', bay: true, door: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 60), out: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 1800) };
+  const shipHome = (ship, side) => ({ name: CONTACTS.find(c => c.obj === ship).name, door: v => v.set(side * 160, ship === yehoshua ? -170 : -90, 0) /* Yehoshua: -90 sat 18 m inside her hull; -170 is 60 m under the keel (11 Dec 2026) */.applyQuaternion(ship.quaternion).add(ship.position), out: v => v.set(side * 1700, -200, 0).applyQuaternion(ship.quaternion).add(ship.position) });
   WING.homes.push(bayHome);
   const ent = o => { const c = CONTACTS.find(x => x.obj === o); return (c.ent = o.userData.ent); };
   // Shilo's gate patrol: two pairs sharing one station 6 km short of gate three, flying across the raiders' way in
@@ -76,7 +79,7 @@ function wingTarget(e, list) { const L = e.flt.lead; let best = null, bd = 1e9; 
   if (!best && L.tgt && !L.tgt.dead && L.st !== 'patrol' && L.tgt.obj.position.distanceTo(e.obj.position) < 2200) best = L.tgt; return best; }
 // steering for a flight member that is not shooting at anything: returns the direction to fly and the speed to hold
 function flightSteer(e, dt) { const F = e.flt, P = e.obj.position, L = F.lead; e.calmRate = 0.16; e.noAvoid = false;
-  if (e !== L && wingUp(L)) { // wingman: hold the slot on the lead. Cruising: 200 m out, 30 degrees aft. Lead fighting: supporting position, 650 m back and 250 m out
+  if (e !== L && wingUp(L) && !L.bay) {   // no formation while the lead flies a bay lane: each ship flies its own // wingman: hold the slot on the lead. Cruising: 200 m out, 30 degrees aft. Lead fighting: supporting position, 650 m back and 250 m out
     const fight = L.st !== 'patrol' && !!L.tgt, lq = L.obj.quaternion, slot = _wga.set(fight ? 250 : 170, fight ? 40 : 0, fight ? 650 : 100).applyQuaternion(lq).add(L.obj.position), tf = _wgb.set(0, 0, -1).applyQuaternion(lq);
     const to = _wgc.copy(slot).sub(P), d = to.length(), along = to.dot(tf), want = new THREE.Vector3(); e.calmRate = fight ? 0.9 : 0.45; e.noAvoid = L.noAvoid;
     if (d > 500) want.copy(to).normalize(); else { want.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 140); if (want.length() > 0.6) want.setLength(0.6); want.add(tf).normalize(); }
@@ -89,6 +92,7 @@ function flightSteer(e, dt) { const F = e.flt, P = e.obj.position, L = F.lead; e
   if (F.phase === 'cap') { if (e.s == null || trackAt(F, e.s, _wga).distanceTo(P) > 2500) e.s = trackNearest(F, P); e.s += WING.CAP * dt; return { want: trackAt(F, e.s + 900, _wga).clone().sub(P).normalize(), spd: WING.CAP, calm: true }; }
   // rtb: to the approach point, then down the line to the door, and you are home
   // the alert pair flies right in to its own pads; the others are taken aboard at the door
+  if (F.home.bay) return bayRecover(F, e);   // Shilo: in along a lane to a pad or a lift (11_xbay.js)
   const door = F.alert ? BAY.pads[F.members.indexOf(e) ? 2 : 0].clone().add(_wga.set(0, 8, 0)) : F.home.door(_wga).clone(), app = F.home.out(_wgb).clone(), near = P.distanceTo(app) < 900 || e.onFinal; if (near) e.onFinal = true; e.noAvoid = !!e.onFinal;
   const dd = P.distanceTo(door); if (e.onFinal && dd < (F.alert ? 35 : 130)) { e.onFinal = false; wingPark(F, e); return null; }
   return { want: (e.onFinal ? door : app).sub(P).normalize(), spd: e.onFinal ? (dd < 500 ? 45 : 110) : WING.OUT, calm: true }; }

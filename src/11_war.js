@@ -102,6 +102,7 @@ const PLAYER = { isPlayer: true, get obj() { return { position: S.pos, visible: 
 function aiFighter(e, dt) {
   if (e.gone || e.drone || e.down) return;   // the check-ride drone is flown by the tutorial; a raider that ran for deep space is out of the fight; without this its departure call repeated every frame
   if (e.dead) { if (e.respawn && clockT > e.respawn) { e.dead = false; e.respawn = 0; e.hl = e.hlMax; e.sh = e.shMax; if (e.flt) { e.down = true; e.obj.visible = false; } else { e.obj.visible = true; e.obj.position.copy((e.loop || LOOP)[0]); } e.st = 'patrol'; } return; }
+  if (e.bay) { railStep(e, dt); return; }   // flying a fixed lane in or out of the fighter bay (11_xbay.js)
   e.t -= dt; e.fireT -= dt; e.sh = Math.min(e.shMax, e.sh + dt * (clockT - e.lastHit > 6 ? e.shMax * 0.05 : 0));
   const P = e.obj.position; let want = null, spd = FIGHTER.cruise; e.calm = false; e.noAvoid = false;
   // choose a target: raiders prefer freighters unless the player is close or has shot them; the patrol hunts raiders (and you, if you turn)
@@ -111,7 +112,7 @@ function aiFighter(e, dt) {
     e.tgt = best; e.t = 0; if (best && e.st === 'patrol') e.st = 'attack'; if (!best && e.fac === 'isr') e.st = 'patrol'; }
   if (e.fac === 'mid' && e.hl < e.hlMax * 0.25 && e.st !== 'flee') { e.st = 'flee'; e.fleeDir = P.clone().sub(station.position).normalize(); }
   if (e.st === 'flee') { want = e.fleeDir; spd = FIGHTER.max; if (P.distanceTo(S.pos) > 14000) { e.gone = true; e.obj.visible = false; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; radioId('w_flee'); } }
-  else if ((e.st === 'patrol' || !e.tgt) && e.flt) { const fs = flightSteer(e, dt); if (!fs) return; want = fs.want; spd = fs.spd; e.calm = fs.calm; }
+  else if ((e.st === 'patrol' || !e.tgt || bayHeld(e)) && e.flt) { const fs = flightSteer(e, dt); if (!fs) return; want = fs.want; spd = fs.spd; e.calm = fs.calm; }
   else if (e.st === 'patrol' || !e.tgt) { const LP = e.loop || LOOP; e.wp = e.wp || 0; if (P.distanceTo(LP[e.wp]) < 400) e.wp = (e.wp + 1) % 8; want = _ad.copy(LP[e.wp]).sub(P).normalize().clone(); spd = 190; }
   else if (e.st === 'break') { want = e.breakDir; spd = FIGHTER.max; if (e.t < -2.6) { e.st = 'attack'; e.t = 0; } }
   else { // attack: lead the target, fire in bursts when the nose is on
@@ -131,7 +132,7 @@ function aiFighter(e, dt) {
       e.breakDir = r.addScaledVector(want, -r.dot(want)).normalize().addScaledVector(want, 0.3).normalize(); } }
   flyFighter(e, dt, want, spd);
   // keep fighters out of the big hulls
-  if (!e.noAvoid) for (const so of SOLIDS) { const lp = so.o.worldToLocal(P.clone().add(world.position)); const dd = so.sd(lp); if (dd < 60) { const n = P.clone().sub(so.o.position).normalize(); P.addScaledVector(n, (60 - dd) * 0.5); e.vel.addScaledVector(n, 40 * dt); } }
+  if (!e.noAvoid) fighterAvoid(e, dt);   // along the hull's surface normal; inside the fighter bay, held off the walls (11_xbay.js)
   for (const gl of e.obj.userData.glows || []) gl.material.opacity = 0.5 + 0.5 * clamp(e.spd / FIGHTER.max, 0, 1); }
 // ----- per-frame update -----
 const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3(), _bz = new THREE.Vector3(0, 0, 1), _seg = new THREE.Vector3(), _rel = new THREE.Vector3();
