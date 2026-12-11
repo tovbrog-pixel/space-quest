@@ -138,6 +138,12 @@ const GUN_RING = Math.tan(GUN_CONE) * 1.6 / 1.3 * 1024;   // the cone's radius o
     if (v && Math.abs(v[0] - 512) < 450 && Math.abs(v[1] - 512) < 450) { const s = 30; g.strokeStyle = col; g.lineWidth = 3;
       for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(v[0] + a * s, v[1] + b * (s - 12)); g.lineTo(v[0] + a * s, v[1] + b * s); g.lineTo(v[0] + a * (s - 12), v[1] + b * s); g.stroke(); }
       g.fillStyle = col; g.font = '700 20px Oxanium, sans-serif'; g.fillText(lock ? GUN.how + ' LOCK' : 'TRACK', v[0], v[1] - s - 8); } }
+  // shield and armour bars under each tracked enemy, on the glass where you are looking (Tov, BD): your target and the EO/IR head's track
+  for (const c of new Set([target, GUN.c])) { const e = c && gunEnt(c); if (!e || e.dead || e.fac !== 'mid' || !e.shMax || !c.obj.visible) continue;
+    const rel = gunRel(c, _gn3); _gnq.copy(S.q).invert(); const v = hudPt(rel.normalize().applyQuaternion(_gnq)); if (!v || Math.abs(v[0] - 512) > 430 || Math.abs(v[1] - 512) > 400) continue;
+    const x = v[0] - 40, y = v[1] + 40, hit = clockT - (e.lastHit || -9) < 0.4;
+    for (const [i, f, cl] of [[0, e.sh / e.shMax, '#7fd0ff'], [1, e.hl / e.hlMax, e.hl < e.hlMax * 0.4 ? '#ff3b30' : '#ffb347']]) { g.fillStyle = 'rgba(10,20,28,0.7)'; g.fillRect(x, y + i * 12, 80, 8);
+      g.fillStyle = cl; g.fillRect(x, y + i * 12, 80 * clamp(f, 0, 1), 8); g.strokeStyle = hit ? '#ffffff' : 'rgba(160,200,230,0.6)'; g.lineWidth = 1; g.strokeRect(x, y + i * 12, 80, 8); } }
   // where the guns point, when the gimbals have moved them off the nose
   if (gim && GUN.aim.angleTo(_gn3.set(0, 0, -1)) > 0.004) { const v = hudPt(GUN.aim); if (v) { g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.moveTo(v[0] - 10, v[1] - 10); g.lineTo(v[0] + 10, v[1] + 10); g.moveTo(v[0] + 10, v[1] - 10); g.lineTo(v[0] - 10, v[1] + 10); g.stroke(); } }
   // the mode and the head's state, under the ring

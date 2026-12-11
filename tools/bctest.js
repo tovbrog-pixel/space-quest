@@ -33,5 +33,17 @@ const { chromium } = require('playwright'); const path = require('path');
       updateWar(1 / 30); clockT += 1 / 30; for (const e of rs) if (!e.dead && e.w) wMax = Math.max(wMax, e.w.length()); }
     out.raiders = rs.map(e => [e.xp, e.jinks || 0, Math.round(e.spd), e.st, e.tgt && (e.tgt.isPlayer ? "you" : e.tgt.kind)]); out.wMaxDeg = +(wMax * 180 / Math.PI).toFixed(1);
     ok.raiders = rs.some(e => e.jinks > 0) && wMax < FIGHTER.midRate + 2.5;   /* w includes the banking roll, so allow for it */
+    // build BD: BC-flight phrasings, docking HUD, cameras in the bay, Shilo on the plot at her bay
+    out.bdVoice = ['Camtrack.', 'Request launch.'].map(t => [t, __vc.match([t])]); ok.bdVoice = out.bdVoice[0][1] === 'jam track' && /departure/.test(out.bdVoice[1][1]);
+    const sc = CONTACTS.find(c => c.obj === station); target = sc; S.pos.copy(BAY.pads[1]).add(new THREE.Vector3(0, 3, 0)); S.docked = true; placeWorld(); updateBracket(); updatePod(0.05); TRK.t = -1;
+    const row = tracks().find(r => r.c === sc); out.bdDocked = { bracket: bracket.visible, bay: pod.bay, rear: pod.rear, shiloKm: row && +(row.rng / 1000).toFixed(2) };
+    S.docked = false; BAY.cleared = true; S.pos.copy(BAY.c).add(new THREE.Vector3(0, 0, 2500)); placeWorld(); updateBracket(); updatePod(0.05); out.bdCleared = { bracket: bracket.visible, bay: pod.bay, docking: gunDocking() };
+    BAY.cleared = false; updateBracket(); out.bdAfter = bracket.visible; target = null;
+    ok.bd = !out.bdDocked.bracket && out.bdDocked.bay && out.bdDocked.shiloKm < 0.2 && !out.bdCleared.bracket && out.bdAfter;
+    // build BD: shield and armour bars under a tracked raider on the glass
+    { const e = raid.list.find(x => !x.dead) || rs[0]; e.dead = false; e.obj.visible = true; S.docked = false; BAY.cleared = false; S.pos.set(20000, 0, 0); S.q.identity(); e.obj.position.copy(S.pos).add(new THREE.Vector3(30, 0, -600)); e.sh = e.shMax * 0.5; e.hl = e.hlMax * 0.25;
+      placeWorld(); target = e.contact; drawHud(); const v = hudPt(gunRel(e.contact, new THREE.Vector3()).normalize()); const px = (x, y) => Array.from(hudG.getImageData(x, y, 1, 1).data);
+      out.bars = { at: v && v.map(Math.round), shield: v && px(Math.round(v[0] - 40 + 20), Math.round(v[1] + 44)), armor: v && px(Math.round(v[0] - 40 + 10), Math.round(v[1] + 56)) };
+      ok.bars = !!v && out.bars.shield[2] > 200 && out.bars.armor[0] > 200; target = null; }
     out.ok = ok; return out; })()`));
   console.log(JSON.stringify(r, null, 1)); console.log('errors:', errs.slice(0, 5)); console.log(r && Object.values(r.ok).every(x => x) && !errs.length ? 'PASS' : 'FAIL'); await b.close(); })();

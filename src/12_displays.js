@@ -38,7 +38,7 @@ function drawDockCue(g) { if (!BAY.cleared || S.docked || BAY.phase) return; con
   const ty = p && Math.abs(p[0] - 512) < 430 && Math.abs(p[1] - 512) < 380 ? p[1] + 56 : 600; g.font = "600 26px Oxanium, sans-serif"; g.fillText((d < 1000 ? Math.round(d) + ' M' : (d / 1000).toFixed(1) + ' KM') + '   ' + Math.round(v) + ' M/S' + (v <= lim ? '' : '   SLOW TO ' + lim), p && ty !== 600 ? p[0] : 512, ty); g.restore(); }   /* the numbers sit under the diamond; with the diamond off the glass, under the boresight */
 function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 3; g.font = "600 30px Oxanium, sans-serif"; g.textAlign = 'center';
   // boresight
-  g.beginPath(); g.moveTo(492, 512); g.lineTo(504, 512); g.moveTo(520, 512); g.lineTo(532, 512); g.moveTo(512, 492); g.lineTo(512, 504); g.moveTo(512, 520); g.lineTo(512, 532); g.stroke();
+  if (!gunDocking()) { g.beginPath(); g.moveTo(492, 512); g.lineTo(504, 512); g.moveTo(520, 512); g.lineTo(532, 512); g.moveTo(512, 492); g.lineTo(512, 504); g.moveTo(512, 520); g.lineTo(512, 532); g.stroke(); }   /* no boresight cross from docking clearance on (build BD) */
   // target off the glass: an arrow on the rim pointing the shortest way round to it
   if (target && target.obj.visible) { _hq.copy(S.q).invert(); const dc = worldPos(target.obj, new THREE.Vector3()).sub(craft.position).applyQuaternion(_hq).normalize(); const v = hudPt(dc);
     if (!v || Math.abs(v[0] - 512) > 430 || Math.abs(v[1] - 512) > 430) { let ax = dc.x, ay = -dc.y; if (Math.hypot(ax, ay) < 1e-3) ay = 1; const a = Math.atan2(ay, ax), r = 400, px = 512 + Math.cos(a) * r, py = 512 + Math.sin(a) * r;
@@ -111,7 +111,8 @@ function updateLead() { const e = target && (target.ent || target.obj.userData.e
   const lp = rel.addScaledVector(vr, t).addScaledVector(e._ac, 0.5 * t * t), ld = lp.length(), dc = lp.applyQuaternion(_ldq.copy(S.q).invert()).normalize(); if (dc.z > -0.2) { leadRing.visible = false; S.aimHit = false; return; }
   const r = e.r || target.r || 8, miss = ld * Math.sqrt(Math.max(0, 1 - dc.z * dc.z)), hit = ld < reach && miss < r; S.aimHit = hit; S.leadDir = (S.leadDir || new THREE.Vector3()).copy(dc).applyQuaternion(S.q); if (ld < reach) S.aimD = clamp(ld, 200, reach);   /* red: the lead point sits inside the hit zone (was 0.6 of it before 7 Dec 2026). The guns cross at the lead range */
   leadRing.position.copy(EYE).addScaledVector(dc, 6); leadRing.scale.setScalar(6 * Math.max(Math.atan(r / ld) * 1.5, 0.03)); leadRing.material.color.set(hit ? 0xff3b30 : 0x8fd0ff); leadRing.material.opacity = ld < reach ? 1 : 0.45; leadRing.visible = true; }
-function updateBracket() { updateLead(); if (!target || !target.obj.visible) { bracket.visible = false; return; } const tp = worldPos(target.obj, new THREE.Vector3()); const d = tp.sub(craft.position); const dist = d.length();
+function updateBracket() { if (gunDocking()) { bracket.visible = leadRing.visible = false; S.aimHit = false; return; }   /* docking: no target box or lead ring (build BD) */
+  updateLead(); if (!target || !target.obj.visible) { bracket.visible = false; return; } const tp = worldPos(target.obj, new THREE.Vector3()); const d = tp.sub(craft.position); const dist = d.length();
   _hq.copy(S.q).invert(); const dc = d.applyQuaternion(_hq).normalize(); if (dc.z > -0.2) { bracket.visible = false; return; }
   const R = 6; bracket.position.copy(EYE).addScaledVector(dc, R); const ang = Math.max(Math.atan(target.r / dist) * 2.6, 0.035); bracket.scale.setScalar(R * ang); bracket.visible = true; }
 // ---------- dash screens ----------
@@ -142,7 +143,7 @@ function rwrMute() { RWR.mute = clockT + 20; say('Warning sound muted for 20 sec
 // RDR your radar, LNK the fleet's radars, SQK its own squawk, VIS your eyes, BRG a bearing from its emissions with no range.
 const TRK = { t: -99, rows: [] };
 function tracks() { if (clockT - TRK.t < 0.1 && TRK.rows.length) return TRK.rows; TRK.t = clockT; const radar = !S.emcon, link = fleetLink(), rows = TRK.rows = []; _lq.copy(S.q).invert();
-  for (const c of CONTACTS) { if (!c.obj.visible) continue; let p = worldPos(c.obj, new THREE.Vector3()).sub(craft.position), d = p.length(); if (d > 60000) continue;
+  for (const c of CONTACTS) { if (!c.obj.visible) continue; let p = (c.obj === station ? station.localToWorld(BAY.c.clone()) : worldPos(c.obj, new THREE.Vector3())).sub(craft.position), d = p.length();   /* Shilo shows at her fighter bay (build BD: docked, the plot put her hub 1.4 km away) */ if (d > 60000) continue;
     const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
     let src = null, rp = p, id = sq;
     let lnk = link && fleetSees(c.obj), lage = 0;   // the fleet's radars hold this contact and pass it to you
@@ -210,7 +211,7 @@ function drawScreens() {
   drawEW();   /* the left screen: the EW panel (12_ew_panel.js) since build AK, 8 Dec 2026. Fleet status moved to the WING tab of the traffic list. */
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
     const band = (y, h) => { g.fillStyle = 'rgba(2,8,12,0.62)'; g.fillRect(0, y, W, h); };
-    band(0, 34); g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText(pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);
+    band(0, 34); g.font = "700 18px Oxanium"; g.fillStyle = DIM; g.fillText(pod.bay ? 'CAMERAS OFF IN BAY' : pod.rear ? 'REAR CAM' : 'TARGET CAM', 12, 24);
     if (pod.rear) { g.textAlign = 'right'; g.fillStyle = rearCam.mode === 'auto' ? AM : CY; g.fillText(rearCam.mode === 'auto' ? 'AUTO' : 'ON', W - 12, 24); g.textAlign = 'left';
       const c = rearCam.threat; if (c) { band(H - 62, 62); const K = known(c), r = worldPos(c.obj, new THREE.Vector3()).distanceTo(S.pos), hostile = c.ent && c.ent.fac === 'mid';
         g.fillStyle = hostile ? RD : TXT; g.font = "700 24px Oxanium"; g.fillText((hostile ? 'ON YOUR SIX  ' : 'ASTERN  ') + K.name, 12, H - 36);
@@ -218,7 +219,7 @@ function drawScreens() {
     else if (target) { const te = target.ent || target.obj.userData.ent;
       if (te && te.shMax) { // the target's shield and hull, so you can see your fire telling
         const bar = (x, lab, f, col) => { g.font = '13px Exo2, sans-serif'; g.fillStyle = DIM; g.fillText(lab, x, 46); g.strokeStyle = '#3a4a58'; g.strokeRect(x + 46, 36, 86, 11); g.fillStyle = col; g.fillRect(x + 47, 37, 84 * clamp(f, 0, 1), 9); };
-        bar(12, 'SHIELD', te.sh / te.shMax, CY); bar(160, 'HULL', te.hl / te.hlMax, te.hl < te.hlMax * 0.4 ? RD : AM); if (clockT - (te.lastHit || -9) < 0.5) { g.fillStyle = AM; g.font = "700 15px Oxanium, sans-serif"; g.fillText('HIT', 306, 47); } }
+        bar(12, 'SHIELD', te.sh / te.shMax, CY); bar(160, 'ARMOR', te.hl / te.hlMax, te.hl < te.hlMax * 0.4 ? RD : AM); if (clockT - (te.lastHit || -9) < 0.5) { g.fillStyle = AM; g.font = "700 15px Oxanium, sans-serif"; g.fillText('HIT', 306, 47); } }
       const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
       const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
       g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
@@ -228,8 +229,7 @@ function drawScreens() {
         const e = target.ent || target.obj.userData.ent, rv = e && e.vel ? e.vel.clone().sub(S.vel) : S.vel.clone().negate(), clo = -Math.round(rv.dot(l.clone().normalize()));
         g.fillText((rng > 2000 ? (rng / 1000).toFixed(1) + ' km' : Math.round(rng) + ' m') + '  brg ' + String(brg).padStart(3, '0') + '  el ' + (el >= 0 ? '+' : '') + el + '\u00b0  ' + (clo >= 0 ? 'clo ' : 'opn ') + Math.abs(clo), 12, H - 12); }
       g.fillStyle = DIM; g.textAlign = 'right'; g.fillText(K.cls, W - 12, H - 12); g.textAlign = 'left';
-      { const e = target.ent; if (e && e.kind !== 'station' && !e.dead) { band(36, 26); const sw = (W - 24) / 2 - 6;
-        g.fillStyle = '#13202a'; g.fillRect(12, 44, sw, 10); g.fillRect(24 + sw, 44, sw, 10); g.fillStyle = CY; g.fillRect(12, 44, sw * clamp(e.sh / e.shMax, 0, 1), 10); g.fillStyle = e.hl < e.hlMax * 0.3 ? RD : '#c8d2dc'; g.fillRect(24 + sw, 44, sw * clamp(e.hl / e.hlMax, 0, 1), 10); } }
+      /* build BD: the second, unlabelled pair of bars that sat over SHIELD/HULL is gone (the double bars) */
       if (pod.state === 'track') { g.strokeStyle = 'rgba(160,230,255,0.85)'; g.lineWidth = 2; const cx = W / 2, cy = H / 2 - 14, a = 46, b = 16;      // track gate
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(cx + sx * a, cy + sy * (a - b)); g.lineTo(cx + sx * a, cy + sy * a); g.lineTo(cx + sx * (a - b), cy + sy * a); g.stroke(); } } }
     else { band(H / 2 - 40, 80); g.fillStyle = DIM; g.font = '19px Exo2'; const vr = renderer.xr.isPresenting; g.fillText(vr ? 'No target. Look at a ship and press A,' : 'No target. Press T,', 12, H / 2 - 6); g.fillText(vr ? 'or touch a row on the traffic list.' : 'or click a ship.', 12, H / 2 + 22); }
@@ -258,7 +258,10 @@ function rearThreat() { _rf.set(0, 0, -1).applyQuaternion(S.q); let best = null,
   for (const c of CONTACTS) { const e = c.ent; if (!e || e.dead || e.gone || e.fac !== 'mid' || !c.obj.visible) continue; const r = astern(c.obj); if (r > 0 && r < bd) { bd = r; best = c; } }
   if (!best && target && target.obj.visible && astern(target.obj) > 0) best = target; return best; }
 function stepRearCam() { rearCam.mode = { auto: 'on', on: 'off', off: 'auto' }[rearCam.mode]; say('Rear camera: ' + rearCam.mode.toUpperCase()); }
+// in a bay (Shilo's or Yehoshua's) both cameras stand down: from inside a hull they saw straight through it (Tov, BC flight). Saves a render too.
+function podInBay() { return !!(S.docked || insideBay(S.pos, 0) || (typeof yInside === 'function' && yInside(0))); }
 function updatePod(dt) {
+  pod.bay = podInBay(); if (pod.bay) { pod.rear = false; rearCam.threat = null; pod.state = 'lost'; pod.lost = 1; pod.last = null; podMat.uniforms.uOn.value = 0; return; }
   { const th = rearCam.mode === 'off' ? null : rearThreat(); if (th) { rearCam.threat = th; rearCam.hold = 2; } else if ((rearCam.hold -= dt) < 0) rearCam.threat = null;
     pod.rear = rearCam.mode === 'on' || (rearCam.mode === 'auto' && !!rearCam.threat);
     if (pod.rear) { podMat.uniforms.uOn.value = 1; podMat.uniforms.uLost.value = 0.04; podMat.uniforms.uTime.value = performance.now() / 1000; pod.state = 'lost'; pod.lost = 1; pod.last = null;
@@ -287,7 +290,7 @@ function updatePod(dt) {
   _pd.copy(pod.loc).add(new THREE.Vector3((Math.random() - 0.5) * j, (Math.random() - 0.5) * j, 0)).normalize().applyQuaternion(S.q);
   podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
-  if ((!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
+  if (pod.bay || (!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
   const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible], lv = leadRing.visible;
   hud.visible = bracket.visible = listPanel.visible = capPanel.visible = leadRing.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(podRT); renderer.render(scene, podCam); renderer.setRenderTarget(prev);

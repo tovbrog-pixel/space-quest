@@ -18,7 +18,7 @@ function vcNorm(t) { let s = (' ' + String(t).toLowerCase() + ' ').replace(/[.,!
     .replace(/\b(minimise|minimize|minimised|minimized)\b/g, 'minimise')
     /* Tov's BA flight (11 Dec 2026): Whisper heard Shilo as sealove, silo and Sheila, and docking as knocking */
     .replace(/\b(sheila|shiloh|shila|sheela|shilow|silo|sealove|sea love|see love|she love|shy lo|shy low|shi lo|she lo|she low)\b/g, 'shilo')
-    .replace(/\b(yehoshuah|yehoshuwa|yehoshwa|yahoshua|yahushua|yehushua|yeshua|joshua|yeho shua|ye hoshua|yo shua|yah shua)\b/g, 'yehoshua').replace(/\b(knocking|knock)\b/g, 'docking').replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
+    .replace(/\b(yehoshuah|yehoshuwa|yehoshwa|yahoshua|yahushua|yehushua|yeshua|joshua|yeho shua|ye hoshua|yo shua|yah shua)\b/g, 'yehoshua').replace(/\b(knocking|knock)\b/g, 'docking').replace(/\b(camtrack|cam track|jamtrack|gem track)\b/g, 'jam track')   /* BC flight: "jam track" came out as Camtrack */.replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
     .replace(/^\s*(uh|um|er|ok|okay|please|shofar|computer|so)\s+/, ' ').replace(/\s+please\s*$/, ' ').replace(/\s+/g, ' ').trim();
   const w = s.split(' '); for (let i = 1; i < w.length; i++) { const prev = w[i - 1] === 'range' && w[i - 2] === 'radar' ? 'radar range' : w[i - 1]; if (VC_NUMCTX.test(prev) && w[i] in VC_NUM) w[i] = String(VC_NUM[w[i]]); }
   return w.join(' ').replace(/\bew (\d)/g, 'ew $1'); }
@@ -111,7 +111,7 @@ const VG_COMMS = VG_W('docking departure lane approach escort intentions squawk 
 // sound-alikes and plurals onto the 100 words; they do not count toward the list
 const VG_SAME = { bandit: 'hostile', bandits: 'hostile', enemy: 'hostile', enemies: 'hostile', raider: 'hostile', raiders: 'hostile', hostiles: 'hostile', threats: 'threat', friendlies: 'friendly', friends: 'friendly', friend: 'friendly',
   unknowns: 'unknown', fighters: 'fighter', ships: 'ship', shiloh: 'shilo', closest: 'nearest', furthest: 'farthest', prev: 'previous', last: 'previous', cam: 'camera', caption: 'captions', jamming: 'jam', jammers: 'jammer',
-  rwr: 'warning', alarm: 'warning', notes: 'note', snap: 'snapshot', picture: 'snapshot', briefing: 'brief', pages: 'page', rows: 'row', targets: 'target', tracking: 'track', tracks: 'track', dock: 'docking', depart: 'departure',
+  rwr: 'warning', alarm: 'warning', notes: 'note', snap: 'snapshot', picture: 'snapshot', briefing: 'brief', pages: 'page', rows: 'row', targets: 'target', tracking: 'track', tracks: 'track', dock: 'docking', depart: 'departure', launch: 'departure', takeoff: 'departure',
   intention: 'intentions', identify: 'identity', identification: 'identity', squak: 'squawk', escorts: 'escort', done: 'tick', ticked: 'tick', faulty: 'fault', failed: 'fault', biggest: 'highest', select: 'target', find: 'target', hide: 'close', deactivate: 'stop', enable: 'activate', disable: 'stop', engage: 'activate', quickest: 'fastest', latest: 'newest' };
 const VG_FILL = VG_W('the a an please my me to of');
 const VG = { seen: new Map(), last: null };
