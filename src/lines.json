@@ -779,6 +779,41 @@
    "v": "warn",
    "who": "Warning",
    "t": "Missile! Missile!"
+  },
+  "y_dockOK": {
+   "v": "yehoshua",
+   "who": "Yehoshua Deck",
+   "t": "Shofar four-one, Yehoshua Deck. Cleared to the middle deck, pad one. Enter down the bow under one hundred. Doors are opening."
+  },
+  "y_docked": {
+   "v": "yehoshua",
+   "who": "Yehoshua Deck",
+   "t": "Shofar four-one, clamps are on. Deck crew to pad one. Stand by for rearm."
+  },
+  "y_depart": {
+   "v": "yehoshua",
+   "who": "Yehoshua Deck",
+   "t": "Shofar four-one, clamps off. Doors open. Cleared out down the bow."
+  },
+  "y_radio": {
+   "v": "yehoshua",
+   "who": "Yehoshua Deck",
+   "t": "Shofar four-one, Yehoshua Deck. Read you five by five."
+  },
+  "v_vector": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo Control. Vector to the range is on your glass. Cruise is approved."
+  },
+  "v_cancel": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, vector cancelled."
+  },
+  "v_onrange": {
+   "v": "ctlB",
+   "who": "Range Control",
+   "t": "Shofar four-one, Range Control. You are on the range. Pick your case when ready."
   }
  },
  "ambient": [

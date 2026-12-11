@@ -364,8 +364,9 @@ function drawList() { if (CREW.diag) { drawDiagList(); return; } const g = listG
 function drawComm() { const g = commG, W = 640, H = 400, o = comm.opts; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(3,10,16,0.55)'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(111,200,255,0.45)'; g.lineWidth = 3; g.strokeRect(2, 2, W - 4, H - 4);
   g.font = "700 30px Oxanium"; g.fillStyle = DIM; g.fillText('COMM', 22, 44); g.fillStyle = TXT; g.fillText(o.who, 120, 44);
-  o.list.forEach((x, i) => { const y = 100 + i * 66, on = i === comm.sel;
-    if (on) { g.fillStyle = 'rgba(111,200,255,0.16)'; g.fillRect(12, y - 40, W - 24, 58); g.fillStyle = CY; g.fillRect(12, y - 40, 6, 58); }
+  const step = o.list.length > 4 ? 54 : 66;   /* five calls fit above the footer (build AZ) */
+  o.list.forEach((x, i) => { const y = 100 + i * step, on = i === comm.sel;
+    if (on) { g.fillStyle = 'rgba(111,200,255,0.16)'; g.fillRect(12, y - 40, W - 24, step - 8); g.fillStyle = CY; g.fillRect(12, y - 40, 6, step - 8); }
     g.font = "700 30px 'Courier New', monospace"; g.fillStyle = CY; g.fillText(String(i + 1), 34, y); g.font = "600 32px Exo2"; g.fillStyle = on ? TXT : DIM; g.fillText(x.label, 80, y); });
   g.font = '20px Exo2'; g.fillStyle = DIM; g.fillText(renderer.xr.isPresenting ? 'Point and pull the trigger  \u00b7  B next' : 'Number key sends  \u00b7  B closes', 22, H - 18);
   commT.needsUpdate = true; }
