@@ -34,12 +34,20 @@ addEventListener('keydown', e => { if (e.repeat || paused || comm.open) return; 
 // ----- your signature: one number per sensor type, updated four times a second -----
 // RDR: your radar and jammer on the air. IR: engine heat, which follows throttle and spikes with boost, and cools over a few seconds.
 // EO: what an eye or camera picks out, a small base that flares for a moment with each gun burst or missile launch.
-function ewSignature(dt) { const sg = EW.sig, boost = S.boosting || S.cruiseOn || !!S.lane;
-  const irWant = S.dead || S.docked ? 0 : clamp(0.12 + 0.5 * clamp(S.thr, 0, 1) + (boost ? 0.38 : 0), 0, 1);
-  EW.ir += (irWant - EW.ir) * Math.min(1, dt / (irWant > EW.ir ? 1.2 : 4)); sg.ir = EW.ir;
-  sg.eo = S.dead || S.docked ? 0 : Math.max(0.1, Math.exp(-(clockT - EW.eoT) / 1.2));
-  sg.rdr = clamp((S.emcon ? 0 : 0.6) + (S.jam ? 0.4 : 0), 0, 1); }
-function ewRanges() { const sg = EW.sig; return { heard: (S.jam ? EW_HEAR.jam : 0) || (!S.emcon ? EW_HEAR.radar : 0), ir: 1500 + 6000 * sg.ir, eo: 1000 + 3000 * sg.eo }; }
+// Build BB (11 Dec 2026): every weight and range of your signature sits in EW_SIG, so a tuning pass edits one table. First-pass numbers, unreviewed:
+// combat design has not started. The wake meter by the gunsight (12_zsig.js) reads ewRanges(), so it always shows what the raiders actually use.
+const EW_SIG = {
+  ir: { base: 0.12, thr: 0.5, boost: 0.38, rise: 1.2, fall: 4 },   // engine heat, 0 to 1: idle base, plus throttle share, plus boost/cruise/lane; seconds to heat up and to cool
+  eo: { base: 0.1, fade: 1.2 },                                    // flash, 0 to 1: resting glint, and seconds for a gun burst or launch flash to fade
+  rdr: { radar: 0.6, jam: 0.4 },                                   // emission bar share for your radar and your jammer
+  km: { ir0: 1500, ir1: 6000, eo0: 1000, eo1: 3000 },              // metres: a raider sees your heat inside ir0 + ir1 * IR, your flash inside eo0 + eo1 * EO
+  hear: EW_HEAR };                                                 // metres: a raider hears your radar, or your jammer, inside these
+function ewSignature(dt) { const sg = EW.sig, W = EW_SIG, boost = S.boosting || S.cruiseOn || !!S.lane;
+  const irWant = S.dead || S.docked ? 0 : clamp(W.ir.base + W.ir.thr * clamp(S.thr, 0, 1) + (boost ? W.ir.boost : 0), 0, 1);
+  EW.ir += (irWant - EW.ir) * Math.min(1, dt / (irWant > EW.ir ? W.ir.rise : W.ir.fall)); sg.ir = EW.ir;
+  sg.eo = S.dead || S.docked ? 0 : Math.max(W.eo.base, Math.exp(-(clockT - EW.eoT) / W.eo.fade));
+  sg.rdr = clamp((S.emcon ? 0 : W.rdr.radar) + (S.jam ? W.rdr.jam : 0), 0, 1); }
+function ewRanges() { const sg = EW.sig, W = EW_SIG; return { heard: (S.jam ? W.hear.jam : 0) || (!S.emcon ? W.hear.radar : 0), ir: W.km.ir0 + W.km.ir1 * sg.ir, eo: W.km.eo0 + W.km.eo1 * sg.eo }; }
 // ----- what a raider knows about you -----
 // own: how this raider finds you itself. RDR its radar (not when it flies dark), IR and EO passive, HEARD your emissions, HIT you just shot it.
 // A raid shares what any one of its raiders finds over its own data link (CUE), unless you jam their link.
