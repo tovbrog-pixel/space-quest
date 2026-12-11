@@ -61,6 +61,9 @@ function buildStation() {
   for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4; k.add('stnDark', bbox(50, RR, 50, 4), [RX, Math.cos(a) * RR / 2, Math.sin(a) * RR / 2], [a, 0, 0]); }
   // docking arm reaching down, with a clamp for the frigate
   k.add('stnDark', bbox(46, 640, 46, 4), [2150, -340, 0]); k.add('stn', bbox(70, 120, 70, 6), [2150, -90, 0]); k.add('stnDark', box(40, 26, 26), [2150, -660, 0]); k.add('stn', bbox(80, 40, 70, 4), [2150, -690, 0]);
+  // The clamp head stopped at y -710 while Benayahu's citadel deck lies at -740, so the frigate hung 30 m under a clamp that held nothing (Tov, AY flight 10 Dec 2026).
+  // A yoke now runs down from the head, and two jaws close on the citadel's sides. Numbers follow Benayahu at (2162, -768, 0), H 36 m, citadel 0.6 of the hull's 33.6 m half-beam.
+  k.add('stnDark', bbox(36, 32, 36, 3), [2150, -724, 0]); for (const z of [-1, 1]) { k.add('stn', bbox(52, 38, 8, 2), [2150, -726, z * 24]); k.add('stnDark', box(44, 6, 12), [2150, -743, z * 22]); }
   // aft reactor and fore blocks
   k.add('stn', bbox(340, 380, 380, 16), [2580, 0, 0]); k.add('stnDark', bbox(360, 60, 400, 6), [2580, 0, 0]); k.add('stnDark', cylZ(110, 150, 120, 32).rotateY(Math.PI / 2), [2800, 0, 0]);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; k.add('stnDark', box(260, 10, 220), [2560, Math.cos(a) * 310, Math.sin(a) * 310], [a, 0, 0]); }

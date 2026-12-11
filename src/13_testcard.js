@@ -27,6 +27,8 @@ function tcRngSub(pg) { const id = tcRngNext(pg); return 'CASE ' + id.slice(1) +
 function tcRngGo(pg) { const id = tcRngNext(pg); TC_RNGI[pg]++; ewtStart(id); }
 function tcEwSub(id) { return EWT.id === id ? 'RESTART ' + id.toUpperCase().replace('EW', 'EW ') : id.toUpperCase().replace('EW', 'EW ') + ' NOW'; }
 TC.rows = TC.pages.flatMap(p => p[1]);
+const TC_PG2 = 664;   /* left edge of NEXT; BACK runs from TC_BTN to just short of it */
+function tcTurn(d) { TC.page = (TC.page + d + TC.pages.length) % TC.pages.length; TC.min = false; TC.key = ''; tcDraw(); }
 const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 562, TC_THR = 376, TC_CX = 676, TC_HOLD = 0.4;   /* TC_CX: left edge of each row's comment button. TC_THR to TC_BTN: the THREAT button */
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
 const tcPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: tcT, transparent: true, depthWrite: false, toneMapped: false }));
@@ -44,14 +46,19 @@ function tcPerf(p) { return p ? p.ms.toFixed(1) + ' ms ' + p.draws + ' d' : '...
 function tcDetail(id) { if (id === 'fnrow') return TC.fn.size + '/' + FN.length; if (id === 'tiles') return TC.st.size + '/4'; if (id === 'tabs') return (TC.lt ? 'TAB ' : '') + (TC.lp ? 'PAGE' : '');
   if (id === 'gkill' && TC.gk) return TC.gk + ' S'; if (id === 'perf') return TC.fpsN ? Math.round(TC.fpsSum / TC.fpsN) + ' FPS, ' + TC.miss + ' MISSED' : '...'; if (id === 'brake' && !S.assist) return Math.round(S.vel.length()) + ' M/S'; return ''; }
 function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /^tc\d/.test(k) ? +k.slice(2) : -1).find(i => i >= 0) ?? -1, hh = hv.includes('tcH'), hp = hv.includes('tcP'), rows = TC.pages[TC.page][1];
-  const hc = hv.map(k => k && /^tcC\d/.test(k) ? +k.slice(3) : -1).find(i => i >= 0) ?? -1, key = (tcNow() - TC.thrT < 12) + '' + hv.includes('tcT') + TC.page + rows.map(r => (TC.s[r[0]] || 0) + tcDetail(r[0]) + (TC.c[r[0]] || '')).join('|') + hov + hc + hh + hp + TC.min + TC.cid + tcEwStatus(TC.page).join('|') + (VOICE.rec ? 'r' + VOICE.about + ((tcNow() * 2) | 0) % 2 : '') + (TC.hold ? 'h' + TC.hold.i + Math.round(tcHoldP() * 12) : ''); if (key === TC.key) return; TC.key = key;
+  const hc = hv.map(k => k && /^tcC\d/.test(k) ? +k.slice(3) : -1).find(i => i >= 0) ?? -1, key = (tcNow() - TC.thrT < 12) + '' + hv.includes('tcT') + TC.page + rows.map(r => (TC.s[r[0]] || 0) + tcDetail(r[0]) + (TC.c[r[0]] || '')).join('|') + hov + hc + hh + hp + hv.includes('tcB') + TC.min + TC.cid + tcEwStatus(TC.page).join('|') + (VOICE.rec ? 'r' + VOICE.about + ((tcNow() * 2) | 0) % 2 : '') + (TC.hold ? 'h' + TC.hold.i + Math.round(tcHoldP() * 12) : ''); if (key === TC.key) return; TC.key = key;
   const g = tcG, bh = TC.min ? TC_HEAD : TC_H; g.clearRect(0, 0, TC_W, TC_H); g.fillStyle = 'rgba(6,14,20,0.55)'; g.fillRect(0, 0, TC_W, bh); g.strokeStyle = hh ? '#ffffff' : '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, TC_W - 4, bh - 4);
   const done = TC.rows.filter(r => TC.s[r[0]] === 1).length, bad = TC.rows.filter(r => TC.s[r[0]] === 2).length; g.textAlign = 'left';
   g.fillStyle = '#ffb347'; g.font = '700 34px Oxanium, sans-serif'; g.fillText('TEST ' + done + '/' + TC.rows.length + (bad ? '  ' + bad + ' FLT' : ''), 24, 50);
   { const ht = hv.includes('tcT'), arm = tcNow() - TC.thrT < 12, cx = (TC_THR + TC_BTN - 10) / 2; g.fillStyle = arm ? 'rgba(255,90,74,0.45)' : 'rgba(255,90,74,0.18)'; g.fillRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80); g.strokeStyle = ht ? '#ffffff' : '#ff8a7a'; g.lineWidth = ht ? 5 : 3; g.strokeRect(TC_THR, 10, TC_BTN - TC_THR - 10, 80);
     g.fillStyle = '#ffd0c8'; g.textAlign = 'center'; g.font = '700 28px Oxanium, sans-serif'; const bt = TC.pages[TC.page][2]; g.fillText(bt[0], cx, 46); g.font = '600 17px Exo2, sans-serif'; g.fillText(arm ? 'STAGED' : typeof bt[1] === 'function' ? bt[1]() : bt[1], cx, 74); g.textAlign = 'left'; }
-  g.fillStyle = '#8fa2b4'; g.font = '500 24px Exo2, sans-serif'; g.fillText(TC.min ? 'Touch to open' : TC.pages[TC.page][0], 24, 84);
-  g.fillStyle = 'rgba(111,200,255,0.15)'; g.fillRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.strokeStyle = hp ? '#ffffff' : '#6fc8ff'; g.lineWidth = hp ? 5 : 3; g.strokeRect(TC_BTN, 10, TC_W - TC_BTN - 12, 80); g.fillStyle = '#e3eef6'; g.textAlign = 'center'; g.font = '700 32px Oxanium, sans-serif'; g.fillText('PAGE ' + (TC.page + 1) + ' OF ' + TC.pages.length, (TC_BTN + TC_W - 12) / 2, 60); g.textAlign = 'left';
+  g.fillStyle = '#8fa2b4'; g.font = '500 24px Exo2, sans-serif'; { let t = TC.min ? 'Touch to open' : TC.pages[TC.page][0]; while (t.length > 4 && g.measureText(t).width > TC_THR - 90) t = t.slice(0, -1); g.fillText(t, 24, 84); }
+  // BACK and NEXT (Tov, AY flight 10 Dec 2026: "we need forward and back buttons"). Until build AZ the one PAGE button only went forward, so page 8 to page 7 took eight touches.
+  for (const [x0, k, arrow, word] of [[TC_BTN, 'tcB', -1, 'BACK'], [TC_PG2, 'tcP', 1, 'NEXT']]) { const hot = hv.includes(k), w = (TC_W - 12 - TC_BTN - 10) / 2, cx = x0 + w / 2;
+    g.fillStyle = hot ? 'rgba(111,200,255,0.32)' : 'rgba(111,200,255,0.15)'; g.fillRect(x0, 10, w, 80); g.strokeStyle = hot ? '#ffffff' : '#6fc8ff'; g.lineWidth = hot ? 5 : 3; g.strokeRect(x0, 10, w, 80);
+    g.fillStyle = '#e3eef6'; g.beginPath(); g.moveTo(cx + arrow * 16, 36); g.lineTo(cx - arrow * 12, 20); g.lineTo(cx - arrow * 12, 52); g.closePath(); g.fill();
+    g.textAlign = 'center'; g.font = '700 20px Oxanium, sans-serif'; g.fillText(word, cx, 80); }
+  g.textAlign = 'right'; g.fillStyle = '#8fd0f5'; g.font = '700 24px Oxanium, sans-serif'; g.fillText((TC.page + 1) + '/' + TC.pages.length, TC_THR - 10, 84); g.textAlign = 'left';   /* page number, at the right end of the title line */
   if (TC.min) { tcT.needsUpdate = true; return; }
   rows.forEach((r, i) => { const y = TC_HEAD + i * TC_ROW, st = TC.s[r[0]] || 0;
     if (i === hov) { g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(8, y, TC_W - 16, TC_ROW); }
@@ -104,7 +111,7 @@ function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcL
 { const f = ptWhat; ptWhat = function (hit) { const m = hit.object, u = hit.uv;
     if (m === tcPanel) { if (!u) return null; const rows = TC.pages[TC.page][1], i = Math.floor(((1 - u.y) * TC_H - TC_HEAD) / TC_ROW);
       if (i < 0 && u.x * TC_W >= TC_THR && u.x * TC_W < TC_BTN - 10) return { key: 'tcT', enter: tcDraw, act: () => { TC.pages[TC.page][2][2](); TC.thrT = tcNow(); TC.key = ''; tcDraw(); } };
-      if (i < 0) return u.x * TC_W >= TC_BTN ? { key: 'tcP', enter: tcDraw, act: () => { TC.page = (TC.page + 1) % TC.pages.length; TC.min = false; tcDraw(); } } : { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } };
+      if (i < 0) return u.x * TC_W >= TC_BTN ? (u.x * TC_W >= TC_PG2 - 5 ? { key: 'tcP', enter: tcDraw, act: () => tcTurn(1) } : { key: 'tcB', enter: tcDraw, act: () => tcTurn(-1) }) : { key: 'tcH', enter: tcDraw, act: () => { TC.min = !TC.min; tcDraw(); } };
       if (TC.min || i >= rows.length) return null;
       if (u.x * TC_W >= TC_CX - 6) return { key: 'tcC' + i, enter: tcDraw, act: () => { const r = rows[i]; if (VOICE.rec) { const same = VOICE.about === r[1]; voiceStop(); if (same) { TC.key = ''; tcDraw(); return; } }
         if (VOICE.rec) { setTimeout(() => voiceStart(r[1], true), 300); } else voiceStart(r[1], true); if (VOICE.rec || VOICE.on) say('Recording on ' + r[1].toLowerCase() + '. Touch the button again to stop'); TC.key = ''; tcDraw(); } };   /* record: a voice note tied to this row */

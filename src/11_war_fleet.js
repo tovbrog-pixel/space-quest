@@ -15,14 +15,14 @@ const homers = [], homerPool = { msl: [], smsl: [], torp: [] };
 function homerMesh(kind) { const K = HOMER[kind], g = new THREE.Group(), k = new Kit();
   k.add('ord', cylZ(K.r, K.r, K.len, 10)); k.add('red', new THREE.SphereGeometry(K.r, 10, 8), [0, 0, -K.len / 2]); for (const a of [0, 1]) k.add('gunDark', box(K.r * 5, K.r * 0.2, K.len * 0.14), [0, 0, K.len * 0.42], [0, 0, a * Math.PI / 2]);
   g.add(k.build(false)); g.userData.flame = glow(K.col, K.glow, [0, 0, K.len / 2 + K.glow * 0.2], g, 0.95); return g; }
-function launch(kind, p, dir, baseVel, tgt, owner) { const K = HOMER[kind], mesh = homerPool[kind].pop() || homerMesh(kind); mesh.visible = true; world.add(mesh);
-  homers.push({ kind, p: p.clone(), d: dir.clone().normalize(), spd: K.v0 + baseVel.dot(dir), tgt, owner, life: K.life, mesh, smoke: 0 }); }
+function launch(kind, p, dir, baseVel, tgt, owner, free = 0) { const K = HOMER[kind], mesh = homerPool[kind].pop() || homerMesh(kind); mesh.visible = true; world.add(mesh);
+  homers.push({ kind, p: p.clone(), d: dir.clone().normalize(), spd: K.v0 + baseVel.dot(dir), tgt, owner, life: K.life, mesh, smoke: 0, free }); }   /* free: seconds it flies its launch line before it starts to steer */
 const _fhv = new THREE.Vector3(), _fhw = new THREE.Vector3();
 function updateHomers(dt) {
   for (let i = homers.length - 1; i >= 0; i--) { const h = homers[i], K = HOMER[h.kind], T = h.tgt; h.life -= dt;
     const live = T && !T.dead && !T.gone, tp = live ? T.obj.position : null; let boom = false;
-    if (live) { const dist = tp.distanceTo(h.p), tof = dist / Math.max(60, h.spd); _fhv.copy(tp).addScaledVector(T.vel || _fhw.set(0, 0, 0), tof * 0.9).sub(h.p).normalize();
-      const ang = Math.acos(clamp(h.d.dot(_fhv), -1, 1)), k = ang < 1e-4 ? 1 : Math.min(1, K.turn * dt / ang); h.d.lerp(_fhv, k).normalize();
+    if (h.free > 0) h.free -= dt; if (live) { const dist = tp.distanceTo(h.p), tof = dist / Math.max(60, h.spd); _fhv.copy(tp).addScaledVector(T.vel || _fhw.set(0, 0, 0), tof * 0.9).sub(h.p).normalize();
+      const ang = Math.acos(clamp(h.d.dot(_fhv), -1, 1)), k = h.free > 0 ? 0 : ang < 1e-4 ? 1 : Math.min(1, K.turn * dt / ang); h.d.lerp(_fhv, k).normalize();
       if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
     h.spd = Math.min(K.vmax, h.spd + K.acc * dt); h.p.addScaledVector(h.d, h.spd * dt);
     if (!boom && h.life <= 0 && h.owner === 'player') { say('Missile missed'); log('missile missed'); }
@@ -42,9 +42,11 @@ function updateLock(dt) { const e = missileTarget(), was = S.lock >= 1; S.lock =
 }   /* rearming moved to the ground crew (10_world_life_crew.js), 7 Dec 2026 */
 function fireMissile() { if (S.dead || S.docked || S.lane) return;
   if (S.msl <= 0) { say('No missiles left. Dock at Shilo to rearm.'); return; } const e = missileTarget(); if (!e || S.lock < 1) { say(e ? 'No lock yet' : 'No lock. Target a hostile ahead of you, inside 9 km.'); return; }
-  const rail = RAILS[S.msl - 1]; S.msl--; buzz(1, 300, true); S.kick = Math.max(S.kick || 0, 1.6);   /* a hard shudder as the missile leaves, stronger than a gun shot (was 0.7 until 7 Dec 2026, too light to notice) */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
+  // Rounds alternate wings (Tov, AY flight 10 Dec 2026): each shot leaves from the wing opposite the last one, whatever the reload order, and the alternation carries on across reloads.
+  const hung = RAILS.filter(m => m.visible), rail = hung.find(m => Math.sign(m.position.x) !== (S.mslLast || 1)) || hung[0]; if (rail) S.mslLast = Math.sign(rail.position.x); S.msl--; buzz(1, 300, true); S.kick = Math.max(S.kick || 0, 1.6);   /* a hard shudder as the missile leaves, stronger than a gun shot (was 0.7 until 7 Dec 2026, too light to notice) */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
   flash(p, 5, 0xffd9a0, 0.25); spark(p, 30, 16, 0xffb070, 1.2);   /* a flash and a puff of smoke at the rail, on the side it left from */ const side = rail && rail.position.x < 0 ? 'left' : 'right';
-  launch('msl', p, _fhv.set(0, -0.06, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player'); S.lock = 0; sound.cue('spool'); say('Missile away, ' + side + ' wing. ' + S.msl + ' left.'); log('missile fired from the ' + side + ' wing at ' + ((e.contact && e.contact.name) || e.kind) + ', ' + Math.round(e.obj.position.distanceTo(S.pos)) + ' m'); }
+  /* it drops and kicks out from its own wing for 0.7 s before it turns for the target, so from the seat you see it go out left or right; until build AZ both met at the centreline at once and looked the same */
+  launch('msl', p, _fhv.set(rail ? Math.sign(rail.position.x) * 0.13 : 0, -0.08, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player', 0.7); S.lock = 0; sound.cue('spool'); say('Missile away, ' + side + ' wing. ' + S.msl + ' left.'); log('missile fired from the ' + side + ' wing at ' + ((e.contact && e.contact.name) || e.kind) + ', ' + Math.round(e.obj.position.distanceTo(S.pos)) + ' m'); }
 addEventListener('keydown', e => { if (!e.repeat && (e.code === 'KeyQ' || e.code === 'Enter') && !paused) fireMissile(); });
 
 // ----- warship gunnery -----

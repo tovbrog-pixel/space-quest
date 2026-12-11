@@ -91,10 +91,17 @@ function buildGidon(o = {}) {
   }
   // ventral jammer pod (EW), armour plates and vents
   k.add('gunDark', loft([{ z: 0.2, w: 0.2, top: 0.2, bot: 0.2, y: -0.98, c: 0.08 }, { z: 0.9, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 3.4, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 4.1, w: 0.18, top: 0.18, bot: 0.18, y: -0.98, c: 0.07 }]));
+  // Armour plates lie on the fuselage's top face. Until 11 Dec 2026 they sat at two fixed heights (0.81 and 0.94 m), so ahead of the canopy they hung
+  // up to 18 cm over the sloping nose (Tov's "objects in front of my cockpit"), over the tail they floated clear of the hull, and on other Gidons some sat inside the canopy.
+  // Each plate now takes the hull's top height and slope at its own station, stays inside the flat of the top face, and none goes under the glass.
+  const topAt = z => { let a = FUS[0], b = FUS[1]; for (let j = 0; j < FUS.length - 1; j++) if (z >= FUS[j][0]) { a = FUS[j]; b = FUS[j + 1]; } const t = clamp((z - a[0]) / (b[0] - a[0]), 0, 1);
+    const yt = lerp(a[4] + a[2], b[4] + b[2], t), flat = lerp(a[1] - a[5], b[1] - b[5], t); return { y: yt, flat, slope: (b[4] + b[2] - a[4] - a[2]) / (b[0] - a[0]) }; };
   SEED = 77; for (let i = 0; i < 34; i++) { const z = -4.5 + rnd() * 10.5, s = rnd() < 0.5 ? -1 : 1, w = rnd() < 0.5;
     if (w && z > -1.5 && z < -0.2) continue;
-    if (o.pit && z > -3.8 && z < -0.9) continue;   // the player's own ship: no deck plates inside the cockpit tub
-    k.add(rnd() < 0.55 ? 'gunDark' : 'gun', box(0.18 + rnd() * 0.4, 0.05, 0.25 + rnd() * 0.7), [s * (0.15 + rnd() * 0.55), 0.86 + (z > 0 ? 0.05 : -0.08) + 0.03, z]); }
+    if (z > -4.35 && z < -0.05) continue;   // under the canopy glass, on every Gidon: nothing there to bolt to
+    const mat = rnd() < 0.55 ? 'gunDark' : 'gun', pw = 0.18 + rnd() * 0.4, pl = Math.min(0.25 + rnd() * 0.7, z < -3.6 ? 0.4 : 9), xo = 0.15 + rnd() * 0.55, T = topAt(z);
+    if (T.flat < pw / 2 + 0.05) continue; const x = s * Math.min(xo, T.flat - pw / 2 - 0.03);
+    k.add(mat, box(pw, 0.05, pl), [x, T.y + 0.02, z], [-Math.atan(T.slope), 0, 0]); }
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.add('black', box(0.03, 0.08, 0.32), [s * 1.29, 0.36, 1.2 + i * 0.42]);   // side vents
   // canopy: same shape and seat as before
   const canopyGeo = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2); canopyGeo.scale(0.98, 0.62, 2.1);

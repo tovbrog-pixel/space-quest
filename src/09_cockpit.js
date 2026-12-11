@@ -5,7 +5,9 @@ const craft = new THREE.Group(); scene.add(craft);
 const gidon = buildGidon({ pit: true, stores: 'ew', live: true }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
 // muzzle flashes at the wingtip cannons and the chin guns
 const MUZZLES = [[5.25, -0.66, -2.55], [-5.25, -0.66, -2.55], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]].map(p => glow(0x9fd8ff, 2.4, p, gidon, 0));
-const head = new THREE.Group(); craft.add(head); head.add(camera);
+const head = new THREE.Group(); craft.add(head);
+// headPush sits between the seat frame (head) and the headset camera. It carries only the canopy stop below, so the hands and the recentre maths never see it.
+const headPush = new THREE.Group(); head.add(headPush); headPush.add(camera);
 const EYE = new THREE.Vector3(0, 1.32, -2.0); head.position.copy(EYE);
 const cockpit = new THREE.Group(); craft.add(cockpit);
 const pitLight = new THREE.PointLight(0xa8c0dc, 1.2, 3.5, 1.5); pitLight.position.set(0, 1.75, -2.6); cockpit.add(pitLight);
@@ -187,3 +189,18 @@ guidePanel.position.set(0.02, 1.4, -2.82); guidePanel.lookAt(EYE); guidePanel.re
 const commC = document.createElement('canvas'); commC.width = 640; commC.height = 400; const commG = commC.getContext('2d'); const commT = new THREE.CanvasTexture(commC); commT.colorSpace = THREE.SRGBColorSpace;
 const commPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15), new THREE.MeshBasicMaterial({ map: commT, transparent: true, depthWrite: false, toneMapped: false }));
 commPanel.position.set(-0.19, 1.3, -2.7); commPanel.rotation.set(-0.15, 0.3, 0); commPanel.renderOrder = 6; commPanel.visible = false; cockpit.add(commPanel);
+// ----- canopy stop (Tov, AY flight 10 Dec 2026: "if I lift my head above where the canopy is, it should stop me") -----
+// The headset still moves freely; the picture stops. Each frame the eye is held inside the canopy glass, shrunk by a head's half-height (9 cm),
+// so standing up or leaning out puts your view against the inside of the glass the way a helmet meets it. Below the sill the tub walls bound you sideways only.
+// The glass: centre (0, 0.86, -2.2), radii 0.98 x 0.62 x 2.1. The seated eye (0, 1.32, -2.0) has about 6.5 cm of headroom.
+const CANOPY = { c: new THREE.Vector3(0, 0.86, -2.2), r: new THREE.Vector3(0.98 - 0.09, 0.62 - 0.09, 2.1 - 0.09), on: false, t: -99, n: 0, max: 0 };
+const _cse = new THREE.Vector3(), _csq = new THREE.Vector3(), _csi = new THREE.Quaternion();
+function canopyStop(vr) { if (!vr) { headPush.position.set(0, 0, 0); return 0; }
+  head.updateMatrix(); _cse.copy(camera.position).applyMatrix4(head.matrix);   // where the headset puts your eye, in the craft frame
+  const d = _csq.copy(_cse).sub(CANOPY.c), R = CANOPY.r, low = d.y < 0; if (low) d.y = 0;
+  const f = (d.x / R.x) ** 2 + (d.y / R.y) ** 2 + (d.z / R.z) ** 2;
+  if (f <= 1) { headPush.position.set(0, 0, 0); if (CANOPY.on) { CANOPY.on = false; log('canopy: head back inside, held up to ' + Math.round(CANOPY.max * 100) + ' cm'); } return 0; }
+  d.multiplyScalar(1 / Math.sqrt(f)); if (low) d.y = _cse.y - CANOPY.c.y; d.add(CANOPY.c);   // nearest point on the stop, along the line from the canopy's centre
+  const push = d.sub(_cse), cm = push.length(); _csi.copy(head.quaternion).invert(); headPush.position.copy(push.applyQuaternion(_csi));
+  if (!CANOPY.on) { CANOPY.on = true; CANOPY.max = 0; CANOPY.n++; if (clockT - CANOPY.t > 5) { CANOPY.t = clockT; log('canopy: stopped your head at the glass (' + CANOPY.n + ')'); } }
+  CANOPY.max = Math.max(CANOPY.max, cm); return cm; }
