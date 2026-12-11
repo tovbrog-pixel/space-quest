@@ -52,7 +52,7 @@ function whStatus() { const el = $('whstat'); if (!el) return;
   el.textContent = t; el.style.color = WH.state === 'ready' ? '#9fe0a0' : WH.state === 'failed' ? '#ff8a7a' : '#e0c070'; }
 // Whisper sometimes repeats a short clip ("jam link jam link jam"). Keep the first copy.
 function whDedupe(t) { const w = t.trim().split(/\s+/), k = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
-  for (let p = 1; p <= w.length / 2; p++) { let rep = true; for (let i = p; i < w.length && rep; i++) if (k(w[i]) !== k(w[i % p])) rep = false; if (rep) return w.slice(0, p).join(' '); }
+  for (let p = 1; p <= w.length / 2; p++) { let rep = true; for (let i = p; i < w.length && rep; i++) { const a = k(w[i]), b = k(w[i % p]); if (a !== b && !(i === w.length - 1 && a && b.startsWith(a))) rep = false; }   /* the last copy is often cut short: "jammer on jammer on jam" */ if (rep) return w.slice(0, p).join(' '); }
   return t.trim(); }
 // The mic is tapped straight from the open voice-note stream while X is held, so Whisper starts the moment the press ends (plus a short tail for the last word).
 const WHC = { ctx: null, node: null, on: false, buf: [], rate: 48000 };
@@ -62,18 +62,22 @@ function whCapInit() { if (WHC.node || !VOICE.stream) return; try {
   sp.onaudioprocess = e => { if (WHC.on) WHC.buf.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
   src.connect(sp); sp.connect(mute); mute.connect(ac.destination); WHC.node = sp; WHC.src = src; WHC.stream = VOICE.stream; log('whisper: listening to ' + VOICE.mic + ' at ' + WHC.rate + ' Hz');
 } catch (e) { log('whisper: could not tap the microphone: ' + e.message); } }
-function whRun(id, pcm, rate, fin) { const tok = {}; VC.rec = tok; VC.segs = [];
-  const job = ++WH.job; WH.cb[job] = d => { if (d.err) { VC.err = d.err; log('whisper: ' + d.err); } else { WH.ms = d.ms; WH.n++; const t = whDedupe(d.text); if (t) { VC.segs = [[t]]; VC.ev.n = 1; } } VC.wh = 0; fin(tok); };
+// Each job carries its own press number and log fields: on 10 Dec a 12 s note was still being heard when the next press began, and its words were logged under the next press.
+function whRun(id, pcm, rate, fin, ev0) { const ev = ev0 || VC.ev;
+  const job = ++WH.job; WH.cb[job] = d => { let segs = [], err = '';
+    if (d.err) { err = d.err; log('whisper: ' + d.err); } else { WH.ms = d.ms; WH.n++; const t = whDedupe(d.text); if (t) { segs = [[t]]; ev.n = 1; } }
+    if (VC.wh === id) VC.wh = 0; whFin(id, ev, segs, err, fin); };
   WH.worker.postMessage({ kind: 'run', job, pcm, rate, prompt: WH_PROMPT }, [pcm.buffer]); }
+function whFin(id, ev, segs, err, fin) { const tok = {}; VC.rec = tok; VC.id = id; VC.ev = ev; VC.segs = segs; VC.err = err; VC.done = false; fin(tok); }
 // ----- on the X press: hold the instructor while speaking, run Whisper the moment the press ends -----
 { const begin = vcBegin, end = vcEnd, fin = vcFinish;
   vcBegin = function (id) { if (WH.state !== 'ready') return begin(id); if (!VC.on || !VOICE.stream) return;
     if (WHC.stream !== VOICE.stream) { WHC.node = null; } whCapInit(); if (WHC.ctx && WHC.ctx.state === 'suspended') WHC.ctx.resume();
     vcHold(true); VC.wh = id; VC.id = id; VC.out[id] = 'wait'; VC.done = false; VC.err = ''; VC.ev = { track: 'whisper', audio: true, sound: true, speech: true, n: 0, rel: 0 }; WHC.buf = []; WHC.on = true; };
-  vcEnd = function () { if (!VC.wh) return end(); const id = VC.wh; if (VC.ev) VC.ev.rel = performance.now();
+  vcEnd = function () { if (!VC.wh) return end(); const id = VC.wh, ev = VC.ev; if (VC.ev) VC.ev.rel = performance.now();
     setTimeout(() => { WHC.on = false; vcHold(false); const n = WHC.buf.reduce((a, c) => a + c.length, 0), pcm = new Float32Array(n); let o = 0; for (const c of WHC.buf) { pcm.set(c, o); o += c.length; } WHC.buf = [];
-      if (n < WHC.rate * 0.3) { VC.wh = 0; const tok = {}; VC.rec = tok; VC.segs = []; fin(tok); return; }
-      whRun(id, pcm, WHC.rate, fin); }, 350); }; }
+      if (n < WHC.rate * 0.3 || n > WHC.rate * 6.5) { if (n > WHC.rate * 6.5) log('VOICE ' + id + ': longer than 6 s, kept as a voice note only'); VC.wh = 0; whFin(id, ev, [], '', fin); return; }   /* commands are short; a long press is a note */
+      whRun(id, pcm, WHC.rate, fin, ev); }, 350); }; }
 // debug hook for the headless test: feed a recorded clip through the X-press path
 window.__wh = { press(id) { VC.on = true; vcBegin(id); setTimeout(vcEnd, 1500); }, dbg: () => ({ wh: VC.wh, on: WHC.on, buf: WHC.buf.length, ctx: WHC.ctx && WHC.ctx.state, held: VC.held, rec: !!VC.rec, done: VC.done }), st: () => ({ state: WH.state, err: WH.err, ms: WH.ms }), log: re => LOG.filter(l => re.test(l)).join('\n'), dedupe: whDedupe,
   clip(id, b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);

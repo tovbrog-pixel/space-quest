@@ -13,7 +13,7 @@ const VC_NUMCTX = /^(row|range|ew|page|radar range)$/;
 function vcNorm(t) { let s = (' ' + String(t).toLowerCase() + ' ').replace(/[.,!?;:"']/g, ' ').replace(/-/g, ' ')
     .replace(/\b(e ?w|e\.w\.|eew|ee double you)\b/g, 'ew').replace(/\b(m ?con|em ?con|emcon|m com|em com|emcom|income|in con)\b/g, 'emcon')
     .replace(/\b(garage|bar rage|barrage|barrel)\b/g, 'barrage').replace(/\b(re ?cent(er|re)|recenter|recentre|re center)\b/g, 'recentre')
-    .replace(/\b(comes|coms|calms|com)\b/g, 'comms').replace(/\b(seeker|seekers|sika|seeka)\b/g, 'seeker').replace(/\b(jammed|jamb|gem|jan)\b/g, 'jam')
+    .replace(/\b(comes|coms|calms|com)\b/g, 'comms').replace(/\b(open|close|show|hide) (con|cons|khan|calm)\b/g, '$1 comms').replace(/\b(seeker|seekers|sika|seeka)\b/g, 'seeker').replace(/\b(jammed|jamb|gem|jan)\b/g, 'jam')
     .replace(/\b(minimise|minimize|minimised|minimized)\b/g, 'minimise').replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
     .replace(/^\s*(uh|um|er|ok|okay|please|shofar|computer|so)\s+/, ' ').replace(/\s+please\s*$/, ' ').replace(/\s+/g, ' ').trim();
   const w = s.split(' '); for (let i = 1; i < w.length; i++) { const prev = w[i - 1] === 'range' && w[i - 2] === 'radar' ? 'radar range' : w[i - 1]; if (VC_NUMCTX.test(prev) && w[i] in VC_NUM) w[i] = String(VC_NUM[w[i]]); }
