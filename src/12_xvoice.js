@@ -1,5 +1,5 @@
 // ===== VOICE COMMANDS (build AR, 10 Dec 2026) =====
-// Tov asked for voice options on every cockpit action except weapons fire and flight controls; intercept, cruise and flight assist stay off voice too (10 Dec 2026).
+// Tov asked for voice options on every cockpit action except weapons fire and flight controls; cruise and flight assist stay off voice (10 Dec 2026). Intercept joined on 11 Dec.
 // The same X press that records a voice note also listens for a command. Hold X, speak, let go. If the words match a command, the game does it and logs it;
 // otherwise the clip stays a voice note, as before. Recognition is the browser's own (Web Speech API): on-device where the browser has a local model,
 // otherwise the browser's online service (Edge: Microsoft, Chrome: Google). It hears the microphone picked for voice notes, so voice notes must be on.
@@ -12,8 +12,9 @@ const VC_NUMCTX = /^(row|range|ew|page|radar range)$/;
 // spoken words to the form the patterns below expect; numbers become digits only after a word that takes a number, so "go to" stays words
 function vcNorm(t) { let s = (' ' + String(t).toLowerCase() + ' ').replace(/[.,!?;:"']/g, ' ').replace(/-/g, ' ')
     .replace(/\b(e ?w|e\.w\.|eew|ee double you)\b/g, 'ew').replace(/\b(m ?con|em ?con|emcon|m com|em com|emcom|income|in con)\b/g, 'emcon')
-    .replace(/\b(garage|bar rage|barrage|barrel)\b/g, 'barrage').replace(/\b(re ?cent(er|re)|recenter|recentre|re center)\b/g, 'recentre')
-    .replace(/\b(comes|coms|calms|com)\b/g, 'comms').replace(/\b(open|close|show|hide) (con|cons|khan|calm)\b/g, '$1 comms').replace(/\b(seeker|seekers|sika|seeka)\b/g, 'seeker').replace(/\b(jammed|jamb|gem|jan)\b/g, 'jam')
+    .replace(/\b(garage|bar rage|barrage|barrel|baroque|baraz|barra)\b/g, 'barrage')
+    .replace(/\b(?:(?:spot|search|track|link|seeker) )?(?:jammer|jam) (?:on )?(barrage|spot)\b/g, 'jammer $1')   /* Tov 11 Dec: "link jammer on barrage", "jammer on spot" switch the mode */.replace(/\b(re ?cent(er|re)|recenter|recentre|re center)\b/g, 'recentre')
+    .replace(/\b(comes|coms|calms|comm|com)\b/g, 'comms').replace(/\b(open|close|show|hide) (con|cons|khan|calm|count|counts)\b/g, '$1 comms').replace(/\b(seeker|seekers|sika|seeka)\b/g, 'seeker').replace(/\b(jammed|jamb|gem|jan)\b/g, 'jam')
     .replace(/\b(minimise|minimize|minimised|minimized)\b/g, 'minimise').replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
     .replace(/^\s*(uh|um|er|ok|okay|please|shofar|computer|so)\s+/, ' ').replace(/\s+please\s*$/, ' ').replace(/\s+/g, ' ').trim();
   const w = s.split(' '); for (let i = 1; i < w.length; i++) { const prev = w[i - 1] === 'range' && w[i - 2] === 'radar' ? 'radar range' : w[i - 1]; if (VC_NUMCTX.test(prev) && w[i] in VC_NUM) w[i] = String(VC_NUM[w[i]]); }
@@ -39,6 +40,12 @@ function vcRadar(km) { const i = RSTEPS.indexOf(km * 1000); if (i < 0) { say('Ra
 function vcRear(m) { if (!m) { stepRearCam(); return; } if (m === 'on' || m === 'off' || m === 'auto') { rearCam.mode = m; say('Rear camera: ' + m.toUpperCase()); } }
 // [group, help text, pattern, action(match)]. Patterns run on the normalised words and must match the whole of what was said.
 const VC_CMDS = [
+  // Tov's picks after the AY flight (11 Dec 2026). Intercept joins voice; "return to Shilo" is the one ship name voice takes.
+  ['FLIGHT', 'intercept', /^intercept( (.+))?$/, m => { if (m[2]) { const t = vcMatch(['target ' + m[2]]); if (!t || t.refuse) { say('No ' + m[2] + ' to intercept'); return; } t.run(); } if (!S.match) toggleMatch(); else say('Intercept on'); }],
+  ['FLIGHT', 'return to Shilo', /^(return|go|head|fly|take me) (back )?(to )?(shilo|shiloh|sheila|home|base)$|^return home$/, () => { const c = vgPick(null, 'shilo'); if (!c) { say('Shilo is not on the list'); return; } listSelect(c, true); if (!S.match) toggleMatch(); else say('Heading for Shilo'); }],
+  ['EW', 'clear warning', /^clear( the)? (rwr|warning|warnings|radar warning|radar warning receiver|receiver)$/, () => { RWR.mute = clockT + 20; RWR.seen = new Map(); RWR.newT = clockT; say('Warning cleared: sound muted for 20 seconds, new-contact beeps reset'); }],
+  ['COMMS', 'request clearance', /^request (docking |landing |departure )?clearance$/, m => vgComm(m[1] ? (m[1].trim() === 'departure' ? 'departure' : 'docking') : S.docked ? 'departure' : 'docking')],
+  ['CARD', 'select card row', /^((select|track|target|pick|open|choose) )?card row (\d+)$/, m => { const r = vcRowOf(+m[3]); if (!r) return; kbOpen(r[1]); say('Row ' + m[3] + ' selected. Hold X to record a note on it.'); }],
   ['EW', 'jammer off', /^(jammer|jam|jamming|jammers) off$/, () => ewSet('off', null, 'voice')],
   ['EW', 'spot jam', /^(spot|spot jam|jam spot|jammer on|jammer spot|spot jammer)$/, () => ewSet('spot', null, 'voice')],
   ['EW', 'barrage', /^(jam )?barrage( jam| jammer)?$|^jammer barrage$/, () => ewSet('barrage', null, 'voice')],
@@ -88,7 +95,7 @@ const VC_CMDS = [
 // ===== VOICE GRAMMAR (build AS, 10 Dec 2026) =====
 // Tov's order: verb, optional adjective, object, optional number. The last slot also takes a state (on, off, auto, active, passive), and the verb may drop
 // when object and state already say it ("radar off"). 100 words in all (proposal doc, 10 Dec 2026). No callsigns (Tov). AR's fixed phrases stay as the fallback.
-// No weapon or flight word is in the list: fire, missile, cruise, intercept, boost, assist and throttle can never be reached by voice.
+// No weapon or flight word is in the list: fire, missile, cruise, boost, assist and throttle can never be reached by voice. Intercept has its own fixed phrase (11 Dec).
 const VG_W = s => new Set(s.split(' '));
 const VG_VERB = VG_W('target track activate drop show stop open close jam mute set request check next previous start end restart record tick fault skip recentre fly back');
 const VG_CTRL = VG_W('confirm cancel repeat help');
