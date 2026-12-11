@@ -1,6 +1,8 @@
 // ---------- Shilo Station: about 5 km of working hardware along a truss spine (spine on local x) ----------
 progress(0.7, 'Bolting Shilo Station together...');
 await nextFrame();
+const BAND = [-130, 210];   // the fixed band round the drum's middle, x in station metres
+const DRUM_SPIN = Math.sqrt(9.81 / 250);   // rad/s for 1 g at the 250 m hull: 0.198 rad/s, 1.9 rpm, one turn in 32 s
 function buildStation() {
   const grp = new THREE.Group(), k = new Kit(), Lh = 2500;
   k.add('stnDark', bbox(Lh * 2, 64, 64, 6), [0, 0, 0]);                                                            // box-girder core
@@ -13,15 +15,24 @@ function buildStation() {
       for (const z of [-46, 46]) { q.setFromAxisAngle(Y, Math.PI / 2); q2.setFromAxisAngle(Z, d * 0.86); q.premultiply(q2); m.compose(new THREE.Vector3(x + 40, 0, z), q, _s.set(1, 1, 1)); im.setMatrixAt(i++, m); }
       for (const y of [-46, 46]) { q.setFromAxisAngle(Y, Math.PI / 2 + d * 0.86); m.compose(new THREE.Vector3(x + 40, y, 0), q, _s.set(1, 1, 1)); im.setMatrixAt(i++, m); } }
     im.count = i; im.castShadow = im.receiveShadow = true; grp.add(im); }
-  // habitat drum with ribs and window rows
-  k.add('stn', cylZ(250, 250, 860, 64).rotateY(Math.PI / 2), [0, 0, 0]);
-  for (const x of [-450, 450]) { k.add('stnDark', cylZ(290, 290, 80, 64).rotateY(Math.PI / 2), [x, 0, 0]); k.add('stn', cylZ(250, 290, 40, 64).rotateY(Math.PI / 2), [x - Math.sign(x) * 55, 0, 0]);
-    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; k.add('stn', bbox(130, 70, 80, 8), [x, Math.cos(a) * 300, Math.sin(a) * 300], [a, 0, 0]); } }
-  for (let x = -330; x <= 330; x += 110) k.add('stnDark', cylZ(262, 262, 26, 64).rotateY(Math.PI / 2), [x, 0, 0]);
-  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; k.add('stnDark', box(820, 10, 14), [0, Math.cos(a) * 252, Math.sin(a) * 252], [a, 0, 0]); }
+  // habitat drum with ribs and window rows. It spins about the spine for 1 g at the hull (see DRUM_SPIN), so it builds into its own group.
+  // A fixed band round its middle (x -130 to 210) carries the command tower, the drum turrets and the shuttle pads, the way a real spin habitat carries a despun section.
+  const kd = new Kit(), drumG = new THREE.Group();
+  kd.add('stn', cylZ(250, 250, 860, 64).rotateY(Math.PI / 2), [0, 0, 0]);
+  for (const x of [-450, 450]) { kd.add('stnDark', cylZ(290, 290, 80, 64).rotateY(Math.PI / 2), [x, 0, 0]); kd.add('stn', cylZ(250, 290, 40, 64).rotateY(Math.PI / 2), [x - Math.sign(x) * 55, 0, 0]);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; kd.add('stn', bbox(130, 70, 80, 8), [x, Math.cos(a) * 300, Math.sin(a) * 300], [a, 0, 0]); } }
+  for (let x = -330; x <= 330; x += 110) if (x < BAND[0] - 20 || x > BAND[1] + 20) kd.add('stnDark', cylZ(262, 262, 26, 64).rotateY(Math.PI / 2), [x, 0, 0]);
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; kd.add('stnDark', box(820, 10, 14), [0, Math.cos(a) * 252, Math.sin(a) * 252], [a, 0, 0]); }
   { const P = [], N = []; SEED = 5; for (let x = -390; x <= 390; x += 9) if (Math.abs(((x + 330) % 110)) > 12) for (let i = 0; i < 64; i++) { if (rnd() < 0.35) continue; const a = (i + 0.5) / 64 * Math.PI * 2;
-      for (const r of [0]) { P.push(new THREE.Vector3(x, Math.cos(a) * 251, Math.sin(a) * 251)); N.push(new THREE.Vector3(0, Math.cos(a), Math.sin(a))); } }
-    windowsInst(P, N, [4.5, 3], 0xffd9a0, grp); }
+      if (x > BAND[0] - 6 && x < BAND[1] + 6) continue;   // hidden under the fixed band
+      P.push(new THREE.Vector3(x, Math.cos(a) * 251, Math.sin(a) * 251)); N.push(new THREE.Vector3(0, Math.cos(a), Math.sin(a))); }
+    windowsInst(P, N, [4.5, 3], 0xffd9a0, drumG); }
+  drumG.add(kd.build()); grp.add(drumG);
+  // the fixed band: plain hull with a bearing ring at each edge, where the spinning drum runs past it
+  { const bc = (BAND[0] + BAND[1]) / 2, bl = BAND[1] - BAND[0];
+    k.add('stn', cylZ(270, 270, bl, 64).rotateY(Math.PI / 2), [bc, 0, 0]);
+    for (const x of BAND) { k.add('stnDark', cylZ(282, 282, 18, 64).rotateY(Math.PI / 2), [x, 0, 0]); const hz = new THREE.CylinderGeometry(283, 283, 6, 96, 1, true).rotateZ(Math.PI / 2), uv = hz.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 60); k.add('hazard', hz, [x, 0, 0]); }
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; k.add('stnDark', box(bl - 30, 6, 10), [bc, Math.cos(a) * 271, Math.sin(a) * 271], [a, 0, 0]); } }
   // command tower on top of the drum
   k.add('stn', bbox(240, 170, 190, 10), [40, 320, 0]); k.add('stn', bbox(170, 110, 140, 8), [40, 455, 0]); k.add('stnDark', bbox(90, 60, 90, 6), [40, 540, 0]); k.add('stnDark', bbox(280, 30, 210, 4), [40, 245, 0]);
   k.add('stnDark', box(10, 240, 10), [40, 690, 0]); k.add('stnDark', box(90, 6, 6), [40, 740, 0]); k.add('stnDark', cylZ(50, 46, 6, 24), [100, 580, 0], [Math.PI / 2.4, 0, 0]);
@@ -54,8 +65,11 @@ function buildStation() {
   k.add('stn', bbox(340, 380, 380, 16), [2580, 0, 0]); k.add('stnDark', bbox(360, 60, 400, 6), [2580, 0, 0]); k.add('stnDark', cylZ(110, 150, 120, 32).rotateY(Math.PI / 2), [2800, 0, 0]);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; k.add('stnDark', box(260, 10, 220), [2560, Math.cos(a) * 310, Math.sin(a) * 310], [a, 0, 0]); }
   k.add('stn', bbox(280, 300, 300, 14), [-2560, 0, 0]); k.add('stnDark', bbox(120, 200, 200, 8), [-2760, 0, 0]); k.add('stnDark', box(360, 14, 14), [-2900, 60, 0]);
-  { const ts = 16; for (const [x, y, z, ry] of [[-160, 262, 120, 0], [-160, 262, -120, Math.PI], [300, 262, 0, 0.6], [-200, -262, 0, Math.PI], [2580, 196, 0, 0], [2580, -196, 0, Math.PI], [-2560, 156, 0, Math.PI]])
-      heavyTurret(k, mtx([x, y, z], [y < 0 ? Math.PI : 0, ry, 0]), ts, 'stn'); }
+  { const ts = 16; for (const [x, y, z, ry] of [[2580, 196, 0, 0], [2580, -196, 0, Math.PI], [-2560, 156, 0, Math.PI]])
+      heavyTurret(k, mtx([x, y, z], [y < 0 ? Math.PI : 0, ry, 0]), ts, 'stn');
+    // the drum's four turrets ride the fixed band: x, angle round the spine from the top, yaw
+    for (const [x, a, ry] of [[-75, 0.85, 0], [-75, -0.85, Math.PI], [150, Math.PI - 0.6, 0.6], [-75, Math.PI, Math.PI]])
+      heavyTurret(k, mtx([x, Math.cos(a) * 270, Math.sin(a) * 270], [a, ry, 0]), ts, 'stn'); }
   grp.add(k.build());
   // beacons and running lights
   const lights = [];
@@ -63,7 +77,7 @@ function buildStation() {
   for (let i = 0; i < NS; i++) { const a = i / NS * Math.PI * 2; glowS(0x7fb8ff, 16, [RX - 40, Math.cos(a) * (RR - 34), Math.sin(a) * (RR - 34)], grp); }
   const beacons = [glow(0xff3020, 34, [40, 815, 0], grp), glow(0xff3020, 34, [2880, 0, 0], grp), glow(0xff3020, 34, [-2840, 0, 0], grp), glow(0xff3020, 24, [2150, -715, 0], grp)];
   const reactor = glow(0x9fd0ff, 240, [2870, 0, 0], grp, 0.6);
-  grp.userData = { beacons, reactor, ringX: RX, ringR: RR, armTip: new THREE.Vector3(2150, -715, 0) };
+  grp.userData = { drum: drumG, beacons, reactor, ringX: RX, ringR: RR, armTip: new THREE.Vector3(2150, -715, 0) };
   return grp;
 }
 // ---------- trade lane gate: segmented ring 330 m across ----------

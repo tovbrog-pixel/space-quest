@@ -97,10 +97,11 @@ function buildShuttle(kind) { const k = new Kit(), grp = new THREE.Group(), body
   return grp; }
 // pads: where a craft stands (p), and which way it leaves (n). lift is how far it backs out along n before turning.
 const PADS = {
-  drumA: { p: new THREE.Vector3(-210, 0, -296), n: new THREE.Vector3(0, 0, -1), lift: 150 }, drumB: { p: new THREE.Vector3(160, 0, -296), n: new THREE.Vector3(0, 0, -1), lift: 150 },
-  drumC: { p: new THREE.Vector3(-60, 0, -296), n: new THREE.Vector3(0, 0, -1), lift: 150 }, drumLow: { p: new THREE.Vector3(300, -296, 0), n: new THREE.Vector3(0, -1, 0), lift: 170 },
+  // the drum pads sit on the drum's fixed band (BAND, radius 270), since the drum itself spins
+  drumA: { p: new THREE.Vector3(-15, 0, -316), n: new THREE.Vector3(0, 0, -1), lift: 150 }, drumB: { p: new THREE.Vector3(165, 0, -316), n: new THREE.Vector3(0, 0, -1), lift: 150 },
+  drumC: { p: new THREE.Vector3(75, 0, -316), n: new THREE.Vector3(0, 0, -1), lift: 150 }, drumLow: { p: new THREE.Vector3(60, -316, 0), n: new THREE.Vector3(0, -1, 0), lift: 170 },
   tanks: { p: new THREE.Vector3(-1500, -292, 60), n: new THREE.Vector3(0, -1, 0), lift: 160 }, ring: { p: new THREE.Vector3(1810, 0, -545), n: new THREE.Vector3(0.3, 0, -1).normalize(), lift: 140 },
-  drumD: { p: new THREE.Vector3(-330, 0, -296), n: new THREE.Vector3(0, 0, -1), lift: 150 },
+  drumD: { p: new THREE.Vector3(-105, 0, -316), n: new THREE.Vector3(0, 0, -1), lift: 150 },
   bay: { p: BAY.c.clone().add(new THREE.Vector3(-39, -BAY.hy + BAY.wall + 5, 40)), n: new THREE.Vector3(0, 0, 1), lift: 240 },   // between pads one and two, clear of your pad
   arm: { p: atL(benayahu, [0, benayahu.userData.H * 0.62 + 5, benayahu.userData.L * 0.12]).add(new THREE.Vector3(0, 0, -60)), n: new THREE.Vector3(0, 0, -1), lift: 140 },
   yoav: { p: atL(yoav, yoav.userData.bay).add(dirL(yoav, [1, 0, 0]).multiplyScalar(9)), n: dirL(yoav, [1, 0, 0]), lift: 220 },
