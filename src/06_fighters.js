@@ -74,11 +74,17 @@ function buildGidon(o = {}) {
     // wing pylons, two a side, with whatever this ship is carrying. o.stores picks the load:
     //   'cap' four missiles; 'ew' two missiles inboard, a jammer pod to port and a sensor pod to starboard; 'strike' two torpedoes inboard, two missiles outboard
     const load = o.stores || 'cap', inb = load === 'strike' ? 'torp' : 'msl', outb = load === 'ew' ? (s < 0 ? 'jam' : 'eye') : 'msl';
-    for (const [mx, st] of [[2.9, inb], [4.15, outb]]) { const x = s * mx, y = -0.62 - 0.07 * (mx - 1), put = (m, g, p, r) => k.add(m, g, [x + p[0], y + p[1], 2.6 + p[2]], r);
+    // Your own ship (o.live) carries four missiles on rails on top of the wings, two a side, where you can see them from the seat (Tov, 11 Dec 2026).
+    // Before build AZ it carried two on the inboard pylons under the wings, out of sight. The pods stay on the outboard pylons underneath.
+    if (o.live) for (const [mx, mz] of [[4.6, 4.2], [3.9, 3.3]]) { const x = s * mx, yt = -0.23 - 0.07 * mx;   /* top of the drooping wing here. Outboard on purpose: the hull top sits only 0.4 m under your eye, so rails nearer the root stay hidden behind it; these show when you lean toward that wing */
+      k.add('gunDark', profile([[mz - 0.85, 0], [mz + 0.75, 0], [mz + 0.55, 0.51], [mz - 0.6, 0.51]], 0.07, 0.015), [x, yt - 0.02, 0]);   // dorsal pylon blade: lifts the round half a metre so it shows over your own hull: look back over your shoulder and lean a little toward that wing
+      k.add('steel', box(0.06, 0.04, 1.9), [x, yt + 0.51, mz]);   // launch rail
+      grp.userData.rails ||= []; grp.userData.rails.push([x, yt + 0.64, mz]); }
+    for (const [mx, st] of [[2.9, inb], [4.15, outb]]) { if (o.live && st === 'msl') continue;   /* your missiles ride on top (above) */
+      const x = s * mx, y = -0.62 - 0.07 * (mx - 1), put = (m, g, p, r) => k.add(m, g, [x + p[0], y + p[1], 2.6 + p[2]], r);
       put('gunDark', profile([[-1.1, 0.12], [1.0, 0.12], [0.7, -0.22], [-0.9, -0.22]], 0.09, 0.02), [0, 0, 0]);                                      // pylon blade
       put('steel', box(0.07, 0.05, 1.5), [0, -0.25, 0]);                                                                                             // rail
-      if (o.live && st === 'msl' && mx < 3.5) { (grp.userData.rails ||= []).push([x, y - 0.4, 2.6]); }   // your ship: the live missiles are hung by the weapons code
-      else if (st === 'msl') { put('ord', cylZ(0.105, 0.105, 2.5, 10), [0, -0.4, 0]); put('glass', new THREE.SphereGeometry(0.105, 10, 8), [0, -0.4, -1.25]); put('red', cylZ(0.11, 0.11, 0.12, 10), [0, -0.4, -0.8]);
+      if (st === 'msl') { put('ord', cylZ(0.105, 0.105, 2.5, 10), [0, -0.4, 0]); put('glass', new THREE.SphereGeometry(0.105, 10, 8), [0, -0.4, -1.25]); put('red', cylZ(0.11, 0.11, 0.12, 10), [0, -0.4, -0.8]);
         put('nozzle', cylZ(0.085, 0.105, 0.14, 10), [0, -0.4, 1.3]); for (const a of [0, 1, 2, 3]) put('gunDark', box(0.5, 0.02, 0.34), [0, -0.4, 1.0], [0, 0, a * Math.PI / 2 + Math.PI / 4]);
         for (const a of [0, 1]) put('gunDark', box(0.34, 0.02, 0.2), [0, -0.4, -0.5], [0, 0, a * Math.PI / 2 + Math.PI / 4]); }
       else if (st === 'torp') { put('ord', cylZ(0.19, 0.19, 3.3, 12), [0, -0.5, 0.1]); put('red', new THREE.SphereGeometry(0.19, 12, 8), [0, -0.5, -1.55]); put('red', cylZ(0.195, 0.195, 0.16, 12), [0, -0.5, 0.6]);

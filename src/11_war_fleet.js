@@ -31,9 +31,9 @@ function updateHomers(dt) {
     h.mesh.position.copy(h.p); h.mesh.lookAt(_fhv.copy(h.p).addScaledVector(h.d, -10)); h.mesh.userData.flame.material.opacity = 0.7 + Math.random() * 0.3;
     if ((h.smoke -= dt) < 0) { const me = h.owner === 'player'; h.smoke = me ? 0.02 : 0.05; spark(_fhv.copy(h.p).addScaledVector(h.d, -K.len), me ? 2 : 1, me ? 9 : 5, h.kind === 'torp' ? 0x7fb8ff : 0xffb070, me ? 1.8 : 0.7); } } }   /* your own missiles leave a thicker, longer trail you can follow to the target */
 
-// ----- your missiles: two on the inboard rails, re-hung whenever you dock -----
-S.msl = 2; S.lock = 0;
-const RAILS = (gidon.userData.rails || []).map(p => { const m = homerMesh('msl'); m.userData.flame.visible = false; m.position.set(...p); gidon.add(m); return m; });
+// ----- your missiles: four on rails on top of the wings (two until build AZ), re-hung whenever you dock -----
+S.msl = 4; S.lock = 0;
+const RAILS = (gidon.userData.rails || []).map(p => { const m = homerMesh('msl'); m.userData.flame.visible = false; m.position.set(...p); gidon.add(m); return m; }); S.msl = RAILS.length;
 function missileTarget() { const e = target && (target.ent || target.obj.userData.ent); if (!e || e.dead || e.gone || !(e.fac === 'mid' || S.rogue) || e.kind === 'station') return null;
   const d = _fhv.copy(e.obj.position).sub(S.pos), dist = d.length(); if (dist > 9000 || dist < 150) return null; _fhw.set(0, 0, -1).applyQuaternion(S.q); return d.normalize().dot(_fhw) > 0.86 ? e : null; }
 function updateLock(dt) { const e = missileTarget(), was = S.lock >= 1; S.lock = e && S.msl > 0 ? Math.min(1, S.lock + dt / 1.1) : 0;
@@ -45,8 +45,8 @@ function fireMissile() { if (S.dead || S.docked || S.lane) return;
   // Rounds alternate wings (Tov, AY flight 10 Dec 2026): each shot leaves from the wing opposite the last one, whatever the reload order, and the alternation carries on across reloads.
   const hung = RAILS.filter(m => m.visible), rail = hung.find(m => Math.sign(m.position.x) !== (S.mslLast || 1)) || hung[0]; if (rail) S.mslLast = Math.sign(rail.position.x); S.msl--; buzz(1, 300, true); S.kick = Math.max(S.kick || 0, 1.6);   /* a hard shudder as the missile leaves, stronger than a gun shot (was 0.7 until 7 Dec 2026, too light to notice) */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
   flash(p, 5, 0xffd9a0, 0.25); spark(p, 30, 16, 0xffb070, 1.2);   /* a flash and a puff of smoke at the rail, on the side it left from */ const side = rail && rail.position.x < 0 ? 'left' : 'right';
-  /* it drops and kicks out from its own wing for 0.7 s before it turns for the target, so from the seat you see it go out left or right; until build AZ both met at the centreline at once and looked the same */
-  launch('msl', p, _fhv.set(rail ? Math.sign(rail.position.x) * 0.13 : 0, -0.08, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player', 0.7); S.lock = 0; sound.cue('spool'); say('Missile away, ' + side + ' wing. ' + S.msl + ' left.'); log('missile fired from the ' + side + ' wing at ' + ((e.contact && e.contact.name) || e.kind) + ', ' + Math.round(e.obj.position.distanceTo(S.pos)) + ' m'); }
+  /* it lifts off its rail and kicks out from its own wing for 0.7 s before it turns for the target, so from the seat you see it go out left or right; until build AZ both met at the centreline at once and looked the same */
+  launch('msl', p, _fhv.set(rail ? Math.sign(rail.position.x) * 0.13 : 0, 0.03, -1).applyQuaternion(S.q).clone(), S.vel, e, 'player', 0.7); S.lock = 0; sound.cue('spool'); say('Missile away, ' + side + ' wing. ' + S.msl + ' left.'); log('missile fired from the ' + side + ' wing at ' + ((e.contact && e.contact.name) || e.kind) + ', ' + Math.round(e.obj.position.distanceTo(S.pos)) + ' m'); }
 addEventListener('keydown', e => { if (!e.repeat && (e.code === 'KeyQ' || e.code === 'Enter') && !paused) fireMissile(); });
 
 // ----- warship gunnery -----
