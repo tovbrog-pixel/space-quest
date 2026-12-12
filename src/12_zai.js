@@ -28,7 +28,7 @@ const AI_VPREF = { ctlA: ['AndrewMultilingual', 'Andrew', 'Guy', 'Christopher'],
 function aiPickVoices() { if (!window.speechSynthesis) return; const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); if (!all.length) return;
   const nat = all.filter(v => /natural/i.test(v.name)), used = new Set(), ins = typeof INS !== 'undefined' && INS.voice ? INS.voice.name : '';
   const has = (x, n) => new RegExp('\\b' + n + '(?![a-z])', 'i').test(x.name.replace(/^Microsoft /, ''));
-  for (const k of ['ctlA', 'ctlB', 'kinor', 'zev73', 'zev71', 'zev72', 'benayahu', 'yehoshua', 'yoav', 'exch']) { let v = null;
+  for (const k of ['ctlA', 'ctlB', 'kinor', 'zev73', 'zev71', 'zev72', 'benayahu', 'yehoshua', 'yoav', 'exch', 'wing']) { let v = null;
     for (const n of AI_VPREF[k]) { v = nat.find(x => has(x, n) && !used.has(x.name) && x.name !== ins) || nat.find(x => has(x, n) && !used.has(x.name)); if (v) break; }
     if (!v) v = nat.find(x => !used.has(x.name) && x.name !== ins) || nat[0] || all.find(x => x.localService) || all[0]; AI.voices[k] = v; used.add(v.name); }
   const list = Object.entries(AI.voices).map(([k, v]) => AI_SPK[k] + (k === 'ctlA' ? ' 1' : k === 'ctlB' ? ' 2' : '') + ': ' + v.name.replace(/^Microsoft /, '').replace(/ Online \(Natural\).*/, '')).join(', ');
@@ -58,6 +58,9 @@ Rules:
 - Match the live picture you are given. Only mention raiders when the picture says a raid is on; then the talk is tense and short. Ships that are docked talk about the berth, ships on the lane talk about the lane.
 - Never address Shofar four-one and never clear anyone to the fighter bay; the pilot's own calls are handled elsewhere.
 - Every exchange new: no line may repeat or closely paraphrase a line in the list of lines already heard. Vary speakers, topics and openings.`;
+// build BI (Tov 12 Dec: "If it isn't understood, can the AI respond naturally?"): every station asks back like a real radio operator
+const AI_UNCLEAR = `
+- If the words are garbled, cut off or make no sense, answer like a real radio operator: ask for a say-again ("Four-one, say again"), or name the part you did not get and ask about it ("Four-one, say again the ship's name"), or offer your best guess and ask him to confirm. Never act on a guess.`;
 const AI_TALK_SYS = AI_WORLD + `
 Your job now: you are Shilo Control answering the pilot, Shofar four-one, who just keyed the radio. The pilot's words come from speech recognition and may be misheard (Shilo can come out as Shalom, silo or Sheila).
 Rules:
@@ -65,7 +68,7 @@ Rules:
 - Use only the facts in the live picture. If you do not know, say you will check or say unable.
 - The game decides every clearance. If the pilot asks for something one of the listed actions does, set action to that label exactly and leave reply empty: the game runs it and plays its own answer. Never grant a clearance, a pad or a vector in your own words.
 - If the pilot asks for something you cannot give (no action fits), say so briefly.
-- Stay in the world. Friendly, brisk, professional.`;
+- Stay in the world. Friendly, brisk, professional.` + AI_UNCLEAR;
 // ----- the live picture -----
 function aiState() { const L = []; const t = (f, d = '') => { try { return f(); } catch (e) { return d; } };
   L.push('Flight time: ' + t(() => Math.round(clockT / 60) + ' min', '?'));
@@ -148,15 +151,16 @@ function aiSpeak(n) { n.spoken = true; const v = AI.voices[n.voice]; aiHeard(n.t
 const AI_ADDR = /^(\S+ ){0,2}(shilo|shiloh|silo|sheila|sealove|shalom|shiloe|control)\b/;
 const AI_TALK_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'action'], properties: { reply: { type: 'string' }, action: { type: 'string' } } };
 function aiShiloOptions() { const t = target; target = null; try { return commOptions(); } finally { target = t; } }   /* the panel's Shilo list, whatever ship is tracked */
-async function aiTalk(heard) { if (AI.talkBusy) { say('Shilo Control is still answering'); return; } AI.talkBusy = true; say('To Shilo Control: ' + heard); sound.cue('squelchOn');
+async function aiTalk(heard, unclear) { if (AI.talkBusy) { say('Shilo Control is still answering'); return; } AI.talkBusy = true; say('To Shilo Control: ' + heard); sound.cue('squelchOn');
   try { const opts = aiShiloOptions().list, labels = opts.map(o => o.label);
     const user = 'Live picture now:\n' + aiState() + '\n\nActions the game offers right now: ' + labels.join(' | ') + ' (or none)\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"';
-    const msgs = [...AI.hist.slice(-8), { role: 'user', content: user }];
+    const ask = unclear ? user + '\n\n(These words matched no command and named no station. They may be misheard speech, or the pilot thinking aloud or noting something for his debrief. If they sound like a call to you or to anyone on the net, answer naturally as Shilo Control: ask for a say-again, ask about the unclear part, or offer your best guess and ask him to confirm. If they plainly sound like him talking to himself, leave reply empty and action none.)' : user;
+    const msgs = [...AI.hist.slice(-8), { role: 'user', content: ask }];
     const out = await aiCall(AI_TALK_SYS, msgs, AI_TALK_SCHEMA, 800, 'Shilo Control');
     if (!out) { aiLine('ctlA', 'Shofar four-one, Shilo Control, say again, you are broken.', true); say('Live AI did not answer: ' + AI.lastErr); return; }
     const act = (out.action || '').trim().toLowerCase(), i = labels.findIndex(l => l.toLowerCase() === act);
     AI.hist.push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) }); if (AI.hist.length > 12) AI.hist.splice(0, AI.hist.length - 12);
-    log('AI TALK: "' + heard + '" -> ' + (i >= 0 ? 'action ' + labels[i] : 'reply'));
+    log('AI TALK' + (unclear ? ' (not understood)' : '') + ': "' + heard + '" -> ' + (i >= 0 ? 'action ' + labels[i] : out.reply ? 'reply' : 'no answer'));
     if (i >= 0) { const o = opts[i]; radioQ.length = 0; radioId(typeof o.r === 'function' ? o.r() : o.r); return; }   /* the game's own clearance and recorded answer */
     if (out.reply) aiLine('ctlA', out.reply.slice(0, 300), true);
   } finally { AI.talkBusy = false; } }

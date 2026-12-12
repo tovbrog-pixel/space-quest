@@ -12,7 +12,7 @@ src = open(spec.origin).read()
 VOICE = eval(src[src.index('VOICE = ') + 8:src.index('\nIPA = ')].replace("os.environ.get('PILOT', 'am_adam')", "'am_adam'").replace("'en-gb' if 'am_adam'.startswith('b') else 'en-us'", "'en-us'"))
 ipa_src = src[src.index('IPA = ') + 6:src.index('\nPAT = ')]; IPA = eval(ipa_src[:ipa_src.rindex('}') + 1])
 voices = np.load(os.path.join(D, 'voices-v1.0.bin'))
-speakers = ['ctlA', 'ctlB', 'zev71', 'zev72', 'zev73', 'kinor', 'benayahu', 'yehoshua', 'yoav', 'exch']
+speakers = ['ctlA', 'ctlB', 'zev71', 'zev72', 'zev73', 'kinor', 'benayahu', 'yehoshua', 'yoav', 'exch', 'wing']
 vbytes, vmeta = b'', {}
 for i, s in enumerate(speakers):
     vid, lang = VOICE[s]; arr = voices[vid].reshape(510, 256).astype('<f4'); vmeta[s] = {'id': vid, 'lang': 'en-us' if lang == 'en-us' else 'en', 'i': i}; vbytes += arr.tobytes()
