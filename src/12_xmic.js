@@ -7,12 +7,16 @@
 // the page pings the helper every 3 s and says goodbye when the tab closes; 90 s without a ping also counts as closed.
 const MICL = { def: '', lastLab: '', probeT: 0, ok: null, helper: false, asked: 0, timer: null, ping: null };
 const MICL_PORT = 47321, MICL_URL = 'http://127.0.0.1:' + MICL_PORT + '/';
-async function miclRead() {
+// build BJ (Tov 12 Dec: Edge kept asking for the mic right after the VR session started): a page opened from a file keeps no mic permission,
+// so every fresh microphone request can bring Edge's prompt back. Link adds sound devices when the headset session starts, and that fired this read,
+// whose probe opened a new stream. The light only shows on the start screen, so it now reads only there, and probes at most once a minute.
+function miclOnMenu() { const m = $('menu'); return !!m && m.style.display !== 'none'; }
+async function miclRead() { if (!miclOnMenu() || (navigator.xr && renderer.xr.isPresenting)) return;
   try { const d = (await navigator.mediaDevices.enumerateDevices()).find(x => x.kind === 'audioinput' && x.deviceId === 'default');
     let lab = d ? d.label.replace(/^Default\s*-\s*/i, '') : '';
     // build AV: on the AU flight Edge listed the microphones without names (a page opened from a file), so the light never knew. The default device's own
     // track carries its name: open it briefly. Only when the list has no names, and not more often than every 10 s.
-    if (!lab && (!MICL.probeT || performance.now() - MICL.probeT > 10000)) { MICL.probeT = performance.now();
+    if (!lab && (!MICL.probeT || performance.now() - MICL.probeT > 60000)) { MICL.probeT = performance.now();
       try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }), t = s.getAudioTracks()[0]; lab = t ? t.label : ''; s.getTracks().forEach(x => x.stop()); MICL.lastLab = lab; } catch (e) {} }
     else if (!lab) lab = MICL.lastLab || '';
     if (lab !== MICL.def) { MICL.def = lab; if (lab) log('mic light: Windows default input is ' + lab); }

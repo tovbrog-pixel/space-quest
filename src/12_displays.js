@@ -234,7 +234,7 @@ function drawScreens() {
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(cx + sx * a, cy + sy * (a - b)); g.lineTo(cx + sx * a, cy + sy * a); g.lineTo(cx + sx * (a - b), cy + sy * a); g.stroke(); } } }
     else { band(H / 2 - 40, 80); g.fillStyle = DIM; g.font = '19px Exo2'; const vr = renderer.xr.isPresenting; g.fillText(vr ? 'No target. Look at a ship and press A,' : 'No target. Press T,', 12, H / 2 - 6); g.fillText(vr ? 'or touch a row on the traffic list.' : 'or click a ship.', 12, H / 2 + 22); }
     t.needsUpdate = true; }
-  { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px Oxanium"; g.fillStyle = DIM; g.fillText('SHOFAR 41  STATUS', 14, 28);
+  { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px Oxanium"; g.fillStyle = DIM; g.fillText('SHOFAR 1  STATUS', 14, 28);
     const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Guns', S.gunE, '#7fd4ff'], ['Boost', S.boost, AM]];
     bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Exo2'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
     g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);

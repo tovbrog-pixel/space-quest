@@ -8,14 +8,14 @@ const pack = process.argv[2] || path.join(__dirname, '..', 'dist', 'Shofar voice
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#kkload')]); await fc.setFiles(pack);
   await p.waitForFunction(() => __kk.KK.state === 'ready' || __kk.KK.state === 'failed', null, { timeout: +(process.env.KKWAIT || 300000) }).catch(async e => { console.log(await p.evaluate(() => __yeh.run('LOG.filter(l => /kokoro/.test(l))'))); throw e; });
   const st = await p.evaluate(() => [__kk.KK.state, __kk.KK.err, document.getElementById('kkstat').textContent]); console.log(st);
-  const res = {}; const lines = { ctlA: "Shofar four-one, Shilo Control. Kibalti. Lane one is busy, three haulers on it. B'hatzlacha.", ctlB: 'Seven-two, Shilo Control, berth four is yours.', zev71: 'Shilo, Zevulun seven-one, clamps on at berth two. Todah.',
+  const res = {}; const lines = { ctlA: "Shofar One, Shilo Control. Kibalti. Lane one is busy, three haulers on it. B'hatzlacha.", ctlB: 'Seven-two, Shilo Control, berth four is yours.', zev71: 'Shilo, Zevulun seven-one, clamps on at berth two. Todah.',
     zev72: 'Who left a crate of oranges on the ramp?', zev73: 'Running late again. Crew is tired.', kinor: 'Kinor two, close it up. Scope is clean out to forty kilometres.', benayahu: 'Shilo, Benayahu. Reactor warm.',
     yehoshua: 'All stations, Yehoshua. Range is cold.', yoav: 'Yehoshua, Yoav, keeping our interval.', exch: 'Shilo Exchange. Copper up two, Gilad grain steady.' };
   for (const [s, t] of Object.entries(lines)) { const t0 = Date.now(); const r = await p.evaluate(([t, s]) => __kk.say(t, s), [t, s]); res[s] = { ms: Date.now() - t0, sec: r && +(r.n / 24000).toFixed(1), peak: r && +r.peak.toFixed(2) }; }
   console.log(JSON.stringify(res));
   // one line out through the radio path, saved for listening
   // one line saved as a wav, to listen to or transcribe (tools/kktest.js writes /tmp/kk_ctlA.wav)
-  { const b64 = await p.evaluate(() => __kk.pcm("Shofar four-one, Shilo Control. Kibalti. Mind the debris near the outer ring, and keep it under one hundred.", 'ctlA')); if (b64) { const pcm = Buffer.from(b64, 'base64'), h = Buffer.alloc(44);
+  { const b64 = await p.evaluate(() => __kk.pcm("Shofar One, Shilo Control. Kibalti. Mind the debris near the outer ring, and keep it under one hundred.", 'ctlA')); if (b64) { const pcm = Buffer.from(b64, 'base64'), h = Buffer.alloc(44);
     h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
     fs.writeFileSync('/tmp/kk_ctlA.wav', Buffer.concat([h, pcm])); } }
   await p.click('#fly'); await p.waitForTimeout(800);

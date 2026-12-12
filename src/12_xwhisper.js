@@ -5,7 +5,7 @@
 // It works offline. The model (ggml-base.en-q5_1.bin, 60 MB, in Downloads\Shofar\Tools) is picked once on the start screen and kept in the browser's storage.
 // Whisper hears the press as soon as X is released (plus 0.35 s for the last word), so a command lands about 1 to 2 s after you let go. Edge's recogniser stays as the fallback until the model is loaded.
 const WH = { state: 'none', worker: null, err: '', ms: 0, n: 0, job: 0, cb: {} };
-const WH_PROMPT = 'Track nearest threat. Jam link. Comms on. Radar passive. Open guide. Activate jammer. Show hostile. Tick row 4.';
+const WH_PROMPT = 'Computer, radar on. Shilo Control, request docking. Two, cover me. Track nearest threat. Jam link. Comms on. Radar passive. Open guide. Activate jammer. Show hostile. Tick row 4.';
 const WH_WORKER = `
 let mem, ex; const dec = new TextDecoder();
 const W = { fd_close: () => 0, fd_fdstat_get: () => 0, fd_seek: () => 0, sched_yield: () => 0, proc_exit: c => { throw new Error('exit ' + c); },
@@ -21,7 +21,7 @@ onmessage = async e => { const d = e.data;
       if (d.rate && d.rate !== 16000) { const r = d.rate / 16000, n = Math.floor(f.length / r), o = new Float32Array(n);   /* box filter then pick: enough for speech */
         for (let i = 0; i < n; i++) { const a0 = Math.floor(i * r), a1 = Math.max(a0 + 1, Math.floor((i + 1) * r)); let s = 0; for (let j = a0; j < a1; j++) s += f[j]; o[i] = s / (a1 - a0); } f = o; }
       const pcm = new Uint8Array(f.buffer, f.byteOffset, f.byteLength), a = put(pcm), pr = put(new TextEncoder().encode(d.prompt + '\\0'));
-      const ctx = Math.min(1500, Math.max(256, Math.ceil(f.length / 16000 * 50) + 64)), r = ex.sw_run(a, f.length, ctx, pr), u = new Uint8Array(mem.buffer); let z = r; while (u[z]) z++; const text = dec.decode(u.slice(r, z)); ex.sw_free(a); ex.sw_free(pr);
+      const ctx = Math.min(1500, Math.max(256, Math.ceil(f.length / 16000 * 50) + 64)), r = ex.sw_run(a, f.length, ctx, pr, d.maxTok === 0 ? 0 : (d.maxTok || Math.max(12, Math.ceil(f.length / 16000 * 4.5) + 6))), u =   /* build BJ: the token limit grows with the clip (it was 12 for every press, which cut a long sentence to Shilo after about nine words) */ new Uint8Array(mem.buffer); let z = r; while (u[z]) z++; const text = dec.decode(u.slice(r, z)); ex.sw_free(a); ex.sw_free(pr);
       postMessage({ kind: 'run', job: d.job, text, ms: Math.round(performance.now() - t0) }); } }
   catch (err) { postMessage({ kind: d.kind, job: d.job, err: String(err && err.message || err) }); } };`;
 function whDb(mode, fn) { return new Promise(res => { let r; try { r = indexedDB.open('shofarWhisper', 1); } catch (e) { return res(null); }
@@ -76,7 +76,7 @@ function whFin(id, ev, segs, err, fin) { const tok = {}; VC.rec = tok; VC.id = i
     vcHold(true); VC.wh = id; VC.id = id; VC.out[id] = 'wait'; VC.done = false; VC.err = ''; VC.ev = { track: 'whisper', audio: true, sound: true, speech: true, n: 0, rel: 0 }; WHC.buf = []; WHC.on = true; };
   vcEnd = function () { if (!VC.wh) return end(); const id = VC.wh, ev = VC.ev; if (VC.ev) VC.ev.rel = performance.now();
     setTimeout(() => { WHC.on = false; vcHold(false); const n = WHC.buf.reduce((a, c) => a + c.length, 0), pcm = new Float32Array(n); let o = 0; for (const c of WHC.buf) { pcm.set(c, o); o += c.length; } WHC.buf = [];
-      if (n < WHC.rate * 0.3 || n > WHC.rate * 6.5) { if (n > WHC.rate * 6.5) log('VOICE ' + id + ': longer than 6 s, kept as a voice note only'); VC.wh = 0; whFin(id, ev, [], '', fin); return; }   /* commands are short; a long press is a note */
+      if (n < WHC.rate * 0.3 || n > WHC.rate * 6.5) { if (n > WHC.rate * 6.5) { log('VOICE ' + id + ': longer than 6 s, kept as a voice note; Whisper writes its words into the log'); whLong(id, pcm, WHC.rate, 'note'); } VC.wh = 0; whFin(id, ev, [], '', fin); return; }   /* commands are short; a long press is a note */
       whRun(id, pcm, WHC.rate, fin, ev); }, 350); }; }
 // debug hook for the headless test: feed a recorded clip through the X-press path
 window.__wh = { press(id) { VC.on = true; vcBegin(id); setTimeout(vcEnd, 1500); }, dbg: () => ({ wh: VC.wh, on: WHC.on, buf: WHC.buf.length, ctx: WHC.ctx && WHC.ctx.state, held: VC.held, rec: !!VC.rec, done: VC.done }), st: () => ({ state: WH.state, err: WH.err, ms: WH.ms }), log: re => LOG.filter(l => re.test(l)).join('\n'), dedupe: whDedupe,

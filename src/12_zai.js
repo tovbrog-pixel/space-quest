@@ -1,6 +1,6 @@
 // ===== LIVE AI RADIO (build BG, 12 Dec 2026) =====
 // Tov, 12 Dec: link the sim to live AI with his own API key. First role: Shilo Control. Two jobs:
-//  1. Free speech. Hold X and talk to Shilo ("Shilo Control, Shofar four-one, how busy is the lane?"). When the voice grammar has no command for it
+//  1. Free speech. Hold X and talk to Shilo ("Shilo Control, Shofar One, how busy is the lane?"). When the voice grammar has no command for it
 //     and the phrase opens with Shilo or Control, the transcript goes to Claude, and Shilo Control answers in a natural voice.
 //  2. Background chatter that never repeats: Claude writes fresh radio exchanges between the ships and stations around Shilo, a few at a time,
 //     from the live picture (who is docked, who is on the lane, whether raiders are about). Each flight sends the last lines heard so none come back.
@@ -28,7 +28,7 @@ const AI_VPREF = { ctlA: ['AndrewMultilingual', 'Andrew', 'Guy', 'Christopher'],
 function aiPickVoices() { if (!window.speechSynthesis) return; const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); if (!all.length) return;
   const nat = all.filter(v => /natural/i.test(v.name)), used = new Set(), ins = typeof INS !== 'undefined' && INS.voice ? INS.voice.name : '';
   const has = (x, n) => new RegExp('\\b' + n + '(?![a-z])', 'i').test(x.name.replace(/^Microsoft /, ''));
-  for (const k of ['ctlA', 'ctlB', 'kinor', 'zev73', 'zev71', 'zev72', 'benayahu', 'yehoshua', 'yoav', 'exch', 'wing']) { let v = null;
+  for (const k of ['ctlA', 'ctlB', 'kinor', 'zev73', 'zev71', 'zev72', 'benayahu', 'yehoshua', 'yoav', 'exch', 'wing', 'claude']) { let v = null;
     for (const n of AI_VPREF[k]) { v = nat.find(x => has(x, n) && !used.has(x.name) && x.name !== ins) || nat.find(x => has(x, n) && !used.has(x.name)); if (v) break; }
     if (!v) v = nat.find(x => !used.has(x.name) && x.name !== ins) || nat[0] || all.find(x => x.localService) || all[0]; AI.voices[k] = v; used.add(v.name); }
   const list = Object.entries(AI.voices).map(([k, v]) => AI_SPK[k] + (k === 'ctlA' ? ' 1' : k === 'ctlB' ? ' 2' : '') + ': ' + v.name.replace(/^Microsoft /, '').replace(/ Online \(Natural\).*/, '')).join(', ');
@@ -42,7 +42,7 @@ const AI_SAY = [[/\bkibalti\b/gi, 'kee-BAHL-tee'], [/\bb'?hatzlacha\b/gi, "b'hah
   [/\bShofar\b/g, 'Show-far'], [/\bYoav\b/g, 'Yo-ahv'], [/\bGilad\b/g, 'Gee-lahd'], [/\brega\b/gi, 'REH-gah'], [/\bshalom\b/gi, 'shah-LOHM'], [/\bMidianite/g, 'Midd-ee-an-ite'], [/\bOrev\b/g, 'Oh-rev']];
 const aiSpoken = t => AI_SAY.reduce((s, [re, w]) => s.replace(re, w), t);
 // ----- what Claude knows about the place: fixed, so it can be cached -----
-const AI_WORLD = `You voice the radio around Shilo Station in a VR space combat sim. The player is a fighter pilot, callsign Shofar four-one (Hebrew: Shofar arba-echad), flying a Gidon fighter.
+const AI_WORLD = `You voice the radio around Shilo Station in a VR space combat sim. The player is a fighter pilot, callsign Shofar One (Hebrew: Shofar Echad), flying a Gidon fighter.
 The place:
 - Shilo Station: a spinning habitat drum with a traffic ring, a control tower and a fighter bay with five pads in a row. The Magen alert pair sits on pads one and five. Shilo Control works the radio (two controllers).
 - Gilad: the planet below; Gilad Approach handles the rings. Lane one is the fast transit lane, entered at gate one. Gate three is far out; the outer moon lies past the lane end.
@@ -56,15 +56,15 @@ const AI_CHAT_SYS = AI_WORLD + `
 Your job now: write background radio exchanges that the pilot overhears. Each exchange is one to three lines between the speakers listed. Mostly routine: traffic, cargo, maintenance, the market, shift changes, crew banter, small human moments. Keep each line under twenty-five words.
 Rules:
 - Match the live picture you are given. Only mention raiders when the picture says a raid is on; then the talk is tense and short. Ships that are docked talk about the berth, ships on the lane talk about the lane.
-- Never address Shofar four-one and never clear anyone to the fighter bay; the pilot's own calls are handled elsewhere.
+- Never address Shofar One and never clear anyone to the fighter bay; the pilot's own calls are handled elsewhere.
 - Every exchange new: no line may repeat or closely paraphrase a line in the list of lines already heard. Vary speakers, topics and openings.`;
 // build BI (Tov 12 Dec: "If it isn't understood, can the AI respond naturally?"): every station asks back like a real radio operator
 const AI_UNCLEAR = `
-- If the words are garbled, cut off or make no sense, answer like a real radio operator: ask for a say-again ("Four-one, say again"), or name the part you did not get and ask about it ("Four-one, say again the ship's name"), or offer your best guess and ask him to confirm. Never act on a guess.`;
+- If the words are garbled, cut off or make no sense, answer like a real radio operator: ask for a say-again ("Shofar One, say again"), or name the part you did not get and ask about it ("Shofar One, say again the ship's name"), or offer your best guess and ask him to confirm. Never act on a guess.`;
 const AI_TALK_SYS = AI_WORLD + `
-Your job now: you are Shilo Control answering the pilot, Shofar four-one, who just keyed the radio. The pilot's words come from speech recognition and may be misheard (Shilo can come out as Shalom, silo or Sheila).
+Your job now: you are Shilo Control answering the pilot, Shofar One, who just keyed the radio. The pilot's words come from speech recognition and may be misheard (Shilo can come out as Shalom, silo or Sheila).
 Rules:
-- Answer in one or two short radio sentences, starting "Shofar four-one, Shilo Control" or just "Four-one" once you are already talking.
+- Answer in one or two short radio sentences, starting "Shofar One, Shilo Control" or just "Shofar One" once you are already talking.
 - Use only the facts in the live picture. If you do not know, say you will check or say unable.
 - The game decides every clearance. If the pilot asks for something one of the listed actions does, set action to that label exactly and leave reply empty: the game runs it and plays its own answer. Never grant a clearance, a pad or a vector in your own words.
 - If the pilot asks for something you cannot give (no action fits), say so briefly.
@@ -157,7 +157,7 @@ async function aiTalk(heard, unclear) { if (AI.talkBusy) { say('Shilo Control is
     const ask = unclear ? user + '\n\n(These words matched no command and named no station. They may be misheard speech, or the pilot thinking aloud or noting something for his debrief. If they sound like a call to you or to anyone on the net, answer naturally as Shilo Control: ask for a say-again, ask about the unclear part, or offer your best guess and ask him to confirm. If they plainly sound like him talking to himself, leave reply empty and action none.)' : user;
     const msgs = [...AI.hist.slice(-8), { role: 'user', content: ask }];
     const out = await aiCall(AI_TALK_SYS, msgs, AI_TALK_SCHEMA, 800, 'Shilo Control');
-    if (!out) { aiLine('ctlA', 'Shofar four-one, Shilo Control, say again, you are broken.', true); say('Live AI did not answer: ' + AI.lastErr); return; }
+    if (!out) { aiLine('ctlA', 'Shofar One, Shilo Control, say again, you are broken.', true); say('Live AI did not answer: ' + AI.lastErr); return; }
     const act = (out.action || '').trim().toLowerCase(), i = labels.findIndex(l => l.toLowerCase() === act);
     AI.hist.push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) }); if (AI.hist.length > 12) AI.hist.splice(0, AI.hist.length - 12);
     log('AI TALK' + (unclear ? ' (not understood)' : '') + ': "' + heard + '" -> ' + (i >= 0 ? 'action ' + labels[i] : out.reply ? 'reply' : 'no answer'));
@@ -186,7 +186,7 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
   $('aiforget').onclick = e => { e.preventDefault(); AI.key = ''; AI.buf = []; AI.nextT = 0; $('aikey').placeholder = 'sk-ant-...'; try { localStorage.removeItem('shofarAiKey'); } catch (x) {} log('live AI radio: key removed'); aiStatus(); };
   $('aimodel').onchange = e => { AI.model = e.target.value; AI.buf = []; try { localStorage.setItem('shofarAiModel', AI.model); } catch (x) {} log('live AI radio model: ' + AI.model); aiStatus(); };
   $('aitest').onclick = async e => { e.preventDefault(); if (!AI.key) { aiStatus(); return; } startAudio(); AI.bad = false; AI.fails = 0; $('aistat').textContent = 'Calling Shilo Control...'; $('aistat').style.color = '#b8c7d6';
-    const out = await aiCall(AI_TALK_SYS, [{ role: 'user', content: 'Live picture now:\n' + aiState() + '\n\nActions the game offers right now: none\n\nThe pilot said: "Shilo Control, Shofar four-one, radio check, how do you hear me?"' }], AI_TALK_SCHEMA, 800, 'test');
+    const out = await aiCall(AI_TALK_SYS, [{ role: 'user', content: 'Live picture now:\n' + aiState() + '\n\nActions the game offers right now: none\n\nThe pilot said: "Shilo Control, Shofar One, radio check, how do you hear me?"' }], AI_TALK_SCHEMA, 800, 'test');
     if (out && out.reply) { aiStatus(); $('aistat').textContent += ' Test reply: ' + out.reply; const v = AI.voices.ctlA; if (window.speechSynthesis && v) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(aiCadence(aiSpoken(out.reply))); u.voice = v; u.lang = v.lang; u.rate = 1.04; speechSynthesis.speak(u); } } }; aiStatus(); }
 // the flight record: totals at the end, never the key
 { const f = log; log = function (m) { if ((m === 'session ended' || /^flight ended from the cockpit/.test(m)) && AI.calls) f('AI totals: ' + AI.calls + ' calls, ' + AI.inTok + ' in / ' + AI.outTok + ' out tokens, about $' + AI.cost.toFixed(3) + ', model ' + AI.model + (AI.ms.length ? ', median ' + (AI.ms.slice().sort((a, b) => a - b)[AI.ms.length >> 1] / 1000).toFixed(1) + ' s' : ''));

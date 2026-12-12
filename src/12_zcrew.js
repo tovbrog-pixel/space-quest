@@ -2,7 +2,7 @@
 // Tov, 12 Dec ("Do them all"), four more roles on the live AI link of build BG:
 //  1. Ships answer by name: open with Yehoshua, Benayahu, Yoav, Zevulun seven-one/two/three or Kinor and that ship answers in its own voice.
 //  2. The EW instructor answers questions during training flights ("Instructor, why did they see me?").
-//  3. A wingman, Shofar four-two. Tick "Fly with a wingman" on the start page and he follows you out of the bay, or say "Four-two, join on me".
+//  3. A wingman, Shofar Two. Tick "Fly with a wingman" on the start page and he follows you out of the bay, or say "Two, join on me".
 //     Urgent orders act at once through fixed phrases (no AI wait): join on me, cover me, engage / jam <target>, hold here, weapons free, go home.
 //     Anything else you say to him goes to the AI, which answers and may pick one of the same orders.
 //  4. The raider squadron commander: during a raid the AI reads what the raiders' fused sensors see and gives each raider a task
@@ -15,28 +15,31 @@ const AI_TAC = {
     coverR: 6000,                             // "cover me": he takes raiders inside this distance of you, those on your tail first
     jamR: 12000, jamAim: 3, jamBlindRadar: true, // his jammer works inside jamR of the raider: its aim error x jamAim, and its radar cannot hold you
     spawnFar: 20000, spawnBack: 6000,         // called up more than spawnFar from Shilo: he arrives spawnBack behind you, else from Shilo's bay mouth
+    planEvery: 8, planMax: 900,                 // a general order ("protect Yehoshua"): the AI looks again every planEvery s and may change his move; the order lapses after planMax s
+    escortR: 300, scoutR: 3000, stationMin: 30, stationMax: 5000, stackShare: 0.2, // "take station": distance limits in metres; "high" / "low" puts him this share of the distance above or below
     recall: 90 },                             // seconds after he is lost before Shilo sends another
   raid: { every: 10, rallyR: 4000, rallyDone: 1500 } };   // commander re-plans every N s; regroup point within rallyR of their gate
 // ----- 3. the wingman -----
-AI_SPK.wing = 'Shofar four-two'; AI_VPREF.wing = ['Christopher', 'Eric', 'Guy', 'Davis'];
+AI_SPK.wing = 'Shofar Two'; AI_VPREF.wing = ['Christopher', 'Eric', 'Guy', 'Davis'];
 const PW = { e: null, c: null, order: 'join', tgt: null, auto: false, lostT: -999, said: {}, holdAt: null, waitOut: false };
 try { PW.auto = localStorage.getItem('shofarWing') === '1'; } catch (e) {}
-const PW_ACK = { join: ['Four-two, on your wing.', 'Four-two, rejoining.', 'Kibalti, four-two, coming up on your right.'], cover: ["Four-two, I've got your six.", 'Four-two, covering you.', 'Kibalti, four-two, watching your back.'],
-  engage: ['Four-two, engaging {t}.', 'Four-two, {t} is mine.', 'Kibalti, four-two in on {t}.'], jam: ['Four-two, jamming {t}.', 'Four-two, music on {t}.', 'Kibalti, four-two, jammer on {t}.'],
-  hold: ['Four-two, holding here.', 'Four-two, orbiting this point.'], free: ['Four-two, weapons free.', 'Four-two, free to engage.'], rtb: ['Four-two, heading home. Shalom.', 'Four-two, returning to Shilo.'],
-  launch: ['Shofar four-one, Shilo Control. Four-two is launching to you.', 'Four-one, Shilo. Sending four-two your way.'], none: ['Four-two, no target like that on my scope.', 'Four-two, I have no bandit by that name.'], again: ['Four-two, say again?', 'Four-two, you were broken. Say again.', 'Four-two, go ahead.'],
-  splash: ['Four-two, splash one.', 'Four-two, {t} is down.'], lost: ['Four-two is hit. Ejecting!', 'Four-two, I am going down!'], far: ['Four-two, {t} is out of jammer range. Closing.'] };
+const PW_ACK = { join: ['Two, on your wing.', 'Two, rejoining.', 'Kibalti, Two, coming up on your right.'], cover: ["Two, I've got your six.", 'Two, covering you.', 'Kibalti, Two, watching your back.'],
+  engage: ['Two, engaging {t}.', 'Two, {t} is mine.', 'Kibalti, Two in on {t}.'], jam: ['Two, jamming {t}.', 'Two, music on {t}.', 'Kibalti, Two, jammer on {t}.'],
+  escort: ['Two, escorting {t}.', 'Two, staying with {t}.'], scout: ['Two, heading for {t}.', 'Two, going to look at {t}.'], noplace: ['Two, I have nothing by that name.'], dark: ['Two, radar off. Running dark.'], radar: ['Two, radar on.'],
+  there: ['Two, on station at {t}.'], unable: ['Two, unable.'], station: ['Two, taking station {t}.', 'Two, moving to {t}.', 'Kibalti, Two, {t}.'], hold: ['Two, holding here.', 'Two, orbiting this point.'], free: ['Two, weapons free.', 'Two, free to engage.'], rtb: ['Two, heading home. Shalom.', 'Two, returning to Shilo.'],
+  launch: ['Shofar One, Shilo Control. Two is launching to you.', 'Shofar One, Shilo. Sending Shofar Two your way.'], none: ['Two, no target like that on my scope.', 'Two, I have no bandit by that name.'], again: ['Two, say again?', 'Two, you were broken. Say again.', 'Two, go ahead.'],
+  splash: ['Two, splash one.', 'Two, {t} is down.'], lost: ['Two is hit. Ejecting!', 'Two, I am going down!'], far: ['Two, {t} is out of jammer range. Closing.'] };
 function pwSay(kind, t, voice) { const L = PW_ACK[kind]; const i = (PW.said[kind] = ((PW.said[kind] || 0) + 1)) % L.length; aiLine(voice || 'wing', L[i].replace('{t}', t || 'the bandit'), true); }
 function pwUp() { return PW.e && !PW.e.dead && !PW.e.gone; }
 function pwSpawn(how) { if (pwUp()) return true; if (clockT - PW.lostT < AI_TAC.wing.recall && PW.lostT > 0) { say('Shilo has no fighter for you yet: ' + Math.ceil(AI_TAC.wing.recall - (clockT - PW.lostT)) + ' s'); return false; }
-  if (!PW.e) { const e = wingGidon('Shofar', 'שופר', '4-2', 42, 4142); e.pw = true; PW.e = e; PW.c = e.contact; e.contact.cls = 'Gidon fighter, 14 m, your wingman'; }
+  if (!PW.e) { const e = wingGidon('Shofar', 'שופר', '2', 2, 4102); e.pw = true; PW.e = e; PW.c = e.contact; e.contact.cls = 'Gidon fighter, 14 m, your wingman'; }
   const e = PW.e, W = AI_TAC.wing, P = e.obj.position; e.dead = false; e.gone = false; e.down = false; e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = true; if (!CONTACTS.includes(e.contact)) CONTACTS.push(e.contact); if (!ENTS.includes(e)) ENTS.push(e);
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
   if (how === 'follow') P.copy(S.pos).addScaledVector(fwd, -300).add(new THREE.Vector3(60, 10, 0).applyQuaternion(S.q));
   else if (S.pos.distanceTo(BAY.c) > W.spawnFar) P.copy(S.pos).addScaledVector(fwd, -W.spawnBack);
   else P.set(BAY.c.x, BAY.c.y, BAY.mouth + 150);
-  e.obj.quaternion.copy(S.q); e.vel.copy(S.vel); e.spd = S.vel.length(); e.w.set(0, 0, 0); e.st = 'patrol'; e.tgt = null; PW.order = 'join'; PW.tgt = null;
-  log('WINGMAN: Shofar 4-2 up (' + how + '), ' + Math.round(P.distanceTo(S.pos)) + ' m from you'); return true; }
+  e.obj.quaternion.copy(S.q); e.vel.copy(S.vel); e.spd = S.vel.length(); e.w.set(0, 0, 0); e.st = 'patrol'; e.tgt = null; PW.order = 'join'; PW.tgt = null; PW.slot = null; PW.anchor = null; PW.scout = null; e.contact.dark = false;
+  log('WINGMAN: Shofar Two up (' + how + '), ' + Math.round(P.distanceTo(S.pos)) + ' m from you'); return true; }
 // what the pilot means by a target phrase: my target, the lead raider, the nearest raider, Orev 2
 function pwHostiles(drone) { return ENTS.filter(x => x.fac === 'mid' && x.kind === 'fighter' && !x.dead && !x.gone && !x.down && (drone || !x.drone) && x.obj.visible !== false); }
 function pwTarget(p) { p = (p || '').trim(); const H = pwHostiles(true), near = L => L.slice().sort((a, b) => a.obj.position.distanceTo(S.pos) - b.obj.position.distanceTo(S.pos))[0] || null;
@@ -47,26 +50,79 @@ function pwTarget(p) { p = (p || '').trim(); const H = pwHostiles(true), near = 
   return null; }
 const pwName = e => e && e.contact ? known(e.contact).name || e.contact.name : 'the bandit';
 // run an order; returns false when it cannot be done now
-function pwOrder(o, tgtPhrase, quiet) { const needT = o === 'engage' || o === 'jam';
+function pwOrder(o, tgtPhrase, quiet) { let slot = null;
+  if (o === 'station') { slot = tgtPhrase && typeof tgtPhrase === 'object' ? tgtPhrase : pwStation(String(tgtPhrase || '')); if (!slot) { if (!quiet && pwUp()) pwSay('again'); return false; } o = 'join'; if (!pwUp() && !pwSpawn('call')) return false; }
+  if (o === 'emcon_on' || o === 'emcon_off') { if (!pwUp()) return false; PW.e.contact.dark = o === 'emcon_on'; log('WINGMAN order: radar ' + (PW.e.contact.dark ? 'off' : 'on')); if (!quiet) pwSay(PW.e.contact.dark ? 'dark' : 'radar'); return true; }
+  if (o === 'escort' || o === 'scout') { if (!pwUp()) return false; if (!PW.planning && PW.plan) { log('WINGMAN plan: "' + PW.plan.goal + '" ended by a new order'); PW.plan = null; } const c = pwPlace(tgtPhrase && tgtPhrase.name !== undefined ? tgtPhrase.name : tgtPhrase); if (!c) { if (!quiet) pwSay('noplace'); return false; }
+    const opt = tgtPhrase && typeof tgtPhrase === 'object' ? tgtPhrase : {}, W = AI_TAC.wing; PW.tgt = null; PW.holdAt = null;
+    if (o === 'escort') { PW.order = 'join'; PW.anchor = c; PW.slot = pwMakeSlot(opt.brg || 90, opt.dist || W.escortR, opt.h || 0); }
+    else { PW.order = 'scout'; PW.anchor = null; PW.scout = { c, r: clamp(+opt.dist || W.scoutR, 500, 20000), there: false }; }
+    log('WINGMAN order: ' + o + ' ' + c.name); if (!quiet) pwSay(o, c.name.replace(/ (\d)(\d)$/, ' $1-$2')); return true; }
+  if (!PW.planning && PW.plan) { log('WINGMAN plan: "' + PW.plan.goal + '" ended by a new order'); PW.plan = null; }
+  const needT = o === 'engage' || o === 'jam';
   if (o === 'join' && !pwUp()) { if (!pwSpawn('call')) return false; if (!quiet) pwSay('launch', '', 'ctlA'); return true; }
-  if (!pwUp()) { if (!quiet) aiLine('ctlA', 'Four-one, Shilo. You have no wingman up. Say four-two, join on me.', true); return false; }
+  if (!pwUp()) { if (!quiet) aiLine('ctlA', 'Shofar One, Shilo. You have no wingman up. Say Shofar Two, join on me.', true); return false; }
   let t = null; if (needT) { t = pwTarget(tgtPhrase); if (!t) { if (!quiet) pwSay('none'); return false; } }
+  PW.anchor = null; PW.scout = null;   /* any other order ends an escort or a scout */
+  if (o === 'join') PW.slot = slot;   /* plain "join on me" brings him back to the close slot */
+  if (slot) { PW.order = 'join'; PW.tgt = null; PW.holdAt = null; log('WINGMAN order: station ' + slot.say + ' (bearing ' + Math.round(slot.b) + ', ' + Math.round(slot.d) + ' m)'); if (!quiet) pwSay('station', slot.say); return true; }
   PW.order = o; PW.tgt = t; PW.holdAt = o === 'hold' ? PW.e.obj.position.clone() : null; if (o === 'engage') { PW.e.tgt = t; PW.e.st = 'attack'; PW.e.t = 0; }
   log('WINGMAN order: ' + o + (t ? ' ' + pwName(t) : '')); if (!quiet) pwSay(o, pwName(t)); return true; }
 // fixed phrases: they act the moment Whisper hands over the words
-const PW_ADDR = /^(?:(?:shofar )?(?:four two|4 2|42|4 two|for two|forty two)|wingman|wing)\b[ ,]*/;
-const PW_FAST = [[/^(?:join(?: up)?(?: on me)?|form up(?: on me)?|rejoin|on me|come with me|launch|join me)$/, 'join'], [/^(?:cover me|check my six|watch my (?:six|back|tail)|get (?:him|them) off me|help me)$/, 'cover'],
+// Tov 12 Dec: callsigns are Shofar One (you) and Shofar Two (wingman). A bare "Two, ..." counts only when an order follows (see aiAddr).
+// The voice grammar's own tidy-up drops the word Shofar, so the address is read from the words as Whisper wrote them (lower case, no punctuation).
+const PW_ADDR = /^(?:(?:shofar|show far|sho far|shoffar|chauffeur|so far|shofer) (?:two|2|to|too)|wingman|wing)\b[ ,]*/;
+const pwLight = t => String(t).toLowerCase().replace(/[.,!?;:"]/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+const PW_FAST = [[/^(?:escort|stay with|go with|protect|guard) (.+)$/, 'escort'], [/^(?:scout|recon|check out|go (?:and )?(?:look at|check(?: out)?|scout)) (.+)$/, 'scout'], [/^(?:radar off|go dark|run dark|lights out)$/, 'emcon_on'], [/^(?:radar on|go active|light up)$/, 'emcon_off'],
+  [/^(?:join(?: up)?(?: on me)?|form up(?: on me)?|rejoin|on me|come with me|launch|join me)$/, 'join'], [/^(?:cover me|check my six|watch my (?:six|back|tail)|get (?:him|them) off me|help me)\b/, 'cover']   /* the urgent one: extra words after it ("watch my six, I'm going in") still act at once */,
   [/^(?:engage|attack|take|hit|kill|shoot|go for|splash)\s*(.*)$/, 'engage'], [/^jam\s+(.+)$/, 'jam'], [/^(?:hold|hold here|hold position|orbit|orbit here|stay here|wait here)$/, 'hold'],
   [/^(?:weapons free|free hunt|clear to engage|engage at will|you are free|go hunting)$/, 'free'], [/^(?:go home|rtb|return to base|head home|go back to shilo|land|recover|bingo)$/, 'rtb']];
-function pwFast(t, addressed) { for (const [re, o] of PW_FAST) { const m = t.match(re); if (!m) continue; if (o === 'jam' && !addressed && !/raider|bandit|orev|lead|my target|hostile/.test(m[1])) return null;   /* "jam track" and friends stay yours */
+function pwFast(t, addressed) { if (addressed && aiReady() && !AI.bad && /^(?:protect|guard|defend|clear|sweep|patrol|keep|make sure|find|hunt|deal with|handle|take care of|look after)\b/.test(t)) return null;   /* a general order: the AI plans it (pwReplan) */
+  if (addressed) { const st = pwStation(t); if (st) return { o: 'station', tp: st }; }
+  for (const [re, o] of PW_FAST) { const m = t.match(re); if (!m) continue; if (o === 'jam' && !addressed && !/raider|bandit|orev|lead|my target|hostile/.test(m[1])) return null;   /* "jam track" and friends stay yours */
+    if ((o === 'escort' || o === 'scout' || o.startsWith('emcon')) && !addressed) return null;
     return { o, tp: m[1] || '' }; } return null; }
 // his flying: orders above, the fighter AI below for the fighting
-function pwSlot(out) { const W = AI_TAC.wing; return out.set(W.right, W.up, W.back).applyQuaternion(S.q).add(S.pos); }
+const _pwq = new THREE.Quaternion(), _pwp = new THREE.Vector3();
+function pwSlot(out) { const W = PW.slot || AI_TAC.wing, a = PW.anchor && PW.anchor.obj; if (!a) return out.set(W.right, W.up, W.back).applyQuaternion(S.q).add(S.pos);
+  a.getWorldPosition(_pwp); a.getWorldQuaternion(_pwq); return out.set(W.right, W.up, W.back).applyQuaternion(_pwq).add(_pwp); }
+// a ship, station or gate by name, for escort and scout ("Zevulun 72", "gate three", "Yehoshua")
+function pwPlace(name) { let n = String(name || '').toLowerCase().replace(/-/g, ' ').replace(/\b(one|two|three|four|five|six|seven|eight|nine)\b/g, w => PW_NUM[w]).replace(/(\d) (\d)\b/g, '$1$2').replace(/\s+/g, ' ').trim(); if (!n) return null;
+  const gm = n.match(/\bgate (\d)\b/); if (gm && gates[+gm[1] - 1]) return { name: 'Lane gate ' + gm[1], obj: gates[+gm[1] - 1] };   /* only gate 1 is on the contact list; the lane has nine */
+  const ok = c => c.obj && c.obj.visible !== false && !(c.ent && (c.ent.dead || c.ent.gone || c.ent.pw)), nm = c => c.name.toLowerCase();
+  return CONTACTS.find(c => ok(c) && nm(c) === n) || CONTACTS.find(c => ok(c) && (nm(c).includes(n) || n.includes(nm(c)))) || (/gate (\d)/.test(n) ? CONTACTS.find(c => ok(c) && nm(c) === 'lane gate ' + n.match(/gate (\d)/)[1]) : null) || (/shilo|station/.test(n) ? CONTACTS.find(c => /shilo station/i.test(c.name)) : null) || null; }
+// "take station 1000 metres off my starboard rear quarter" (Tov, 12 Dec): a slot at any bearing, distance and height, held as you manoeuvre.
+// Bearing is clockwise from your nose: 0 ahead, 90 starboard beam, 135 starboard quarter, 180 astern, 270 port beam.
+const PW_DIRS = ['ahead', 'starboard bow', 'starboard beam', 'starboard quarter', 'astern', 'port quarter', 'port beam', 'port bow'];
+function pwMakeSlot(brg, dist, h) { const W = AI_TAC.wing, d = clamp(+dist || 0, W.stationMin, W.stationMax), b = (((+brg || 0) % 360) + 360) % 360, r = b * Math.PI / 180, up = clamp(+h || 0, -d, d);
+  return { right: Math.sin(r) * d, back: -Math.cos(r) * d, up: up || (b === 180 || b === 0 ? 0 : W.up), d, b,
+    say: (d >= 1000 ? +(d / 1000).toFixed(1) + (d === 1000 ? ' kilometre' : ' kilometres') : Math.round(d) + ' metres') + ', ' + PW_DIRS[Math.round(b / 45) % 8] + (up > 0 ? ', high' : up < 0 ? ', low' : '') }; }
+const PW_NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+function pwStation(t) { const strong = /\b(station|position|formation|echelon|trail|abeam|astern|o ?clock|close up|tighten up|tuck in|spread out|loosen up|open up)\b/.test(t), weak = /\b(off my|on my|behind me|ahead of me)\b/.test(t) && (/\b(starboard|port|left|right)\b/.test(t) || /\d/.test(t));
+  if (!strong && !weak) return null;
+  const W = AI_TAC.wing, cur = PW.slot || W, curD = Math.hypot(cur.right, cur.back, cur.up), curB = (Math.atan2(cur.right, -cur.back) * 180 / Math.PI + 360) % 360;
+  if (/\b(close up|tighten up|tuck in)\b/.test(t)) return pwMakeSlot(curB, Math.hypot(W.right, W.back), 0);
+  if (/\b(spread out|loosen up|open up)\b/.test(t)) return pwMakeSlot(curB, curD * 3, 0);
+  let x = t.replace(/(\d) (\d{3})\b/g, '$1$2').replace(/\bhalf a (?:kilometer|kilometre|klick|k)\b/, '500 m').replace(/\b(?:a|one) (?:kilometer|kilometre|klick)\b/, '1000 m')
+    .replace(/\b(a|one|two|three|four|five|six|seven|eight|nine) thousand\b/, (m, w) => (PW_NUM[w] || 1) * 1000 + ' m').replace(/\b(a|one|two|three|four|five|six|seven|eight|nine) hundred\b/, (m, w) => (PW_NUM[w] || 1) * 100 + ' m');
+  let b = null; const ck = x.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) o ?clock\b/); if (ck) { b = ((+ck[1] || PW_NUM[ck[1]]) % 12) * 30; x = x.replace(ck[0], ' '); }
+  const side = /\b(starboard|right)\b/.test(x) ? 1 : /\b(port|left)\b/.test(x) ? -1 : 0;
+  if (b === null) b = side && /\b(quarter|rear|aft|behind|back)\b/.test(x) ? 180 - side * 45 : side && /\b(bow|forward|front|ahead)\b/.test(x) ? (360 + side * 45) % 360 : side ? (360 + side * 90) % 360
+    : /\b(astern|behind|trail|aft|rear)\b/.test(x) ? 180 : /\b(ahead|in front)\b/.test(x) ? 0 : null;
+  const dm = x.match(/\b(\d+(?:\.\d+)?) ?(km|kilometers?|kilometres?|klicks?|k|m|meters?|metres?)?\b/); let d = null; if (dm) { d = +dm[1]; if (/^k/.test(dm[2] || '') || (!dm[2] && d < 20)) d *= 1000; }
+  if (b === null && d === null) return null;
+  const up = /\b(high|above|over me)\b/.test(x) ? 1 : /\b(low|below|under me)\b/.test(x) ? -1 : 0, dist = d === null ? curD : d;
+  return pwMakeSlot(b === null ? curB : b, dist, up * dist * W.stackShare); }
 const _pw1 = new THREE.Vector3(), _pw2 = new THREE.Vector3();
 function pwFly(e, dt) { const W = AI_TAC.wing, P = e.obj.position;
-  if (S.docked || S.dead) { if (PW.order !== 'rtb') { PW.order = 'rtb'; log('WINGMAN: you are down, four-two recovers'); } }
-  if (PW.order !== 'rtb' && P.distanceTo(S.pos) > W.catchUp && !raid.active) { P.copy(S.pos).addScaledVector(_pw1.set(0, 0, 1).applyQuaternion(S.q), W.catchTo); e.vel.copy(S.vel); e.spd = S.vel.length(); e.obj.quaternion.copy(S.q); }
+  if ((S.docked && !PW.plan) || S.dead) { if (PW.order !== 'rtb') { PW.order = 'rtb'; log('WINGMAN: you are down, Shofar Two recovers'); } }
+  if (PW.order === 'join' && !PW.anchor && P.distanceTo(S.pos) > W.catchUp && !raid.active) { P.copy(S.pos).addScaledVector(_pw1.set(0, 0, 1).applyQuaternion(S.q), W.catchTo); e.vel.copy(S.vel); e.spd = S.vel.length(); e.obj.quaternion.copy(S.q); }
   if (PW.tgt && (PW.tgt.dead || PW.tgt.gone)) { if (PW.tgt.dead && (PW.order === 'engage' || e.lastKill === PW.tgt)) pwSay('splash', pwName(PW.tgt)); log('WINGMAN: ' + pwName(PW.tgt) + ' gone, back to cover'); PW.order = 'cover'; PW.tgt = null; }
+  if (PW.anchor && (PW.anchor.obj.visible === false || (PW.anchor.ent && (PW.anchor.ent.dead || PW.anchor.ent.gone)))) { log('WINGMAN: ' + PW.anchor.name + ' is gone, rejoining'); PW.anchor = null; PW.slot = null; pwSay('join'); }
+  if (PW.order === 'scout' && PW.scout) { const sc = PW.scout; sc.c.obj.getWorldPosition(_pwp); const d = P.distanceTo(_pwp);
+    if (!sc.there && d < sc.r) { sc.there = true; PW.holdAt = P.clone(); const n = pwHostiles(false).filter(x => x.obj.position.distanceTo(P) < EW_RADAR).length;
+      log('WINGMAN: on station at ' + sc.c.name + ', ' + n + ' hostile' + (n === 1 ? '' : 's') + ' inside ' + EW_RADAR / 1000 + ' km'); aiLine('wing', 'Two, on station at ' + sc.c.name.replace(/ (\d)(\d)$/, ' $1-$2') + '. ' + (n ? n + (n === 1 ? ' hostile' : ' hostiles') + ' in sight.' : 'Scope is clear.'), true); }
+    if (!sc.there) { e.tgt = null; e.st = 'patrol'; e.calm = true; flyFighter(e, dt, _pw2.copy(_pwp).sub(P).normalize(), W.maxSpd); fighterAvoid(e, dt); return true; } }
   let fight = null;
   if (PW.order === 'engage') fight = PW.tgt;
   else if (PW.order === 'cover') { const H = pwHostiles(false).filter(x => x.obj.position.distanceTo(S.pos) < W.coverR); fight = H.find(x => x.tgt && x.tgt.isPlayer) || H.sort((a, b) => a.obj.position.distanceTo(S.pos) - b.obj.position.distanceTo(S.pos))[0] || null; }
@@ -75,14 +131,19 @@ function pwFly(e, dt) { const W = AI_TAC.wing, P = e.obj.position;
   e.tgt = null; e.st = 'patrol';
   let want, spd;
   if (PW.order === 'rtb') { const m = _pw1.set(BAY.c.x, BAY.c.y, BAY.mouth + 200); want = _pw2.copy(m).sub(P); const d = want.length(); want.normalize(); spd = 300;
-    if (d < 400 || (S.docked && P.distanceTo(S.pos) > 3000)) { e.obj.visible = false; e.gone = true; e.down = true; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; log('WINGMAN: four-two recovered at Shilo'); } }
-  else if (PW.order === 'hold') { const c = PW.holdAt || P, r = _pw2.copy(P).sub(c); r.y = 0; const d = r.length() || 1; r.divideScalar(d); want = _pw1.set(-r.z, 0, r.x).addScaledVector(r, (1200 - d) / 800).normalize(); spd = 200; }
+    if (d < 400 || (S.docked && P.distanceTo(S.pos) > 3000)) { e.obj.visible = false; e.gone = true; e.down = true; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; log('WINGMAN: Shofar Two recovered at Shilo'); } }
+  else if (PW.order === 'hold' || PW.order === 'scout') { const c = PW.holdAt || P, r = _pw2.copy(P).sub(c); r.y = 0; const d = r.length() || 1; r.divideScalar(d); want = _pw1.set(-r.z, 0, r.x).addScaledVector(r, (1200 - d) / 800).normalize(); spd = 200; }
   else { // join, and jam (he jams from formation, closing only when out of range)
     if (PW.order === 'jam' && PW.tgt && P.distanceTo(PW.tgt.obj.position) > W.jamR) { want = _pw2.copy(PW.tgt.obj.position).sub(P).normalize(); spd = W.maxSpd; if (!PW.farSaid) { PW.farSaid = true; pwSay('far', pwName(PW.tgt)); } }
-    else { const s = pwSlot(_pw1).addScaledVector(S.vel, 0.8), to = _pw2.copy(s).sub(P), d = to.length(); want = to.normalize(); const ahead = _pw1.set(0, 0, -1).applyQuaternion(S.q).dot(want);
-      spd = clamp(S.vel.length() + clamp(d * 0.35, -120, 260) * Math.sign(ahead || 1), 60, W.maxSpd); if (d < 60) { want = _pw2.set(0, 0, -1).applyQuaternion(S.q); spd = S.vel.length(); } } }
+    else { const anc = PW.anchor, s = pwSlot(_pw1); let av = S.vel, aq = S.q;
+      if (anc) { anc.obj.getWorldPosition(_pwp); if (!PW.aPrev || PW.aFor !== anc) { PW.aPrev = _pwp.clone(); PW.aVel = new THREE.Vector3(); PW.aFor = anc; } PW.aVel.lerp(_pw2.copy(_pwp).sub(PW.aPrev).divideScalar(Math.max(dt, 1e-3)), 0.1); PW.aPrev.copy(_pwp); av = PW.aVel; aq = anc.obj.getWorldQuaternion(_pwq); }
+      s.addScaledVector(av, 0.8); const to = _pw2.copy(s).sub(P), d = to.length(), va = av.length(), near = PW.slot ? Math.max(60, PW.slot.d * 0.05) : 60;
+      if (d < near) { want = _pw2.set(0, 0, -1).applyQuaternion(aq); spd = Math.max(va, anc ? 20 : 0); }
+      else { const c = to.multiplyScalar(Math.min(d * 0.35, 260) / d);   // closing velocity toward the slot
+        if (va > 80) { const vh = _pw1.copy(av).divideScalar(va), ca = c.dot(vh); if (ca < -0.6 * va) c.addScaledVector(vh, -0.6 * va - ca); }   // a slot behind: slow down and let it come, no turning back
+        want = c.add(av); spd = clamp(want.length(), anc ? 20 : 60, W.maxSpd); want.normalize(); } } }
   e.calm = PW.order !== 'jam'; flyFighter(e, dt, want, spd); fighterAvoid(e, dt); return true; }
-{ const f = aiFighter; aiFighter = function (e, dt) { if (e.pw) { if (e.dead) { if (!e.deadSaid) { e.deadSaid = true; pwSay('lost'); PW.lostT = clockT; PW.tgt = null; log('WINGMAN: four-two shot down'); } return; } e.deadSaid = false; if (e.gone) return; if (pwFly(e, dt)) return; }
+{ const f = aiFighter; aiFighter = function (e, dt) { if (e.pw) { if (e.dead) { if (!e.deadSaid) { e.deadSaid = true; pwSay('lost'); PW.lostT = clockT; PW.tgt = null; log('WINGMAN: Shofar Two shot down'); } return; } e.deadSaid = false; if (e.gone) return; if (pwFly(e, dt)) return; }
     if (e.cmd && e.fac === 'mid') { if (rcFly(e, dt)) return; }
     return f(e, dt); }; }
 // his jammer, against the raider he was told to jam
@@ -94,7 +155,7 @@ let pwWas = true; function pwAuto() { const inBay = S.docked || insideBay(S.pos,
   if (PW.auto && pwWas && !inBay && !S.dead && !TUT.on && !pwUp() && clockT - PW.lostT > AI_TAC.wing.recall) { if (pwSpawn('follow')) { log('WINGMAN: followed you out'); setTimeout(() => pwSay('join'), 1500); } }
   pwWas = inBay; }
 // ----- 1 and 2: who are you talking to -----
-const AI_SHIPS = { yehoshua: { re: /(yehoshua)/, name: 'Yehoshua', voice: 'yehoshua', who: 'the battleship Yehoshua (deck and bridge; holds station east of Shilo; refit bay on the middle deck for Shofar four-one)' },
+const AI_SHIPS = { yehoshua: { re: /(yehoshua)/, name: 'Yehoshua', voice: 'yehoshua', who: 'the battleship Yehoshua (deck and bridge; holds station east of Shilo; refit bay on the middle deck for Shofar One)' },
   benayahu: { re: /(benayahu|benaiah|ben a yahu|ben ayahu|benny yahoo)/, name: 'Benayahu', voice: 'benayahu', who: 'the frigate Benayahu, moored at Shilo\'s arm' },
   yoav: { re: /(yoav|joab|yo av|yoab)/, name: 'Yoav', voice: 'yoav', who: 'the cruiser Yoav, Yehoshua\'s escort' },
   zev71: { re: /((?:zevulun|zebulun|zevulon) )?(seven one|7 1|71)\b/, name: 'Zevulun 71', voice: 'zev71', who: 'the hauler Zevulun seven-one, a civilian cargo crew' },
@@ -102,7 +163,9 @@ const AI_SHIPS = { yehoshua: { re: /(yehoshua)/, name: 'Yehoshua', voice: 'yehos
   zev73: { re: /((?:zevulun|zebulun|zevulon) )?(seven three|7 3|73)\b/, name: 'Zevulun 73', voice: 'zev73', who: 'the hauler Zevulun seven-three, a civilian cargo crew' },
   kinor: { re: /(kinor|keener|kino|kenor|kinnor)/, name: 'Kinor 1', voice: 'kinor', who: 'Kinor flight lead, two Gidons on patrol (they fly dark and prefer quiet radio)' } };
 function aiAddr(n, raw) { const head = n.split(' ').slice(0, 4).join(' ');
-  if (PW_ADDR.test(n)) return { to: 'wing', rest: n.replace(PW_ADDR, '').replace(/^(?:this is )?(?:shofar )?(?:four one|4 1|41)\b[ ,]*/, '').trim() };
+  const lr = pwLight(raw), me = /^(?:this is )?(?:(?:shofar|show far|sho far) )?(?:one|1|won)\b[ ,]*/;
+  if (PW_ADDR.test(lr)) return { to: 'wing', rest: vcNorm(lr.replace(PW_ADDR, '').replace(me, '')).replace(me, '').trim() };
+  if (/^(?:two|2) /.test(n)) { const rest = n.replace(/^(?:two|2) /, '').replace(me, '').trim(); if (pwFast(rest, true)) return { to: 'wing', rest }; }
   if (/^(?:\S+ )?(?:instructor|coach|teacher)\b/.test(n)) return { to: 'ins' };
   for (const [k, s] of Object.entries(AI_SHIPS)) if (new RegExp('^(?:\\S+ ){0,1}' + s.re.source).test(head)) return { to: k };
   if (typeof INS !== 'undefined' && INS.id && /\?\s*$/.test(raw) && n.split(' ').length >= 3) return { to: 'ins' };   // a question during a training flight
@@ -116,10 +179,10 @@ const AI_ACT_SCHEMA = { type: 'object', additionalProperties: false, required: [
 function aiOptsFor(name) { const c = CONTACTS.find(x => x.name === name); if (!c) return { list: [] }; const t = target; target = c; try { return commOptions(); } finally { target = t; } }
 async function aiTalkShip(k, heard) { const s = AI_SHIPS[k]; if (AI.talkBusy) { say('Still waiting on the last answer'); return; } AI.talkBusy = true; say('To ' + s.name + ': ' + heard); sound.cue('squelchOn');
   try { const opts = aiOptsFor(s.name).list, labels = opts.map(o => o.label);
-    const sys = AI_WORLD + '\nYour job now: you are ' + s.who + ', answering Shofar four-one on the radio. The words come from speech recognition and may be misheard.\nRules:\n- One or two short radio sentences, opening with "Four-one, ' + s.name.replace(/ (\d)(\d)$/, ' $1-$2') + '" or similar.\n- Stay in character; use only the facts in the live picture.\n- If the pilot asks for something one of the listed actions does, set action to that label exactly and leave reply empty: the game runs it. Never grant clearances yourself.\n- Otherwise action is "none".' + AI_UNCLEAR;
+    const sys = AI_WORLD + '\nYour job now: you are ' + s.who + ', answering Shofar One on the radio. The words come from speech recognition and may be misheard.\nRules:\n- One or two short radio sentences, opening with "Shofar One, ' + s.name.replace(/ (\d)(\d)$/, ' $1-$2') + '" or similar.\n- Stay in character; use only the facts in the live picture.\n- If the pilot asks for something one of the listed actions does, set action to that label exactly and leave reply empty: the game runs it. Never grant clearances yourself.\n- Otherwise action is "none".' + AI_UNCLEAR;
     const user = 'Live picture now:\n' + aiState() + '\nContacts from the pilot: ' + aiContacts() + '\n\nActions the game offers right now: ' + (labels.join(' | ') || 'none') + '\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"';
     const out = await aiCall(sys, [...(AI.histS[k] || []).slice(-6), { role: 'user', content: user }], AI_ACT_SCHEMA, 800, s.name);
-    if (!out) { aiLine(s.voice, 'Four-one, say again, you are broken.', true); return; }
+    if (!out) { aiLine(s.voice, 'Shofar One, say again, you are broken.', true); return; }
     (AI.histS[k] = AI.histS[k] || []).push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) });
     const i = labels.findIndex(l => l.toLowerCase() === String(out.action || '').trim().toLowerCase()); log('AI TALK ' + s.name + ': "' + heard + '" -> ' + (i >= 0 ? 'action ' + labels[i] : 'reply'));
     if (i >= 0) { const o = opts[i]; radioQ.length = 0; radioId(typeof o.r === 'function' ? o.r() : o.r); if (o.p === 'p_ident' && target) target.vox = true; return; }
@@ -127,31 +190,72 @@ async function aiTalkShip(k, heard) { const s = AI_SHIPS[k]; if (AI.talkBusy) { 
   } finally { AI.talkBusy = false; } }
 AI.histS = {};
 // the wingman by AI: what the fixed phrases did not catch
-const PW_ACTS = ['none', 'join', 'cover', 'engage', 'jam', 'hold', 'free', 'rtb'];
-const PW_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'order', 'target'], properties: { reply: { type: 'string' }, order: { type: 'string', enum: PW_ACTS }, target: { type: 'string' } } };
-async function aiTalkWing(heard, unclear) { if (AI.talkBusy) { say('Still waiting on the last answer'); return; } AI.talkBusy = true; say('To four-two: ' + heard);
-  try { const sys = AI_WORLD + `
-Your job now: you are Shofar four-two, the player's wingman, flying a Gidon on his right wing. You answer him on the radio and may take an order.
-Orders the game can fly: join (form on his wing), cover (take whoever threatens him), engage (attack one named hostile), jam (jam one named hostile from formation), hold (orbit where you are), free (hunt on your own), rtb (fly home to Shilo), none.
+const PW_ACTS = ['none', 'unable', 'join', 'station', 'escort', 'scout', 'radar_off', 'radar_on', 'cover', 'engage', 'jam', 'hold', 'free', 'rtb'];
+const PW_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'order', 'target', 'bearing_deg', 'distance_m', 'height_m', 'standing'], properties: { reply: { type: 'string' }, standing: { type: 'string' }, order: { type: 'string', enum: PW_ACTS }, target: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' } } };
+// one move from the AI, handed to the game; false when the game refused it
+function pwApply(out, heard) { const tn = String(out.target || '');
+  if (out.order === 'unable') { log('WINGMAN unable: "' + (heard || '') + '" -> ' + (out.reply || out.say || '')); return true; }   /* read after the flight: each one is a move the game lacks */
+  if (out.order === 'station') return pwOrder('station', pwMakeSlot(out.bearing_deg, out.distance_m, out.height_m), true);
+  if (out.order === 'escort' || out.order === 'scout') return pwOrder(out.order, { name: tn, brg: out.bearing_deg, dist: out.distance_m, h: out.height_m }, true);
+  if (out.order === 'radar_off' || out.order === 'radar_on') return pwOrder(out.order === 'radar_off' ? 'emcon_on' : 'emcon_off', '', true);
+  if (out.order && out.order !== 'none' && out.order !== 'keep') return pwOrder(out.order, tn.toLowerCase(), true);
+  return true; }
+const pwState = () => pwUp() ? 'Shofar Two is up: order ' + PW.order + (PW.tgt ? ' on ' + pwName(PW.tgt) : '') + (PW.anchor ? ', escorting ' + PW.anchor.name : '') + (PW.scout ? ', scouting ' + PW.scout.c.name + (PW.scout.there ? ' (on station)' : ' (on the way)') : '') + (PW.slot ? ', station ' + PW.slot.say : ', close on the right wing') + ', radar ' + (PW.e.contact.dark ? 'off' : 'on') + ', ' + (PW.e.obj.position.distanceTo(S.pos) / 1000).toFixed(1) + ' km from the pilot, hull ' + Math.round(100 * PW.e.hl / PW.e.hlMax) + '%' : 'Two is not up (on the deck at Shilo). An order other than join cannot be flown; join launches him.';
+// ----- a general order: the AI keeps choosing his next move (Tov 12 Dec: "shouldn't the AI be able to decide what to do and have him do it?") -----
+const PW_PLAN_SCHEMA = { type: 'object', additionalProperties: false, required: ['order', 'target', 'bearing_deg', 'distance_m', 'height_m', 'say', 'why', 'done'], properties: { order: { type: 'string', enum: ['keep', ...PW_ACTS.filter(a => a !== 'none' && a !== 'unable')] }, target: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' }, say: { type: 'string' }, why: { type: 'string' }, done: { type: 'boolean' } } };
+const PW_PLAN_SYS = AI_WORLD + `
+Your job now: you are Shofar Two, the player's wingman. He gave you a standing order and trusts you to carry it out on your own judgement. Every few seconds the game shows you the picture and you choose your next move.
+Moves the game can fly: join (close on his right wing), station (bearing_deg clockwise from his nose, distance_m 30 to 5000, height_m), cover (take whoever threatens the pilot), engage (attack one named hostile), jam (jam one named hostile), hold (orbit where you are), free (hunt the nearest hostile on your own), rtb (fly home to Shilo and land), escort (hold station on a named friendly ship: target is its name), scout (fly to a named ship, station or lane gate and orbit there: target is its name, distance_m the standoff), radar_off, radar_on, and keep (carry on with the present move).
 Rules:
-- Reply in one short radio sentence starting "Four-two". Use only the facts in the picture.
+- Answer keep unless the picture calls for a change. A move needs time to work: do not swap back and forth.
+- For engage or jam, target is a hostile's name from the list exactly. For every move but station, escort and scout, the three numbers are 0.
+- Protecting a ship: escort it while no hostile is near it; engage the hostile that threatens it most when one closes; go back to escort when the threat is dead or has left.
+- say is one short radio sentence starting "Two", only when you change your move or the order is finished; otherwise say is empty. Use only facts in the picture.
+- why is a few words for the flight log.
+- done is true when the standing order is met or can no longer be met (say which). With done true, choose the move you end on: join unless he told you otherwise.`;
+function pwHostPic() { if (!pwUp()) return ''; const P = PW.e.obj.position, a = PW.anchor && PW.anchor.obj.getWorldPosition(new THREE.Vector3());
+  const L = pwHostiles(false).map(x => { const q = x.obj.position; return { d: q.distanceTo(P), s: pwName(x) + ': ' + (q.distanceTo(P) / 1000).toFixed(1) + ' km from you, ' + (q.distanceTo(S.pos) / 1000).toFixed(1) + ' km from the pilot' + (a ? ', ' + (q.distanceTo(a) / 1000).toFixed(1) + ' km from ' + PW.anchor.name : '') + ', hull ' + Math.round(100 * x.hl / x.hlMax) + '%' + (x.st === 'flee' ? ', running' : x.tgt ? ', attacking ' + (x.tgt.isPlayer ? 'the pilot' : x.tgt === PW.e ? 'you' : x.tgt.contact ? x.tgt.contact.name : 'someone') : '') }; });
+  return L.length ? L.sort((x, y) => x.d - y.d).slice(0, 8).map(x => x.s).join('; ') : 'none in sight'; }
+async function pwReplan() { const p = PW.plan; if (!p || p.busy) return; p.busy = true;
+  try { const user = 'Standing order: ' + p.goal + '\nHis words: "' + p.heard.replace(/"/g, "'") + '"\nGiven ' + Math.round(clockT - p.t0) + ' s ago. Your moves so far: ' + p.moves.slice(-6).join(' > ') + '\n\nLive picture now:\n' + aiState() + '\n' + pwState() + '\nHostiles: ' + pwHostPic() + '\nContacts from the pilot: ' + aiContacts() + '\nPlaces: Shilo Station, Lane gate 1 to Lane gate 9 (gate 3 is where raiders arrive).\n\nYour next move?';
+    const out = await aiCall(PW_PLAN_SYS, [{ role: 'user', content: user }], PW_PLAN_SCHEMA, 600, 'Shofar Two plan'); if (!out || PW.plan !== p || !pwUp()) return; p.n++;
+    let ok = true; const mv = out.order + (out.target ? ' ' + out.target : ''); if (out.order !== 'keep') { PW.planning = true; try { ok = pwApply(out, p.heard); } finally { PW.planning = false; } if (ok) p.moves.push(mv); }
+    log('WINGMAN plan ' + p.n + ' ("' + p.goal + '"): ' + mv + (ok ? '' : ' (the game refused it)') + (out.done ? ', order finished' : '') + ' | ' + String(out.why || '').slice(0, 120));
+    if (out.done) PW.plan = null; if (out.say && ok) aiLine('wing', String(out.say).slice(0, 200), true);
+  } finally { p.busy = false; } }
+function pwPlanTick(dt) { const p = PW.plan; if (!p) return; if (!pwUp()) { log('WINGMAN plan: "' + p.goal + '" ended, Shofar Two is ' + (PW.e && PW.e.dead ? 'lost' : 'down')); PW.plan = null; return; }
+  if (clockT - p.t0 > AI_TAC.wing.planMax) { log('WINGMAN plan: "' + p.goal + '" lapsed after ' + AI_TAC.wing.planMax + ' s'); PW.plan = null; pwOrder('join', '', true); aiLine('wing', 'Two, nothing more out here. Rejoining.', true); return; }
+  if (!aiReady() || AI.bad || paused || p.busy) return; if ((p.t -= dt) > 0) return; p.t = AI_TAC.wing.planEvery; pwReplan(); }
+async function aiTalkWing(heard, unclear) { if (AI.talkBusy) { say('Still waiting on the last answer'); return; } AI.talkBusy = true; say('To Shofar Two: ' + heard);
+  try { const sys = AI_WORLD + `
+Your job now: you are Shofar Two, the player's wingman, flying a Gidon on his right wing. You answer him on the radio and may take an order.
+Orders the game can fly: join (form close on his right wing), station (hold a set position relative to him: bearing_deg clockwise from his nose, so 90 is his starboard beam, 135 his starboard quarter, 180 astern, 225 his port quarter, 270 his port beam; distance_m from 30 to 5000; height_m above him, negative for below), cover (take whoever threatens him), engage (attack one named hostile), jam (jam one named hostile from formation), hold (orbit where you are), free (hunt on your own), rtb (fly home to Shilo), escort (hold station on a named friendly ship in place of the pilot: target is its name; bearing_deg and distance_m optional, 0 for the default 300 m off its starboard beam), scout (fly to a named ship, station or lane gate, orbit there and report: target is its name, distance_m the standoff, 0 for 3 km), radar_off and radar_on (your own radar), none (he is only talking), unable (he wants something these orders cannot do).
+Rules:
+- Reply in one short radio sentence starting "Two". Use only the facts in the picture.
+- For every order but station, set bearing_deg, distance_m and height_m to 0.
 - For engage or jam, target is a hostile's name from the contacts list exactly, or "my target" for the pilot's tracked contact, or "lead" for the raider most dangerous to him.
-- If he is only talking, order is none. If you are not sure what he wants, order is none and you ask.` + AI_UNCLEAR;
-    const st = pwUp() ? 'Four-two is up: order ' + PW.order + (PW.tgt ? ' on ' + pwName(PW.tgt) : '') + ', ' + (PW.e.obj.position.distanceTo(S.pos) / 1000).toFixed(1) + ' km from the pilot, hull ' + Math.round(100 * PW.e.hl / PW.e.hlMax) + '%' : 'Four-two is not up (on the deck at Shilo). An order other than join cannot be flown; join launches him.';
-    const user = 'Live picture now:\n' + aiState() + '\n' + st + '\nContacts from the pilot: ' + aiContacts() + '\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"' + (unclear ? '\n(These words matched no command. Speech recognition may have garbled them. Ask him naturally, or stay silent with an empty reply if he plainly is not talking to anyone.)' : '');
-    const out = await aiCall(sys, [...(AI.histS.wing || []).slice(-6), { role: 'user', content: user }], PW_SCHEMA, 800, 'four-two');
-    if (!out) { if (pwUp()) aiLine('wing', 'Four-two, say again.', true); return; }
+- Pick the order, or the closest fit, that does what he asked; when two would be needed, do the more urgent one and say what you will do next.
+- A general order is one that needs judgement over time or more than one move (protect a ship, clear the area, keep the raiders off the haulers, go find trouble, look after things while he docks). For it, write the goal in a few plain words in standing, and set order to the first move. The game will ask you again every few seconds to pick the next move until the goal is met or he gives a new order. For a plain single order, or when he is only talking, standing is empty.
+- If nothing here can do what he wants, order is unable: say so in character, briefly, with the reason, and offer the nearest thing you can do. Never claim to be doing something the orders cannot fly.
+- If he is only talking, order is none: answer as a wingman would, from the picture. If you are not sure what he wants, order is none and you ask.` + AI_UNCLEAR;
+    const st = pwState() + (PW.plan ? '\nHis standing order to you: ' + PW.plan.goal : '');
+    const user = 'Live picture now:\n' + aiState() + '\n' + st + '\nContacts from the pilot: ' + aiContacts() + '\nPlaces he may name: Shilo Station, Lane gate 1 to Lane gate 9 (gate 3 is where raiders arrive).\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"' + (unclear ? '\n(These words matched no command. Speech recognition may have garbled them. Ask him naturally, or stay silent with an empty reply if he plainly is not talking to anyone.)' : '');
+    const out = await aiCall(sys, [...(AI.histS.wing || []).slice(-6), { role: 'user', content: user }], PW_SCHEMA, 800, 'Shofar Two');
+    if (!out) { if (pwUp()) aiLine('wing', 'Two, say again.', true); return; }
     (AI.histS.wing = AI.histS.wing || []).push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) });
-    log('AI TALK four-two: "' + heard + '" -> ' + out.order + (out.target ? ' ' + out.target : ''));
-    let ok = true; if (out.order && out.order !== 'none') ok = pwOrder(out.order, String(out.target || '').toLowerCase().replace(/^orev (\d)$/, 'orev $1'), true);
-    if (out.reply && (pwUp() || !ok)) aiLine(pwUp() ? 'wing' : 'ctlA', out.reply.slice(0, 240), true); else if (out.order === 'join' && ok) pwSay('launch', '', 'ctlA');
+    log('AI TALK Shofar Two: "' + heard + '" -> ' + out.order + (out.target ? ' ' + out.target : ''));
+    PW.planning = !!out.standing; let ok = true; const tn = String(out.target || ''); try { ok = pwApply(out, heard); } finally { PW.planning = false; }
+    if (out.standing && ok && pwUp() && out.order !== 'none' && out.order !== 'unable') { PW.plan = { goal: String(out.standing).slice(0, 120), heard, t0: clockT, t: AI_TAC.wing.planEvery, n: 0, moves: [out.order + (tn ? ' ' + tn : '')], busy: false }; log('WINGMAN plan: standing order "' + PW.plan.goal + '", first move ' + PW.plan.moves[0]); }
+    else if (out.standing && PW.plan && out.order !== 'none') { PW.plan = null; }
+    if (!ok && pwUp()) { log('WINGMAN: could not fly "' + out.order + (tn ? ' ' + tn : '') + '"'); pwSay(out.order === 'escort' || out.order === 'scout' ? 'noplace' : out.order === 'engage' || out.order === 'jam' ? 'none' : 'unable'); }   /* never let him say he is doing what the game refused */
+    else if (out.reply && pwUp()) aiLine('wing', out.reply.slice(0, 240), true); else if (out.order === 'join' && ok) pwSay('launch', '', 'ctlA'); else if (out.reply) aiLine('ctlA', 'Shofar One, Shilo. Shofar Two is on the deck. Say Shofar Two, join on me.', true);
   } finally { AI.talkBusy = false; } }
 // the instructor answers in his own (Edge) voice, on his caption strip
 async function aiTalkIns(heard, unclear) { if (AI.talkBusy) return; AI.talkBusy = true; say('To the instructor: ' + heard);
   try { const sys = AI_WORLD + `
 Your job now: you are the EW instructor flying with the pilot on a training flight. He just asked you something. Answer like a calm instructor in one to three short spoken sentences, with numbers where they help. Use only the facts and rules below and in the picture.
 EW rules of this sim: bands S (search radar), T (track / fire control), L (data link), M (missile seeker). Spot jamming puts full power on one band; barrage spreads a quarter on each, so burn-through doubles. Burn-through (inside it the victim sees through your noise): search ${EW_BT.S} m, track ${EW_BT.T} m, seeker ${EW_BT.M} m. A raider's radar finds you out to ${EW_RADAR / 1000} km when not jammed; Doppler radars (Orev) lose you when you fly across their line of sight (the notch), pulsed radars (Orev-B, Zevach) see you best nose-on. Hostile receivers hear your radar out to ${EW_HEAR.radar / 1000} km and your jammer out to ${EW_HEAR.jam / 1000} km, a bearing only; two raiders hearing you cross bearings into a fix. Linked raiders share what any one of them sees (a cue); jamming their link breaks that. Your heat (throttle, boost) and flash (guns, lights) give you away at close range. EMCON means your radar is off.
-Do not use the response JSON for anything but the spoken answer; action is always "none".` + AI_UNCLEAR.replace('Four-one, say again', 'Say again?');
+Do not use the response JSON for anything but the spoken answer; action is always "none".` + AI_UNCLEAR.replace('Shofar One, say again', 'Say again?');
     const R = ewRanges(), ins = 'Training: ' + (EWT.id ? ewtName(EWT.id) : 'none') + '. Instructor last said: ' + (INS.text || 'nothing') + '. Faults so far: ' + (INS.faults.slice(-5).map(f => f.f).join(', ') || 'none') + '.\nPilot EW: radar ' + (S.emcon ? 'off (EMCON)' : 'on') + ', jammer ' + (S.jam ? EW.mode + (EW.mode === 'spot' ? ' ' + EW.band : '') : 'off') + ', throttle ' + Math.round(S.thr * 100) + '%' + (S.boosting ? ', boosting' : '') + '. Own signature now: heat ' + (R.ir / 1000).toFixed(1) + ' km, flash ' + (R.eo / 1000).toFixed(1) + ' km, heard ' + (R.heard / 1000).toFixed(1) + ' km.\nWho has him: ' + ((EW.seenL || []).map(x => x.name + ' by ' + x.how).join(', ') || (EW.seenLast && clockT - EW.seenLast.t < 30 ? 'lately ' + EW.seenLast.name + ' by ' + EW.seenLast.how : 'nobody')) + '.';
     const user = 'Live picture now:\n' + aiState() + '\n' + ins + '\nContacts from the pilot: ' + aiContacts() + '\n\nThe pilot ' + (unclear ? 'said (these words matched no command and speech recognition may have garbled them; ask him naturally what he meant, or leave reply empty if he plainly is not talking to you)' : 'asked') + ': "' + heard.replace(/"/g, "'") + '"';
     const out = await aiCall(sys, [...(AI.histS.ins || []).slice(-6), { role: 'user', content: user }], AI_ACT_SCHEMA, 900, 'instructor');
@@ -162,17 +266,18 @@ Do not use the response JSON for anything but the spoken answer; action is alway
 // the router on the X press: the wingman's fixed phrases first (no wait), then the grammar and Shilo, then ships and the instructor by AI
 { const f = vcRun; vcRun = function (alts, why) { const heard = alts && alts[0] ? String(alts[0]) : '', n = vcNorm(heard), A = n ? aiAddr(n, heard) : null;
     const done = (label, run) => { run(); log('VOICE CMD: "' + heard + '" -> ' + label); sound.cue('vcok'); return { t: n, g: 'COMMS', label, run() {} }; };
-    if (A && A.to === 'wing') { const fp = pwFast(A.rest, true); if (fp) return done('four-two ' + fp.o, () => pwOrder(fp.o, fp.tp));
-      if (aiReady() && !AI.bad) return done('four-two (live AI)', () => aiTalkWing(heard)); if (/join/.test(A.rest)) return done('four-two join', () => pwOrder('join')); if (pwUp()) return done('four-two say again', () => pwSay('again')); }
+    if (A && A.to === 'wing') { const fp = pwFast(A.rest, true); if (fp) return done('Shofar Two ' + fp.o, () => pwOrder(fp.o, fp.tp));
+      if (aiReady() && !AI.bad) return done('Shofar Two (live AI)', () => aiTalkWing(heard)); if (/join/.test(A.rest)) return done('Shofar Two join', () => pwOrder('join')); if (pwUp()) return done('Shofar Two say again', () => pwSay('again')); }
     const m = f(alts, why); if (m && !m.refuse) return m;
-    if (pwUp()) { const fp = pwFast(n, false); if (fp && fp.o !== 'join' && fp.o !== 'engage') return done('four-two ' + fp.o, () => pwOrder(fp.o, fp.tp)); }
+    if (pwUp()) { const fp = pwFast(n, false); if (fp && fp.o !== 'join' && fp.o !== 'engage') return done('Shofar Two ' + fp.o, () => pwOrder(fp.o, fp.tp)); }
     if (A && aiReady() && !AI.bad) { if (A.to === 'ins') return done('instructor (live AI)', () => aiTalkIns(heard)); if (AI_SHIPS[A.to]) return done(AI_SHIPS[A.to].name + ' (live AI)', () => aiTalkShip(A.to, heard)); }
     // nothing understood (Tov 12 Dec): the station you are most likely calling answers like a real operator in place of the miss tone
-    if (!m && why !== 'test' && aiUnclearOk(n)) { const to = typeof INS !== 'undefined' && INS.id ? 'ins' : pwUp() && raid.active ? 'wing' : 'ctl';
-      const label = 'not understood, ' + ({ ins: 'instructor', wing: 'four-two', ctl: 'Shilo Control' })[to] + ' asks (live AI)';
+    if (!m && why !== 'test' && !vcNoAsk && aiUnclearOk(n)) { const to = typeof INS !== 'undefined' && INS.id ? 'ins' : pwUp() && raid.active ? 'wing' : 'ctl';
+      const label = 'not understood, ' + ({ ins: 'instructor', wing: 'Shofar Two', ctl: 'Shilo Control' })[to] + ' asks (live AI)';
       log('VOICE CMD: "' + heard + '" -> ' + label); if (to === 'ins') aiTalkIns(heard, true); else if (to === 'wing') aiTalkWing(heard, true); else aiTalk(heard, true);
       return { t: n, g: 'AI', label, run() {} }; }
     return m; }; }
+let vcNoAsk = false;   /* build BJ: set while a hands-free cockpit command runs, so a garbled one gets the miss tone, never Shilo Control */
 // Whisper writes these on a press with no speech; they get the miss tone, never a radio answer
 const AI_NOISE = /^(you|thank you|thanks|thanks for watching|bye|okay|ok|um+|uh+|hmm+|so|the|a|i)$/;
 function aiUnclearOk(n) { return aiReady() && !AI.bad && n && n.length > 2 && !AI_NOISE.test(n) && n.split(' ').length <= 12; }
@@ -210,9 +315,9 @@ function rcFly(e, dt) { const c = e.cmd; if (!raid.list.includes(e) || e.st === 
   if (!ok(e.tgt) || e.tgt.dead || e.tgt.gone) { const L = enemiesOf(e).filter(ok); let best = null, bd = 1e12; for (const x of L) { const d = x.obj.position.distanceTo(e.obj.position); if (d < bd) { bd = d; best = x; } } if (best) { e.tgt = best; e.t = 0; if (e.st === 'patrol') e.st = 'attack'; } }
   else e.t = Math.max(e.t, -6);   // keep the ordered target (the brain re-picks after 8 s otherwise)
   return false; }
-{ const f = updateRaid; updateRaid = function (dt) { const was = raid.active; f(dt); if (was && !raid.active) { RC.t0 = 0; } if (!paused && !SHOT) { rcUpdate(dt); pwAuto(); } }; }
+{ const f = updateRaid; updateRaid = function (dt) { const was = raid.active; f(dt); if (was && !raid.active) { RC.t0 = 0; } if (!paused && !SHOT) { rcUpdate(dt); pwAuto(); pwPlanTick(dt); } }; }
 // ----- start page -----
 { const st = $('aistat'); if (st) { const d = document.createElement('label'); d.style.cssText = 'display:block;margin-top:6px;font:14px Inter,sans-serif;color:#b8c7d6';
-    d.innerHTML = '<input type="checkbox" id="pwbox"> Fly with a wingman: Shofar four-two follows you out of the bay. Without the tick, say "Four-two, join on me" in flight.'; st.after(d); $('pwbox').checked = PW.auto;
+    d.innerHTML = '<input type="checkbox" id="pwbox"> Fly with a wingman: Shofar Two follows you out of the bay. Without the tick, say "Two, join on me" in flight.'; st.after(d); $('pwbox').checked = PW.auto;
     $('pwbox').onchange = e => { PW.auto = e.target.checked; try { localStorage.setItem('shofarWing', PW.auto ? '1' : '0'); } catch (x) {} log('wingman ' + (PW.auto ? 'on' : 'off') + ' at launch'); }; } }
-if (Q.has('debug')) window.__crew = { PW, RC, AI_TAC, order: (o, t) => pwOrder(o, t), spawn: h => pwSpawn(h || 'call'), addr: t => aiAddr(vcNorm(t), t), fast: (t, a) => pwFast(vcNorm(t), a), pic: () => rcPicture(), plan: () => rcPlan(), tgt: p => pwName(pwTarget(p)) };
+if (Q.has('debug')) window.__crew = { PW, RC, AI_TAC, replan: () => pwReplan(), hostPic: () => pwHostPic(), station: t => { const x = pwStation(vcNorm(t)); return x && [Math.round(x.b), Math.round(x.d), Math.round(x.up), x.say]; }, place: n => { const c = pwPlace(n); return c && c.name; }, slotErr: () => PW.e.obj.position.distanceTo(pwSlot(new THREE.Vector3())), order: (o, t) => pwOrder(o, t), spawn: h => pwSpawn(h || 'call'), addr: t => aiAddr(vcNorm(t), t), fast: (t, a) => pwFast(vcNorm(t), a), pic: () => rcPicture(), plan: () => rcPlan(), tgt: p => pwName(pwTarget(p)) };

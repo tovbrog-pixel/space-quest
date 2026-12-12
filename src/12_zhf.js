@@ -1,0 +1,75 @@
+// ===== HANDS-FREE VOICE (build BJ, 12 Dec 2026) =====
+// Tov, 12 Dec: "could we do away with the X press and have an activation word?" With the start-page tick on, the game listens all the time:
+// it cuts your speech at each pause and hands each phrase to Whisper. Only a phrase that opens with the wake word or a station name does anything:
+//   "Computer, radar on"            a cockpit command (the wake word is stripped, then the normal grammar runs)
+//   "Computer" ... "radar on"       the wake word alone arms the next phrase for 5 s
+//   "Shilo Control, ..." / "Two, ..." / "Yehoshua, ..." / "Instructor, ..."   a radio call, routed as on the X press
+// Anything else is ignored (logged as "VOICE HF ignored"), so you can talk to yourself. X keeps working as before.
+// The game's own radio and instructor lines can leak from the Quest speakers into its mic, so a phrase that repeats a line the game spoke
+// in the last 12 s is dropped as an echo. All numbers are first pass and live in HF_VAD.
+const HF_VAD = { chunk: 2048, minLevel: 0.006, ratio: 3.2, startChunks: 2, endMs: 650, preMs: 300, minMs: 380, maxMs: 6500, noteMs: 40000, maxQueue: 4, noteGap: 4, armS: 5, echoS: 12, echoShare: 0.6 };
+const HF = { on: false, node: null, src: null, stream: null, rate: 48000, floor: 0.003, speech: false, buf: [], pre: [], loud: 0, quiet: 0, len: 0, id: 900, armT: -99, busy: 0, n: 0, ign: 0, said: [] };
+try { HF.on = localStorage.getItem('shofarHF') === '1'; } catch (e) {}
+const HF_WAKE = /^(?:(?:ok|okay|hey|hi)\s+)?(?:computer|computers|compute|commuter|komputer|come pewter)\b[\s,.!?:-]*/i;
+// a leading wake word works on the X press too; with it, a garbled command gets the miss tone and never a radio answer
+{ const f = vcRun; vcRun = function (alts, why) { const a0 = alts && alts[0] ? String(alts[0]).trim() : ''; if (!HF_WAKE.test(a0)) return f(alts, why);
+    const rest = a0.replace(HF_WAKE, '').trim(); if (!rest) return null; vcNoAsk = true; try { return f([rest, ...alts.slice(1).map(x => String(x).replace(HF_WAKE, ''))], why); } finally { vcNoAsk = false; } }; }
+// what the game itself said lately, to spot its own voice coming back through the mic
+{ const f = setCaption; setCaption = function (who, text) { if (text) hfHeardSay(text); return f.apply(this, arguments); }; }
+{ const f = insSpeak; insSpeak = function (text, kind, cap) { hfHeardSay(cap || text); return f.apply(this, arguments); }; }
+function hfHeardSay(t) { HF.said.push({ t: performance.now() / 1000, w: hfWords(t) }); if (HF.said.length > 12) HF.said.shift(); }
+function hfWords(t) { return String(t).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 1); }
+function hfEcho(t) { const w = hfWords(t), now = performance.now() / 1000; if (w.length < 2) return false;
+  return HF.said.some(s => now - s.t < HF_VAD.echoS && w.filter(x => s.w.includes(x)).length / w.length >= HF_VAD.echoShare); }
+// is this phrase for us: the wake word, or a station name at its head
+function hfWake(t) { const n = vcNorm(t), raw = t.trim();
+  if (HF_WAKE.test(raw) || HF_WAKE.test(n)) return { kind: 'cmd', rest: vcNorm(raw.replace(HF_WAKE, '')).replace(HF_WAKE, '').trim() };
+  if (!n) return null;
+  if (performance.now() / 1000 - HF.armT < HF_VAD.armS) return { kind: 'cmd', rest: n, armed: true };
+  if (NOTE_TO.test(n)) return { kind: 'radio' };
+  const A = aiAddr(n, t); if (AI_ADDR.test(n) || (A && A.to !== 'ins') || /^(?:\S+ )?(?:instructor|coach)\b/.test(n)) return { kind: 'radio' };
+  const head = n.split(' ').slice(0, 4).join(' '); for (const s of Object.values(AI_SHIPS)) if (new RegExp('^(?:\\S+ ){0,1}' + s.re.source).test(head)) return { kind: 'radio' };
+  return null; }
+// the microphone tap: a level gate with a slow noise floor, a little audio kept from before the speech began
+function hfAttach() { if (!HF.on || !VOICE.stream || WH.state !== 'ready') return; if (HF.stream === VOICE.stream && HF.node) return;
+  try { if (HF.node) { HF.node.disconnect(); HF.src.disconnect(); }
+    const ac = sound.ctx || new AudioContext(); HF.rate = ac.sampleRate; const src = ac.createMediaStreamSource(VOICE.stream), sp = ac.createScriptProcessor(HF_VAD.chunk, 1, 1), mute = ac.createGain(); mute.gain.value = 0;
+    sp.onaudioprocess = e => hfChunk(new Float32Array(e.inputBuffer.getChannelData(0))); src.connect(sp); sp.connect(mute); mute.connect(ac.destination);
+    HF.node = sp; HF.src = src; HF.stream = VOICE.stream; log('hands-free voice: listening to ' + VOICE.mic + ' (say Computer, or a station name)'); } catch (e) { log('hands-free voice: could not tap the microphone: ' + e.message); } }
+function hfChunk(c) { if (!HF.on || !VC.on || WHC.on || VC.held || VOICE.rec) { if (HF.speech) hfReset(); return; }
+  let s = 0; for (let i = 0; i < c.length; i++) s += c[i] * c[i]; const rms = Math.sqrt(s / c.length), V = HF_VAD, ms = c.length / HF.rate * 1000, thr = Math.max(V.minLevel, HF.floor * V.ratio);
+  if (!HF.speech) { HF.pre.push(c); while (HF.pre.length * ms > V.preMs) HF.pre.shift();
+    HF.floor = rms < HF.floor ? HF.floor * 0.9 + rms * 0.1 : HF.floor * 0.995 + rms * 0.005;
+    if (rms > thr) { if (++HF.loud >= V.startChunks) { HF.speech = true; HF.buf = HF.pre.slice(); HF.pre = []; HF.len = HF.buf.length * ms; HF.quiet = 0; } } else HF.loud = 0; return; }
+  HF.buf.push(c); HF.len += ms; HF.quiet = rms > thr * 0.7 ? 0 : HF.quiet + ms; HF.minR = Math.min(HF.minR, rms);
+  if (HF.len > V.noteMs) { log('hands-free voice: over ' + (V.noteMs / 1000) + ' s of speech, cut here'); const L = HF.buf; HF.floor = Math.max(HF.floor, HF.minR);   /* 40 s with no pause is more likely steady noise than speech: lift the gate above it */ hfReset(); HF.skip = true; hfLong(L); return; }
+  if (HF.quiet >= V.endMs) { const L = HF.buf, spoke = HF.len - HF.quiet; hfReset(); if (HF.skip) { HF.skip = false; return; } if (spoke < V.minMs) return; if (spoke > V.maxMs) hfLong(L); else hfSend(L); } }
+function hfLong(L) { const n = L.reduce((a, c) => a + c.length, 0), pcm = new Float32Array(n); let o = 0; for (const c of L) { pcm.set(c, o); o += c.length; } whLong(++HF.id, pcm, HF.rate, 'hands-free', hfSpan(n)); }
+function hfReset() { HF.minR = 1; HF.speech = false; HF.buf = []; HF.pre = []; HF.loud = 0; HF.quiet = 0; HF.len = 0; }
+// one phrase to Whisper; the answer decides whether it was for us
+function hfSend(L) { if (WH.state !== 'ready' || !WH.worker) return; if (HF.busy > HF_VAD.maxQueue) { log('hands-free voice: Whisper is behind, phrase skipped'); return; }
+  const n = L.reduce((a, c) => a + c.length, 0), pcm = new Float32Array(n); let o = 0; for (const c of L) { pcm.set(c, o); o += c.length; }
+  const id = ++HF.id, job = ++WH.job, t0 = performance.now(), span = hfSpan(n); HF.busy++;
+  WH.cb[job] = d => { HF.busy--; if (d.err) { log('hands-free voice: ' + d.err); return; } WH.ms = d.ms; WH.n++; const t = whDedupe((d.text || '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')).trim(); if (!t || !/[a-z]/i.test(t)) return;   /* Whisper tags like [Music] */ hfHeard(id, t, d.ms, t0, span); };
+  WH.worker.postMessage({ kind: 'run', job, pcm, rate: HF.rate, prompt: WH_PROMPT }, [pcm.buffer]); }
+function hfSpan(n) { const end = performance.now() / 1000 - HF_VAD.endMs / 1000; return { start: end - n / HF.rate, end }; }
+function hfHeard(id, t, ms, t0, span) { HF.n++;
+  if (hfEcho(t)) { log('VOICE HF ' + id + ' echo of the radio, ignored: "' + t + '"'); return; }
+  const w = hfWake(t); if (!w && noteMore(id, t, span)) return;   /* a note to Claude carries on after a short pause */
+  if (w && span && NOTE_TO.test(vcNorm(t))) NOTES.hfEnd = span.end; else if (w) NOTES.hfEnd = 0;
+  if (!w) { HF.ign++; log('VOICE HF ' + id + ' ignored (no wake word): "' + t + '"'); return; }
+  if (w.kind === 'cmd' && !w.rest) { HF.armT = performance.now() / 1000; sound.cue('squelchOn'); say('Computer: listening'); log('VOICE HF ' + id + ': wake word, listening ' + HF_VAD.armS + ' s'); return; }
+  HF.armT = -99; const text = w.kind === 'cmd' && !HF_WAKE.test(t) ? 'computer ' + t : t;   /* an armed phrase is a cockpit command too */
+  log('VOICE HF ' + id + ' (' + w.kind + ', Whisper ' + ms + ' ms, ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s after you stopped): "' + t + '"');
+  const tok = {}; VC.rec = tok; VC.id = id; VC.out[id] = 'wait'; VC.ev = { track: 'whisper', audio: true, sound: true, speech: true, n: 1, rel: t0 }; VC.segs = [w.kind === 'radio' ? [text, vcNorm(text).replace(AI_ADDR, '').replace(/^(?:this is )?(?:shofar )?(?:one|1)\b[ ,]*/, '').trim()].filter(Boolean) : [text]];   /* a radio call also tries the grammar without the station name */ VC.err = ''; VC.done = false;
+  vcFinish(tok); const out = VC.out[id]; delete VC.out[id];
+  if (out !== 'cmd' && w.kind === 'cmd') say('Computer: no command matched "' + w.rest + '"'); }
+setInterval(hfAttach, 1000);
+// start page: the tick sits under the Whisper status line
+const hfUiT = setInterval(() => { const st = $('whstat'); if (st && !$('hfbox')) { clearInterval(hfUiT); const d = document.createElement('label'); d.style.cssText = 'display:block;margin-top:6px;font:14px Inter,sans-serif;color:#b8c7d6';
+    d.innerHTML = '<input type="checkbox" id="hfbox"> Hands-free voice: no X press. Say "Computer, ..." for cockpit commands, or open with a station name ("Shilo Control, ...", "Two, ..."). Needs the Whisper model. X still works.'; st.after(d); $('hfbox').checked = HF.on;
+    $('hfbox').onchange = e => { HF.on = e.target.checked; try { localStorage.setItem('shofarHF', HF.on ? '1' : '0'); } catch (x) {} if (!HF.on) hfReset(); log('hands-free voice ' + (HF.on ? 'on' : 'off')); hfAttach(); }; } }, 300);   /* the Whisper line is made by 14_main.js once the page has loaded */
+{ const f = log; log = function (t) { if (typeof t === 'string' && (t === 'session ended' || /^flight ended from the cockpit/.test(t)) && HF.n) f('hands-free voice: ' + HF.n + ' phrases heard, ' + HF.ign + ' ignored'); return f.apply(this, arguments); }; }
+if (Q.has('debug')) window.__hf = { HF, HF_VAD, wake: t => hfWake(t), echo: t => hfEcho(t), said: t => hfHeardSay(t), heard: (t, id) => hfHeard(id || 950, t, 0, performance.now()),
+  feed(b64, rate) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const f = new Float32Array(u.buffer); HF.rate = rate || 16000;
+    for (let i = 0; i + HF_VAD.chunk <= f.length; i += HF_VAD.chunk) hfChunk(f.slice(i, i + HF_VAD.chunk)); return HF.n; } };

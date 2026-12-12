@@ -61,7 +61,7 @@ function kkPiece(text, spk, first) { return new Promise(res => { const job = ++K
   KK.cb[job] = d => { if (d.err) { log('kokoro voices: ' + d.err); res(null); return; } KK.ms.push(d.ms); if (KK.ms.length > 30) KK.ms.shift(); res(d.pcm); };
   const j = { job, text, spk }; if (first) { const k = KK.q.findIndex(y => !y.first); j.first = true; KK.q.splice(k < 0 ? KK.q.length : k, 0, j); } else KK.q.push(j); kkNext(); }); }
 // Make one line. Resolves to a Float32Array at 24 kHz, or null if the engine is not ready or a piece fails. first: an answer to the pilot, made before chatter.
-const KK_ALIAS = { wing: 'exch' };   /* build BI: four-two borrows the exchange voice until a pack holds his own */
+const KK_ALIAS = { wing: 'exch' };   /* build BI: two borrows the exchange voice until a pack holds his own */
 async function kkSay(text, spk, first) { if (KK.meta && !KK.meta[spk] && KK_ALIAS[spk]) spk = KK_ALIAS[spk]; if (KK.state !== 'ready' || !KK.meta || !KK.meta[spk]) return null;
   const parts = []; for (const p of text.match(/[^.!?]+[.!?]*["']?\s*|[.!?]+/g) || [text]) { const t = p.trim(); if (!t) continue; if (parts.length && (parts[parts.length - 1].length < 14 || t.length < 8)) parts[parts.length - 1] += ' ' + t; else parts.push(t); }
   const pcs = await Promise.all(parts.map(t => kkPiece(t, spk, first))); if (pcs.some(x => !x)) return null;

@@ -4,6 +4,11 @@
 function audioCheck(why) { const C = sound.ctx; if (!C) { log('audio ' + why + ': not started'); return; } if (C.state !== 'running') C.resume(); log('audio ' + why + ': ' + C.state + ', ' + C.sampleRate + ' Hz, output ' + (C.sinkId && typeof C.sinkId === 'string' ? C.sinkId : 'system default')); }
 function restartAudio(why) { const old = sound.ctx; if (!old) return; sound.ctx = null; startAudio(); try { old.close(); } catch (e) {} audioCheck('rebuilt, ' + why); }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) { let t = 0; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(t); t = setTimeout(() => restartAudio('sound devices changed'), 1200); }); }
+// build BJ: radio static by distance. First pass numbers (Tov: "a bit of static; more distant transmissions fainter, with more noise").
+const RADIO_FX = { near: 1500, far: 150000,   // metres: clean inside near, full effect at far, log scale between
+  voiceDrop: 0.55, fadeDepth: 0.25,           // the voice loses this share of its level at far, and wavers by this share
+  hiss: 0.018, hissFar: 0.11,                 // hiss under every line, and what distance adds
+  crackle: 0.25, crackleFar: 1.6 };           // crackles per second of speech, near and added at far
 const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, playPcm() { return 0; }, listen() {}, waiting() { return false; }, bay() {}, klaxon() {}, clamp() {}, door() {}, field() {} };
 function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const C = new (window.AudioContext || window.webkitAudioContext)(); sound.ctx = C;
@@ -106,7 +111,7 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   sound.waiting = id => !bufs[id] && pending > 0 && performance.now() - t0 < 6000;
   const _sp = new THREE.Vector3(), _sf = new THREE.Vector3(), _su = new THREE.Vector3(), _sq = new THREE.Quaternion(), TOWER = new THREE.Vector3(40, 640, 0);
   const speaker = v => v === 'ctlA' || v === 'ctlB' || v === 'exch' ? station.localToWorld(_sp.copy(TOWER)) : v.startsWith('zev') ? freighters[+v.slice(3) - 71].obj.getWorldPosition(_sp)
-    : v === 'kinor' ? patrol[0].getWorldPosition(_sp) : v === 'benayahu' ? benayahu.getWorldPosition(_sp) : v === 'yoav' ? yoav.getWorldPosition(_sp) : v === 'yehoshua' ? yehoshua.getWorldPosition(_sp) : null;
+    : v === 'kinor' ? patrol[0].getWorldPosition(_sp) : v === 'benayahu' ? benayahu.getWorldPosition(_sp) : v === 'yoav' ? yoav.getWorldPosition(_sp) : v === 'yehoshua' ? yehoshua.getWorldPosition(_sp) : v === 'wing' && typeof PW !== 'undefined' && PW.e && !PW.e.gone ? _sp.copy(PW.e.obj.position) : null;
   const setP = (pn, p) => { if (pn.positionX) { pn.positionX.value = p.x; pn.positionY.value = p.y; pn.positionZ.value = p.z; } else pn.setPosition(p.x, p.y, p.z); };
   let live = null;
   // build BH: a line made in the page by the Kokoro engine (24 kHz mono) plays exactly like a recorded one
@@ -116,8 +121,19 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     const pn = C.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0; pn.refDistance = 1;     // direction only; every voice arrives at radio level
     s.connect(g); if (v === 'warn') { g.gain.value = 1.4; g.connect(gunIn); s.start(); return b.duration; }   // the cockpit's warning voice: dry, centred, no radio filter, no delay
     if (v === 'pilot' || v === 'tutor') { g.connect(rbus); live = null; s.start(C.currentTime + 0.12); return b.duration + 0.12; }   // your own voice sits in the middle of your head
-    g.connect(pn); pn.connect(rbus); live = { pn, v }; const p = speaker(v); if (p) setP(pn, p); s.onended = () => { if (live && live.pn === pn) live = null; };
+    g.connect(pn); pn.connect(rbus); live = { pn, v }; const p = speaker(v); if (p) setP(pn, p); radioFx(g, p, b.duration); s.onended = () => { if (live && live.pn === pn) live = null; };
     s.start(C.currentTime + 0.12); return b.duration + 0.12; };
+  // build BJ (Tov 12 Dec: "radio traffic with a bit of static; more distant transmissions fainter, with more noise"): each line gets hiss under it and a few
+  // crackles; both grow, and the voice drops and fades in and out, with the speaker's distance on a log scale between RADIO_FX.near and RADIO_FX.far.
+  const radioFx = (g, p, dur) => { const F = RADIO_FX, d = p ? p.distanceTo(S.pos) : F.near, f = clamp(Math.log(Math.max(d, F.near) / F.near) / Math.log(F.far / F.near), 0, 1), t = C.currentTime + 0.12, end = t + dur;
+    g.gain.value = 1.6 * (1 - F.voiceDrop * f);
+    if (f > 0.25) { const lfo = C.createOscillator(), lg = C.createGain(); lfo.frequency.value = 0.4 + Math.random() * 0.8; lg.gain.value = 1.6 * F.fadeDepth * f; lfo.connect(lg); lg.connect(g.gain); lfo.start(t); lfo.stop(end + 0.1); }
+    const h = C.createBufferSource(); h.buffer = nb; h.loop = true; const hb = C.createBiquadFilter(); hb.type = 'bandpass'; hb.frequency.value = 1800; hb.Q.value = 0.5; const hg = C.createGain(), a = F.hiss + F.hissFar * f;
+    hg.gain.setValueAtTime(0.0001, t - 0.05); hg.gain.exponentialRampToValueAtTime(a, t + 0.03); hg.gain.setValueAtTime(a, end); hg.gain.exponentialRampToValueAtTime(0.0001, end + 0.15);
+    h.connect(hb); hb.connect(hg); hg.connect(rbus); h.start(t - 0.05, Math.random() * 1.5); h.stop(end + 0.2);
+    const n = Math.round(dur * (F.crackle + F.crackleFar * f)); for (let i = 0; i < n; i++) { const c = C.createBufferSource(); c.buffer = nb; const cg = C.createGain(), ct = t + Math.random() * dur, cl = 0.01 + Math.random() * 0.04, ca = (0.05 + 0.25 * f) * (0.5 + Math.random());
+      cg.gain.setValueAtTime(ca, ct); cg.gain.exponentialRampToValueAtTime(0.001, ct + cl); c.connect(cg); cg.connect(rbus); c.start(ct, Math.random() * 1.5); c.stop(ct + cl + 0.02); }
+    sound.lastFx = { d: Math.round(d), f: +f.toFixed(2), hiss: +a.toFixed(3), crackles: n }; };
   sound.listen = () => { const L = C.listener; camera.getWorldPosition(_sp); camera.getWorldQuaternion(_sq); _sf.set(0, 0, -1).applyQuaternion(_sq); _su.set(0, 1, 0).applyQuaternion(_sq);
     if (L.positionX) { L.positionX.value = _sp.x; L.positionY.value = _sp.y; L.positionZ.value = _sp.z; L.forwardX.value = _sf.x; L.forwardY.value = _sf.y; L.forwardZ.value = _sf.z; L.upX.value = _su.x; L.upY.value = _su.y; L.upZ.value = _su.z; }
     else { L.setPosition(_sp.x, _sp.y, _sp.z); L.setOrientation(_sf.x, _sf.y, _sf.z, _su.x, _su.y, _su.z); }

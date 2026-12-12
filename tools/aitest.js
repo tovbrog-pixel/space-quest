@@ -4,7 +4,7 @@
 const { chromium } = require('playwright'); const path = require('path');
 (async () => { const b = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  const reqs = []; let mode = 'ok', talk = { reply: 'Shofar four-one, Shilo Control. Lane one is busy, three haulers on it. Keep your speed down near the ring.', action: 'none' };
+  const reqs = []; let mode = 'ok', talk = { reply: 'Shofar One, Shilo Control. Lane one is busy, three haulers on it. Keep your speed down near the ring.', action: 'none' };
   await p.route('https://api.anthropic.com/**', async r => { const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
     const body = JSON.parse(q.postData()); reqs.push({ h: q.headers(), body });
     if (mode === 'bad') return r.fulfill({ status: 401, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }) });
@@ -28,12 +28,12 @@ const { chromium } = require('playwright'); const path = require('path');
   res.req = r0 && { model: r0.body.model, v: r0.h['anthropic-version'], dz: r0.h['anthropic-dangerous-direct-browser-access'], key: r0.h['x-api-key'], beta: r0.h['anthropic-beta'], fb: r0.body.fallbacks, fmt: r0.body.output_config.format.type, eff: r0.body.output_config.effort };
   // free speech
   await p.evaluate(() => __yeh.run(`(radioQ.length = 0, radioCur = null, ambT = 999, 0)`));
-  res.talkOut = await p.evaluate(() => __vc.finish(['Shalom Control, Shofar four-one, how busy is the lane right now?'], 201));
+  res.talkOut = await p.evaluate(() => __vc.finish(['Shalom Control, Shofar One, how busy is the lane right now?'], 201));
   await p.waitForTimeout(3500); res.talkQ = await p.evaluate(() => __yeh.run(`LOG.filter(l => /AI RADIO Shilo Control/.test(l)).concat(radioQ.map(x => x.text || x.id))`));
   const tr = reqs[reqs.length - 1]; res.talkReq = { sys: /answering the pilot/.test(tr.body.system[0].text), acts: (tr.body.messages.slice(-1)[0].content.match(/Actions the game offers right now: (.*)/) || [])[1] };
   // the model picks an action: the game clears and answers with its own line
   talk = { reply: '', action: 'Request docking' }; await p.evaluate(() => __yeh.run(`(radioQ.length = 0, radioCur = null, BAY.cleared = false, 0)`));
-  res.actOut = await p.evaluate(() => __vc.finish(['Shilo Control, four-one, I would like to come in and land please'], 202)); await p.waitForTimeout(3500);
+  res.actOut = await p.evaluate(() => __vc.finish(['Shilo Control, Shofar One, I would like to come in and land please'], 202)); await p.waitForTimeout(3500);
   res.act = await p.evaluate(() => __yeh.run(`({ cleared: BAY.cleared, pad: BAY.my + 1, q: radioQ.map(x => x.id || x.text).concat(heard.slice(-3)) })`));
   // grammar and notes untouched
   const n0 = reqs.length;
