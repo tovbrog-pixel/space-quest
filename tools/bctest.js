@@ -35,7 +35,7 @@ const { chromium } = require('playwright'); const path = require('path');
     ok.raiders = rs.some(e => e.jinks > 0) && wMax < FIGHTER.midRate + 2.5;   /* w includes the banking roll, so allow for it */
     // build BD: BC-flight phrasings, docking HUD, cameras in the bay, Shilo on the plot at her bay
     out.bdVoice = ['Camtrack.', 'Request launch.'].map(t => [t, __vc.match([t])]); ok.bdVoice = out.bdVoice[0][1] === 'jam track' && /departure/.test(out.bdVoice[1][1]);
-    const sc = CONTACTS.find(c => c.obj === station); target = sc; S.pos.copy(BAY.pads[1]).add(new THREE.Vector3(0, 3, 0)); S.docked = true; placeWorld(); updateBracket(); updatePod(0.05); TRK.t = -1;
+    const sc = CONTACTS.find(c => c.obj === station); target = sc; S.pos.copy(BAY.pad()).add(new THREE.Vector3(0, 3, 0)); S.docked = true; placeWorld(); updateBracket(); updatePod(0.05); TRK.t = -1;
     const row = tracks().find(r => r.c === sc); out.bdDocked = { bracket: bracket.visible, bay: pod.bay, rear: pod.rear, shiloKm: row && +(row.rng / 1000).toFixed(2) };
     S.docked = false; BAY.cleared = true; S.pos.copy(BAY.c).add(new THREE.Vector3(0, 0, 2500)); placeWorld(); updateBracket(); updatePod(0.05); out.bdCleared = { bracket: bracket.visible, bay: pod.bay, docking: gunDocking() };
     BAY.cleared = false; updateBracket(); out.bdAfter = bracket.visible; target = null;

@@ -27,8 +27,8 @@ const { chromium } = require('playwright'); const path = require('path');
   // range vector from Shilo Control
   const r = await R(` __dbg.setTarget && __dbg.setTarget(null); target = null; S.pos.set(0, 600, 3000); const o = commOptions(); return [o.who, o.list.map(x => x.label)]; `);
   ok(r[1].includes('Request vector to the range'), 'Shilo comms has the range vector: ' + r[1].join(', '));
-  const n = await R(` __nav.navRange(); updateLife(1 / 30); return [__nav.NAV.cur && __nav.NAV.cur.name, __nav.PIPS()]; `); ok(n[0] === 'EW RANGE' && n[1][2][0], 'range cue and pip on: ' + JSON.stringify(n));
-  const pip = await R(` dockClear(); updateLife(1 / 30); return __nav.PIPS(); `); ok(pip[0][0], 'Shilo bay pip on after clearance: ' + JSON.stringify(pip));
+  const n = await R(` __nav.navRange(); updateLife(1 / 30); return [__nav.NAV.cur && __nav.NAV.cur.name, __nav.PIPS()]; `); ok(n[0] === 'EW RANGE' && n[1][4][0], 'range cue and pip on: ' + JSON.stringify(n));
+  const pip = await R(` dockClear(); updateLife(1 / 30); return __nav.PIPS(); `); ok(pip.slice(0, 3).filter(x => x[0]).length === 1, 'one Shilo pad pip on after clearance: ' + JSON.stringify(pip));
   const f = await R(` const B = BAY; S.pos.set(B.c.x, B.c.y, B.mouth + 40); for (let i = 0; i < 30; i++) updateLife(1 / 30); const a = BAYF.k; S.pos.set(B.c.x, B.c.y, B.mouth + 1500); let top = 0; for (let i = 0; i < 900; i++) { updateLife(1 / 30); top = Math.max(top, BAYF.k); } return [a, top];   /* traffic may hold it open a while: it must come back within 30 s */ `);
   ok(f[0] < 0.05 && f[1] > 0.95, 'Shilo field drops at the mouth and comes back: ' + f.map(x => x.toFixed(2)));
   ok(!errs.length, 'page errors: ' + JSON.stringify(errs.slice(0, 5)));

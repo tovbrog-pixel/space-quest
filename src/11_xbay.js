@@ -29,7 +29,8 @@ if (Q.has('debug')) window.__bayTrace = (sec, opt = {}) => { const out = { wall:
 const _xa = new THREE.Vector3(), _xb = new THREE.Vector3(), _xc = new THREE.Vector3(), _xm = new THREE.Matrix4(), _xq = new THREE.Quaternion(), _xUp = new THREE.Vector3(0, 1, 0);
 const PARK_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0));   // parked: nose to the mouth (+z), as the pads hold them
 // two lift plates near the mouth, port and starboard, clear of your pad's lane, the alert pads' lanes and the shuttle spot
-BAY.lifts = [-100, 100].map(dx => ({ p: new THREE.Vector3(BAY.c.x + dx, BAY.floor, BAY.c.z + 58), by: null }));
+BAY.lifts = [-72, 72].map(dx =>   // x +-100 until build BE; +-72 keeps them between the alert lanes (pads 1 and 5) and your outer pads' lanes (2 and 4)
+   ({ p: new THREE.Vector3(BAY.c.x + dx, BAY.floor, BAY.c.z + 58), by: null }));
 { const k = new Kit(); for (const L of BAY.lifts) { const p = L.p; k.add('stnDark', box(19, 0.5, 19), [p.x, p.y + 0.25, p.z]);
     for (const s of [-1, 1]) { k.add('hazard', box(22, 0.6, 1.5), [p.x, p.y + 0.3, p.z + s * 10.25]); k.add('hazard', box(1.5, 0.6, 22), [p.x + s * 10.25, p.y + 0.3, p.z]); } }
   station.add(k.build()); }
@@ -64,7 +65,7 @@ function railEnd(e) { const R = e.bay; e.bay = null; if (R.lift && R.lift.by ===
   if (R.out) { e.spd = R.pts[R.pts.length - 1].v; e.vel.set(0, 0, -1).applyQuaternion(e.obj.quaternion).multiplyScalar(e.spd); e.w.set(0, 0, 0); e.launchT = clockT - 8; e.noAvoid = false; return; }   // launched: the ship is yours again
   wingPark(e.flt, e); }   // recovered: on the pad, or gone below decks on the lift
 // the lane a member uses: the alert pair their own pads, everyone else a lift plate
-function bayLane(F, e, reserve) { if (F.alert) { const p = BAY.pads[F.members.indexOf(e) ? 2 : 0]; return { x: p.x, z: p.z, deck: 2.2 }; }
+function bayLane(F, e, reserve) { if (F.alert) { const p = BAY.pads[BAY.alert[F.members.indexOf(e) ? 1 : 0]]; return { x: p.x, z: p.z, deck: 2.2 }; }
   const free = l => !l.by || l.by === e || l.by.dead || !l.by.bay;   // a lift is held only while its ship is on the rail
   const pref = BAY.lifts[F.members.indexOf(e) ? 1 : 0], L = free(pref) ? pref : BAY.lifts.find(free);
   if (!L) return null; if (reserve) L.by = e; return { x: L.p.x, z: L.p.z, deck: -4.5, lift: L }; }   // -4.5: inside the deck slab, out of sight from above and below
@@ -85,5 +86,5 @@ function bayRecover(F, e) { const P = e.obj.position, ln = bayLane(F, e, false),
   return { want: A0.clone().sub(P).normalize(), spd: P.distanceTo(A0) < 2500 ? 110 : WING.OUT, calm: true }; }   // no free lift: hold off the mouth until one is
 if (Q.has('debug')) window.__doors = () => WING.homes.map(h => { const d = h.door(new THREE.Vector3()); let m = 1e9; for (const so of SOLIDS) m = Math.min(m, hullSd(so, d)); return h.name + ' ' + Math.round(m); });
 if (Q.has('debug')) window.__bayView = (sec) => { spawnRaid(); for (let t = 0; t < sec; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); }
-  const p = BAY.pads[1]; S.pos.set(p.x, BAY.floor + 14, p.z - 40); S.q.setFromEuler(new THREE.Euler(-0.08, Math.PI, 0)); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; paused = true;
+  const p = BAY.pad(); S.pos.set(p.x, BAY.floor + 14, p.z - 40); S.q.setFromEuler(new THREE.Euler(-0.08, Math.PI, 0)); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; paused = true;
   return WING.list.filter(F => F.home.bay).map(F => F.name + ' ' + F.members.map(e => e.obj.position.toArray().map(Math.round) + (e.bay ? ' rail' + e.bay.i : '')).join(' | ')); };

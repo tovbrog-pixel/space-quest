@@ -590,10 +590,30 @@
    "who": "Shilo Control",
    "t": "Shofar four-one, Shilo Control. Kibalti. Cleared to the fighter bay, pad two. Follow the green lights, and keep it under one hundred."
   },
+  "r_dockOK3": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo Control. Kibalti. Cleared to the fighter bay, pad three. Follow the green lights, and keep it under one hundred."
+  },
+  "r_dockOK4": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo Control. Kibalti. Cleared to the fighter bay, pad four. Follow the green lights, and keep it under one hundred."
+  },
   "r_docked": {
    "v": "ctlA",
    "who": "Shilo Control",
    "t": "Shofar four-one, Shilo. Pad two has you. Welcome aboard."
+  },
+  "r_docked3": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo. Pad three has you. Welcome aboard."
+  },
+  "r_docked4": {
+   "v": "ctlA",
+   "who": "Shilo Control",
+   "t": "Shofar four-one, Shilo. Pad four has you. Welcome aboard."
   },
   "r_depart": {
    "v": "ctlA",

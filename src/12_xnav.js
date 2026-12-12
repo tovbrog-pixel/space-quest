@@ -38,10 +38,13 @@ function pipSprite(label) { const c = document.createElement('canvas'); c.width 
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, toneMapped: false })); s.renderOrder = 20; s.visible = false; world.add(s); return s; }
 const PIPS = [
-  { s: pipSprite('SHILO BAY'), on: () => BAY.cleared && !S.docked && !BAY.phase && !insideBay(S.pos, 0), at: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 20) },
+  // Shilo's pip names the pad you were given (build BE): one sprite per pad you can be given, shown at the bay mouth
+  { s: pipSprite('SHILO PAD 2'), on: () => BAY.my === 1 && BAY.cleared && !S.docked && !BAY.phase && !insideBay(S.pos, 0), at: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 20) },
+  { s: pipSprite('SHILO PAD 3'), on: () => BAY.my === 2 && BAY.cleared && !S.docked && !BAY.phase && !insideBay(S.pos, 0), at: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 20) },
+  { s: pipSprite('SHILO PAD 4'), on: () => BAY.my === 3 && BAY.cleared && !S.docked && !BAY.phase && !insideBay(S.pos, 0), at: v => v.set(BAY.c.x, BAY.c.y, BAY.mouth + 20) },
   { s: pipSprite('YEHOSHUA'), on: () => YB.cleared && !S.docked && !YB.phase && !yInside(0), at: v => ySim(new THREE.Vector3(0, 0, YB.doorZ - 10), v) },
-  { s: pipSprite('EW RANGE'), on: () => NAV.cur && NAV.cur.name === 'EW RANGE', at: v => v.copy(RNG.C) } ];
-PIPS[2].s.material.color.setHex(0x8fdcff);
+  { ew: true, s: pipSprite('EW RANGE'), on: () => NAV.cur && NAV.cur.name === 'EW RANGE', at: v => v.copy(RNG.C) } ];
+PIPS.find(P => P.ew).s.material.color.setHex(0x8fdcff);
 function updatePips() { for (const P of PIPS) { const on = !!P.on(); P.s.visible = on; if (!on) continue; P.at(P.s.position); const d = P.s.position.distanceTo(S.pos);
     if (d < 250) { P.s.visible = false; continue; } P.s.scale.setScalar(d * 0.06); } }   /* about 3.4 degrees across at any range */
 { const f = updateLife; updateLife = function (dt) { f(dt); updatePips(); }; }

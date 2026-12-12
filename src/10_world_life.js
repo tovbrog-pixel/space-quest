@@ -40,6 +40,9 @@ for (const F of freighters) navLights(F.obj, 15.5, 66, 14, -13, 7);
 // ----- the fighter bay: a fly-in hangar slung under the spine between the radiators and the ring, mouth open to +z -----
 const BAY = { c: new THREE.Vector3(1360, -142, 20), hx: 132, hy: 56, hz: 102, wall: 8, pads: [], cleared: false, phase: null, t: 0 };
 BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
+// your pad (build BE): BAY.my indexes BAY.pads; pad two (index 1) until Shilo Control gives you another. BAY.alert: the alert pair's pads, 1 and 5.
+BAY.my = 1; BAY.alert = [0, 4]; BAY.mine = [1, 2, 3]; BAY.pad = () => BAY.pads[BAY.my];
+const PAD_WORD = ['one', 'two', 'three', 'four', 'five'];
 { const k = new Kit(), { c, hx, hy, hz, wall: w } = BAY;
   k.add('hangar', bbox(2 * hx, w, 2 * hz, 2), [c.x, c.y + hy - w / 2, c.z]); k.add('hangar', bbox(2 * hx, w, 2 * hz, 2), [c.x, c.y - hy + w / 2, c.z]);          // roof, deck
   for (const s of [-1, 1]) k.add('hangar', bbox(w, 2 * hy, 2 * hz, 2), [c.x + s * (hx - w / 2), c.y, c.z]);                                                      // side walls
@@ -49,8 +52,9 @@ BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
   { const hz2 = new THREE.BoxGeometry(2 * hx - 2 * w, 0.4, 7); const uv = hz2.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 22); k.add('hazard', hz2, [c.x, BAY.floor + 0.25, BAY.mouth - 10]); }   // threshold stripe
   for (let x = -hx + 26; x <= hx - 26; x += 32) k.add('stnDark', bbox(3, 3, 2 * hz - 20, 0.5), [c.x + x, c.y + hy - w - 2, c.z]);                              // roof beams
   for (const s of [-1, 1]) for (let z = -hz + 30; z < hz - 20; z += 44) k.add('stnDark', bbox(5, 2 * hy - 2 * w, 5, 1), [c.x + s * (hx - w - 3), c.y, c.z + z]);   // wall frames
-  // three pads in a row; the middle one is kept for you
-  for (const [i, px] of [[0, -78], [1, 0], [2, 78]]) { const p = new THREE.Vector3(c.x + px, BAY.floor, c.z - 22); BAY.pads.push(p);
+  // five pads in a row, numbered 1 to 5 from the left as you fly in (build BE, 12 Dec 2026; three pads at -78, 0, 78 until then).
+  // The alert pair (Magen) holds the outer two, 1 and 5. Shilo Control gives you one of 2, 3 or 4 with each clearance (Tov: "when landing at Shilo, vary the pad").
+  for (const [i, px] of [[0, -96], [1, -48], [2, 0], [3, 48], [4, 96]]) { const p = new THREE.Vector3(c.x + px, BAY.floor, c.z - 22); BAY.pads.push(p);
     k.add('stnDark', cylZ(17, 17, 0.5, 40), [p.x, p.y + 0.25, p.z], [Math.PI / 2, 0, 0]); k.add('hazard', new THREE.TorusGeometry(15.5, 0.7, 6, 48).rotateX(Math.PI / 2), [p.x, p.y + 0.6, p.z]); }
   // service gear along the back wall: tool carts, fuel bowser, crates
   SEED = 23; for (let i = 0; i < 12; i++) { const x = c.x - hx + 24 + rnd() * (2 * hx - 48), s = 3 + rnd() * 5; k.add(rnd() < 0.5 ? 'stnRust' : 'stnDark', bbox(s * 1.6, s, s, 0.4), [x, BAY.floor + s / 2, c.z - hz + w + 6 + rnd() * 8]); }
@@ -67,11 +71,12 @@ BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
   for (let i = 0; i < 24; i++) LIFE.leadIn.push(glow(0xff3020, 16, [c.x, c.y, BAY.mouth + 40 + i * 62], station, 0.5));   /* 24 lamps, 1.5 km (16 lamps, 1 km and size 13 until 7 Dec 2026) */
   // approach funnel (7 Dec 2026): two rows of steady lamps that close in toward the mouth, 200 m out each side at 1.5 km to 70 m at the mouth. Keep between them and you arrive on the centre line.
   BAY.funnel = []; for (let i = 0; i < 12; i++) { const z = BAY.mouth + 60 + i * 125, w = 70 + (z - BAY.mouth) / 1500 * 130; for (const s of [-1, 1]) BAY.funnel.push(glow(0xff3020, 14, [c.x + s * w, c.y, z], station, 0)); }
-  // pad two's speed lights (7 Dec 2026): eight lamps round the pad. Once you are cleared they show your speed in the bay: green under 10 m/s (the pad takes you), amber to 20, red above.
+  // your pad's speed lights (7 Dec 2026): eight lamps round the pad. Once you are cleared they show your speed in the bay: green under 10 m/s (the pad takes you), amber to 20, red above.
+  // From build BE they move to whichever pad Shilo Control gives you (padLightsTo below).
   BAY.padLights = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, p = BAY.pads[1]; BAY.padLights.push(glow(0x30ff5a, 5, [p.x + Math.cos(a) * 15.5, p.y + 1.4, p.z + Math.sin(a) * 15.5], station, 0)); }
   BAY.rim = [0, 1, 2, 3].map(i => glow(0xff3020, 20, [c.x + (i % 2 ? 1 : -1) * (hx + 5), c.y + (i < 2 ? 1 : -1) * (hy + 4), BAY.mouth - 6], station, 0.9));
   // two Gidons of the station flight stand on the outer pads
-  BAY.parked = [0, 2].map((pi, i) => { const g = buildGidon({ name: 'גדעון', num: String(45 + i), kills: false, emblem: 'navy', stores: i ? 'strike' : 'cap' }); g.position.copy(BAY.pads[pi]).add(new THREE.Vector3(0, 2.2, 0)); g.rotation.y = Math.PI; station.add(g); return g; }); }
+  BAY.parked = BAY.alert.map((pi, i) => { const g = buildGidon({ name: 'גדעון', num: String(45 + i), kills: false, emblem: 'navy', stores: i ? 'strike' : 'cap' }); g.position.copy(BAY.pads[pi]).add(new THREE.Vector3(0, 2.2, 0)); g.rotation.y = Math.PI; station.add(g); return g; }); }
 // the bay is hollow: inside it the nearest solid is a wall, the deck or the roof; outside it is the box
 flushGlows();
 function sdBay(p) { const { c, hx, hy, hz, wall: w } = BAY, dx = Math.abs(p.x - c.x), dy = p.y - c.y, dz = p.z - c.z;
@@ -102,7 +107,7 @@ const PADS = {
   drumC: { p: new THREE.Vector3(75, 0, -316), n: new THREE.Vector3(0, 0, -1), lift: 150 }, drumLow: { p: new THREE.Vector3(60, -316, 0), n: new THREE.Vector3(0, -1, 0), lift: 170 },
   tanks: { p: new THREE.Vector3(-1500, -292, 60), n: new THREE.Vector3(0, -1, 0), lift: 160 }, ring: { p: new THREE.Vector3(1810, 0, -545), n: new THREE.Vector3(0.3, 0, -1).normalize(), lift: 140 },
   drumD: { p: new THREE.Vector3(-105, 0, -316), n: new THREE.Vector3(0, 0, -1), lift: 150 },
-  bay: { p: BAY.c.clone().add(new THREE.Vector3(-39, -BAY.hy + BAY.wall + 5, 40)), n: new THREE.Vector3(0, 0, 1), lift: 240 },   // between pads one and two, clear of your pad
+  bay: { p: BAY.c.clone().add(new THREE.Vector3(-24, -BAY.hy + BAY.wall + 5, 40)), n: new THREE.Vector3(0, 0, 1), lift: 240 },   // forward of pads two and three, between their lanes (x -39 until build BE)
   arm: { p: atL(benayahu, [0, benayahu.userData.H * 0.62 + 5, benayahu.userData.L * 0.12]).add(new THREE.Vector3(0, 0, -60)), n: new THREE.Vector3(0, 0, -1), lift: 140 },
   yoav: { p: atL(yoav, yoav.userData.bay).add(dirL(yoav, [1, 0, 0]).multiplyScalar(9)), n: dirL(yoav, [1, 0, 0]), lift: 220 },
   yeh: { p: atL(yehoshua, yehoshua.userData.deck), n: dirL(yehoshua, [0, 0, -1]), lift: yehoshua.userData.L * 0.56 },
@@ -176,19 +181,26 @@ shipFlight(yehoshua, 'Nevel', 'נבל', 2, 1500, 51); shipFlight(yoav, 'Tof', '�
 
 // ----- docking at the fighter bay -----
 const DOCK_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);   // on the pad you face the mouth (+z)
-function dockClear() { BAY.cleared = true; BAY.clrT = clockT; say('Cleared to the fighter bay, pad two. Follow the green lights.'); return 'r_dockOK'; }
+// Shilo Control picks your pad with each clearance (build BE): one of pads 2, 3 and 4, never the one you had last time, and never the one the crate hauler is working.
+// The check ride keeps pad two, since the instructor's recorded line names it. Asking again while still cleared keeps the pad you were given.
+function padPick() { if (typeof TUT !== 'undefined' && TUT.on) return 1;
+  const h = SITE_SHILO.crew.hauler, busy = h && h.out ? h.pad : -1, opts = BAY.mine.filter(i => i !== BAY.my && i !== busy);
+  return opts.length ? opts[(Math.random() * opts.length) | 0] : BAY.my; }
+function padLightsTo(i) { const p = BAY.pads[i]; BAY.padLights.forEach((g, k) => { const a = k * Math.PI / 4; g.position.set(p.x + Math.cos(a) * 15.5, p.y + 1.4, p.z + Math.sin(a) * 15.5); }); }
+function dockClear() { if (!BAY.cleared) { BAY.my = padPick(); padLightsTo(BAY.my); log('docking clearance: Shilo pad ' + (BAY.my + 1)); }
+  BAY.cleared = true; BAY.clrT = clockT; say('Cleared to the fighter bay, pad ' + PAD_WORD[BAY.my] + '. Follow the green lights.'); return BAY.my === 1 ? 'r_dockOK' : 'r_dockOK' + (BAY.my + 1); }
 function dockDepart() { if (S.docked) { S.docked = false; BAY.phase = 'out'; BAY.t = 0; BAY.cleared = false; say('Released. Throttle up and fly out through the mouth.'); } return 'r_depart'; }
 function insideBay(p, m = 0) { const { c, hx, hy, hz, wall: w } = BAY; return Math.abs(p.x - c.x) < hx - w - m && Math.abs(p.y - c.y) < hy - w - m && p.z - c.z > -hz + w + m && p.z - c.z < hz; }
-function updateDock(dt) { const pad = BAY.pads[1], rest = _lv.copy(pad).add(new THREE.Vector3(0, 2.6, 0)).clone();
+function updateDock(dt) { const pad = BAY.pad(), rest = _lv.copy(pad).add(new THREE.Vector3(0, 2.6, 0)).clone();
   if (S.dead) { S.docked = false; BAY.phase = null; return; }
   if (S.docked) { S.pos.copy(rest); S.q.copy(DOCK_Q); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0; S.cruiseOn = false; return; }
   if (BAY.phase === 'settle') { BAY.t += dt; const k = Math.min(1, dt * 1.6); S.pos.lerp(rest, k); S.q.slerp(DOCK_Q, k); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0;
-    if (BAY.t > 3.2) { BAY.phase = null; S.docked = true; S.shield = 1; S.gunE = 1; sound.cue('thunk'); say('Docked at Shilo, pad two. Shields and guns recharged. Ground crew coming out for missiles, fuel and the hull.'); radioQ.length = 0; radioId('r_docked'); } return; }
+    if (BAY.t > 3.2) { BAY.phase = null; S.docked = true; S.shield = 1; S.gunE = 1; sound.cue('thunk'); say('Docked at Shilo, pad ' + PAD_WORD[BAY.my] + '. Shields and guns recharged. Ground crew coming out for missiles, fuel and the hull.'); radioQ.length = 0; radioId(BAY.my === 1 ? 'r_docked' : 'r_docked' + (BAY.my + 1)); } return; }
   if (BAY.phase === 'out') { if (S.pos.y < BAY.floor + 15) S.pos.y += dt * 4.5; else BAY.phase = null; return; }   // the pad lifts you clear of the deck, then you have the ship
   if (BAY.cleared && clockT - BAY.clrT > 600) { BAY.cleared = false; say('Docking clearance expired'); }
   if (insideBay(S.pos, 4)) { const v = S.lane ? S.spd : S.vel.length(), dx = Math.abs(S.pos.x - pad.x), dz = Math.abs(S.pos.z - pad.z);
     if (!BAY.cleared && !BAY.warned) { BAY.warned = true; say('No docking clearance. Comms: Request docking.'); }
-    if (BAY.cleared && v < 10 && dx < 34 && dz < 44) { BAY.phase = 'settle'; BAY.t = 0; sound.cue('lock'); say('Pad two has you. Hands off.'); } } else BAY.warned = false; }
+    if (BAY.cleared && v < 10 && dx < 24 && dz < 44) { BAY.phase = 'settle'; BAY.t = 0; sound.cue('lock'); say('Pad ' + PAD_WORD[BAY.my] + ' has you. Hands off.'); } } else BAY.warned = false; }
 // a ship whose pad holds you (or is settling you) is no solid to you; Yehoshua's hangar (11_xyeh.js) sets its own test in userData.dockHeld
 function dockHeld(o) { return o === station ? !!((S.docked && S.dockAt !== 'yeh') || BAY.phase) : !!(o.userData.dockHeld && o.userData.dockHeld()); }
 const DOCK_RANGE = () => Math.round(S.pos.distanceTo(_lv.set(BAY.c.x, BAY.c.y, BAY.mouth)));
@@ -205,7 +217,7 @@ function updateLife(dt) { if (!LIFE.ready) lifeInit(); LIFE.t += dt; const t = L
   LIFE.leadIn.forEach((g, i) => { if (BAY.cleared || S.docked) { g.material.color.setHex(0x30ff5a); g.material.opacity = ((t * 9 + i) % 16) < 4 ? 1 : 0.18; } else { g.material.color.setHex(0xff3020); g.material.opacity = i < 3 ? 0.5 : 0; } });
   for (const g of BAY.rim) { g.material.color.setHex(BAY.cleared || S.docked ? 0x30ff5a : 0xff3020); }
   for (const g of BAY.funnel) { if (BAY.cleared && !S.docked) { g.material.color.setHex(0x30ff5a); g.material.opacity = 0.85; } else g.material.opacity = 0; }
-  { const v = S.lane ? S.spd : S.vel.length(), near = BAY.cleared && !S.docked && S.pos.distanceTo(BAY.pads[1]) < 900, inB = insideBay(S.pos, 0), over = inB && Math.abs(S.pos.x - BAY.pads[1].x) < 34 && Math.abs(S.pos.z - BAY.pads[1].z) < 44;
+  { const v = S.lane ? S.spd : S.vel.length(), pad = BAY.pad(), near = BAY.cleared && !S.docked && S.pos.distanceTo(pad) < 900, inB = insideBay(S.pos, 0), over = inB && Math.abs(S.pos.x - pad.x) < 24 && Math.abs(S.pos.z - pad.z) < 44;
     const col = S.docked || BAY.phase === 'settle' ? 0x30ff5a : v < 10 ? 0x30ff5a : v < 20 ? 0xffb347 : 0xff3020, blink = over && v >= 10 ? (((t * 4) | 0) % 2 ? 1 : 0.15) : 1;
     for (const g of BAY.padLights) { g.material.color.setHex(col); g.material.opacity = S.docked ? 0.5 : near || BAY.phase === 'settle' ? blink : 0; } }   /* over the pad but too fast: the lamps blink */
   // tugs go out to a freighter that is berthing or leaving and ride its bow quarters

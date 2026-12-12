@@ -1,5 +1,5 @@
 // ===== GROUND CREW IN THE FIGHTER BAY (7 December 2026) =====
-// Three service carts stand by the back wall. When you dock on pad two they drive out: the munitions cart reloads the left rails, then the right;
+// Three service carts stand by the back wall. When you dock (on whichever pad Shilo gave you, from build BE) they drive out: the munitions cart reloads the left rails, then the right;
 // the fuel cart tops up your boost tank; the repair cart mends the hull, with sparks and tool noise, or looks it over if you are unhurt.
 // Missiles, fuel and hull come back as the carts finish, so leaving early leaves you short. Shields and guns recharge from station power on contact.
 // A fourth cart hauls crates between the back wall and pad three while you are near, so the bay is never still. Nothing here runs when you are 2 km away or more.
@@ -9,7 +9,7 @@
 const CREW = { carts: [], hauler: null, svc: null, near: false, work: 0, moving: 0, diag: null };
 // Service sites (11 Dec 2026): Shilo's bay and, from build AZ, Yehoshua's hangar (11_xyeh.js). Each site has its own carts in its own frame (par),
 // with its pad, deck height and parked heading (q) given in that frame. CS is the site the crew code is working on this frame.
-const SITE_SHILO = { id: 'shilo', name: 'Shilo', par: station, pad: () => BAY.pads[1], floor: () => BAY.floor, q: DOCK_Q, back: () => BAY.c.z - BAY.hz + BAY.wall + 14,
+const SITE_SHILO = { id: 'shilo', name: 'Shilo', par: station, pad: () => BAY.pad(), floor: () => BAY.floor, q: DOCK_Q, back: () => BAY.c.z - BAY.hz + BAY.wall + 14,
   inside: () => insideBay(S.pos, 0), here: () => (S.docked && S.dockAt !== 'yeh') || !!BAY.phase, near: () => S.pos.distanceTo(BAY.c) < 2000, hauler: true, crew: { carts: [], hauler: null, cable: null } };
 const SITES = [SITE_SHILO]; let CS = SITE_SHILO;
 const _cw1 = new THREE.Vector3(), _cw2 = new THREE.Vector3(), _cwQ = new THREE.Quaternion();
@@ -91,9 +91,11 @@ function crewSite(dt) { const K = CS.crew; if (!K.carts.length) crewInit();
       const ok = Math.floor(Math.max(0, d.t - DIAG_RUN) / 0.65); if (ok > d.ok && ok <= 16) { d.ok = ok; sound.cue('diag'); }
       if (d.t > d.end) { sv.done.diag = true; c.task = 'wait'; say('Diagnostic complete: all systems go' + (S.armor < 0.999 ? ', hull repair still running' : '') + '.'); log('diagnostic complete: all systems go, hull ' + Math.round(S.armor * 100) + '%'); sound.cue('diagOk'); diagStop(); } } }
   if (sv && sv.done.msl && sv.done.fuel && sv.done.fix && sv.done.diag) serviceEnd(false);
-  // the crate hauler: out to pad three and back, a crate on the way out, empty on the way home
+  // the crate hauler: out to a free pad and back, a crate on the way out, empty on the way home. From build BE the pad it works is one of 2, 3 and 4
+  // that is not yours (nearest its home), and Shilo Control will not give you the one it is on.
   const h = K.hauler; if (h) { h.t -= dt; const arrived = cartStep(h, dt); if (h.spd > 0.3) CREW.moving++; h.g.userData.beacon.material.opacity = h.path.length ? (((LIFE.t * 2.5) | 0) % 2 ? 0.9 : 0.1) : 0;
-    if (arrived && h.t < 0) { h.out = !h.out; const p3 = BAY.pads[2]; cartGo(h, h.out ? [_cw1.set(p3.x - 10, BAY.floor, BAY.pads[1].z - 30), _cw2.set(p3.x - 22, BAY.floor, p3.z + 4)] : [_cw1.set(p3.x - 10, BAY.floor, BAY.pads[1].z - 30), h.home]); h.g.userData.load.visible = h.out; h.t = 12 + Math.random() * 20; } }
+    if (arrived && h.t < 0) { h.out = !h.out; if (h.out) h.pad = BAY.mine.filter(i => i !== BAY.my).sort((a, b) => Math.abs(BAY.pads[a].x - h.home.x) - Math.abs(BAY.pads[b].x - h.home.x))[0];
+      const p = BAY.pads[h.pad]; cartGo(h, h.out ? [_cw1.set(p.x + 10, BAY.floor, p.z - 30), _cw2.set(p.x + 10, BAY.floor, p.z + 4)] : [_cw1.set(p.x + 10, BAY.floor, p.z - 30), h.home]); h.g.userData.load.visible = h.out; h.t = 12 + Math.random() * 20; } }
   return here || inB ? 1 : 0; }
 // the diagnostic cart: it turns to face your nose, runs a cable to it and starts the test; the cable comes off when the test ends or you leave
 function diagStart(c) { const pad = CS.pad(), nose = _cw1.set(0, 0, -7).applyQuaternion(CS.q).add(pad); const K = CS.crew; nose.y = pad.y + 2.5; const n = nose.clone();

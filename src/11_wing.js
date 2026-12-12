@@ -29,7 +29,7 @@ function flightOnStation(F, frac, vulLeft) { const P = 2 * F.leg + 2 * Math.PI *
   if (F.wing) { const W = F.wing; W.obj.quaternion.copy(L.obj.quaternion); W.obj.position.copy(_wgb.set(170, 0, 100).applyQuaternion(L.obj.quaternion).add(L.obj.position)); W.vel.copy(L.vel); W.spd = WING.CAP; W.down = false; W.obj.visible = true; W.st = 'patrol'; W.tgt = null; } }
 function flightDown(F, rest) { F.phase = 'down'; F.t = F.single && WING.ready2 ? 40 + Math.random() * 520 : rest; F.go = false; F.ferry = null; for (const e of F.members) if (!e.dead) wingPark(F, e); }
 function wingPark(F, e) { e.down = true; e.tgt = null; e.st = 'patrol'; e.vel.set(0, 0, 0); e.spd = 0; e.w.set(0, 0, 0); e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = !!F.alert && e.obj.visible;   /* a replacement stays below decks: no ship pops onto a pad (11_xbay.js) */
-  if (F.alert) { const i = F.members.indexOf(e); e.obj.position.copy(BAY.pads[i ? 2 : 0]).add(_wga.set(0, 2.2, 0)); e.obj.rotation.set(0, Math.PI, 0); } }
+  if (F.alert) { const i = F.members.indexOf(e); e.obj.position.copy(BAY.pads[BAY.alert[i ? 1 : 0]]).add(_wga.set(0, 2.2, 0)); e.obj.rotation.set(0, Math.PI, 0); } }
 // a single ship picks its own errand each time it goes out: a training racetrack somewhere in the sector, or a ferry run to another deck
 function singleErrand(F) { const others = WING.homes.filter(h => h !== F.home);
   if (Math.random() < 0.45) { F.ferry = others[Math.floor(Math.random() * others.length)]; F.note = 'Ferry flight to ' + F.ferry.name + ', single ship'; return; }
@@ -93,7 +93,7 @@ function flightSteer(e, dt) { const F = e.flt, P = e.obj.position, L = F.lead; e
   // rtb: to the approach point, then down the line to the door, and you are home
   // the alert pair flies right in to its own pads; the others are taken aboard at the door
   if (F.home.bay) return bayRecover(F, e);   // Shilo: in along a lane to a pad or a lift (11_xbay.js)
-  const door = F.alert ? BAY.pads[F.members.indexOf(e) ? 2 : 0].clone().add(_wga.set(0, 8, 0)) : F.home.door(_wga).clone(), app = F.home.out(_wgb).clone(), near = P.distanceTo(app) < 900 || e.onFinal; if (near) e.onFinal = true; e.noAvoid = !!e.onFinal;
+  const door = F.alert ? BAY.pads[BAY.alert[F.members.indexOf(e) ? 1 : 0]].clone().add(_wga.set(0, 8, 0)) : F.home.door(_wga).clone(), app = F.home.out(_wgb).clone(), near = P.distanceTo(app) < 900 || e.onFinal; if (near) e.onFinal = true; e.noAvoid = !!e.onFinal;
   const dd = P.distanceTo(door); if (e.onFinal && dd < (F.alert ? 35 : 130)) { e.onFinal = false; wingPark(F, e); return null; }
   return { want: (e.onFinal ? door : app).sub(P).normalize(), spd: e.onFinal ? (dd < 500 ? 45 : 110) : WING.OUT, calm: true }; }
 function updateFlights(dt) { if (!WING.ready) { if (!LIFE.ready) return; wingInit(); }

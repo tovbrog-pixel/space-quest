@@ -117,7 +117,7 @@ SITES.push(SITE_YEH);
     if (here || YB.phase || yInside(0)) return { who: 'YEHOSHUA DECK', list: [dock, X('Radio check', 'p_yradio', 'y_radio')] };
     const o = f(); if (S.docked) return o;
     if (target && target.obj === yehoshua) return { who: o.who, list: [dock, ...o.list] };
-    if (!target && S.pos.distanceTo(YB.padS) < 6000 && S.pos.distanceTo(YB.padS) < S.pos.distanceTo(BAY.pads[1])) return { who: 'YEHOSHUA DECK', list: [dock, X('Radio check', 'p_yradio', 'y_radio')] };
+    if (!target && S.pos.distanceTo(YB.padS) < 6000 && S.pos.distanceTo(YB.padS) < S.pos.distanceTo(BAY.pad())) return { who: 'YEHOSHUA DECK', list: [dock, X('Radio check', 'p_yradio', 'y_radio')] };
     return o; }; }
 
 if (Q.has('debug')) window.__yeh = { YB, yInside, yClear, yDepart, site: SITE_YEH, run: src => eval(src),   /* debug only: tools/yehtest.js reads module state with it */
