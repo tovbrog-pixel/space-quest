@@ -17,9 +17,13 @@ const { chromium } = require('playwright'); const path = require('path');
     S.q.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir.clone().negate()); for (let i = 0; i < 60; i++) { gunTrack(1 / 30); clockT += 1 / 30; }
     out.friendly = [GUN.st, GUN.c && GUN.c.name]; ok.friendly = GUN.st === 'search';
     // docking: a drone ahead locks, then clearance turns the head off
-    tcChase(); for (let i = 0; i < 40; i++) { gunTrack(1 / 30); clockT += 1 / 30; } out.chaseLock = [GUN.st, GUN.c && GUN.c.name];
+    tcChase(); TCD.d.o.position.copy(S.pos).add(new THREE.Vector3(0, 0, -800).applyQuaternion(S.q)); TCD.d.o.updateMatrixWorld(true); for (let i = 0; i < 40; i++) { gunTrack(1 / 30); clockT += 1 / 30; } out.chaseLock = [GUN.st, GUN.c && GUN.c.name];
     yClear(); for (let i = 0; i < 5; i++) { gunTrack(1 / 30); clockT += 1 / 30; } out.docking = [GUN.st, gunDocking()]; ok.docking = out.chaseLock[0] === 'lock' && GUN.st === 'search';
     YB.cleared = false; for (let i = 0; i < 40; i++) { gunTrack(1 / 30); clockT += 1 / 30; } out.after = GUN.st;
+    // build BF: 40 fresh drones start 1.2-2.5 km out, never inside 45 deg of the nose, spread all round
+    { const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), sp = []; for (let i = 0; i < 40; i++) { tcChase(); const v = TCD.d.o.position.clone().sub(S.pos); sp.push([Math.round(v.length()), Math.round(Math.acos(v.normalize().dot(fw)) * 180 / Math.PI)]); }
+      out.bfSpawn = { rng: [Math.min(...sp.map(x => x[0])), Math.max(...sp.map(x => x[0]))], offNose: [Math.min(...sp.map(x => x[1])), Math.max(...sp.map(x => x[1]))], behind: sp.filter(x => x[1] > 90).length, caption: msg };
+      ok.bfSpawn = out.bfSpawn.rng[0] >= 1200 && out.bfSpawn.rng[1] <= 2500 && out.bfSpawn.offNose[0] >= 45 && out.bfSpawn.behind >= 5; }
     // the drone's manoeuvres over 40 s
     const d = TCD.d, seen = new Set(); let turn = 0; const q0 = d.o.quaternion.clone(); for (let i = 0; i < 1200; i++) { tcDroneStep(1 / 30); if (d.m) seen.add(d.m.k); }
     out.moves = [d.n, [...seen]]; ok.moves = d.n >= 6 && seen.size >= 3;

@@ -5171,7 +5171,7 @@ const TC = { s: {}, c: {}, hold: null, cid: null, thrT: -99, fn: new Set(), st: 
     ['EW 4: BEAM AND NOSE', [['e4go', 'EW 4 STARTS, TWO RADARS ON', 1], ['e4nose', 'NOSE-ON: PULSED STAYS SHORT'], ['e4beam', 'BEAM OR SLOW: DOPPLER BLIND'], ['e4a', 'SETUP 1, BUNCHED: UNSEEN'], ['e4b', 'SETUP 2, 90 APART: UNSEEN'], ['e4split', 'JAM THEIR LINK: HEARD ONLY']], ['START', () => tcEwSub('ew4'), () => ewtStart('ew4')], 'ew4'],
     ['RANGE 1-3', [['r1p', 'PULSED BUOY: NOSE-ON RANGE'], ['r1d', 'DOPPLER BUOY: BEAM OR SLOW'], ['r2ir', 'IR BUOY CALLS YOUR HEAT'], ['r2eo', 'EO BUOY CATCHES GUN FLASH'], ['r3deny', 'AGGRESSOR LOCK HELD OFF'], ['r3burn', 'BURN-THROUGH RANGE CALLED'], ['rinert', 'INERT ROUNDS: NO DAMAGE']], ['START', () => tcRngSub('rngA'), () => tcRngGo('rngA')], 'rngA'],
     ['RANGE 4-7', [['r4a', '30 APART: WAYPOINT UNSEEN'], ['r4b', '90 APART: WAYPOINT UNSEEN'], ['r4c', '180 APART: WAYPOINT UNSEEN'], ['r5jam', 'PLATFORM JAMS YOUR LINK'], ['r5back', 'LINK BACK BEYOND 25 KM'], ['r6far', 'SEEKER JAMMED: MISSILE WIDE'], ['r6near', 'CLOSE SHOT BURNS THROUGH', 1], ['r7eng', 'BATTERIES ENGAGE RAIDERS'], ['r7kill', 'RANGE DEFENCE KILLS ONE']], ['START', () => tcRngSub('rngB'), () => tcRngGo('rngB')], 'rngB'],
-    ['CARRIED FROM AJ', [['afire', 'TRIGGER FIRES, A PRESSES', 1], ['mslfx', 'MISSILE LAUNCH: SHUDDER, TRAIL', 1], ['chase', 'CHASE: DRONE AHEAD, GUNS', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT']], ['CHASE', 'TARGET DRONE', () => tcChase()]]] };
+    ['CARRIED FROM AJ', [['afire', 'TRIGGER FIRES, A PRESSES', 1], ['mslfx', 'MISSILE LAUNCH: SHUDDER, TRAIL', 1], ['chase', 'CHASE: FIND DRONE, GUNS', 1], ['gkill', 'GUN KILL TIME FEELS RIGHT']], ['CHASE', 'TARGET DRONE', () => tcChase()]]] };
 // the RANGE pages: START flies the page's next case. Each press moves on to the case after it; case 4 steps its angle each time.
 const TC_RNG = { rngA: ['r1', 'r2', 'r3'], rngB: ['r4', 'r4', 'r4', 'r5', 'r6', 'r7'] }, TC_RNGI = { rngA: 0, rngB: 0 };
 function tcRngNext(pg) { return TC_RNG[pg][TC_RNGI[pg] % TC_RNG[pg].length]; }
@@ -5243,15 +5243,24 @@ function tcThreat() { const live = () => ENTS.find(x => x.fac === 'mid' && !x.de
   TC.thrT = tcNow(); e.tgt = PLAYER; e.obj.position.copy(S.pos).add(new THREE.Vector3(0, 0, -1500).applyQuaternion(S.q)); e.obj.lookAt(S.pos); e.obj.rotateY(Math.PI); e.obj.updateMatrixWorld(true);
   say('Threat staged: raider locking on. Dummy missile in four seconds'); _tcLog('test card: THREAT staged');
   setTimeout(() => { const from = S.pos.clone().add(new THREE.Vector3(2500, 600, -5400).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai'); homers[homers.length - 1].life = 6; _tcLog('test card: dummy missile fired'); }, 4000); TC.key = ''; tcDraw(); }
-// CHASE (page 2): a target drone 800 m ahead on your heading, flying away at about your speed (Tov's note of 7 Dec 2026: practice chasing, closing and shooting
+// CHASE (page 2): a target drone at about your speed (800 m dead ahead until build BE; random spot from BF, see tcChaseSpot) (Tov's note of 7 Dec 2026: practice chasing, closing and shooting
 // without the fleet shooting it first). The fleet leaves drones alone and they never shoot back. It weaves, gently at first and harder each minute, and paces you:
 // it speeds up when you close inside 700 m and eases off past 1.5 km. From build BC it also flies random manoeuvres (tcDroneJink). Press CHASE again for a fresh drone; a kill logs the gun kill time and pays nothing.
 const TCD = { d: null };
 function tcDroneOff() { const d = TCD.d; if (!d) return; TCD.d = null; world.remove(d.o); let i = ENTS.indexOf(d.e); if (i >= 0) ENTS.splice(i, 1); i = CONTACTS.indexOf(d.ct); if (i >= 0) CONTACTS.splice(i, 1); if (target === d.ct) target = null; }
-function tcChase() { tcDroneOff(); const o = buildOrev(); world.add(o); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), sp = clamp(S.vel.length(), 120, 230);
+// Random start (Tov, 12 Dec 2026: "appear at a random location, not directly in front"): from build BF the drone starts 1.2 to 2.5 km out on a random bearing
+// and elevation around you, anywhere outside a 45 deg cone off your nose (so beside, above, below or behind), on a random heading at about your speed.
+// It stays your selected target, so the target pointer leads you to it; the caption gives its clock bearing, high or low.
+function tcChaseSpot() { const fw = new THREE.Vector3(0, 0, -1), v = new THREE.Vector3(); do { v.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1); } while (v.lengthSq() > 1 || v.lengthSq() < 0.01 || v.clone().normalize().dot(fw) > Math.cos(Math.PI / 4));
+  v.normalize(); const rng = 1200 + Math.random() * 1300, clk = ((Math.round(Math.atan2(v.x, -v.z) / (Math.PI / 6)) + 12) % 12) || 12, el = Math.asin(v.y) * 180 / Math.PI;
+  return { dir: v.applyQuaternion(S.q), rng, clk, hl: el > 20 ? ' high' : el < -20 ? ' low' : ' level' }; }
+function tcChase() { tcDroneOff(); const o = buildOrev(); world.add(o); const sp = clamp(S.vel.length(), 120, 230), at = tcChaseSpot();
   const ct = { name: 'Target drone', he: 'מטרה', cls: 'Target drone, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 2, r: 7, plan: 'fighter', sq: { code: '0041', call: 'DRONE', type: 'Target drone', fac: 'Israelite' } };
-  CONTACTS.push(ct); const e = makeFighter(o, 'mid', { contact: ct, drone: true, st: 'drone' }); ct.ent = e; o.position.copy(S.pos).addScaledVector(f, 800); o.quaternion.copy(S.q); e.vel.copy(f).multiplyScalar(sp);
-  TCD.d = { o, ct, e, t: 0, sp }; target = ct; TC.thrT = tcNow(); say('Target drone 800 metres ahead. Guns.'); _tcLog('test card: CHASE staged, target drone 800 m ahead at ' + Math.round(sp) + ' m/s'); TC.key = ''; tcDraw(); }
+  CONTACTS.push(ct); const e = makeFighter(o, 'mid', { contact: ct, drone: true, st: 'drone' }); ct.ent = e; o.position.copy(S.pos).addScaledVector(at.dir, at.rng);
+  o.quaternion.setFromEuler(new THREE.Euler((Math.random() - 0.5) * Math.PI, Math.random() * Math.PI * 2, (Math.random() - 0.5) * Math.PI, 'YXZ')); o.updateMatrixWorld(true);
+  e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(sp);
+  TCD.d = { o, ct, e, t: 0, sp }; target = ct; TC.thrT = tcNow(); const km = (at.rng / 1000).toFixed(1);
+  say('Target drone ' + km + ' km, ' + at.clk + " o'clock" + at.hl + '. Find it. Guns.'); _tcLog('test card: CHASE staged, target drone ' + Math.round(at.rng) + ' m at ' + at.clk + " o'clock" + at.hl + ', ' + Math.round(sp) + ' m/s'); TC.key = ''; tcDraw(); }
 // Random manoeuvres (Tov's BA flight, 11 Dec 2026): every 2 to 5 s the drone picks a break, jink, climb, dive, roll, burst or brake at random, 1.2 to 3 s long,
 // turning at 20 to 40 deg/s at first and up to 60 deg/s after two minutes. The log counts them when the drone goes down.
 const TCD_MOVES = ['break', 'jink', 'climb', 'dive', 'roll', 'burst', 'brake'];
