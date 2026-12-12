@@ -35,6 +35,7 @@ const { chromium } = require('playwright'); const path = require('path');
   let n0 = reqs.length; res.join = await fin('Shofar Two, join on me.', 301); res.joinUp = await R(`__crew.PW.e && !__crew.PW.e.dead && !__crew.PW.e.gone`);
   await R(`spawnRaid(); for (const e of raid.list) e.obj.position.copy(S.pos).add(new THREE.Vector3(0, 0, -5000)); 0`);
   res.cover = await fin('Two, cover me', 302); res.jam = await fin('Shofar Two, jam the lead raider', 303);
+  res.msl = await fin('Shofar Two, fire one missile', 330); res.mslLog = await R(`[LOG.filter(l => /WINGMAN order: missile/.test(l)).length, __crew.PW.msl, homers.filter(h => h.owner === 'wing').length]`);
   res.wOrder = await R(`[__crew.PW.order, __crew.PW.tgt && __crew.PW.tgt.contact.name]`); res.fastNoCall = reqs.length === n0;
   res.jamEff = await R(`(() => { const e = __crew.PW.tgt; __crew.PW.e.obj.position.copy(S.pos).add(new THREE.Vector3(120, 10, 160)); return e ? [pwJamming(e), ewAimErr(e)] : null; })()`);
   res.unaddressedJamTrack = await R(`__crew.fast('jam track', false)`);
@@ -50,8 +51,26 @@ const { chromium } = require('playwright'); const path = require('path');
   await fin('Shofar Two, keep an eye on Benayahu for me', 312); await wait(2500); res.escort = await R(`[__crew.PW.order, __crew.PW.anchor && __crew.PW.anchor.name]`);
   res.scout = await fin('Shofar Two, scout gate three', 313); res.scoutSt = await R(`[__crew.PW.order, __crew.PW.scout && __crew.PW.scout.c.name, !!__crew.PW.anchor, __crew.place('gate three'), CONTACTS.filter(c => /gate/i.test(c.name)).map(c => c.name + (c.obj.visible === false ? ' hidden' : '')).join('|')]`);
   await fin('Shofar Two, do a barrel roll for me', 314); await wait(2500); res.unable = await R(`LOG.filter(l => /WINGMAN unable/.test(l))`);
+  await R(`(raid.list.forEach(e => e.obj.position.set(4e5, 0, 0)), 0)`);   /* the raid has served its purpose: out of gun range for the rest */
+  // BK (BJ flight fixes): sound-alikes, split orders, distances, cockpit phrases, formation hold
+  res.bkSt = await R(`[__crew.station('close up to 50 meters'), __crew.station('take position at my 12 o clock take position at my 12 o clock'), __crew.station('take station to my starboard forward quarter'), __crew.station('take station 20 meters off of my 10 o clock'), __crew.station('take station to my port rear corridor')]`);
+  res.bkAddr = await R(`[__crew.light('So far too. Join me.'), (__crew.addr('Shilo 2, engage threat') || {}).to, (__crew.addr('We man, break contact') || {}).to, (__crew.addr('Show far 2. Take up station') || {}).to, (__crew.addr('Shilo, request docking') || {}).to || null]`);
+  res.bkPend = await fin('Show far 2. Take up station to my...', 340); res.bkPendSt = await R(`[__crew.PW.pend, __crew.PW.order, __crew.follow('Starboard forward quarter.'), __crew.follow('I wonder what is for lunch')]`);
+  await fin(res.bkPendSt[2] || 'x', 341); res.bkJoined = await R(`__crew.PW.slot && [Math.round(__crew.PW.slot.b), __crew.PW.pend]`);
+  res.bkFrag = await R(`[__crew.follow('50 meters.'), __crew.follow('Ten o clock.'), __crew.follow('Jammer off.')]`);
+  res.bkBare = await fin('Shofar 2.', 342); res.bkBareSt = await R(`[__crew.PW.pend, __crew.follow('take station to my port beam')]`);
+  res.bkCk = await R(`['lock on', 'tracking off', 'set radar to 2.0 km range', 'track so far to', 'stop intercept', 'jam track on', 'track shilop', 'radar on'].map(t => __crew.cockpit(t))`);
+  res.bkTrk = await fin('track so far to', 343); res.bkTrkSt = await R(`target && target.name`);
+  res.bkBreak = await fin('We man, break contact', 344); res.bkBreakSt = await R(`__crew.PW.order`);
+  // formation hold: 40 m off the port beam, then the lead rolls inverted and flies on; he must stay on the slot and roll with him
+  await R(`(__crew.PW.e.shMax = __crew.PW.e.sh = 1e9, 0)`);   /* the raid is still on: keep him alive while he flies formation */
+  const simWait = async sec => { const t0 = await R(`clockT`); for (let i = 0; i < 240; i++) { await wait(250); if ((await R(`clockT`)) - t0 >= sec) return; } };   /* the headless page runs slower than the clock on the wall */
+  await R(`(S.vel.set(0, 0, 150), 0)`); await fin('Shofar Two, take station 40 metres at my 9 o clock', 345); await R(`(__crew.PW.e.obj.position.copy(S.pos).add(new THREE.Vector3(-60, 0, 20)), 0)`); await simWait(3);
+  await R(`(S.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI)), 0)`); await simWait(5);
+  res.bkForm = await R(`[Math.round(__crew.slotErr()), Math.round(__crew.att()), __crew.PW.locked, LOG.filter(l => /WINGMAN formation/.test(l)).length]`); await R(`(S.vel.set(0, 0, 0), __crew.order('join'), 0)`);
   // 2c. a general order: the AI plans, the game asks again, a new order from the pilot ends it (Tov 12 Dec)
   n0 = reqs.length; res.gen = await fin('Shofar Two, protect Benayahu', 316); await wait(2500); res.genCalled = reqs.length > n0; res.plan0 = await R(`__crew.PW.plan && [__crew.PW.plan.goal, __crew.PW.order, __crew.PW.anchor && __crew.PW.anchor.name]`);
+  if (process.env.DBG) console.log((await R(`LOG.slice(-30)`)).join('\n'), errs);
   await R(`(__crew.replan(), 0)`); await wait(1500); res.plan1 = await R(`[__crew.PW.plan && __crew.PW.plan.n, __crew.PW.order, !!__crew.PW.anchor]`);
   await R(`(__crew.replan(), 0)`); await wait(1500); res.plan2 = await R(`[__crew.PW.plan && __crew.PW.plan.n, __crew.PW.order, !!__crew.PW.plan]`);
   await R(`(__crew.replan(), 0)`); await wait(1500); res.plan3 = await R(`[__crew.PW.plan, __crew.PW.order]`); res.planLog = await R(`LOG.filter(l => /WINGMAN plan/.test(l))`); res.planSeen = planSeen.length && /Standing order: protect Benayahu[\s\S]*Hostiles:/.test(planSeen[0]);
@@ -84,6 +103,16 @@ const { chromium } = require('playwright'); const path = require('path');
   ex(res.gen === 'cmd' && res.genCalled && res.plan0 && res.plan0[1] === 'join' && res.plan0[2] === 'Benayahu', 'general order goes to the AI and starts a standing order: ' + JSON.stringify(res.plan0));
   ex(res.plan1[0] === 1 && res.plan1[2] === true, 'planner keep leaves the move alone'); ex(res.plan2[0] === 2 && res.plan2[1] === 'hold' && res.plan2[2], 'planner changes the move, order stands');
   ex(res.plan3[0] === null && res.plan3[1] === 'join', 'planner finishes the order'); ex(res.planLog.length >= 4 && res.planSeen, 'plan decisions logged, picture sent: ' + res.planLog.length); ex(res.planEnd[0] === null && res.planEnd[1] === 'cover', 'a new order from the pilot ends the standing order');
+  const J = JSON.stringify;
+  ex(res.msl === 'cmd' && res.mslLog[0] === 1 && res.mslLog[1] === 1, 'wingman fires one missile: ' + J(res.mslLog));
+  ex(res.bkSt[0] && res.bkSt[0][1] === 50, 'close up to 50 metres keeps 50: ' + J(res.bkSt[0])); ex(res.bkSt[1] && res.bkSt[1][0] === 0 && res.bkSt[1][1] <= 300, 'repeated 12 o clock stays near: ' + J(res.bkSt[1]));
+  ex(res.bkSt[2] && res.bkSt[2][0] === 45, 'starboard forward quarter is the bow: ' + J(res.bkSt[2])); ex(res.bkSt[3] && res.bkSt[3][0] === 300 && res.bkSt[3][1] === 20, '20 m at 10 o clock: ' + J(res.bkSt[3])); ex(res.bkSt[4] && res.bkSt[4][0] === 225, 'port rear corridor = quarter');
+  ex(/^shofar two/.test(res.bkAddr[0]) && res.bkAddr[1] === 'wing' && res.bkAddr[2] === 'wing' && res.bkAddr[3] === 'wing' && res.bkAddr[4] !== 'wing', 'callsign sound-alikes reach Shofar Two: ' + J(res.bkAddr));
+  ex(res.bkPend === 'cmd' && typeof res.bkPendSt[0] === 'string' && res.bkPendSt[1] !== 'engage' && /starboard forward quarter/i.test(res.bkPendSt[2] || '') && res.bkPendSt[3] !== null, 'half an order waits for the rest: ' + J(res.bkPendSt));
+  ex(res.bkJoined && res.bkJoined[0] === 45 && res.bkJoined[1] === null, 'the two halves make one station order: ' + J(res.bkJoined));
+  ex(res.bkFrag[0] && res.bkFrag[1] && res.bkFrag[2] === null, 'bare distance or clock amends the station, other talk does not: ' + J(res.bkFrag)); ex(res.bkBare === 'cmd' && res.bkBareSt[0] === '' && res.bkBareSt[1], 'his name alone waits for the order');
+  ex(J(res.bkCk) === J(['track nearest threat', 'drop target', 'radar range 2', 'target Shofar Two', 'intercept off', 'jam track', 'track shilo', null]), 'cockpit phrases: ' + J(res.bkCk)); ex(res.bkTrk === 'cmd' && res.bkTrkSt === 'Shofar 2' || /Shofar/.test(res.bkTrkSt || ''), 'track Shofar Two: ' + res.bkTrkSt);
+  ex(res.bkBreak === 'cmd' && res.bkBreakSt === 'join', 'break contact rejoins'); ex(res.bkForm[0] < 25 && res.bkForm[1] < 15 && res.bkForm[2], 'formation hold: on the slot and rolled with the lead: ' + J(res.bkForm));
   ex(res.tick, 'wingman tick on start page'); ex(res.join === 'cmd' && res.joinUp, 'join launches Shofar Two');
   ex(res.cover === 'cmd' && res.jam === 'cmd' && res.wOrder[0] === 'jam' && res.wOrder[1], 'fixed orders'); ex(res.fastNoCall, 'fixed orders make no API call');
   ex(res.jamEff && res.jamEff[0], 'his jammer works on the target'); ex(res.unaddressedJamTrack === null, '"jam track" stays the pilot\'s');

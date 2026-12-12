@@ -121,7 +121,7 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     const pn = C.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0; pn.refDistance = 1;     // direction only; every voice arrives at radio level
     s.connect(g); if (v === 'warn') { g.gain.value = 1.4; g.connect(gunIn); s.start(); return b.duration; }   // the cockpit's warning voice: dry, centred, no radio filter, no delay
     if (v === 'pilot' || v === 'tutor') { g.connect(rbus); live = null; s.start(C.currentTime + 0.12); return b.duration + 0.12; }   // your own voice sits in the middle of your head
-    g.connect(pn); pn.connect(rbus); live = { pn, v }; const p = speaker(v); if (p) setP(pn, p); radioFx(g, p, b.duration); s.onended = () => { if (live && live.pn === pn) live = null; };
+    g.connect(pn); pn.connect(rbus); live = { pn, v }; sound.radioSrc = s; const p = speaker(v); if (p) setP(pn, p); radioFx(g, p, b.duration); s.onended = () => { if (live && live.pn === pn) live = null; };
     s.start(C.currentTime + 0.12); return b.duration + 0.12; };
   // build BJ (Tov 12 Dec: "radio traffic with a bit of static; more distant transmissions fainter, with more noise"): each line gets hiss under it and a few
   // crackles; both grow, and the voice drops and fades in and out, with the speaker's distance on a log scale between RADIO_FX.near and RADIO_FX.far.

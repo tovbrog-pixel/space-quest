@@ -7,7 +7,7 @@
 // Anything else is ignored (logged as "VOICE HF ignored"), so you can talk to yourself. X keeps working as before.
 // The game's own radio and instructor lines can leak from the Quest speakers into its mic, so a phrase that repeats a line the game spoke
 // in the last 12 s is dropped as an echo. All numbers are first pass and live in HF_VAD.
-const HF_VAD = { chunk: 2048, minLevel: 0.006, ratio: 3.2, startChunks: 2, endMs: 650, preMs: 300, minMs: 380, maxMs: 6500, noteMs: 40000, maxQueue: 4, noteGap: 4, armS: 5, echoS: 12, echoShare: 0.6 };
+const HF_VAD = { chunk: 2048, minLevel: 0.006, ratio: 3.2, startChunks: 2, endMs: 450, shortMs: 1100, endShortMs: 750, padMs: 300, rereadMs: 1100,   /* BK: a phrase ends after 0.45 s of quiet (0.65 in BJ); after under 1.1 s of speech ("Computer," or a name alone) it waits 0.75 s, so the pause after the wake word does not split the command */ preMs: 300, minMs: 380, maxMs: 6500, noteMs: 40000, maxQueue: 4, noteGap: 4, armS: 5, echoS: 12, echoShare: 0.6 };
 const HF = { on: false, node: null, src: null, stream: null, rate: 48000, floor: 0.003, speech: false, buf: [], pre: [], loud: 0, quiet: 0, len: 0, id: 900, armT: -99, busy: 0, n: 0, ign: 0, said: [] };
 try { HF.on = localStorage.getItem('shofarHF') === '1'; } catch (e) {}
 const HF_WAKE = /^(?:(?:ok|okay|hey|hi)\s+)?(?:computer|computers|compute|commuter|komputer|come pewter)\b[\s,.!?:-]*/i;
@@ -29,6 +29,7 @@ function hfWake(t) { const n = vcNorm(t), raw = t.trim();
   if (NOTE_TO.test(n)) return { kind: 'radio' };
   const A = aiAddr(n, t); if (AI_ADDR.test(n) || (A && A.to !== 'ins') || /^(?:\S+ )?(?:instructor|coach)\b/.test(n)) return { kind: 'radio' };
   const head = n.split(' ').slice(0, 4).join(' '); for (const s of Object.values(AI_SHIPS)) if (new RegExp('^(?:\\S+ ){0,1}' + s.re.source).test(head)) return { kind: 'radio' };
+  const fu = pwFollow(n); if (fu) return { kind: 'radio', text: fu };   /* BK: the rest of an order to Shofar Two after a pause */
   return null; }
 // the microphone tap: a level gate with a slow noise floor, a little audio kept from before the speech began
 function hfAttach() { if (!HF.on || !VOICE.stream || WH.state !== 'ready') return; if (HF.stream === VOICE.stream && HF.node) return;
@@ -43,22 +44,29 @@ function hfChunk(c) { if (!HF.on || !VC.on || WHC.on || VC.held || VOICE.rec) { 
     if (rms > thr) { if (++HF.loud >= V.startChunks) { HF.speech = true; HF.buf = HF.pre.slice(); HF.pre = []; HF.len = HF.buf.length * ms; HF.quiet = 0; } } else HF.loud = 0; return; }
   HF.buf.push(c); HF.len += ms; HF.quiet = rms > thr * 0.7 ? 0 : HF.quiet + ms; HF.minR = Math.min(HF.minR, rms);
   if (HF.len > V.noteMs) { log('hands-free voice: over ' + (V.noteMs / 1000) + ' s of speech, cut here'); const L = HF.buf; HF.floor = Math.max(HF.floor, HF.minR);   /* 40 s with no pause is more likely steady noise than speech: lift the gate above it */ hfReset(); HF.skip = true; hfLong(L); return; }
-  if (HF.quiet >= V.endMs) { const L = HF.buf, spoke = HF.len - HF.quiet; hfReset(); if (HF.skip) { HF.skip = false; return; } if (spoke < V.minMs) return; if (spoke > V.maxMs) hfLong(L); else hfSend(L); } }
+  if (HF.quiet >= (HF.len - HF.quiet < V.shortMs ? V.endShortMs : V.endMs)) { const L = HF.buf, spoke = HF.len - HF.quiet; hfReset(); if (HF.skip) { HF.skip = false; return; } if (spoke < V.minMs) return; if (spoke > V.maxMs) hfLong(L); else hfSend(L, spoke); } }
 function hfLong(L) { const n = L.reduce((a, c) => a + c.length, 0), pcm = new Float32Array(n); let o = 0; for (const c of L) { pcm.set(c, o); o += c.length; } whLong(++HF.id, pcm, HF.rate, 'hands-free', hfSpan(n)); }
 function hfReset() { HF.minR = 1; HF.speech = false; HF.buf = []; HF.pre = []; HF.loud = 0; HF.quiet = 0; HF.len = 0; }
 // one phrase to Whisper; the answer decides whether it was for us
-function hfSend(L) { if (WH.state !== 'ready' || !WH.worker) return; if (HF.busy > HF_VAD.maxQueue) { log('hands-free voice: Whisper is behind, phrase skipped'); return; }
-  const n = L.reduce((a, c) => a + c.length, 0), pcm = new Float32Array(n); let o = 0; for (const c of L) { pcm.set(c, o); o += c.length; }
-  const id = ++HF.id, job = ++WH.job, t0 = performance.now(), span = hfSpan(n); HF.busy++;
-  WH.cb[job] = d => { HF.busy--; if (d.err) { log('hands-free voice: ' + d.err); return; } WH.ms = d.ms; WH.n++; const t = whDedupe((d.text || '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')).trim(); if (!t || !/[a-z]/i.test(t)) return;   /* Whisper tags like [Music] */ hfHeard(id, t, d.ms, t0, span); };
-  WH.worker.postMessage({ kind: 'run', job, pcm, rate: HF.rate, prompt: WH_PROMPT }, [pcm.buffer]); }
+function hfSend(L, spoke) { if (WH.state !== 'ready' || !WH.worker) return; if (HF.busy > HF_VAD.maxQueue) { log('hands-free voice: Whisper is behind, phrase skipped'); return; }
+  const n = L.reduce((a, c) => a + c.length, 0), pad = Math.round(HF.rate * HF_VAD.padMs / 1000), pcm = new Float32Array(n + pad); let o = 0; for (const c of L) { pcm.set(c, o); o += c.length; }   /* BK: the shorter pause wait left Whisper too little quiet after the last word; the missing quiet is added here, which costs no waiting */
+  hfJob(++HF.id, pcm, performance.now(), hfSpan(n), false, spoke || 0); }
+// BK: now and then Whisper answers a whole command with the wake word alone, or the wake word in a loop. More than 1.1 s of speech that reads as
+// "Computer" and nothing else is read a second time, shifted by a quarter second and with no hint text, before it is taken as the wake word alone.
+function hfJob(id, pcm, t0, span, again, spoke) { const job = ++WH.job, keep = again ? null : pcm.slice(); HF.busy++;
+  WH.cb[job] = d => { HF.busy--; if (d.err) { log('hands-free voice: ' + d.err); return; } WH.ms = d.ms; WH.n++; const t = whDedupe((d.text || '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')).trim(); if (!t || !/[a-z]/i.test(t)) return;   /* Whisper tags like [Music] */
+    if (keep && spoke > HF_VAD.rereadMs && HF_WAKE.test(t) && !t.replace(/\b(?:ok|okay|hey|hi|computers?|compute|commuter|komputer)\b/gi, '').replace(/[^a-z]/gi, '')) { log('VOICE HF ' + id + ': ' + (spoke / 1000).toFixed(1) + ' s of speech read as the wake word alone ("' + String(d.text).trim().slice(0, 60) + '"), reading it again');
+      const p2 = new Float32Array(keep.length + Math.round(HF.rate * 0.25)); p2.set(keep, Math.round(HF.rate * 0.25)); hfJob(id, p2, t0, span, true, spoke); return; }
+    HF.raw = d.text || ''; hfHeard(id, t, d.ms, t0, span); };
+  WH.worker.postMessage({ kind: 'run', job, pcm, rate: HF.rate, prompt: again ? 'Computer, radar on.' : WH_PROMPT }, [pcm.buffer]); }
 function hfSpan(n) { const end = performance.now() / 1000 - HF_VAD.endMs / 1000; return { start: end - n / HF.rate, end }; }
 function hfHeard(id, t, ms, t0, span) { HF.n++;
   if (hfEcho(t)) { log('VOICE HF ' + id + ' echo of the radio, ignored: "' + t + '"'); return; }
   const w = hfWake(t); if (!w && noteMore(id, t, span)) return;   /* a note to Claude carries on after a short pause */
   if (w && span && NOTE_TO.test(vcNorm(t))) NOTES.hfEnd = span.end; else if (w) NOTES.hfEnd = 0;
+  if (w && w.text) { log('VOICE HF ' + id + ': "' + t + '" carries on the order to Shofar Two'); t = w.text; }
   if (!w) { HF.ign++; log('VOICE HF ' + id + ' ignored (no wake word): "' + t + '"'); return; }
-  if (w.kind === 'cmd' && !w.rest) { HF.armT = performance.now() / 1000; sound.cue('squelchOn'); say('Computer: listening'); log('VOICE HF ' + id + ': wake word, listening ' + HF_VAD.armS + ' s'); return; }
+  if (w.kind === 'cmd' && !w.rest) { HF.armT = performance.now() / 1000; sound.cue('squelchOn'); say('Computer: listening'); log('VOICE HF ' + id + ': wake word, listening ' + HF_VAD.armS + ' s (Whisper wrote "' + String(HF.raw).trim().slice(0, 80) + '", ' + (span ? (span.end - span.start).toFixed(1) : '?') + ' s of sound)'); return; }
   HF.armT = -99; const text = w.kind === 'cmd' && !HF_WAKE.test(t) ? 'computer ' + t : t;   /* an armed phrase is a cockpit command too */
   log('VOICE HF ' + id + ' (' + w.kind + ', Whisper ' + ms + ' ms, ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s after you stopped): "' + t + '"');
   const tok = {}; VC.rec = tok; VC.id = id; VC.out[id] = 'wait'; VC.ev = { track: 'whisper', audio: true, sound: true, speech: true, n: 1, rel: t0 }; VC.segs = [w.kind === 'radio' ? [text, vcNorm(text).replace(AI_ADDR, '').replace(/^(?:this is )?(?:shofar )?(?:one|1)\b[ ,]*/, '').trim()].filter(Boolean) : [text]];   /* a radio call also tries the grammar without the station name */ VC.err = ''; VC.done = false;

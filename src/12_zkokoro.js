@@ -72,7 +72,7 @@ function kkPick() { const inp = document.createElement('input'); inp.type = 'fil
     const saved = await kkDb('readwrite', s => s.put(buf.slice(0), 'pack')); if (saved === null) log('kokoro voices: could not keep the pack in the browser, pick it again next time');
     kkStart(buf, f.name); };
   inp.click(); }
-async function kkBoot() { const m = await kkDb('readonly', s => s.get('pack')); if (m && m.byteLength) kkStart(m, 'kept pack, ' + (m.byteLength / 1e6).toFixed(0) + ' MB'); else kkStatus(); }
+async function kkBoot() { const m = await kkDb('readonly', s => s.get('pack')); if (m && m.byteLength) kkStart(m, 'kept pack, ' + (m.byteLength / 1e6).toFixed(0) + ' MB'); else { log('kokoro voices: no pack kept in this browser; AI lines use Edge voices, with no static. Load "Shofar voices.pack" on the start page'); kkStatus(); } }
 function kkStatus() { const el = $('kkstat'); if (!el) return; const avg = KK.ms.length ? ' Last lines took ' + (KK.ms.reduce((a, b) => a + b, 0) / KK.ms.length / 1000).toFixed(1) + ' s each to make.' : '';
   el.textContent = { none: 'Kokoro voices: no pack yet. Click Load voice pack and pick "Shofar voices.pack" in Downloads\\Shofar\\Tools. Until then Edge voices speak the AI lines.',
     loading: 'Kokoro voices: loading the pack...', ready: 'Kokoro voices: ready, offline. AI lines sound like the recorded radio.' + avg,

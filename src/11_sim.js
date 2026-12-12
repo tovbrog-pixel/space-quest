@@ -318,7 +318,7 @@ function updateAmbient(dt) { if (TUT.on) return; ambT -= dt; if (ambT > 0 || rad
 // paint a capital ship with your radar and it answers
 function lockCalls() { if (S.emcon || !target) return; const id = target.obj === yehoshua ? 'tYeh' : target.obj === benayahu ? 'tBen' : null;
   if (id && !(callT[id] > clockT)) { callT[id] = clockT + 90; radioId(id); } }
-function updateRadio(dt) { if (radioCur) { radioT -= dt; if (radioT <= 0) { radioCur = null; radioGap = 1.2; sound.cue('squelchOff'); setCaption('', ''); } return; }
+function updateRadio(dt) { if (radioCur) { radioT -= dt; if (radioT <= 0) { radioCur = null; radioGap = radioQ[0] && radioQ[0].first ? 0.15 : 1.2;   /* BK: an answer to the pilot does not wait out the pause between lines */  sound.cue('squelchOff'); setCaption('', ''); } return; }
   if (radioGap > 0) { radioGap -= dt; return; }
   if (VC && VC.held) return;     // the pilot is talking on X: the next line waits
   if (radioQ.length && sound.waiting(radioQ[0].id)) return;     // the first voices may still be decoding

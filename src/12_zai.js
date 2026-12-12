@@ -82,23 +82,25 @@ function aiState() { const L = []; const t = (f, d = '') => { try { return f(); 
   L.push('Training: ' + t(() => EWT.id ? 'player flying EW range case ' + EWT.id : 'none', 'none'));
   return L.join('\n'); }
 // ----- the call -----
-async function aiCall(system, messages, schema, maxTok, why) {
-  const body = { model: AI.model, max_tokens: maxTok, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages,
+// BK (Tov 12 Dec: "we need to speed up voice reading and response"): with the Fast replies tick, the stations you talk to answer on the quickest model
+const AI_FAST = /^(?:Shilo Control|Shofar Two|instructor|Yehoshua|Benayahu|Yoav|Kinor|Zevulun.*)$/;
+async function aiCall(system, messages, schema, maxTok, why) { const model = AI.fast && AI_FAST.test(why) ? 'claude-haiku-5-5' : AI.model;
+  const body = { model, max_tokens: maxTok, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } } };
   const hdr = { 'content-type': 'application/json', 'x-api-key': AI.key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
-  if (AI.model !== 'claude-haiku-5-5') { body.fallbacks = 'default'; hdr['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }   // a declined request is re-run on a fallback model inside the same call
+  if (model !== 'claude-haiku-5-5') { body.fallbacks = 'default'; hdr['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }   // a declined request is re-run on a fallback model inside the same call
   const t0 = performance.now(); AI.calls++;
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 30000);
   let r, j; try { r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: hdr, body: JSON.stringify(body), signal: ctl.signal }); j = await r.json().catch(() => ({})); }
   catch (e) { clearTimeout(to); aiFail(why, e.name === 'AbortError' ? 'no answer in 30 s' : 'network: ' + e.message); return null; } clearTimeout(to);
   const ms = performance.now() - t0; AI.ms.push(Math.round(ms)); if (AI.ms.length > 20) AI.ms.shift();
   if (!r.ok) { aiFail(why, 'HTTP ' + r.status + ' ' + ((j.error && j.error.type) || '') + ': ' + ((j.error && j.error.message) || '').slice(0, 160), r.status); return null; }
-  const u = j.usage || {}, pr = AI_MODELS[AI.model], inT = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.1;
+  const u = j.usage || {}, pr = AI_MODELS[model], inT = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.1;
   AI.inTok += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0); AI.outTok += u.output_tokens || 0; AI.cost += (inT * pr[1] + (u.output_tokens || 0) * pr[2]) / 1e6;
   if (j.stop_reason === 'refusal') { aiFail(why, 'declined (' + ((j.stop_details && j.stop_details.category) || 'no category') + ')'); return null; }
   if (j.stop_reason === 'max_tokens') { aiFail(why, 'answer cut off at max_tokens'); return null; }
   const txt = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(''); let out = null; try { out = JSON.parse(txt); } catch (e) { aiFail(why, 'unreadable answer'); return null; }
-  AI.fails = 0; AI.lastErr = ''; log('AI ' + why + ': ' + (ms / 1000).toFixed(1) + ' s, ' + (j.model || AI.model) + ', in ' + (u.input_tokens || 0) + '+' + (u.cache_read_input_tokens || 0) + ' cached, out ' + (u.output_tokens || 0) + ' tok, flight total $' + AI.cost.toFixed(3));
+  AI.fails = 0; AI.lastErr = ''; log('AI ' + why + ': ' + (ms / 1000).toFixed(1) + ' s, ' + (j.model || model) + ', in ' + (u.input_tokens || 0) + '+' + (u.cache_read_input_tokens || 0) + ' cached, out ' + (u.output_tokens || 0) + ' tok, flight total $' + AI.cost.toFixed(3));
   aiStatus(); return out; }
 function aiFail(why, err, code) { AI.fails++; AI.lastErr = err; log('AI ' + why + ' failed: ' + err); if (code === 401 || code === 403) { AI.bad = true; say('Live AI radio: the API key was refused. Recorded radio only.'); } aiStatus(); }
 // ----- background chatter -----
@@ -119,7 +121,10 @@ function aiHeard(text) { AI.said.push(text); if (AI.said.length > 80) AI.said.sp
 // a generated line joins the radio queue; with the Kokoro pack loaded (build BH) its audio starts being made at once, so it is usually ready by its turn
 function aiLine(voice, text, first) { if (radioQ.length >= 12) return; const it = { tts: true, voice, who: AI_SPK[voice], text };
   if (typeof KK !== 'undefined' && KK.state === 'ready') { it.kk = 'wait'; it.kkT = performance.now(); kkSay(text, voice, first).then(p => { it.pcm = p; it.kk = p ? 'ok' : 'fail'; it.kkDone = performance.now(); }); }
-  radioQ.push(it); }
+  if (!first) { radioQ.push(it); return; }
+  // BK: an answer to you goes to the head of the queue and cuts a background chatter line that is on the air (on the BJ flight one reply waited 6.8 s behind chatter)
+  it.first = true; let i = 0; while (i < radioQ.length && radioQ[i].first) i++; radioQ.splice(i, 0, it); radioGap = 0;
+  const c = radioCur; if (c && c.tts && !c.first) { if (c.u && window.speechSynthesis) { c.u = null; speechSynthesis.cancel(); } else if (c.pcm && sound.radioSrc) { try { sound.radioSrc.stop(); } catch (e) {} } radioT = 0.05; log('AI RADIO: chatter cut for a reply'); } }
 function aiQueue(lines) { for (const l of lines) aiLine(l.speaker, l.text); }
 { const f = updateAmbient; updateAmbient = function (dt) {
     if (aiReady() && !AI.bad && !TUT.on) { if (AI.buf.length < 2) aiRefill();
@@ -128,7 +133,7 @@ function aiQueue(lines) { for (const l of lines) aiLine(l.speaker, l.text); }
       if (ambT - dt <= 0 && !radioQ.length && !radioCur && AI.buf.length && Math.random() < 0.8) { ambT = 28 + Math.random() * 30; aiQueue(AI.buf.shift().lines); return; } }
     f(dt); }; }
 // ----- speaking a line: the radio queue's turn order, an Edge voice, squelch either side -----
-function aiSpeak(n) { n.spoken = true; const v = AI.voices[n.voice]; aiHeard(n.text);
+function aiSpeak(n) { n.spoken = true; let v = AI.voices[n.voice]; if (n.retried && window.speechSynthesis) v = speechSynthesis.getVoices().find(x => x.localService && /^en/i.test(x.lang)) || v;   /* BK: an online voice that never started gets one try on a voice built into Windows */ else aiHeard(n.text);
   if (n.pcm && sound.ctx) { const d = sound.playPcm(n.pcm, n.voice); if (d) { radioT = d + 0.2; log('AI RADIO ' + n.who + ' (Kokoro, made in ' + (((n.kkDone || performance.now()) - n.kkT) / 1000).toFixed(1) + ' s): ' + n.text); return; } }
   log('AI RADIO ' + n.who + (n.kk ? ' (Edge, Kokoro ' + n.kk + ')' : '') + ': ' + n.text);
   if (!window.speechSynthesis || !v) { radioT = 2.2 + n.text.length / 15; return; }
@@ -142,7 +147,8 @@ function aiSpeak(n) { n.spoken = true; const v = AI.voices[n.voice]; aiHeard(n.t
     if (!radioCur && nx && nx.kk === 'wait' && performance.now() - nx.kkT < 12000) return;   // a Kokoro line still being made holds the radio up to 12 s, then Edge speaks it
     f(dt);
     const n = radioCur; if (n && n.tts) { if (!n.spoken) { if (heard[heard.length - 1] === 'undefined silent') heard[heard.length - 1] = 'AI ' + n.voice; aiSpeak(n); }
-      else if (n.u) { const age = performance.now() - n.t0; if ((!n.started && age > 4000) || age > 6000 + n.text.length * 110) { log('AI RADIO voice stalled (' + (n.started ? 'no end' : 'never started') + '); line skipped'); n.u = null; speechSynthesis.cancel(); radioT = 0.1; } } } }; }
+      else if (n.u) { const age = performance.now() - n.t0; if (!n.started && age > 2500 && !n.retried) { n.retried = true; AI.stalls = (AI.stalls || 0) + 1; log('AI RADIO voice did not start in 2.5 s; trying a Windows voice'); n.u = null; speechSynthesis.cancel(); n.spoken = false; }
+      else if ((!n.started && age > 4000) || age > 6000 + n.text.length * 110) { log('AI RADIO voice stalled (' + (n.started ? 'no end' : 'never started') + '); line skipped'); n.u = null; speechSynthesis.cancel(); radioT = 0.1; } } } }; }
 // the instructor waits while a chatter line is speaking (both use the browser's one speech queue)
 { const f = insNext; insNext = function () { if (radioCur && radioCur.tts && radioCur.u) return; return f.apply(this, arguments); }; }
 // pressing X cuts a spoken chatter line, like it ducks the recorded radio
@@ -176,8 +182,8 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
 { const host = $('ewtdesc') ? $('ewtdesc').parentNode : document.body, row = document.createElement('div'); row.style.cssText = 'margin-top:10px;font:14px Inter,sans-serif;color:#b8c7d6';
   row.innerHTML = '<label><input type="checkbox" id="aibox"> Live AI radio: Shilo Control answers free speech (say "Shilo Control, ..." on X) and the background chatter is new every time</label>' +
     '<div style="margin-top:4px">Anthropic API key <input id="aikey" type="password" autocomplete="off" placeholder="sk-ant-..." style="width:220px"> <button id="aisave">Save key</button> <button id="aiforget">Forget key</button>' +
-    ' <select id="aimodel"></select> <button id="aitest">Test</button></div><div id="aistat" style="margin-top:4px;font-size:13px"></div>';
-  host.appendChild(row); $('aibox').checked = AI.on;
+    ' <select id="aimodel"></select> <button id="aitest">Test</button></div><label style="display:block;margin-top:4px"><input type="checkbox" id="aifast"> Fast replies: Shilo Control, Shofar Two, the ships and the instructor answer on Claude Haiku 5.5. Chatter, the raid commander and Claude the designer keep the model above.</label><div id="aistat" style="margin-top:4px;font-size:13px"></div>';
+  host.appendChild(row); $('aibox').checked = AI.on; try { AI.fast = localStorage.getItem('shofarAiFast') === '1'; } catch (e) {} $('aifast').checked = !!AI.fast; $('aifast').onchange = e => { AI.fast = e.target.checked; try { localStorage.setItem('shofarAiFast', AI.fast ? '1' : '0'); } catch (x) {} log('live AI radio: fast replies ' + (AI.fast ? 'on (Claude Haiku 5.5)' : 'off')); };
   for (const [id, m] of Object.entries(AI_MODELS)) { const o = document.createElement('option'); o.value = id; o.textContent = m[0] + ' ($' + m[1] + ' / $' + m[2] + ' per M tokens)'; if (id === AI.model) o.selected = true; $('aimodel').appendChild(o); }
   if (AI.key) $('aikey').placeholder = 'saved (' + AI.key.slice(0, 10) + '...)';
   $('aibox').onchange = e => { AI.on = e.target.checked; try { localStorage.setItem('shofarAiOn', AI.on ? '1' : '0'); } catch (x) {} log('live AI radio ' + (AI.on ? 'on' : 'off')); aiStatus(); };
