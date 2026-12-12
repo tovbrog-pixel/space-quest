@@ -19,13 +19,22 @@ const aiReady = () => AI.on && !!AI.key;
 // the radio voices Claude may write for; who is the caption name, as on the recorded lines
 const AI_SPK = { ctlA: 'Shilo Control', ctlB: 'Shilo Control', zev71: 'Zevulun sheva-echad', zev72: 'Zevulun sheva-shtayim', zev73: 'Zevulun sheva-shalosh', kinor: 'Kinor',
   benayahu: 'Benayahu', yehoshua: 'Yehoshua', yoav: 'Yoav', exch: 'Shilo Exchange' };
-// Edge natural voices per speaker, best first; any natural English voice not taken is the fallback
-const AI_VPREF = { ctlA: ['Guy', 'Andrew', 'Christopher'], ctlB: ['Sonia', 'Libby', 'Maisie'], zev71: ['Ryan', 'Thomas'], zev72: ['Jenny', 'Aria', 'Emma'], zev73: ['Davis', 'Brian', 'Roger'],
-  kinor: ['Michelle', 'Ava', 'Emma'], benayahu: ['Thomas', 'Ryan'], yehoshua: ['Libby', 'Maisie', 'Sonia'], yoav: ['William', 'Steffan', 'Roger'], exch: ['Eric', 'Christopher', 'Steffan'] };
+// Edge natural voices per speaker, best first; any natural English voice not taken is the fallback.
+// Build BH (Tov, 12 Dec: "any way to make the voice more human?"): Edge's Multilingual Natural voices (Andrew, Ava, Brian, Emma) are its most
+// human sounding, so the speakers heard most (both controllers, Kinor, a hauler) get those first.
+const AI_VPREF = { ctlA: ['AndrewMultilingual', 'Andrew', 'Guy', 'Christopher'], ctlB: ['AvaMultilingual', 'Ava', 'Sonia', 'Libby'], kinor: ['EmmaMultilingual', 'Emma', 'Michelle'],
+  zev73: ['BrianMultilingual', 'Brian', 'Davis', 'Roger'], zev71: ['Ryan', 'Thomas'], zev72: ['Jenny', 'Aria', 'Michelle'], benayahu: ['Thomas', 'Ryan'], yehoshua: ['Sonia', 'Libby', 'Maisie'],
+  yoav: ['William', 'Steffan', 'Roger'], exch: ['Steffan', 'Eric', 'Christopher'] };
 function aiPickVoices() { if (!window.speechSynthesis) return; const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); if (!all.length) return;
   const nat = all.filter(v => /natural/i.test(v.name)), used = new Set(), ins = typeof INS !== 'undefined' && INS.voice ? INS.voice.name : '';
-  for (const k of Object.keys(AI_SPK)) { let v = null; for (const n of AI_VPREF[k]) { v = nat.find(x => new RegExp('\\b' + n + '\\b').test(x.name) && x.name !== ins); if (v) break; }
-    if (!v) v = nat.find(x => !used.has(x.name) && x.name !== ins) || nat[0] || all.find(x => x.localService) || all[0]; AI.voices[k] = v; used.add(v.name); } }
+  const has = (x, n) => new RegExp('\\b' + n + '(?![a-z])', 'i').test(x.name.replace(/^Microsoft /, ''));
+  for (const k of ['ctlA', 'ctlB', 'kinor', 'zev73', 'zev71', 'zev72', 'benayahu', 'yehoshua', 'yoav', 'exch']) { let v = null;
+    for (const n of AI_VPREF[k]) { v = nat.find(x => has(x, n) && !used.has(x.name) && x.name !== ins) || nat.find(x => has(x, n) && !used.has(x.name)); if (v) break; }
+    if (!v) v = nat.find(x => !used.has(x.name) && x.name !== ins) || nat[0] || all.find(x => x.localService) || all[0]; AI.voices[k] = v; used.add(v.name); }
+  const list = Object.entries(AI.voices).map(([k, v]) => AI_SPK[k] + (k === 'ctlA' ? ' 1' : k === 'ctlB' ? ' 2' : '') + ': ' + v.name.replace(/^Microsoft /, '').replace(/ Online \(Natural\).*/, '')).join(', ');
+  if (list !== AI.vlist) { AI.vlist = list; log('AI radio voices: ' + list); } }
+// radio cadence: a short pause after the callsigns at the head of a call, the way controllers key up and then speak
+function aiCadence(t) { return t.replace(/^([^,.?!]{2,40}),\s*([^,.?!]{2,40}),\s*(\S)/, (m, a, b, c) => a + ', ' + b + '. ' + c.toUpperCase()); }
 if (window.speechSynthesis) { speechSynthesis.addEventListener?.('voiceschanged', aiPickVoices); setTimeout(aiPickVoices, 400); }
 // spoken forms of the Hebrew words; the caption keeps the written form
 const AI_SAY = [[/\bkibalti\b/gi, 'kee-BAHL-tee'], [/\bb'?hatzlacha\b/gi, "b'hahts-lah-KHAH"], [/\btodah\b/gi, 'toe-DAH'], [/\bShilo\b/g, 'Sheeloh'], [/\bZevulun\b/g, 'Zevoo-loon'],
@@ -104,7 +113,11 @@ async function aiRefill() { const now = performance.now(); if (!aiReady() || AI.
       if (!got) { AI.nextT = performance.now() + 120000; log('AI chatter: nothing new in that batch, next try in 2 min'); } }
   } finally { AI.busy = false; } }
 function aiHeard(text) { AI.said.push(text); if (AI.said.length > 80) AI.said.splice(0, AI.said.length - 80); try { localStorage.setItem('shofarAiSaid', JSON.stringify(AI.said)); } catch (e) {} }
-function aiQueue(lines) { for (const l of lines) if (radioQ.length < 12) radioQ.push({ tts: true, voice: l.speaker, who: AI_SPK[l.speaker], text: l.text }); }
+// a generated line joins the radio queue; with the Kokoro pack loaded (build BH) its audio starts being made at once, so it is usually ready by its turn
+function aiLine(voice, text, first) { if (radioQ.length >= 12) return; const it = { tts: true, voice, who: AI_SPK[voice], text };
+  if (typeof KK !== 'undefined' && KK.state === 'ready') { it.kk = 'wait'; it.kkT = performance.now(); kkSay(text, voice, first).then(p => { it.pcm = p; it.kk = p ? 'ok' : 'fail'; it.kkDone = performance.now(); }); }
+  radioQ.push(it); }
+function aiQueue(lines) { for (const l of lines) aiLine(l.speaker, l.text); }
 { const f = updateAmbient; updateAmbient = function (dt) {
     if (aiReady() && !AI.bad && !TUT.on) { if (AI.buf.length < 2) aiRefill();
       // a chatter batch written before a raid started (or ended) no longer fits the picture
@@ -112,20 +125,23 @@ function aiQueue(lines) { for (const l of lines) if (radioQ.length < 12) radioQ.
       if (ambT - dt <= 0 && !radioQ.length && !radioCur && AI.buf.length && Math.random() < 0.8) { ambT = 28 + Math.random() * 30; aiQueue(AI.buf.shift().lines); return; } }
     f(dt); }; }
 // ----- speaking a line: the radio queue's turn order, an Edge voice, squelch either side -----
-function aiSpeak(n) { n.spoken = true; const v = AI.voices[n.voice]; aiHeard(n.text); log('AI RADIO ' + n.who + ': ' + n.text);
+function aiSpeak(n) { n.spoken = true; const v = AI.voices[n.voice]; aiHeard(n.text);
+  if (n.pcm && sound.ctx) { const d = sound.playPcm(n.pcm, n.voice); if (d) { radioT = d + 0.2; log('AI RADIO ' + n.who + ' (Kokoro, made in ' + (((n.kkDone || performance.now()) - n.kkT) / 1000).toFixed(1) + ' s): ' + n.text); return; } }
+  log('AI RADIO ' + n.who + (n.kk ? ' (Edge, Kokoro ' + n.kk + ')' : '') + ': ' + n.text);
   if (!window.speechSynthesis || !v) { radioT = 2.2 + n.text.length / 15; return; }
-  const u = new SpeechSynthesisUtterance(aiSpoken(n.text)); u.voice = v; u.lang = v.lang; u.rate = 1.08; u.pitch = n.voice === 'ctlA' ? 0.96 : 1; u.volume = 1;
+  const u = new SpeechSynthesisUtterance(aiCadence(aiSpoken(n.text))); u.voice = v; u.lang = v.lang; u.rate = 1.04; u.pitch = 1; u.volume = 1;
   n.u = u; n.t0 = performance.now(); n.started = false; radioT = 99;
   u.onstart = () => { n.started = true; }; const done = () => { if (radioCur === n) radioT = 0.15; setTimeout(() => insNext(), 400); };
   u.onend = done; u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') log('AI RADIO voice error: ' + e.error + ' (' + v.name + ')'); done(); };
   if (speechSynthesis.paused) speechSynthesis.resume(); speechSynthesis.speak(u); }
 { const f = updateRadio; updateRadio = function (dt) {
-    const nx = radioQ[0]; if (!radioCur && nx && nx.tts && typeof INS !== 'undefined' && INS.cur) return;   // the instructor is talking: chatter waits its turn
+    const nx = radioQ[0]; if (!radioCur && nx && nx.tts && !nx.pcm && typeof INS !== 'undefined' && INS.cur) return;   // the instructor is talking on Edge's voice: an Edge line waits its turn
+    if (!radioCur && nx && nx.kk === 'wait' && performance.now() - nx.kkT < 12000) return;   // a Kokoro line still being made holds the radio up to 12 s, then Edge speaks it
     f(dt);
     const n = radioCur; if (n && n.tts) { if (!n.spoken) { if (heard[heard.length - 1] === 'undefined silent') heard[heard.length - 1] = 'AI ' + n.voice; aiSpeak(n); }
       else if (n.u) { const age = performance.now() - n.t0; if ((!n.started && age > 4000) || age > 6000 + n.text.length * 110) { log('AI RADIO voice stalled (' + (n.started ? 'no end' : 'never started') + '); line skipped'); n.u = null; speechSynthesis.cancel(); radioT = 0.1; } } } }; }
 // the instructor waits while a chatter line is speaking (both use the browser's one speech queue)
-{ const f = insNext; insNext = function () { if (radioCur && radioCur.tts) return; return f.apply(this, arguments); }; }
+{ const f = insNext; insNext = function () { if (radioCur && radioCur.tts && radioCur.u) return; return f.apply(this, arguments); }; }
 // pressing X cuts a spoken chatter line, like it ducks the recorded radio
 { const f = vcHold; vcHold = function (on) { if (on && !VC.held && radioCur && radioCur.tts && radioCur.u && window.speechSynthesis) { radioCur.u = null; speechSynthesis.cancel(); radioT = 0.1; } return f.apply(this, arguments); }; }
 // ----- talking to Shilo Control -----
@@ -137,12 +153,12 @@ async function aiTalk(heard) { if (AI.talkBusy) { say('Shilo Control is still an
     const user = 'Live picture now:\n' + aiState() + '\n\nActions the game offers right now: ' + labels.join(' | ') + ' (or none)\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"';
     const msgs = [...AI.hist.slice(-8), { role: 'user', content: user }];
     const out = await aiCall(AI_TALK_SYS, msgs, AI_TALK_SCHEMA, 800, 'Shilo Control');
-    if (!out) { radioQ.push({ tts: true, voice: 'ctlA', who: 'Shilo Control', text: 'Shofar four-one, Shilo Control, say again, you are broken.' }); say('Live AI did not answer: ' + AI.lastErr); return; }
+    if (!out) { aiLine('ctlA', 'Shofar four-one, Shilo Control, say again, you are broken.', true); say('Live AI did not answer: ' + AI.lastErr); return; }
     const act = (out.action || '').trim().toLowerCase(), i = labels.findIndex(l => l.toLowerCase() === act);
     AI.hist.push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) }); if (AI.hist.length > 12) AI.hist.splice(0, AI.hist.length - 12);
     log('AI TALK: "' + heard + '" -> ' + (i >= 0 ? 'action ' + labels[i] : 'reply'));
     if (i >= 0) { const o = opts[i]; radioQ.length = 0; radioId(typeof o.r === 'function' ? o.r() : o.r); return; }   /* the game's own clearance and recorded answer */
-    if (out.reply) radioQ.push({ tts: true, voice: 'ctlA', who: 'Shilo Control', text: out.reply.slice(0, 300) });
+    if (out.reply) aiLine('ctlA', out.reply.slice(0, 300), true);
   } finally { AI.talkBusy = false; } }
 { const f = vcRun; vcRun = function (alts, why) { const m = f(alts, why); if (m && !m.refuse) return m;
     const heard = alts && alts[0] ? String(alts[0]) : '', n = vcNorm(heard);
@@ -167,7 +183,7 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
   $('aimodel').onchange = e => { AI.model = e.target.value; AI.buf = []; try { localStorage.setItem('shofarAiModel', AI.model); } catch (x) {} log('live AI radio model: ' + AI.model); aiStatus(); };
   $('aitest').onclick = async e => { e.preventDefault(); if (!AI.key) { aiStatus(); return; } startAudio(); AI.bad = false; AI.fails = 0; $('aistat').textContent = 'Calling Shilo Control...'; $('aistat').style.color = '#b8c7d6';
     const out = await aiCall(AI_TALK_SYS, [{ role: 'user', content: 'Live picture now:\n' + aiState() + '\n\nActions the game offers right now: none\n\nThe pilot said: "Shilo Control, Shofar four-one, radio check, how do you hear me?"' }], AI_TALK_SCHEMA, 800, 'test');
-    if (out && out.reply) { aiStatus(); $('aistat').textContent += ' Test reply: ' + out.reply; const v = AI.voices.ctlA; if (window.speechSynthesis && v) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(aiSpoken(out.reply)); u.voice = v; u.lang = v.lang; u.rate = 1.08; speechSynthesis.speak(u); } } }; aiStatus(); }
+    if (out && out.reply) { aiStatus(); $('aistat').textContent += ' Test reply: ' + out.reply; const v = AI.voices.ctlA; if (window.speechSynthesis && v) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(aiCadence(aiSpoken(out.reply))); u.voice = v; u.lang = v.lang; u.rate = 1.04; speechSynthesis.speak(u); } } }; aiStatus(); }
 // the flight record: totals at the end, never the key
 { const f = log; log = function (m) { if ((m === 'session ended' || /^flight ended from the cockpit/.test(m)) && AI.calls) f('AI totals: ' + AI.calls + ' calls, ' + AI.inTok + ' in / ' + AI.outTok + ' out tokens, about $' + AI.cost.toFixed(3) + ', model ' + AI.model + (AI.ms.length ? ', median ' + (AI.ms.slice().sort((a, b) => a - b)[AI.ms.length >> 1] / 1000).toFixed(1) + ' s' : ''));
     return f.apply(this, arguments); }; }

@@ -1,3 +1,4 @@
 node_modules/
 *.log
 renders/_test.png
+dist/*.pack

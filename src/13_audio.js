@@ -4,7 +4,7 @@
 function audioCheck(why) { const C = sound.ctx; if (!C) { log('audio ' + why + ': not started'); return; } if (C.state !== 'running') C.resume(); log('audio ' + why + ': ' + C.state + ', ' + C.sampleRate + ' Hz, output ' + (C.sinkId && typeof C.sinkId === 'string' ? C.sinkId : 'system default')); }
 function restartAudio(why) { const old = sound.ctx; if (!old) return; sound.ctx = null; startAudio(); try { old.close(); } catch (e) {} audioCheck('rebuilt, ' + why); }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) { let t = 0; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(t); t = setTimeout(() => restartAudio('sound devices changed'), 1200); }); }
-const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; }, bay() {}, klaxon() {}, clamp() {}, door() {}, field() {} };
+const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, playPcm() { return 0; }, listen() {}, waiting() { return false; }, bay() {}, klaxon() {}, clamp() {}, door() {}, field() {} };
 function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const C = new (window.AudioContext || window.webkitAudioContext)(); sound.ctx = C;
   const comp = C.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(C.destination);
@@ -109,7 +109,10 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     : v === 'kinor' ? patrol[0].getWorldPosition(_sp) : v === 'benayahu' ? benayahu.getWorldPosition(_sp) : v === 'yoav' ? yoav.getWorldPosition(_sp) : v === 'yehoshua' ? yehoshua.getWorldPosition(_sp) : null;
   const setP = (pn, p) => { if (pn.positionX) { pn.positionX.value = p.x; pn.positionY.value = p.y; pn.positionZ.value = p.z; } else pn.setPosition(p.x, p.y, p.z); };
   let live = null;
-  sound.play = (id, v) => { const b = bufs[id]; if (!b) return 0; const s = C.createBufferSource(); s.buffer = b; const g = C.createGain(); g.gain.value = 1.6;
+  // build BH: a line made in the page by the Kokoro engine (24 kHz mono) plays exactly like a recorded one
+  sound.playPcm = (pcm, v) => { const b = C.createBuffer(1, pcm.length, 24000); b.copyToChannel(pcm, 0); return playBuf(b, v); };
+  sound.play = (id, v) => { const b = bufs[id]; if (!b) return 0; return playBuf(b, v); };
+  const playBuf = (b, v) => { const s = C.createBufferSource(); s.buffer = b; const g = C.createGain(); g.gain.value = 1.6;
     const pn = C.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0; pn.refDistance = 1;     // direction only; every voice arrives at radio level
     s.connect(g); if (v === 'warn') { g.gain.value = 1.4; g.connect(gunIn); s.start(); return b.duration; }   // the cockpit's warning voice: dry, centred, no radio filter, no delay
     if (v === 'pilot' || v === 'tutor') { g.connect(rbus); live = null; s.start(C.currentTime + 0.12); return b.duration + 0.12; }   // your own voice sits in the middle of your head

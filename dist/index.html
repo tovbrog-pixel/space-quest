@@ -4825,13 +4825,22 @@ const aiReady = () => AI.on && !!AI.key;
 // the radio voices Claude may write for; who is the caption name, as on the recorded lines
 const AI_SPK = { ctlA: 'Shilo Control', ctlB: 'Shilo Control', zev71: 'Zevulun sheva-echad', zev72: 'Zevulun sheva-shtayim', zev73: 'Zevulun sheva-shalosh', kinor: 'Kinor',
   benayahu: 'Benayahu', yehoshua: 'Yehoshua', yoav: 'Yoav', exch: 'Shilo Exchange' };
-// Edge natural voices per speaker, best first; any natural English voice not taken is the fallback
-const AI_VPREF = { ctlA: ['Guy', 'Andrew', 'Christopher'], ctlB: ['Sonia', 'Libby', 'Maisie'], zev71: ['Ryan', 'Thomas'], zev72: ['Jenny', 'Aria', 'Emma'], zev73: ['Davis', 'Brian', 'Roger'],
-  kinor: ['Michelle', 'Ava', 'Emma'], benayahu: ['Thomas', 'Ryan'], yehoshua: ['Libby', 'Maisie', 'Sonia'], yoav: ['William', 'Steffan', 'Roger'], exch: ['Eric', 'Christopher', 'Steffan'] };
+// Edge natural voices per speaker, best first; any natural English voice not taken is the fallback.
+// Build BH (Tov, 12 Dec: "any way to make the voice more human?"): Edge's Multilingual Natural voices (Andrew, Ava, Brian, Emma) are its most
+// human sounding, so the speakers heard most (both controllers, Kinor, a hauler) get those first.
+const AI_VPREF = { ctlA: ['AndrewMultilingual', 'Andrew', 'Guy', 'Christopher'], ctlB: ['AvaMultilingual', 'Ava', 'Sonia', 'Libby'], kinor: ['EmmaMultilingual', 'Emma', 'Michelle'],
+  zev73: ['BrianMultilingual', 'Brian', 'Davis', 'Roger'], zev71: ['Ryan', 'Thomas'], zev72: ['Jenny', 'Aria', 'Michelle'], benayahu: ['Thomas', 'Ryan'], yehoshua: ['Sonia', 'Libby', 'Maisie'],
+  yoav: ['William', 'Steffan', 'Roger'], exch: ['Steffan', 'Eric', 'Christopher'] };
 function aiPickVoices() { if (!window.speechSynthesis) return; const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); if (!all.length) return;
   const nat = all.filter(v => /natural/i.test(v.name)), used = new Set(), ins = typeof INS !== 'undefined' && INS.voice ? INS.voice.name : '';
-  for (const k of Object.keys(AI_SPK)) { let v = null; for (const n of AI_VPREF[k]) { v = nat.find(x => new RegExp('\\b' + n + '\\b').test(x.name) && x.name !== ins); if (v) break; }
-    if (!v) v = nat.find(x => !used.has(x.name) && x.name !== ins) || nat[0] || all.find(x => x.localService) || all[0]; AI.voices[k] = v; used.add(v.name); } }
+  const has = (x, n) => new RegExp('\\b' + n + '(?![a-z])', 'i').test(x.name.replace(/^Microsoft /, ''));
+  for (const k of ['ctlA', 'ctlB', 'kinor', 'zev73', 'zev71', 'zev72', 'benayahu', 'yehoshua', 'yoav', 'exch']) { let v = null;
+    for (const n of AI_VPREF[k]) { v = nat.find(x => has(x, n) && !used.has(x.name) && x.name !== ins) || nat.find(x => has(x, n) && !used.has(x.name)); if (v) break; }
+    if (!v) v = nat.find(x => !used.has(x.name) && x.name !== ins) || nat[0] || all.find(x => x.localService) || all[0]; AI.voices[k] = v; used.add(v.name); }
+  const list = Object.entries(AI.voices).map(([k, v]) => AI_SPK[k] + (k === 'ctlA' ? ' 1' : k === 'ctlB' ? ' 2' : '') + ': ' + v.name.replace(/^Microsoft /, '').replace(/ Online \(Natural\).*/, '')).join(', ');
+  if (list !== AI.vlist) { AI.vlist = list; log('AI radio voices: ' + list); } }
+// radio cadence: a short pause after the callsigns at the head of a call, the way controllers key up and then speak
+function aiCadence(t) { return t.replace(/^([^,.?!]{2,40}),\s*([^,.?!]{2,40}),\s*(\S)/, (m, a, b, c) => a + ', ' + b + '. ' + c.toUpperCase()); }
 if (window.speechSynthesis) { speechSynthesis.addEventListener?.('voiceschanged', aiPickVoices); setTimeout(aiPickVoices, 400); }
 // spoken forms of the Hebrew words; the caption keeps the written form
 const AI_SAY = [[/\bkibalti\b/gi, 'kee-BAHL-tee'], [/\bb'?hatzlacha\b/gi, "b'hahts-lah-KHAH"], [/\btodah\b/gi, 'toe-DAH'], [/\bShilo\b/g, 'Sheeloh'], [/\bZevulun\b/g, 'Zevoo-loon'],
@@ -4910,7 +4919,11 @@ async function aiRefill() { const now = performance.now(); if (!aiReady() || AI.
       if (!got) { AI.nextT = performance.now() + 120000; log('AI chatter: nothing new in that batch, next try in 2 min'); } }
   } finally { AI.busy = false; } }
 function aiHeard(text) { AI.said.push(text); if (AI.said.length > 80) AI.said.splice(0, AI.said.length - 80); try { localStorage.setItem('shofarAiSaid', JSON.stringify(AI.said)); } catch (e) {} }
-function aiQueue(lines) { for (const l of lines) if (radioQ.length < 12) radioQ.push({ tts: true, voice: l.speaker, who: AI_SPK[l.speaker], text: l.text }); }
+// a generated line joins the radio queue; with the Kokoro pack loaded (build BH) its audio starts being made at once, so it is usually ready by its turn
+function aiLine(voice, text, first) { if (radioQ.length >= 12) return; const it = { tts: true, voice, who: AI_SPK[voice], text };
+  if (typeof KK !== 'undefined' && KK.state === 'ready') { it.kk = 'wait'; it.kkT = performance.now(); kkSay(text, voice, first).then(p => { it.pcm = p; it.kk = p ? 'ok' : 'fail'; it.kkDone = performance.now(); }); }
+  radioQ.push(it); }
+function aiQueue(lines) { for (const l of lines) aiLine(l.speaker, l.text); }
 { const f = updateAmbient; updateAmbient = function (dt) {
     if (aiReady() && !AI.bad && !TUT.on) { if (AI.buf.length < 2) aiRefill();
       // a chatter batch written before a raid started (or ended) no longer fits the picture
@@ -4918,20 +4931,23 @@ function aiQueue(lines) { for (const l of lines) if (radioQ.length < 12) radioQ.
       if (ambT - dt <= 0 && !radioQ.length && !radioCur && AI.buf.length && Math.random() < 0.8) { ambT = 28 + Math.random() * 30; aiQueue(AI.buf.shift().lines); return; } }
     f(dt); }; }
 // ----- speaking a line: the radio queue's turn order, an Edge voice, squelch either side -----
-function aiSpeak(n) { n.spoken = true; const v = AI.voices[n.voice]; aiHeard(n.text); log('AI RADIO ' + n.who + ': ' + n.text);
+function aiSpeak(n) { n.spoken = true; const v = AI.voices[n.voice]; aiHeard(n.text);
+  if (n.pcm && sound.ctx) { const d = sound.playPcm(n.pcm, n.voice); if (d) { radioT = d + 0.2; log('AI RADIO ' + n.who + ' (Kokoro, made in ' + (((n.kkDone || performance.now()) - n.kkT) / 1000).toFixed(1) + ' s): ' + n.text); return; } }
+  log('AI RADIO ' + n.who + (n.kk ? ' (Edge, Kokoro ' + n.kk + ')' : '') + ': ' + n.text);
   if (!window.speechSynthesis || !v) { radioT = 2.2 + n.text.length / 15; return; }
-  const u = new SpeechSynthesisUtterance(aiSpoken(n.text)); u.voice = v; u.lang = v.lang; u.rate = 1.08; u.pitch = n.voice === 'ctlA' ? 0.96 : 1; u.volume = 1;
+  const u = new SpeechSynthesisUtterance(aiCadence(aiSpoken(n.text))); u.voice = v; u.lang = v.lang; u.rate = 1.04; u.pitch = 1; u.volume = 1;
   n.u = u; n.t0 = performance.now(); n.started = false; radioT = 99;
   u.onstart = () => { n.started = true; }; const done = () => { if (radioCur === n) radioT = 0.15; setTimeout(() => insNext(), 400); };
   u.onend = done; u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') log('AI RADIO voice error: ' + e.error + ' (' + v.name + ')'); done(); };
   if (speechSynthesis.paused) speechSynthesis.resume(); speechSynthesis.speak(u); }
 { const f = updateRadio; updateRadio = function (dt) {
-    const nx = radioQ[0]; if (!radioCur && nx && nx.tts && typeof INS !== 'undefined' && INS.cur) return;   // the instructor is talking: chatter waits its turn
+    const nx = radioQ[0]; if (!radioCur && nx && nx.tts && !nx.pcm && typeof INS !== 'undefined' && INS.cur) return;   // the instructor is talking on Edge's voice: an Edge line waits its turn
+    if (!radioCur && nx && nx.kk === 'wait' && performance.now() - nx.kkT < 12000) return;   // a Kokoro line still being made holds the radio up to 12 s, then Edge speaks it
     f(dt);
     const n = radioCur; if (n && n.tts) { if (!n.spoken) { if (heard[heard.length - 1] === 'undefined silent') heard[heard.length - 1] = 'AI ' + n.voice; aiSpeak(n); }
       else if (n.u) { const age = performance.now() - n.t0; if ((!n.started && age > 4000) || age > 6000 + n.text.length * 110) { log('AI RADIO voice stalled (' + (n.started ? 'no end' : 'never started') + '); line skipped'); n.u = null; speechSynthesis.cancel(); radioT = 0.1; } } } }; }
 // the instructor waits while a chatter line is speaking (both use the browser's one speech queue)
-{ const f = insNext; insNext = function () { if (radioCur && radioCur.tts) return; return f.apply(this, arguments); }; }
+{ const f = insNext; insNext = function () { if (radioCur && radioCur.tts && radioCur.u) return; return f.apply(this, arguments); }; }
 // pressing X cuts a spoken chatter line, like it ducks the recorded radio
 { const f = vcHold; vcHold = function (on) { if (on && !VC.held && radioCur && radioCur.tts && radioCur.u && window.speechSynthesis) { radioCur.u = null; speechSynthesis.cancel(); radioT = 0.1; } return f.apply(this, arguments); }; }
 // ----- talking to Shilo Control -----
@@ -4943,12 +4959,12 @@ async function aiTalk(heard) { if (AI.talkBusy) { say('Shilo Control is still an
     const user = 'Live picture now:\n' + aiState() + '\n\nActions the game offers right now: ' + labels.join(' | ') + ' (or none)\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"';
     const msgs = [...AI.hist.slice(-8), { role: 'user', content: user }];
     const out = await aiCall(AI_TALK_SYS, msgs, AI_TALK_SCHEMA, 800, 'Shilo Control');
-    if (!out) { radioQ.push({ tts: true, voice: 'ctlA', who: 'Shilo Control', text: 'Shofar four-one, Shilo Control, say again, you are broken.' }); say('Live AI did not answer: ' + AI.lastErr); return; }
+    if (!out) { aiLine('ctlA', 'Shofar four-one, Shilo Control, say again, you are broken.', true); say('Live AI did not answer: ' + AI.lastErr); return; }
     const act = (out.action || '').trim().toLowerCase(), i = labels.findIndex(l => l.toLowerCase() === act);
     AI.hist.push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) }); if (AI.hist.length > 12) AI.hist.splice(0, AI.hist.length - 12);
     log('AI TALK: "' + heard + '" -> ' + (i >= 0 ? 'action ' + labels[i] : 'reply'));
     if (i >= 0) { const o = opts[i]; radioQ.length = 0; radioId(typeof o.r === 'function' ? o.r() : o.r); return; }   /* the game's own clearance and recorded answer */
-    if (out.reply) radioQ.push({ tts: true, voice: 'ctlA', who: 'Shilo Control', text: out.reply.slice(0, 300) });
+    if (out.reply) aiLine('ctlA', out.reply.slice(0, 300), true);
   } finally { AI.talkBusy = false; } }
 { const f = vcRun; vcRun = function (alts, why) { const m = f(alts, why); if (m && !m.refuse) return m;
     const heard = alts && alts[0] ? String(alts[0]) : '', n = vcNorm(heard);
@@ -4973,7 +4989,7 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
   $('aimodel').onchange = e => { AI.model = e.target.value; AI.buf = []; try { localStorage.setItem('shofarAiModel', AI.model); } catch (x) {} log('live AI radio model: ' + AI.model); aiStatus(); };
   $('aitest').onclick = async e => { e.preventDefault(); if (!AI.key) { aiStatus(); return; } startAudio(); AI.bad = false; AI.fails = 0; $('aistat').textContent = 'Calling Shilo Control...'; $('aistat').style.color = '#b8c7d6';
     const out = await aiCall(AI_TALK_SYS, [{ role: 'user', content: 'Live picture now:\n' + aiState() + '\n\nActions the game offers right now: none\n\nThe pilot said: "Shilo Control, Shofar four-one, radio check, how do you hear me?"' }], AI_TALK_SCHEMA, 800, 'test');
-    if (out && out.reply) { aiStatus(); $('aistat').textContent += ' Test reply: ' + out.reply; const v = AI.voices.ctlA; if (window.speechSynthesis && v) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(aiSpoken(out.reply)); u.voice = v; u.lang = v.lang; u.rate = 1.08; speechSynthesis.speak(u); } } }; aiStatus(); }
+    if (out && out.reply) { aiStatus(); $('aistat').textContent += ' Test reply: ' + out.reply; const v = AI.voices.ctlA; if (window.speechSynthesis && v) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(aiCadence(aiSpoken(out.reply))); u.voice = v; u.lang = v.lang; u.rate = 1.04; speechSynthesis.speak(u); } } }; aiStatus(); }
 // the flight record: totals at the end, never the key
 { const f = log; log = function (m) { if ((m === 'session ended' || /^flight ended from the cockpit/.test(m)) && AI.calls) f('AI totals: ' + AI.calls + ' calls, ' + AI.inTok + ' in / ' + AI.outTok + ' out tokens, about $' + AI.cost.toFixed(3) + ', model ' + AI.model + (AI.ms.length ? ', median ' + (AI.ms.slice().sort((a, b) => a - b)[AI.ms.length >> 1] / 1000).toFixed(1) + ' s' : ''));
     return f.apply(this, arguments); }; }
@@ -5139,6 +5155,91 @@ VC_CMDS.push(['WEAPONS', 'guns gimbal / guns fixed', /^((set|switch|select) )?(t
 VC_FIXED.push('guns gimbal', 'guns fixed');
 if (Q.has('debug')) window.__gun = { GUN, GUN_TUR, gunSet, gunToggle, gunTrack, gunPanel, gunPanelDraw, cone: GUN_CONE / D2R, ring: GUN_RING };
 
+// ===== 12_zkokoro.js =====
+// ===== KOKORO VOICES IN THE PAGE (build BH, 12 Dec 2026) =====
+// Tov, 12 Dec, after the first live AI radio test: "any way to make the voice more human?" He picked Kokoro in the page: the live AI lines are now spoken
+// by the same Kokoro voices that recorded the radio (tools/voices.py), and they go through the radio filter and come from the speaker's direction like
+// every recorded line. Edge's natural voices stay as the fallback until the pack is loaded, or if a line takes too long to make.
+// The engine: Kokoro 82M (int8 ONNX) on onnxruntime-web, single thread, in a worker so the frame rate holds while it speaks; espeak-ng (wasm) turns the
+// words into phonemes, with the same hand-written Hebrew phonemes as the recorded lines. Everything comes from one file, Shofar voices.pack (110 MB, built
+// by tools/voicepack.py), picked once on the start page and kept in the browser's storage, like the Whisper model.
+const KK = { state: 'none', workers: [], q: [], err: '', job: 0, cb: {}, ms: [], meta: null };
+const KK_WORKER = `
+let ORT, phon, sess, V, vocab, ipa, pat, meta;
+const PUNCT = /(\\s*[;:,.!?\\u2014\\u2026"()]+\\s*)+/g;
+async function espeak(text, lang) { const out = await phon.phonemize(text, lang); return out.join(' '); }
+async function phonemes(text, lang) {
+  // the Hebrew words first, by hand; then punctuation kept as it is; the rest through espeak-ng
+  const segs = []; let pos = 0; for (const m of text.matchAll(pat)) { if (m.index > pos) segs.push([0, text.slice(pos, m.index)]); segs.push([1, ipa[m[1]]]); pos = m.index + m[0].length; } if (pos < text.length) segs.push([0, text.slice(pos)]);
+  let s = ''; for (const [isIpa, t] of segs) { if (isIpa) { s += t; continue; } let p = 0; for (const m of t.matchAll(PUNCT)) { if (m.index > p) s += await espeak(t.slice(p, m.index), lang); s += m[0]; p = m.index + m[0].length; } if (p < t.length) s += await espeak(t.slice(p), lang); }
+  s = s.replace(/\u02b2/g, 'j').replace(/r/g, '\\u0279').replace(/x/g, 'k').replace(/\\u026c/g, 'l').replace(/ z(?=[;:,.!?\\u2014\\u2026" ]|$)/g, 'z');
+  if (lang === 'en-us') s = s.replace(/(?<=n\\u02c8a\\u026a)ti(?!\\u02d0)/g, 'di');
+  return s.trim(); }
+async function say(text, spk, speed) { const v = meta[spk]; const ph = await phonemes(text, v.lang); const ids = []; for (const c of ph) { const i = vocab[c]; if (i !== undefined) ids.push(i); }
+  const out = []; for (let a = 0; a < ids.length; a += 500) { const part = ids.slice(a, a + 500), n = part.length, row = Math.min(n, 509);
+    const style = new Float32Array(V.buffer, V.byteOffset + (v.i * 510 + row) * 256 * 4, 256);
+    const feeds = { tokens: new ORT.Tensor('int64', BigInt64Array.from([0, ...part, 0].map(BigInt)), [1, n + 2]), style: new ORT.Tensor('float32', style.slice(), [1, 256]), speed: new ORT.Tensor('float32', [speed], [1]) };
+    const r = await sess.run(feeds); out.push(r.audio.data); }
+  const pad0 = Math.round(24000 * 0.08), pad1 = Math.round(24000 * 0.12), len = out.reduce((s, a) => s + a.length, 0), pcm = new Float32Array(pad0 + len + pad1); let o = pad0; for (const a of out) { pcm.set(a, o); o += a.length; }
+  return { pcm, ph }; }
+onmessage = async e => { const d = e.data;
+  try {
+    if (d.kind === 'init') { const st = m => postMessage({ kind: 'step', m }); st('start'); ORT = self.ort; self.__ortWasm = d.wasm; st('ort'); phon = await self.__phon; st('phonemizer'); ORT.env.wasm.numThreads = 1; ORT.env.wasm.proxy = false;
+      sess = await ORT.InferenceSession.create(new Uint8Array(d.model), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+      st('model'); V = new Float32Array(d.voices); vocab = d.vocab; ipa = d.ipa; meta = d.meta;
+      pat = new RegExp("(?<![\\\\w'])(" + Object.keys(ipa).sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\$&')).join('|') + ")(?![\\\\w-])", 'g');
+      const t0 = performance.now(); st('ph ' + await phonemes('Shilo Control, kibalti.', 'en-us')); await say('Shilo Control, kibalti.', 'ctlA', 1.08); postMessage({ kind: 'init', ok: true, warm: Math.round(performance.now() - t0) }); return; }
+    if (d.kind === 'say') { const t0 = performance.now(), r = await say(d.text, d.spk, d.speed || 1.08); postMessage({ kind: 'say', job: d.job, pcm: r.pcm, ph: r.ph, ms: Math.round(performance.now() - t0) }, [r.pcm.buffer]); } }
+  catch (err) { postMessage({ kind: d.kind, job: d.job, err: String(err && err.message || err) }); } };`;
+function kkDb(mode, fn) { return new Promise(res => { let r; try { r = indexedDB.open('shofarKokoro', 1); } catch (e) { return res(null); }
+  r.onupgradeneeded = () => r.result.createObjectStore('m'); r.onerror = () => res(null);
+  r.onsuccess = () => { try { const tx = r.result.transaction('m', mode), q = fn(tx.objectStore('m')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => res(null); } catch (e) { res(null); } }; }); }
+function kkParse(buf) { const u = new Uint8Array(buf), magic = new TextDecoder().decode(u.subarray(0, 10)); if (magic !== 'SHOFARVP1\n') throw new Error('this file is not a Shofar voice pack');
+  const hl = new DataView(buf).getUint32(10, true), hdr = JSON.parse(new TextDecoder().decode(u.subarray(14, 14 + hl))), base = 14 + hl, part = n => buf.slice(base + hdr.parts[n][0], base + hdr.parts[n][0] + hdr.parts[n][1]);
+  return { hdr, part }; }
+// Two engines, each in its own worker on its own core. A line is cut into sentences and the sentences are made side by side, so a two-sentence answer
+// takes about as long as its longer sentence. Shilo Control's answers to you go ahead of background chatter in the queue.
+const KK_N = 2;
+async function kkStart(buf, from) { KK.state = 'loading'; KK.err = ''; kkStatus();
+  try { const { hdr, part } = kkParse(buf); KK.meta = hdr.voices; if (hdr.v < 4) throw new Error('old voice pack, build it again');
+    (KK.workers || []).forEach(x => x.w.terminate()); KK.workers = []; KK.q = []; KK.cb = {}; let up = 0;
+    const src = URL.createObjectURL(new Blob([part('ort'), '\n', part('phon'), '\n', KK_WORKER], { type: 'text/javascript' }));   /* one classic worker holding all three scripts: from file:// the browser refuses module workers, import() and importScripts of blob URLs */
+    for (let i = 0; i < KK_N; i++) { const w = new Worker(src), x = { w, busy: false, ok: false }; KK.workers.push(x);
+      w.onmessage = e => { const d = e.data;
+        if (d.kind === 'init') { if (d.ok && !d.err) { x.ok = true; up++; if (up === 1) { KK.state = 'ready'; log('kokoro voices: ready (' + from + '), first line made in ' + (d.warm / 1000).toFixed(1) + ' s'); kkStatus(); } else log('kokoro voices: engine ' + (i + 1) + ' ready'); kkNext(); }
+          else if (!up && KK.workers.every(y => !y.ok)) { KK.state = 'failed'; KK.err = d.err || 'the engine did not start'; log('kokoro voices: failed: ' + KK.err); kkStatus(); } return; }
+        if (d.kind === 'step') return;
+        x.busy = false; const cb = KK.cb[d.job]; delete KK.cb[d.job]; if (cb) cb(d); kkNext(); };
+      w.onerror = e => { x.ok = false; log('kokoro voices: engine ' + (i + 1) + ' error ' + (e.message || '')); if (!KK.workers.some(y => y.ok)) { KK.state = 'failed'; KK.err = e.message || 'worker error'; kkStatus(); } };
+      const wasm = part('wasm'), model = part('model'), voices = part('voices');
+      w.postMessage({ kind: 'init', wasm, model, voices, vocab: hdr.vocab, ipa: hdr.ipa, meta: hdr.voices }, [wasm, model, voices]); }
+  } catch (e) { KK.state = 'failed'; KK.err = e.message; log('kokoro voices: ' + e.message); kkStatus(); } }
+function kkNext() { for (const x of KK.workers || []) { if (!x.ok || x.busy || !KK.q.length) continue; const j = KK.q.shift(); x.busy = true; x.w.postMessage({ kind: 'say', job: j.job, text: j.text, spk: j.spk }); } }
+function kkPiece(text, spk, first) { return new Promise(res => { const job = ++KK.job;
+  KK.cb[job] = d => { if (d.err) { log('kokoro voices: ' + d.err); res(null); return; } KK.ms.push(d.ms); if (KK.ms.length > 30) KK.ms.shift(); res(d.pcm); };
+  const j = { job, text, spk }; if (first) { const k = KK.q.findIndex(y => !y.first); j.first = true; KK.q.splice(k < 0 ? KK.q.length : k, 0, j); } else KK.q.push(j); kkNext(); }); }
+// Make one line. Resolves to a Float32Array at 24 kHz, or null if the engine is not ready or a piece fails. first: an answer to the pilot, made before chatter.
+async function kkSay(text, spk, first) { if (KK.state !== 'ready' || !KK.meta || !KK.meta[spk]) return null;
+  const parts = []; for (const p of text.match(/[^.!?]+[.!?]*["']?\s*|[.!?]+/g) || [text]) { const t = p.trim(); if (!t) continue; if (parts.length && (parts[parts.length - 1].length < 14 || t.length < 8)) parts[parts.length - 1] += ' ' + t; else parts.push(t); }
+  const pcs = await Promise.all(parts.map(t => kkPiece(t, spk, first))); if (pcs.some(x => !x)) return null;
+  const pcm = new Float32Array(pcs.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of pcs) { pcm.set(x, o); o += x.length; } return pcm; }
+function kkPick() { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pack';
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const buf = await f.arrayBuffer(); log('kokoro voices: pack picked, ' + f.name + ', ' + (buf.byteLength / 1e6).toFixed(0) + ' MB');
+    try { kkParse(buf); } catch (e) { KK.state = 'failed'; KK.err = e.message; kkStatus(); return; }
+    const saved = await kkDb('readwrite', s => s.put(buf.slice(0), 'pack')); if (saved === null) log('kokoro voices: could not keep the pack in the browser, pick it again next time');
+    kkStart(buf, f.name); };
+  inp.click(); }
+async function kkBoot() { const m = await kkDb('readonly', s => s.get('pack')); if (m && m.byteLength) kkStart(m, 'kept pack, ' + (m.byteLength / 1e6).toFixed(0) + ' MB'); else kkStatus(); }
+function kkStatus() { const el = $('kkstat'); if (!el) return; const avg = KK.ms.length ? ' Last lines took ' + (KK.ms.reduce((a, b) => a + b, 0) / KK.ms.length / 1000).toFixed(1) + ' s each to make.' : '';
+  el.textContent = { none: 'Kokoro voices: no pack yet. Click Load voice pack and pick "Shofar voices.pack" in Downloads\\Shofar\\Tools. Until then Edge voices speak the AI lines.',
+    loading: 'Kokoro voices: loading the pack...', ready: 'Kokoro voices: ready, offline. AI lines sound like the recorded radio.' + avg,
+    failed: 'Kokoro voices: failed (' + KK.err + '). Edge voices speak the AI lines.' }[KK.state];
+  el.style.color = KK.state === 'ready' ? '#9fe0a0' : KK.state === 'failed' ? '#ff8a7a' : '#e0c070'; }
+{ const st = $('aistat'); if (st) { const d = document.createElement('div'); d.style.cssText = 'margin-top:6px;font:13px Inter,sans-serif'; d.innerHTML = '<button id="kkload">Load voice pack</button> <span id="kkstat"></span>'; st.after(d);
+    $('kkload').onclick = e => { e.preventDefault(); kkPick(); }; } kkBoot(); }
+if (Q.has('debug')) window.__kk = { KK, start: (buf, from) => kkStart(buf, from || 'test'), say: async (t, s) => { const p = await kkSay(t, s); return p && { n: p.length, peak: p.reduce((m, x) => Math.max(m, Math.abs(x)), 0) }; },
+  pcm: async (t, s) => { const p = await kkSay(t, s); if (!p) return null; const i = new Int16Array(p.length); for (let k = 0; k < p.length; k++) i[k] = Math.max(-32767, Math.min(32767, p[k] * 32767)); let b = ''; const u = new Uint8Array(i.buffer); for (let k = 0; k < u.length; k += 8192) b += String.fromCharCode.apply(null, u.subarray(k, k + 8192)); return btoa(b); } };
+
 // ===== 12_zsig.js =====
 // ===== WAKE METER (build BB, 11 Dec 2026) =====
 // Tov asked for a signature readout in the cockpit that grows when he emits and shrinks when he goes quiet. It pays homage to the
@@ -5207,7 +5308,7 @@ if (Q.has('debug')) window.__sig = { SIG, sigDraw, sigPanel, sigRaiders, sigEcho
 function audioCheck(why) { const C = sound.ctx; if (!C) { log('audio ' + why + ': not started'); return; } if (C.state !== 'running') C.resume(); log('audio ' + why + ': ' + C.state + ', ' + C.sampleRate + ' Hz, output ' + (C.sinkId && typeof C.sinkId === 'string' ? C.sinkId : 'system default')); }
 function restartAudio(why) { const old = sound.ctx; if (!old) return; sound.ctx = null; startAudio(); try { old.close(); } catch (e) {} audioCheck('rebuilt, ' + why); }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) { let t = 0; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(t); t = setTimeout(() => restartAudio('sound devices changed'), 1200); }); }
-const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, listen() {}, waiting() { return false; }, bay() {}, klaxon() {}, clamp() {}, door() {}, field() {} };
+const sound = { ctx: null, cue() {}, chirp() {}, update() {}, play() { return 0; }, playPcm() { return 0; }, listen() {}, waiting() { return false; }, bay() {}, klaxon() {}, clamp() {}, door() {}, field() {} };
 function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
   const C = new (window.AudioContext || window.webkitAudioContext)(); sound.ctx = C;
   const comp = C.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(C.destination);
@@ -5312,7 +5413,10 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     : v === 'kinor' ? patrol[0].getWorldPosition(_sp) : v === 'benayahu' ? benayahu.getWorldPosition(_sp) : v === 'yoav' ? yoav.getWorldPosition(_sp) : v === 'yehoshua' ? yehoshua.getWorldPosition(_sp) : null;
   const setP = (pn, p) => { if (pn.positionX) { pn.positionX.value = p.x; pn.positionY.value = p.y; pn.positionZ.value = p.z; } else pn.setPosition(p.x, p.y, p.z); };
   let live = null;
-  sound.play = (id, v) => { const b = bufs[id]; if (!b) return 0; const s = C.createBufferSource(); s.buffer = b; const g = C.createGain(); g.gain.value = 1.6;
+  // build BH: a line made in the page by the Kokoro engine (24 kHz mono) plays exactly like a recorded one
+  sound.playPcm = (pcm, v) => { const b = C.createBuffer(1, pcm.length, 24000); b.copyToChannel(pcm, 0); return playBuf(b, v); };
+  sound.play = (id, v) => { const b = bufs[id]; if (!b) return 0; return playBuf(b, v); };
+  const playBuf = (b, v) => { const s = C.createBufferSource(); s.buffer = b; const g = C.createGain(); g.gain.value = 1.6;
     const pn = C.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0; pn.refDistance = 1;     // direction only; every voice arrives at radio level
     s.connect(g); if (v === 'warn') { g.gain.value = 1.4; g.connect(gunIn); s.start(); return b.duration; }   // the cockpit's warning voice: dry, centred, no radio filter, no delay
     if (v === 'pilot' || v === 'tutor') { g.connect(rbus); live = null; s.start(C.currentTime + 0.12); return b.duration + 0.12; }   // your own voice sits in the middle of your head
