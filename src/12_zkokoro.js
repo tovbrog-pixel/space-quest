@@ -5,7 +5,7 @@
 // The engine: Kokoro 82M (int8 ONNX) on onnxruntime-web, single thread, in a worker so the frame rate holds while it speaks; espeak-ng (wasm) turns the
 // words into phonemes, with the same hand-written Hebrew phonemes as the recorded lines. Everything comes from one file, Shofar voices.pack (110 MB, built
 // by tools/voicepack.py), picked once on the start page and kept in the browser's storage, like the Whisper model.
-const KK = { state: 'none', workers: [], q: [], err: '', job: 0, cb: {}, ms: [], meta: null };
+const KK = { state: 'none', workers: [], q: [], err: '', job: 0, cb: {}, ms: [], meta: null, cache: new Map(), hits: 0, warm: [] };
 const KK_WORKER = `
 let ORT, phon, sess, V, vocab, ipa, pat, meta;
 const PUNCT = /(\\s*[;:,.!?\\u2014\\u2026"()]+\\s*)+/g;
@@ -48,7 +48,7 @@ async function kkStart(buf, from) { KK.state = 'loading'; KK.err = ''; kkStatus(
     const src = URL.createObjectURL(new Blob([part('ort'), '\n', part('phon'), '\n', KK_WORKER], { type: 'text/javascript' }));   /* one classic worker holding all three scripts: from file:// the browser refuses module workers, import() and importScripts of blob URLs */
     for (let i = 0; i < KK_N; i++) { const w = new Worker(src), x = { w, busy: false, ok: false }; KK.workers.push(x);
       w.onmessage = e => { const d = e.data;
-        if (d.kind === 'init') { if (d.ok && !d.err) { x.ok = true; up++; if (up === 1) { KK.state = 'ready'; log('kokoro voices: ready (' + from + '), first line made in ' + (d.warm / 1000).toFixed(1) + ' s'); kkStatus(); } else log('kokoro voices: engine ' + (i + 1) + ' ready'); kkNext(); }
+        if (d.kind === 'init') { if (d.ok && !d.err) { x.ok = true; up++; if (up === 1) { KK.state = 'ready'; setTimeout(() => kkWarm([]), 500); log('kokoro voices: ready (' + from + '), first line made in ' + (d.warm / 1000).toFixed(1) + ' s'); kkStatus(); } else log('kokoro voices: engine ' + (i + 1) + ' ready'); kkNext(); }
           else if (!up && KK.workers.every(y => !y.ok)) { KK.state = 'failed'; KK.err = d.err || 'the engine did not start'; log('kokoro voices: failed: ' + KK.err); kkStatus(); } return; }
         if (d.kind === 'step') return;
         x.busy = false; const cb = KK.cb[d.job]; delete KK.cb[d.job]; if (cb) cb(d); kkNext(); };
@@ -56,13 +56,30 @@ async function kkStart(buf, from) { KK.state = 'loading'; KK.err = ''; kkStatus(
       const wasm = part('wasm'), model = part('model'), voices = part('voices');
       w.postMessage({ kind: 'init', wasm, model, voices, vocab: hdr.vocab, ipa: hdr.ipa, meta: hdr.voices }, [wasm, model, voices]); }
   } catch (e) { KK.state = 'failed'; KK.err = e.message; log('kokoro voices: ' + e.message); kkStatus(); } }
-function kkNext() { for (const x of KK.workers || []) { if (!x.ok || x.busy || !KK.q.length) continue; const j = KK.q.shift(); x.busy = true; x.w.postMessage({ kind: 'say', job: j.job, text: j.text, spk: j.spk }); } }
-function kkPiece(text, spk, first) { return new Promise(res => { const job = ++KK.job;
+// BL (BK flight: a line took a median 7.3 s to make, Shilo's replies 13.2 s, because replies waited behind chatter pieces on both engines):
+// engine 1 makes only replies to the pilot; the other engines make chatter, and warm-up pieces when nothing else waits. Every piece made is kept
+// (KK.cache), and the wingman's fixed acknowledgements are made once at start (kkWarm), so "Two, kibalti." plays with no wait at all.
+function kkNext() { const W = KK.workers || [], many = W.filter(x => x.ok).length > 1;
+  for (let i = 0; i < W.length; i++) { const x = W[i]; if (!x.ok || x.busy || !KK.q.length) continue;
+    let k = KK.q.findIndex(y => y.first); if (k < 0 && !(many && i === 0)) { k = KK.q.findIndex(y => !y.warm); if (k < 0) k = 0; } if (k < 0) continue;
+    const j = KK.q.splice(k, 1)[0]; x.busy = true; x.w.postMessage({ kind: 'say', job: j.job, text: j.text, spk: j.spk }); } }
+function kkPiece(text, spk, first) { const key = spk + '|' + text, hit = KK.cache.get(key); if (hit) { KK.hits++; return Promise.resolve(hit); }
+  return new Promise(res0 => { const job = ++KK.job, res = p => { if (p) { KK.cache.set(key, p); if (KK.cache.size > 400) KK.cache.delete(KK.cache.keys().next().value); } res0(p); };
   KK.cb[job] = d => { if (d.err) { log('kokoro voices: ' + d.err); res(null); return; } KK.ms.push(d.ms); if (KK.ms.length > 30) KK.ms.shift(); res(d.pcm); };
-  const j = { job, text, spk }; if (first) { const k = KK.q.findIndex(y => !y.first); j.first = true; KK.q.splice(k < 0 ? KK.q.length : k, 0, j); } else KK.q.push(j); kkNext(); }); }
+  const j = { job, text, spk }; if (first === 'warm') { j.warm = true; KK.q.push(j); } else if (first) { const k = KK.q.findIndex(y => !y.first); j.first = true; KK.q.splice(k < 0 ? KK.q.length : k, 0, j); } else { const k = KK.q.findIndex(y => y.warm); KK.q.splice(k < 0 ? KK.q.length : k, 0, j); } kkNext(); }); }
+const kkSpk = spk => (KK.meta && !KK.meta[spk] && KK_ALIAS[spk]) ? KK_ALIAS[spk] : spk;
+// a reply is cut at sentence ends and at commas into short pieces (10 letters or more), each made on its own, so the first words can go on the air
+// while the rest is still being made
+function kkCut(text) { const parts = []; for (const p of text.match(/[^.!?,;]+[.!?,;]*["']?\s*|[.!?,;]+/g) || [text]) { const t = p.trim(); if (!t) continue; const L = parts.length && parts[parts.length - 1];
+    if (L && (L.length < 10 || (t.length < 10 && /[,;]$/.test(L)) || (/[,;]$/.test(L) && L.length < 22))) parts[parts.length - 1] += ' ' + t; else parts.push(t); }
+  if (parts.length > 1 && parts[parts.length - 1].length < 6) { const t = parts.pop(); parts[parts.length - 1] += ' ' + t; } return parts; }
+function kkStream(text, spk) { spk = kkSpk(spk); if (KK.state !== 'ready' || !KK.meta || !KK.meta[spk]) return null; return kkCut(text).map(t => kkPiece(t, spk, true)); }
+function kkWarm(list) { KK.warm = KK.warm.concat(list); if (KK.state !== 'ready') return; const L = KK.warm; KK.warm = []; let n = 0; const t0 = performance.now();
+  const all = []; for (const [spk0, text] of L) { const spk = kkSpk(spk0); if (!KK.meta[spk]) continue; for (const t of kkCut(text)) { if (/\{t\}/.test(t) || KK.cache.has(spk + '|' + t)) continue; n++; all.push(kkPiece(t, spk, 'warm')); } }
+  if (n) Promise.all(all).then(() => log('kokoro voices: ' + n + ' fixed acknowledgements made ahead in ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s; they now play with no wait')); }
 // Make one line. Resolves to a Float32Array at 24 kHz, or null if the engine is not ready or a piece fails. first: an answer to the pilot, made before chatter.
 const KK_ALIAS = { wing: 'exch' };   /* build BI: two borrows the exchange voice until a pack holds his own */
-async function kkSay(text, spk, first) { if (KK.meta && !KK.meta[spk] && KK_ALIAS[spk]) spk = KK_ALIAS[spk]; if (KK.state !== 'ready' || !KK.meta || !KK.meta[spk]) return null;
+async function kkSay(text, spk, first) { spk = kkSpk(spk); if (KK.state !== 'ready' || !KK.meta || !KK.meta[spk]) return null;
   const parts = []; for (const p of text.match(/[^.!?]+[.!?]*["']?\s*|[.!?]+/g) || [text]) { const t = p.trim(); if (!t) continue; if (parts.length && (parts[parts.length - 1].length < 14 || t.length < 8)) parts[parts.length - 1] += ' ' + t; else parts.push(t); }
   const pcs = await Promise.all(parts.map(t => kkPiece(t, spk, first))); if (pcs.some(x => !x)) return null;
   const pcm = new Float32Array(pcs.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of pcs) { pcm.set(x, o); o += x.length; } return pcm; }
@@ -82,3 +99,5 @@ function kkStatus() { const el = $('kkstat'); if (!el) return; const avg = KK.ms
     $('kkload').onclick = e => { e.preventDefault(); kkPick(); }; } kkBoot(); }
 if (Q.has('debug')) window.__kk = { KK, start: (buf, from) => kkStart(buf, from || 'test'), say: async (t, s) => { const p = await kkSay(t, s); return p && { n: p.length, peak: p.reduce((m, x) => Math.max(m, Math.abs(x)), 0) }; },
   pcm: async (t, s) => { const p = await kkSay(t, s); if (!p) return null; const i = new Int16Array(p.length); for (let k = 0; k < p.length; k++) i[k] = Math.max(-32767, Math.min(32767, p[k] * 32767)); let b = ''; const u = new Uint8Array(i.buffer); for (let k = 0; k < u.length; k += 8192) b += String.fromCharCode.apply(null, u.subarray(k, k + 8192)); return btoa(b); } };
+/* BL: each acknowledgement opens with a fixed sentence. Those are made once when the voice pack is ready, so he answers the instant the order is read */
+kkWarm(Object.entries(PW_ACK).flatMap(([k, L]) => L.map(x => [k === 'launch' ? 'ctlA' : 'wing', x])).concat([['wing', 'Two, stand by.'], ['ctlA', 'Shofar One, Shilo Control, go ahead.'], ['ctlA', 'Shofar One, Shilo Control.']]));

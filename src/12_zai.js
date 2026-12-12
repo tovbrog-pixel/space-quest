@@ -59,7 +59,14 @@ Rules:
 - Never address Shofar One and never clear anyone to the fighter bay; the pilot's own calls are handled elsewhere.
 - Every exchange new: no line may repeat or closely paraphrase a line in the list of lines already heard. Vary speakers, topics and openings.`;
 // build BI (Tov 12 Dec: "If it isn't understood, can the AI respond naturally?"): every station asks back like a real radio operator
+// BL (Tov after the BK flight: "how come I can't have a conversation with any of the stations?", "maybe it should be more banter too"):
+// after a station answers, what you say in the next AI_CONV_S seconds goes to that same station with no name and no wake word, and every station may chat.
+const AI_CONV_S = 20; AI.conv = null;
+function aiConv(to) { AI.conv = { to, t: performance.now() }; }
+function aiConvOpen(n) { const c = AI.conv; if (!c || !aiReady() || AI.bad || performance.now() - c.t > AI_CONV_S * 1000 || !n || n.split(' ').length < 2 || (typeof AI_NOISE !== 'undefined' && AI_NOISE.test(n))) return null;
+  return c.to === 'wing' ? (pwUp() ? 'Shofar Two, ' : null) : c.to === 'shilo' ? 'Shilo Control, ' : AI_SHIPS[c.to] ? AI_SHIPS[c.to].name + ', ' : null; }
 const AI_UNCLEAR = `
+- The pilot enjoys talking on the net. When he chats, jokes, grumbles or asks how things are, talk back in character: one or two short sentences, warm, with dry humour where it fits, and now and then a question back to him. Remember what the two of you said earlier in this conversation and build on it. A follow-up with no callsign in it is still meant for you.
 - If the words are garbled, cut off or make no sense, answer like a real radio operator: ask for a say-again ("Shofar One, say again"), or name the part you did not get and ask about it ("Shofar One, say again the ship's name"), or offer your best guess and ask him to confirm. Never act on a guess.`;
 const AI_TALK_SYS = AI_WORLD + `
 Your job now: you are Shilo Control answering the pilot, Shofar One, who just keyed the radio. The pilot's words come from speech recognition and may be misheard (Shilo can come out as Shalom, silo or Sheila).
@@ -120,7 +127,10 @@ async function aiRefill() { const now = performance.now(); if (!aiReady() || AI.
 function aiHeard(text) { AI.said.push(text); if (AI.said.length > 80) AI.said.splice(0, AI.said.length - 80); try { localStorage.setItem('shofarAiSaid', JSON.stringify(AI.said)); } catch (e) {} }
 // a generated line joins the radio queue; with the Kokoro pack loaded (build BH) its audio starts being made at once, so it is usually ready by its turn
 function aiLine(voice, text, first) { if (radioQ.length >= 12) return; const it = { tts: true, voice, who: AI_SPK[voice], text };
-  if (typeof KK !== 'undefined' && KK.state === 'ready') { it.kk = 'wait'; it.kkT = performance.now(); kkSay(text, voice, first).then(p => { it.pcm = p; it.kk = p ? 'ok' : 'fail'; it.kkDone = performance.now(); }); }
+  if (typeof KK !== 'undefined' && KK.state === 'ready') { it.kk = 'wait'; it.kkT = performance.now();
+    const ps = first ? kkStream(text, voice) : null;   /* BL: a reply goes on the air as soon as its first words are made; the rest follows piece by piece */
+    if (ps && ps.length) { it.more = ps.slice(1).map(p => { const m = { done: false, pcm: null }; p.then(x => { m.pcm = x; m.done = true; }); return m; }); it.moreI = 0; ps[0].then(p => { it.pcm = p; it.kk = p ? 'ok' : 'fail'; it.kkDone = performance.now(); }); }
+    else kkSay(text, voice, first).then(p => { it.pcm = p; it.kk = p ? 'ok' : 'fail'; it.kkDone = performance.now(); }); }
   if (!first) { radioQ.push(it); return; }
   // BK: an answer to you goes to the head of the queue and cuts a background chatter line that is on the air (on the BJ flight one reply waited 6.8 s behind chatter)
   it.first = true; let i = 0; while (i < radioQ.length && radioQ[i].first) i++; radioQ.splice(i, 0, it); radioGap = 0;
@@ -133,8 +143,8 @@ function aiQueue(lines) { for (const l of lines) aiLine(l.speaker, l.text); }
       if (ambT - dt <= 0 && !radioQ.length && !radioCur && AI.buf.length && Math.random() < 0.8) { ambT = 28 + Math.random() * 30; aiQueue(AI.buf.shift().lines); return; } }
     f(dt); }; }
 // ----- speaking a line: the radio queue's turn order, an Edge voice, squelch either side -----
-function aiSpeak(n) { n.spoken = true; let v = AI.voices[n.voice]; if (n.retried && window.speechSynthesis) v = speechSynthesis.getVoices().find(x => x.localService && /^en/i.test(x.lang)) || v;   /* BK: an online voice that never started gets one try on a voice built into Windows */ else aiHeard(n.text);
-  if (n.pcm && sound.ctx) { const d = sound.playPcm(n.pcm, n.voice); if (d) { radioT = d + 0.2; log('AI RADIO ' + n.who + ' (Kokoro, made in ' + (((n.kkDone || performance.now()) - n.kkT) / 1000).toFixed(1) + ' s): ' + n.text); return; } }
+function aiSpeak(n) { n.spoken = true; if (n.first && AI.conv) AI.conv.t = performance.now() + Math.min(8000, n.text.length * 60);   /* the talk window opens when the answer ends */ let v = AI.voices[n.voice]; if (n.retried && window.speechSynthesis) v = speechSynthesis.getVoices().find(x => x.localService && /^en/i.test(x.lang)) || v;   /* BK: an online voice that never started gets one try on a voice built into Windows */ else aiHeard(n.text);
+  if (n.pcm && sound.ctx) { const d = sound.playPcm(n.pcm, n.voice); if (d) { radioT = d + 0.2; log('AI RADIO ' + n.who + ' (Kokoro, ' + (n.more ? 'first words' : 'made') + ' in ' + (((n.kkDone || performance.now()) - n.kkT) / 1000).toFixed(1) + ' s' + (n.more && n.more.length ? ', ' + (n.more.length + 1) + ' pieces' : '') + '): ' + n.text); return; } }
   log('AI RADIO ' + n.who + (n.kk ? ' (Edge, Kokoro ' + n.kk + ')' : '') + ': ' + n.text);
   if (!window.speechSynthesis || !v) { radioT = 2.2 + n.text.length / 15; return; }
   const u = new SpeechSynthesisUtterance(aiCadence(aiSpoken(n.text))); u.voice = v; u.lang = v.lang; u.rate = 1.04; u.pitch = 1; u.volume = 1;
@@ -144,7 +154,10 @@ function aiSpeak(n) { n.spoken = true; let v = AI.voices[n.voice]; if (n.retried
   if (speechSynthesis.paused) speechSynthesis.resume(); speechSynthesis.speak(u); }
 { const f = updateRadio; updateRadio = function (dt) {
     const nx = radioQ[0]; if (!radioCur && nx && nx.tts && !nx.pcm && typeof INS !== 'undefined' && INS.cur) return;   // the instructor is talking on Edge's voice: an Edge line waits its turn
-    if (!radioCur && nx && nx.kk === 'wait' && performance.now() - nx.kkT < 12000) return;   // a Kokoro line still being made holds the radio up to 12 s, then Edge speaks it
+    if (!radioCur && nx && nx.kk === 'wait' && performance.now() - nx.kkT < 12000) return;
+    { const c = radioCur; if (c && c.tts && c.spoken && c.pcm && c.more && c.moreI < c.more.length && radioT - dt < 0.22) { const m = c.more[c.moreI];   /* the next piece of a reply follows the one on the air */
+        if (m.done) { c.moreI++; c.moreW = 0; const d = m.pcm ? sound.playPcm(m.pcm, c.voice) : 0; radioT = d ? d + 0.1 + dt : 0.22 + dt; }
+        else if ((c.moreW = (c.moreW || 0) + dt) > 8) { log('AI RADIO: the rest of that reply was not made in 8 s; dropped'); c.moreI = c.more.length; } else radioT = 0.22 + dt; } }   // a Kokoro line still being made holds the radio up to 12 s, then Edge speaks it
     f(dt);
     const n = radioCur; if (n && n.tts) { if (!n.spoken) { if (heard[heard.length - 1] === 'undefined silent') heard[heard.length - 1] = 'AI ' + n.voice; aiSpeak(n); }
       else if (n.u) { const age = performance.now() - n.t0; if (!n.started && age > 2500 && !n.retried) { n.retried = true; AI.stalls = (AI.stalls || 0) + 1; log('AI RADIO voice did not start in 2.5 s; trying a Windows voice'); n.u = null; speechSynthesis.cancel(); n.spoken = false; }
@@ -157,7 +170,7 @@ function aiSpeak(n) { n.spoken = true; let v = AI.voices[n.voice]; if (n.retried
 const AI_ADDR = /^(\S+ ){0,2}(shilo|shiloh|silo|sheila|sealove|shalom|shiloe|control)\b/;
 const AI_TALK_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'action'], properties: { reply: { type: 'string' }, action: { type: 'string' } } };
 function aiShiloOptions() { const t = target; target = null; try { return commOptions(); } finally { target = t; } }   /* the panel's Shilo list, whatever ship is tracked */
-async function aiTalk(heard, unclear) { if (AI.talkBusy) { say('Shilo Control is still answering'); return; } AI.talkBusy = true; say('To Shilo Control: ' + heard); sound.cue('squelchOn');
+async function aiTalk(heard, unclear) { if (AI.talkBusy) { say('Shilo Control is still answering'); return; } AI.talkBusy = true; aiConv('shilo'); say('To Shilo Control: ' + heard); sound.cue('squelchOn');
   try { const opts = aiShiloOptions().list, labels = opts.map(o => o.label);
     const user = 'Live picture now:\n' + aiState() + '\n\nActions the game offers right now: ' + labels.join(' | ') + ' (or none)\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"';
     const ask = unclear ? user + '\n\n(These words matched no command and named no station. They may be misheard speech, or the pilot thinking aloud or noting something for his debrief. If they sound like a call to you or to anyone on the net, answer naturally as Shilo Control: ask for a say-again, ask about the unclear part, or offer your best guess and ask him to confirm. If they plainly sound like him talking to himself, leave reply empty and action none.)' : user;
@@ -168,10 +181,11 @@ async function aiTalk(heard, unclear) { if (AI.talkBusy) { say('Shilo Control is
     AI.hist.push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) }); if (AI.hist.length > 12) AI.hist.splice(0, AI.hist.length - 12);
     log('AI TALK' + (unclear ? ' (not understood)' : '') + ': "' + heard + '" -> ' + (i >= 0 ? 'action ' + labels[i] : out.reply ? 'reply' : 'no answer'));
     if (i >= 0) { const o = opts[i]; radioQ.length = 0; radioId(typeof o.r === 'function' ? o.r() : o.r); return; }   /* the game's own clearance and recorded answer */
-    if (out.reply) aiLine('ctlA', out.reply.slice(0, 300), true);
+    if (out.reply) { aiLine('ctlA', out.reply.slice(0, 300), true); aiConv('shilo'); }
   } finally { AI.talkBusy = false; } }
 { const f = vcRun; vcRun = function (alts, why) { const m = f(alts, why); if (m && !m.refuse) return m;
     const heard = alts && alts[0] ? String(alts[0]) : '', n = vcNorm(heard);
+    if (aiReady() && !AI.bad && heard && AI_ADDR.test(n) && n.split(' ').length < 3 && /^(?:\S+ )?(?:shilo|shiloh|silo|sheila|shiloe)(?: control)?$/.test(n)) { aiLine('ctlA', 'Shofar One, Shilo Control, go ahead.', true); aiConv('shilo'); log('VOICE CMD: "' + heard + '" -> Shilo Control answers the call (no AI call)'); sound.cue('vcok'); return { t: n, g: 'COMMS', label: 'Shilo Control, go ahead', run() {} }; }   /* BL: his name alone used to wait 8 s on the AI for a "go ahead" */
     if (aiReady() && !AI.bad && heard && AI_ADDR.test(n) && n.split(' ').length >= 2) { aiTalk(heard); log('VOICE CMD: "' + heard + '" -> Shilo Control (live AI)'); sound.cue('vcok'); return { t: n, g: 'COMMS', label: 'Shilo Control (live AI)', run() {} }; }
     return m; }; }
 // ----- start page: key, model, test -----

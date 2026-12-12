@@ -16,7 +16,9 @@ async function miclRead() { if (!miclOnMenu() || (navigator.xr && renderer.xr.is
     let lab = d ? d.label.replace(/^Default\s*-\s*/i, '') : '';
     // build AV: on the AU flight Edge listed the microphones without names (a page opened from a file), so the light never knew. The default device's own
     // track carries its name: open it briefly. Only when the list has no names, and not more often than every 10 s.
-    if (!lab && (!MICL.probeT || performance.now() - MICL.probeT > 60000)) { MICL.probeT = performance.now();
+    /* BL (BK flight: Edge asked again on the start menu after the headset session, log 'mic request 7 by miclRead'): the open microphone already carries the name */
+    if (!lab) { const lt = VOICE.stream && VOICE.stream.getAudioTracks().find(t => t.readyState === 'live'); if (lt && lt.label) lab = MICL.lastLab = lt.label; }
+    if (!lab && !MICL.lastLab && (!MICL.probeT || performance.now() - MICL.probeT > 60000)) { MICL.probeT = performance.now();
       try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }), t = s.getAudioTracks()[0]; lab = t ? t.label : ''; s.getTracks().forEach(x => x.stop()); MICL.lastLab = lab; } catch (e) {} }
     else if (!lab) lab = MICL.lastLab || '';
     if (lab !== MICL.def) { MICL.def = lab; if (lab) log('mic light: Windows default input is ' + lab); }
@@ -34,7 +36,7 @@ function miclClick() {
   if (MICL.ok) { miclRead(); return; }
   MICL.asked = performance.now(); log('mic light: asked the helper to switch to the headset mic');
   const a = document.createElement('a'); a.href = 'shofar-mic:set'; document.body.appendChild(a); a.click(); a.remove();   /* Windows runs the helper; Edge may ask once */
-  setTimeout(miclProbe, 2500); setTimeout(miclProbe, 6000); setTimeout(() => { MICL.probeT = 0; miclRead(); }, 3000); setTimeout(() => { MICL.probeT = 0; miclRead(); }, 7000); setTimeout(miclShow, 6500); }
+  setTimeout(miclProbe, 2500); setTimeout(miclProbe, 6000); setTimeout(() => { MICL.probeT = 0; MICL.lastLab = ''; miclRead(); }, 3000); setTimeout(() => { MICL.probeT = 0; miclRead(); }, 7000); setTimeout(miclShow, 6500); }
 // Is the helper running? A refused connection rejects the fetch; any answer resolves it (the response itself is opaque).
 function miclProbe() { fetch(MICL_URL + 'hello', { mode: 'no-cors', cache: 'no-store' }).then(() => { if (!MICL.helper) { MICL.helper = true; log('mic light: helper running, pinging it'); }
     if (!MICL.ping) MICL.ping = setInterval(() => fetch(MICL_URL + 'ping', { mode: 'no-cors', cache: 'no-store' }).catch(() => {}), 3000); miclShow(); }).catch(() => {}); }

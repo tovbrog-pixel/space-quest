@@ -22,5 +22,16 @@ const pack = process.argv[2] || path.join(__dirname, '..', 'dist', 'Shofar voice
   const played = await p.evaluate(() => __yeh.run(`(async () => { radioQ.length = 0; radioCur = null; aiLine('ctlB', 'Kinor, Shilo Control, kibalti. Logging it.'); for (let i = 0; i < 200 && radioQ[0] && radioQ[0].kk === 'wait'; i++) await new Promise(r => setTimeout(r, 100));
     for (let i = 0; i < 40; i++) { updateRadio(0.05); await new Promise(r => setTimeout(r, 20)); } return LOG.filter(l => /AI RADIO/.test(l)).slice(-1)[0]; })()`));
   console.log(played);
-  const ok = st[0] === 'ready' && Object.values(res).every(r => r.sec > 0.8 && r.peak > 0.05) && /Kokoro, made in/.test(played || '') && !errs.length;
+  // BL: a reply goes out in pieces, first words first; made pieces are kept; fixed acknowledgements are made ahead
+  const cut = await p.evaluate(() => __yeh.run(`kkCut('Shofar One, Shilo Control, ken, you are cleared to pad four, call short final.')`)); console.log(JSON.stringify(cut));
+  const stream = await p.evaluate(() => __yeh.run(`(async () => { radioQ.length = 0; radioCur = null; radioT = 0; aiLine('ctlA', 'Shofar One, Shilo Control, ken, you are cleared to pad four, call short final.', true); const it = radioQ[0];
+    for (let i = 0; i < 300 && it.kk === 'wait'; i++) await new Promise(r => setTimeout(r, 100));
+    for (let i = 0; i < 3000 && (radioQ.includes(it) || radioCur === it); i++) { updateRadio(0.02); await new Promise(r => setTimeout(r, 20)); }
+    const h0 = KK.hits; await kkSay('Shofar One, Shilo Control, go ahead.', 'ctlA', true); await kkSay('Shofar One, Shilo Control, go ahead.', 'ctlA', true);
+    return [LOG.filter(l => /AI RADIO Shilo Control .Kokoro, first words/.test(l)).slice(-1)[0] || '', it.more.length, it.moreI, KK.hits > h0, LOG.filter(l => /rest of that reply/.test(l)).length]; })()`));
+  console.log(JSON.stringify(stream));
+  const warm = await p.waitForFunction(() => __yeh.run(`LOG.filter(l => /fixed acknowledgements made ahead/.test(l))[0] || ''`), null, { timeout: 400000 }).then(h => h.jsonValue()).catch(() => ''); console.log(warm);
+  const two = await p.evaluate(() => __yeh.run(`(async () => { const t0 = performance.now(); const ps = kkStream('Two, kibalti. Taking station 50 metres, astern.', 'wing'); await ps[0]; return Math.round(performance.now() - t0); })()`)); console.log('cached first words of a wingman acknowledgement: ' + two + ' ms');
+  const blOk = cut.length >= 3 && /pieces/.test(stream[0]) && stream[1] >= 2 && stream[2] === stream[1] && stream[3] && !stream[4] && /made ahead/.test(warm) && two < 100;
+  const ok = blOk && st[0] === 'ready' && Object.values(res).every(r => r.sec > 0.8 && r.peak > 0.05) && /Kokoro, made in/.test(played || '') && !errs.length;
   console.log(errs.join('\n')); console.log(ok ? 'PASS' : 'FAIL'); await b.close(); process.exit(ok ? 0 : 1); })();

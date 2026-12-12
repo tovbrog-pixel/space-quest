@@ -9,7 +9,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { const g = n
     const live = !!(VOICE.stream && VOICE.stream.getAudioTracks().some(t => t.readyState === 'live'));
     const who = (new Error().stack || '').split('\n').slice(2, 4).map(x => x.trim().replace(/^at /, '').split(' ')[0]).join(' < ');
     log('mic request ' + (++n) + ' by ' + who + (vr ? ', headset session on' : '') + (live ? ', a microphone is already open' : ''));
-    if (vr && live && c && c.audio && !c.video) { log('mic request ' + n + ': answered with the open microphone, Edge was not asked'); return Promise.resolve(VOICE.stream.clone()); }
+    if (live && c && c.audio && !c.video) { log('mic request ' + n + ': answered with the open microphone, Edge was not asked'); return Promise.resolve(VOICE.stream.clone()); }
     return g(c); };
   try { navigator.permissions.query({ name: 'microphone' }).then(p => { log('mic permission: ' + p.state); p.onchange = () => { let vr = false; try { vr = renderer.xr.isPresenting; } catch (e) {} log('mic permission changed to ' + p.state + (vr ? ' (headset session on)' : '')); }; }).catch(() => {}); } catch (e) {}
   let seen = null, st = ''; setInterval(() => { const t = VOICE.stream && VOICE.stream.getAudioTracks()[0]; if (!t) return; const now = t.readyState + (t.muted ? ', silent' : '');

@@ -20,7 +20,7 @@ const wingUp = e => !e.dead && !e.down;
 function makeFlight(o) { const F = Object.assign({ phase: 'down', t: 0, vul: 720, vulT: 0, rest: 240, leg: WING.LEG, partner: null, alert: false, single: false, go: false }, o);
   F.a = o.axis.clone().setY(0).normalize(); F.b = new THREE.Vector3().crossVectors(_wUp, F.a).normalize(); F.members = [F.lead, F.wing].filter(Boolean);
   for (const e of F.members) { e.flt = F; e.leash = null; e.loop = null; e.contact.wing = F; } WING.list.push(F); return F; }
-function wingGidon(call, he, n, num, code) { const g = buildGidon({ name: 'גדעון', num: String(num), kills: false, emblem: 'navy' }); world.add(g);
+function wingGidon(call, he, n, num, code, loose) { const g = buildGidon({ name: 'גדעון', num: String(num), kills: false, emblem: 'navy', loose: !!loose }); world.add(g);
   const contact = { name: call + ' ' + n, he, cls: 'Gidon fighter, 14 m', sq: { code: String(code), call: call.toUpperCase() + ' ' + n, type: 'Fighter', fac: 'Israelite' }, obj: g, kind: 'F', emit: 0.25, sweep: 2.3, r: 9, plan: 'fighter' };
   CONTACTS.push(contact); return (contact.ent = makeFighter(g, 'isr', { contact, spd: 190 })); }
 // put a flight on its racetrack, already flying: used at the start so the sector is not empty

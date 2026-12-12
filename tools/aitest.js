@@ -30,7 +30,7 @@ const { chromium } = require('playwright'); const path = require('path');
   await p.evaluate(() => __yeh.run(`(radioQ.length = 0, radioCur = null, ambT = 999, 0)`));
   res.talkOut = await p.evaluate(() => __vc.finish(['Shalom Control, Shofar One, how busy is the lane right now?'], 201));
   await p.waitForTimeout(3500); res.talkQ = await p.evaluate(() => __yeh.run(`LOG.filter(l => /AI RADIO Shilo Control/.test(l)).concat(radioQ.map(x => x.text || x.id))`));
-  const tr = reqs[reqs.length - 1]; res.talkReq = { sys: /answering the pilot/.test(tr.body.system[0].text), acts: (tr.body.messages.slice(-1)[0].content.match(/Actions the game offers right now: (.*)/) || [])[1] };
+  const tr = [...reqs].reverse().find(r => /answering the pilot/.test(r.body.system[0].text)) || reqs[reqs.length - 1];   /* a chatter refill can land after the talk request */ res.talkReq = { sys: /answering the pilot/.test(tr.body.system[0].text), acts: (tr.body.messages.slice(-1)[0].content.match(/Actions the game offers right now: (.*)/) || [])[1] };
   // the model picks an action: the game clears and answers with its own line
   talk = { reply: '', action: 'Request docking' }; await p.evaluate(() => __yeh.run(`(radioQ.length = 0, radioCur = null, BAY.cleared = false, 0)`));
   res.actOut = await p.evaluate(() => __vc.finish(['Shilo Control, Shofar One, I would like to come in and land please'], 202)); await p.waitForTimeout(3500);

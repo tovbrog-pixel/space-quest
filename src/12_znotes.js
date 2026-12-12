@@ -6,9 +6,10 @@
 //  - A call that opens with "Claude" is a designer note: "DESIGNER NOTE n: ...", on the X press or hands-free, short or long. No answer on the radio,
 //    a soft cue and "Noted for Claude" on the caption. At the end of the flight the log lists all of them together under "DESIGNER NOTES".
 const NOTES = { list: [], q: [], busy: false };
-const NOTE_TO = /^(?:hey |ok |okay )?(?:claude|claud|clawed|clod|klaud|klod|clyde)\b[\s,.:!-]*/i;
+const NOTE_TO = /^(?:hey |ok |okay )?(?:claude|claud|clawed|clawd|claw it|claw|clod|clot|klaud|klod|clyde|flaw|cloud)\b[\s,.:!-]*/i;   /* BK flight: Whisper wrote "Claw it" and "Flaw" */
 function noteSave(id, text, how) { const t = text.replace(NOTE_TO, '').trim(); if (!t) { say('Claude is listening: say your note'); return; }
-  NOTES.list.push({ id, t, at: Math.round(clockT) }); log('DESIGNER NOTE ' + id + ' (' + how + '): ' + t); say('Noted for Claude'); sound.cue('vcok'); }
+  NOTES.list.push({ id, t, at: Math.round(clockT) }); log('DESIGNER NOTE ' + id + ' (' + how + '): ' + t); say('Noted for Claude'); sound.cue('vcok');
+  if (typeof KK !== 'undefined' && KK.state === 'ready') aiLine('claude', 'Noted.', true); }   /* BL: you hear him take the note (made once, then kept) */
 // hands-free: speech that starts within HF_VAD.noteGap seconds of the end of a note to Claude is the same note carrying on
 function noteMore(id, t, span) { const last = NOTES.list[NOTES.list.length - 1]; if (!last || !span || !NOTES.hfEnd || span.start - NOTES.hfEnd > HF_VAD.noteGap) return false;
   NOTES.hfEnd = span.end; last.t += ' ' + t; log('DESIGNER NOTE ' + last.id + ' (carries on, ' + id + '): ' + t); return true; }
@@ -51,20 +52,38 @@ Be specific and honest: quote the numbers and the log wording you rely on, separ
 const NOTE_ASK_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply'], properties: { reply: { type: 'string' } } };
 const NOTE_REV_SCHEMA = { type: 'object', additionalProperties: false, required: ['observations', 'recommendations'], properties: { observations: { type: 'array', items: { type: 'string' } },
   recommendations: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['title', 'evidence', 'fix', 'priority'], properties: { title: { type: 'string' }, evidence: { type: 'string' }, fix: { type: 'string' }, priority: { type: 'string', enum: ['high', 'medium', 'low'] } } } } } };
-const NOTE_Q = /\?\s*$|^(?:what|why|how|do|does|did|can|could|should|would|is|are|any|which|tell me|give me|recommend|suggest|review|summari[sz]e)\b/i;
+const NOTE_Q = /\?\s*$|^(?:what|why|how|do|does|did|can|could|should|would|is|are|any|which|tell me|give me|recommend|suggest|review|summari[sz]e|talk to me|say something|answer me|respond|speak|are you there|you there|your (?:view|thoughts|opinion|take))\b/i;   /* BL: "Claude, talk to me" gets a spoken answer */
 async function noteAsk(id, text) { const q = text.replace(NOTE_TO, '').trim(); if (NOTES.asking) { say('Claude is still answering'); return; } NOTES.asking = true; say('To Claude: ' + q);
   try { const out = await aiCall(NOTE_SYS + '\nTov is asking you a question from the cockpit, by voice, in flight. Answer in two or three short spoken sentences, most useful point first. No lists.',
-      [{ role: 'user', content: 'Flight log digest so far:\n' + noteDigest(12000) + '\n' + NOTE_BRIEF + '\n\nTov asks: "' + q.replace(/"/g, "'") + '"' }], NOTE_ASK_SCHEMA, 700, 'Claude (designer)');
+      [{ role: 'user', content: 'Flight log digest so far:\n' + noteDigest(12000) + '\n' + noteBrief() + '\n\nTov asks: "' + q.replace(/"/g, "'") + '"' }], NOTE_ASK_SCHEMA, 700, 'Claude (designer)');
     if (!out || !out.reply) { say('Claude did not answer: ' + (AI.lastErr || 'no reply')); return; }
     log('DESIGNER ANSWER ' + id + ': ' + out.reply); aiLine('claude', out.reply.slice(0, 420), true);
   } finally { NOTES.asking = false; } }
 async function noteReview() { if (NOTES.reviewed || !aiReady() || AI.bad || clockT < 60) return; NOTES.reviewed = true; say('Claude is reviewing the flight...');
-  const out = await aiCall(NOTE_SYS + '\nThe flight has ended. Write your review for the build log: up to six observations (what happened, with numbers), then up to six recommended fixes or improvements, each with its evidence from the log, the change you would make, and a priority. Put Tov\'s own notes first: each one deserves an answer.',
-    [{ role: 'user', content: 'Flight log digest:\n' + noteDigest() + '\n' + NOTE_BRIEF }], NOTE_REV_SCHEMA, 2500, 'Claude (flight review)');
-  if (!out) { log('DESIGNER REVIEW: no answer from the AI (' + (AI.lastErr || '?') + ')'); return; }
+  const out = await aiCall(NOTE_SYS + '\nThe flight has ended. Write your review for the build log: up to six observations (what happened, with numbers), then up to six recommended fixes or improvements, each with a short title, its evidence from the log in a sentence or two, the change you would make in a sentence or two, and a priority. Keep every observation to two sentences. Put Tov\'s own notes first: each one deserves an answer.',
+    [{ role: 'user', content: 'Flight log digest:\n' + noteDigest() + '\n' + noteBrief() }], NOTE_REV_SCHEMA, 8000, 'Claude (flight review)');
+  /* BL (the BK review was lost to the length cap; Tov: "make space for Claude in-game recommendations"): three times the room, and a second, shorter ask for the recommendations alone */
+  if (!out) { log('DESIGNER REVIEW: first answer lost (' + (AI.lastErr || '?') + '); asking for the recommendations alone');
+    const o2 = await aiCall(NOTE_SYS + '\nThe flight has ended. Give up to six recommended fixes or improvements, most important first. Each: a short title, one sentence of evidence from the log, one or two sentences on the change, and a priority. Answer Tov\'s own notes first. Leave observations empty.',
+      [{ role: 'user', content: 'Flight log digest:\n' + noteDigest(9000) + '\n' + noteBrief() }], NOTE_REV_SCHEMA, 8000, 'Claude (flight review, short)');
+    if (!o2) { log('DESIGNER REVIEW: no answer from the AI (' + (AI.lastErr || '?') + ')'); return; }
+    NOTES.recs = o2.recommendations || [];
+    log('DESIGNER REVIEW (recommendations only, written by the AI from this log; it saw no picture):\n  Recommendations:\n' + (o2.recommendations || []).map((r, i) => '   ' + (i + 1) + '. [' + r.priority + '] ' + r.title + '\n      evidence: ' + r.evidence + '\n      fix: ' + r.fix).join('\n')); return; }
+  NOTES.recs = out.recommendations || []; NOTES.obs = out.observations || [];
   log('DESIGNER REVIEW (written by the AI from this log; it saw no picture):\n  Observations:\n' + (out.observations || []).map(o => '   - ' + o).join('\n') + '\n  Recommendations:\n' +
     (out.recommendations || []).map((r, i) => '   ' + (i + 1) + '. [' + r.priority + '] ' + r.title + '\n      evidence: ' + r.evidence + '\n      fix: ' + r.fix).join('\n')); }
 // the record waits for the review (25 s at most), so the review is inside the saved log
-{ const f = voiceSave; voiceSave = async function (why, final, manual) { if (final && !NOTES.reviewed) { try { await Promise.race([noteReview(), new Promise(r => setTimeout(r, 25000))]); } catch (e) { log('DESIGNER REVIEW failed: ' + e.message); } }
+{ const f = voiceSave; voiceSave = async function (why, final, manual) { if (final && !NOTES.reviewed) { try { await Promise.race([noteReview(), new Promise(r => setTimeout(r, 60000))]); } catch (e) { log('DESIGNER REVIEW failed: ' + e.message); } }
     return f.call(this, why, final, manual); }; }
 if (window.__notes) Object.assign(window.__notes, { digest: () => noteDigest(), review: () => noteReview(), ask: (t, id) => noteAsk(id || 975, t) });
+// BL (Tov, 12 Dec: "a separate doc with just the recommendations as part of the whole log"): the saved zip holds recommendations.txt beside log.txt.
+// It carries the in-game Claude's recommendations and Tov's own notes to Claude, and nothing else; the debrief's pick list is built from it.
+function noteRecFile() { const R = NOTES.recs || [], N = NOTES.list; if (!R.length && !N.length) return null; const L = [];
+  L.push('SHOFAR: RECOMMENDATIONS FROM THE IN-GAME CLAUDE', 'Build: ' + document.title, 'Saved: ' + new Date().toString(), 'Flight time: ' + Math.round(clockT / 60) + ' min', 'Written by the AI from the flight log alone; it saw no picture.', '');
+  if (R.length) R.forEach((r, i) => L.push((i + 1) + '. [' + r.priority + '] ' + r.title, '   Evidence: ' + r.evidence, '   Fix: ' + r.fix, ''));
+  else L.push(NOTES.reviewed ? '(The review gave no recommendations: ' + (AI.lastErr || 'no answer') + ')' : '(No review was written: it needs the live AI key and a flight over 60 s.)', '');
+  if (N.length) { L.push('YOUR NOTES TO CLAUDE THIS FLIGHT'); N.forEach((n, i) => L.push((i + 1) + '. [' + Math.floor(n.at / 60) + ':' + String(n.at % 60).padStart(2, '0') + '] ' + n.t)); }
+  return L.join('\r\n'); }
+voiceZipBlob = function (lines, clips) { const enc = t => new TextEncoder().encode(t), files = [{ name: 'log.txt', data: enc(lines.join('\r\n')) }], r = noteRecFile(); if (r) files.push({ name: 'recommendations.txt', data: enc(r) });
+  return zipFiles([...files, ...clips.map(c => ({ name: c.name, data: c.blob }))]); };
+if (window.__notes) window.__notes.recFile = noteRecFile;
