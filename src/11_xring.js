@@ -44,3 +44,9 @@ function updateRings(dt) {
     _rl.copy(S.pos).sub(PC).applyQuaternion(_rqi); }
   if (RING.dens > 0.2 && Math.abs(RING.h) < RING.H + 200 && S.vel.length() > 400 && clockT - RING.warnT > 8) { RING.warnT = clockT; say('Ring debris. Slow down.'); }
 }
+// log lines for the debrief: when Shilo's sun sets and rises, when you go into and out of Gilad's shadow, the rings and the moon's ride-along zone
+const SKY = { night: null, shade: null, ring: null, moon: null };
+function skyLog() { const per = ORB.per / 60; if (per > 0) { const m = ((ORB.t / 60) % per + per) % per, n = m >= ORB.inM && m < ORB.outM; if (SKY.night !== null && n !== SKY.night) log('SKY ' + (n ? 'sunset' : 'sunrise') + ' at Shilo'); SKY.night = n; }
+  const sh = ORB.lit < 0.5; if (SKY.shade !== null && sh !== SKY.shade) log('SKY you ' + (sh ? 'entered' : 'left') + ' Gilad\'s shadow, ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(0) + ' km from Shilo'); SKY.shade = sh;
+  const rg = RING.n > 0 && Math.abs(RING.h) < RING.H + 500; if (SKY.ring !== null && rg !== SKY.ring) log('SKY you ' + (rg ? 'entered' : 'left') + ' the ring rocks at ' + (RING.r / 1000).toFixed(0) + ' km from Gilad, ' + RING.n + ' rocks round you, ' + Math.round(S.vel.length()) + ' m/s'); SKY.ring = rg;
+  const mo = ORB.carry > 0.5; if (SKY.moon !== null && mo !== SKY.moon) log('SKY you ' + (mo ? 'are riding with the moon' : 'left the moon\'s ride-along zone') + ', ' + Math.round(ORB.moonD / 1000) + ' km off its surface'); SKY.moon = mo; }

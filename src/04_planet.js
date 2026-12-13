@@ -144,8 +144,16 @@ function updatePlanet(t) { planetMat.uniforms.uT.value = t; planet.getWorldPosit
   { _mv.copy(S.pos).sub(PC); const b = _mv.dot(SUN), q = b > 0 ? 1e9 : Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
     sunLight.color.copy(SUN_COL).lerp(SUN_DUSK, 1 - THREE.MathUtils.smoothstep(q, PR + 3000, PR + 30000)); }
   fill.intensity = 0.4 + 0.35 * lit; }
-// a line in the log at load, so a debrief can place the sunsets in the flight
-{ const per = ORB.per / 60; if (per > 0) { const a0 = ORB.SUN0.angleTo(toPlanet) / D2R, half = Math.asin(PR / 200000) / D2R, f = m => ((m % per) + per) % per;
-  const inM = f((a0 - half) / 360 * per - ORB.at / 60), outM = f((a0 + half) / 360 * per - ORB.at / 60);
-  log('orbit: Shilo ' + per.toFixed(0) + ' min round Gilad, moon ' + (ORB.moonPer / 3600) + ' h; Shilo in Gilad\'s shadow from ' + inM.toFixed(1) + ' to ' + outM.toFixed(1) + ' min, then every ' + per.toFixed(0) + ' min'); }
+// Shilo's day and night: orbit-time minutes when she enters and leaves Gilad's shadow, a line in the log at load so a debrief can place the sunsets,
+// and a plain sentence for the radio crew and the in-game Claude
+{ const per = ORB.per / 60, a0 = ORB.SUN0.angleTo(toPlanet) / D2R, half = Math.asin(PR / 200000) / D2R; ORB.inM = (a0 - half) / 360 * per; ORB.outM = (a0 + half) / 360 * per;
+  if (per > 0) { const f = m => ((m % per) + per) % per;
+    log('orbit: Shilo ' + per.toFixed(0) + ' min round Gilad, moon ' + (ORB.moonPer / 3600) + ' h; Shilo in Gilad\'s shadow from ' + f(ORB.inM - ORB.at / 60).toFixed(1) + ' to ' + f(ORB.outM - ORB.at / 60).toFixed(1) + ' min, then every ' + per.toFixed(0) + ' min'); }
   else log('orbit: stopped (?orbit=0)'); }
+function orbitStatus() { const per = ORB.per / 60; if (!(per > 0)) return 'orbit stopped for this test: fixed sun'; const m = ((ORB.t / 60) % per + per) % per, night = m >= ORB.inM && m < ORB.outM;
+  const to = x => Math.round(((x - m) % per + per) % per);
+  let s = night ? 'Shilo is in Gilad\'s shadow (night), sunrise in ' + to(ORB.outM) + ' min' : 'Shilo is in sunlight, sunset in ' + to(ORB.inM) + ' min';
+  if (ORB.lit < 0.5 && !night) s += '; the player is in Gilad\'s shadow'; if (ORB.lit > 0.5 && night) s += '; the player is out in sunlight';
+  if (ORB.moonD < 150000) s += '; the player is ' + Math.round(ORB.moonD / 1000) + ' km off the moon\'s surface';
+  if (typeof RING !== 'undefined' && RING.dens > 0 && Math.abs(RING.h) < 5000) s += '; the player is in Gilad\'s rings among the rocks';
+  return s; }

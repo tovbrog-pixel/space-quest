@@ -81,7 +81,7 @@ function frameBody() {
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
   if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
   if (msgT > 0) msgT -= dt;
-  placeWorld(); updatePlanet(clockT); updateRings(dt); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;
+  placeWorld(); updatePlanet(clockT); updateRings(dt); skyLog(); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;
   station.userData.drum.rotation.x = (clockT * DRUM_SPIN) % (Math.PI * 2);   // the habitat drum turns for 1 g at its hull
   for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;
   for (const gt of gates) for (let i = 0; i < gt.userData.lights.length; i++) gt.userData.lights[i].material.opacity = ((clockT * 3 - i * 0.25) % 3) < 0.5 ? 1 : 0.25;

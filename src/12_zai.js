@@ -45,7 +45,7 @@ const aiSpoken = t => AI_SAY.reduce((s, [re, w]) => s.replace(re, w), t);
 const AI_WORLD = `You voice the radio around Shilo Station in a VR space combat sim. The player is a fighter pilot, callsign Shofar One (Hebrew: Shofar Echad), flying a Gidon fighter.
 The place:
 - Shilo Station: a spinning habitat drum with a traffic ring, a control tower and a fighter bay with five pads in a row. The Magen alert pair sits on pads one and five. Shilo Control works the radio (two controllers).
-- Gilad: the planet below; Gilad Approach handles the rings. Lane one is the fast transit lane, entered at gate one. Gate three is far out; the outer moon lies past the lane end.
+- Gilad: the planet below. Shilo, her ships and her traffic orbit Gilad together once every 90 minutes, so the sun rises and sets over the station; about 18 minutes of each orbit Shilo is in Gilad's shadow and runs on her own lights. Gilad Approach handles the rings: a field of ice and rock that pilots can fly into, risky at speed. Lane one is the fast transit lane, entered at gate one. Gate three is far out. Gilad's moon orbits every 8 hours about 520 km from Gilad; pilots fly out to it on cruise.
 - Zevulun seven-one, seven-two and seven-three: civilian cargo haulers that dock at berths 2, 4 and 6 on the ring and run lane one.
 - Kinor flight: two Gidons on patrol on the outer loop. They fly dark (transponders off).
 - Yehoshua: a warship holding station east of Shilo, with the EW test range; her own refit bay. Benayahu: a ship moored at Shilo's arm. Yoav: Yehoshua's escort.
@@ -87,6 +87,7 @@ function aiState() { const L = []; const t = (f, d = '') => { try { return f(); 
   L.push('Raid: ' + t(() => raid.active ? raid.list.filter(e => !e.dead && !e.gone).length + ' Midianite raiders inbound near gate three; Kinor flight engaging; Zevulun traffic holding at the ring' : 'none, sector quiet', 'none'));
   const fs = { docked: 'docked at berth', request: 'docked, asking to leave', depart: 'leaving the berth', toLane: 'heading out to the lane', lane: 'on lane one, outbound', away: 'away down the lane', laneIn: 'on lane one, inbound', arrive: 'arriving at Shilo', turn: 'turning in at its berth', final: 'backing onto its berth' };
   L.push('Haulers: ' + t(() => freighters.map(F => 'Zevulun ' + F.callEn + ' ' + (fs[F.state] || F.state) + (/dock|berth|request/.test(F.state) ? ' ' + F.berthNo : '')).join('; '), '?'));
+  L.push('Sky: ' + t(() => orbitStatus(), '?'));
   L.push('Training: ' + t(() => EWT.id ? 'player flying EW range case ' + EWT.id : 'none', 'none'));
   return L.join('\n'); }
 // ----- the call -----
