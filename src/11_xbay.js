@@ -78,7 +78,11 @@ function bayClamp(e) { const P = e.obj.position, { c, hx, hy, hz, wall: w } = BA
   const x = clamp(P.x - c.x, -mx, mx), y = clamp(P.y - c.y, -my, my), z = Math.max(P.z - c.z, -hz + w + 8);
   if (x !== P.x - c.x) e.vel.x = 0; if (y !== P.y - c.y) e.vel.y = 0; if (z !== P.z - c.z) e.vel.z = Math.max(0, e.vel.z); P.set(c.x + x, c.y + y, c.z + z); }
 // keep a fighter off the big hulls: push out along the surface normal (the sd gradient), as hard as before
-function fighterAvoid(e, dt) { const P = e.obj.position; if (bayZone(P)) { bayClamp(e); return; }
+// Build BQ: a fighter flying free (a chase, a formation slot on you while you are docked) is kept out of the bay as if it were a closed box; only the lanes of the rails go in.
+function bayShut(e, dt) { const P = e.obj.position, { c, hx, hy, hz } = BAY, dx = P.x - c.x, dy = P.y - c.y, dz = P.z - c.z, d = Math.max(Math.abs(dx) - hx, Math.abs(dy) - hy, Math.abs(dz) - hz); if (d >= 60) return false;
+  const n = _xc.set(0, 0, 0); if (dz > 0 && Math.abs(dx) < hx + 30 && Math.abs(dy) < hy + 30) n.z = 1; else if (Math.abs(dx) - hx >= Math.abs(dy) - hy && Math.abs(dx) - hx >= Math.abs(dz) - hz) n.x = Math.sign(dx) || 1; else if (Math.abs(dy) - hy >= Math.abs(dz) - hz) n.y = Math.sign(dy) || 1; else n.z = Math.sign(dz) || 1;
+  P.addScaledVector(n, Math.min((60 - d) * 0.5, 220 * dt)); const vn = e.vel.dot(n); if (vn < 0) e.vel.addScaledVector(n, -vn); e.vel.addScaledVector(n, 40 * dt); return true; }
+function fighterAvoid(e, dt) { const P = e.obj.position; if (bayShut(e, dt)) return; if (bayZone(P)) { bayClamp(e); return; }
   for (const so of SOLIDS) { if (!so.o.visible) continue; const d = hullSd(so, P); if (d >= 60) continue; const h = 2;
     const n = _xc.set(hullSd(so, _xb.copy(P).setX(P.x + h)) - hullSd(so, _xb.copy(P).setX(P.x - h)), hullSd(so, _xb.copy(P).setY(P.y + h)) - hullSd(so, _xb.copy(P).setY(P.y - h)), hullSd(so, _xb.copy(P).setZ(P.z + h)) - hullSd(so, _xb.copy(P).setZ(P.z - h)));
     if (n.lengthSq() < 1e-8) n.copy(P).sub(so.o.position); n.normalize(); P.addScaledVector(n, (60 - d) * 0.5); e.vel.addScaledVector(n, 40 * dt); } }

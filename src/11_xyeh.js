@@ -99,7 +99,7 @@ function yLights(dt) { const t = LIFE.t, near = S.pos.distanceTo(YB.padS) < 2000
      so the doors now open for them, and a shuttle waits at 3 m/s until the doors are nearly open */
   if (!YB.noShuttleDoor) { let pass = null; const mine = (S.docked && S.dockAt === 'yeh') || !!YB.phase || yInside(-30);   /* while your ship is on this deck her shuttles hold where they are and the doors follow you alone */
     for (const c of LIFE.craft) { if (!c.path || c.dead || (c.pad !== 'yeh' && c.to !== 'yeh')) continue; const l = yLocal(c.pos, _yc);
-      if (Math.abs(l.x) < YB.XI && Math.abs(l.y) < YB.ceil && l.z < YB.inZ + 40 && l.z > YB.doorZ - 650) { if (mine) { c.spd = 0; continue; } pass = pass || c; if (YB.door < 0.92 && l.z > YB.doorZ - 120) c.spd = Math.min(c.spd, 3); } }
+      if (Math.abs(l.x) < YB.XI && Math.abs(l.y) < YB.ceil && l.z < YB.inZ + 40 && l.z > YB.doorZ - 650) { if (mine) { c.spd = 0; c.hold = true; continue; } pass = pass || c; if (YB.door < 0.92 && l.z > YB.doorZ - 120) c.spd = Math.min(c.spd, 3); } }
     if (pass) { YB.doorWant = 1; if (YB.passFor !== pass) log('blast doors: Yehoshua middle deck opening for ' + pass.contact.name); } YB.passFor = pass; }
   if (YB.door !== YB.doorWant) { if (!YB.doorRun) { YB.doorRun = true; if (S.pos.distanceTo(YB.padS) < 2500) sound.door(); } YB.door = YB.doorWant ? Math.min(1, YB.door + dt / 7) : Math.max(0, YB.door - dt / 7); yDoorPose(YB.door); }
   else YB.doorRun = false;

@@ -122,7 +122,25 @@ const PADS = {
 // routes fly pad, lift point, any via points, approach point, pad. Via points keep craft clear of the spine, the ring and the radiators.
 const VIA = { 'drumLow>arm': [[1100, -640, -620], [1900, -700, -520]], 'arm>drumLow': [[1900, -700, -520], [1100, -640, -620]], 'tanks>ring': [[-600, -560, -700], [1300, -420, -900]], 'ring>tanks': [[1300, -420, -900], [-600, -560, -700]],
   'bay>drumD': [[1360, -430, 520], [600, -560, -300]], 'drumD>bay': [[600, -560, -300], [1360, -430, 560]], 'bay>drumB': [[1360, -430, 520], [640, -560, -300]], 'drumB>bay': [[640, -560, -300], [1360, -430, 560]] };
-function route(a, b) { const A = PADS[a], B = PADS[b], pts = [A.p.clone().addScaledVector(A.n, A.lift)]; for (const v of VIA[a + '>' + b] || []) pts.push(new THREE.Vector3(...v)); pts.push(B.p.clone().addScaledVector(B.n, B.lift), B.p.clone()); return pts; }
+// Build BQ (Tov, 13 Dec 2026: check every path for craft through doors and walls): a craft bound for Yehoshua's middle deck, or leaving it, used to turn for the deck
+// from wherever it was and cut her bow or flank. It now rounds a point 800 m off her beam on its own side, then lines up 700 m ahead of her bow on the deck's axis.
+function yehVias(other) { const L = yehoshua.userData.L, dk = yehoshua.userData.deck, l = yehoshua.worldToLocal(other.clone().add(world.position)), tip = -L / 2, out = [];
+  if (l.z > tip - 300) out.push(atL(yehoshua, [(l.x < 0 ? -1 : 1) * 800, dk[1] + clamp(l.y, -200, 200), tip - 500]));
+  out.push(atL(yehoshua, [0, dk[1], tip - 700])); return out; }
+function route(a, b) { const A = PADS[a], B = PADS[b], pts = [A.p.clone().addScaledVector(A.n, A.lift)], bl = B.p.clone().addScaledVector(B.n, B.lift);
+  if (a === 'yeh') pts.push(...yehVias(bl).reverse()); for (const v of VIA[a + '>' + b] || []) pts.push(new THREE.Vector3(...v)); if (b === 'yeh') pts.push(...yehVias(pts[pts.length - 1]));
+  pts.push(bl); routeClear(pts); pts.push(B.p.clone()); return pts; }
+// any leg that passes within 40 m of a hull gets a detour point 220 m off that hull, up to six of them a route (the ends near their own pads excepted)
+function routeClear(pts) { const p = new THREE.Vector3(), g = new THREE.Vector3(), q = new THREE.Vector3(), a0 = pts[0], b0 = pts[pts.length - 1];
+  const sdAll = v => { let m = 1e9, w = null; for (const so of SOLIDS) { if (!so.o.visible) continue; const d = hullSd(so, v); if (d < m) { m = d; w = so; } } return [m, w]; };
+  for (let n = 0; n < 6; n++) { let worst = 40, at = -1, wp = null, wso = null;
+    for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1], len = A.distanceTo(B), N = Math.ceil(len / 30);
+      for (let k = 1; k < N; k++) { p.lerpVectors(A, B, k / N); if (p.distanceTo(a0) < 160 || p.distanceTo(b0) < 160) continue; const [d, so] = sdAll(p); if (d < worst) { worst = d; at = i; wp = p.clone(); wso = so; } } }
+    if (at < 0) return pts;
+    for (let k = 0; k < 40 && hullSd(wso, wp) < 220; k++) { const h = 4; g.set(hullSd(wso, q.copy(wp).setX(wp.x + h)) - hullSd(wso, q.copy(wp).setX(wp.x - h)), hullSd(wso, q.copy(wp).setY(wp.y + h)) - hullSd(wso, q.copy(wp).setY(wp.y - h)), hullSd(wso, q.copy(wp).setZ(wp.z + h)) - hullSd(wso, q.copy(wp).setZ(wp.z - h)));
+      if (g.lengthSq() < 1e-8) g.set(0, 1, 0); wp.addScaledVector(g.normalize(), 30); }
+    pts.splice(at + 1, 0, wp); }
+  return pts; }
 function makeCraft(kind, name, code, pad, o = {}) { const obj = buildShuttle(kind); world.add(obj); const P = PADS[pad];
   const c = { kind, obj, pad, pos: P.p.clone(), dir: P.n.clone(), spd: 0, path: null, i: 0, idle: 5 + Math.random() * 30, vmax: kind === 'tug' ? 45 : 85, acc: kind === 'tug' ? 6 : 9, turn: 0.9, note: 'On the pad', ...o };
   c.contact = { name, he: kind === 'tug' ? 'גוררת' : 'מעבורת', cls: kind === 'tug' ? 'Tug, 20 m' : kind === 'med' ? 'Medical shuttle, 17 m' : 'Shuttle, 17 m', minor: true, life: c,
@@ -156,23 +174,31 @@ const RUNS = [
 const RUN_IDS = RUNS.map(r => r.id).filter(Boolean);
 // the ambient picker in 11_sim.js calls this when it chooses one of the shuttle exchanges; false means "not now", and the call is skipped
 function lifeRadio(id) { const r = RUNS.find(x => x.id === id); return r ? !!r.go() : true; }
-const _lv = new THREE.Vector3(), _lm = new THREE.Matrix4(), _lq2 = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
+const _lt = new THREE.Vector3(), _lv = new THREE.Vector3(), _lm = new THREE.Matrix4(), _lq2 = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 function stepCraft(c, dt) {
   if (c.ent && c.ent.dead) { c.dead = true; c.path = null; if ((c.back = (c.back || 150) - dt) < 0) { c.dead = false; c.back = 0; c.ent.dead = false; c.ent.hl = c.ent.hlMax; c.ent.sh = c.ent.shMax; c.pos.copy(PADS[c.pad].p); if (c.off) c.pos.add(c.off); c.dir.copy(PADS[c.pad].n); c.spd = 0; c.obj.visible = true; } return; }
-  if (c.tow) { const F = c.tow; if (!['final', 'turn', 'depart', 'request'].includes(F.state) || !F.obj.visible) { c.tow = null; c.path = [PADS.ring.p.clone().addScaledVector(PADS.ring.n, 140).add(c.off || _lv.set(0, 0, 0)), PADS.ring.p.clone().add(c.off || _lv.set(0, 0, 0))]; c.i = 0; c.to = 'ring'; c.note = 'Returning to the ring'; }
+  if (c.tow) { const F = c.tow; if (!['final', 'turn', 'depart', 'request'].includes(F.state) || !F.obj.visible) { c.tow = null; c.path = [c.pos.clone().add(_lv.set(0, 70, 0).applyQuaternion(F.obj.quaternion)), PADS.ring.p.clone().addScaledVector(PADS.ring.n, 140).add(c.off || _lv.set(0, 0, 0)), PADS.ring.p.clone().add(c.off || _lv.set(0, 0, 0))]; c.noBack = true;   /* up and clear of the hauler first (build BQ) */ c.i = 0; c.to = 'ring'; c.note = 'Returning to the ring'; }
     else { c.goal = _lv.set(c === CRAFT.tug1 ? 34 : -34, 6, -30).applyQuaternion(F.obj.quaternion).add(F.pos).clone(); } }
+  if (c.hold) { c.hold = false; c.spd = 0; if (c.ent) c.ent.vel.set(0, 0, 0); return; }   // held this frame (Yehoshua's doors are shut to it): no creep (build BQ)
+  if (c.tow) { const F = c.tow, l = _lt.copy(c.pos).sub(F.pos).applyQuaternion(_lq2.copy(F.obj.quaternion).invert()), gx = c === CRAFT.tug1 ? 34 : -34;   // on the far side of its hauler a tug climbs over it (build BQ)
+    if (l.x * gx < 0 && Math.abs(l.z) < 110 && Math.abs(l.y) < 30) c.goal = _lv.set(gx, 48, -30).applyQuaternion(F.obj.quaternion).add(F.pos).clone(); }
   let goal = c.tow ? c.goal : c.path ? c.path[c.i] : null;
   if (!goal) { c.spd = 0; if (c.ent) c.ent.vel.set(0, 0, 0); return; }
-  const d = _lv.copy(goal).sub(c.pos), dist = d.length(), last = c.tow || c.i === c.path.length - 1, backing = !c.tow && c.i === 0 && c.path.length > 2;
+  const d = _lv.copy(goal).sub(c.pos), dist = d.length(), last = c.tow || c.i === c.path.length - 1, backing = !c.tow && c.i === 0 && c.path.length > 2 && !c.noBack;
   if (dist > 0.5) d.multiplyScalar(1 / dist);
   // leave a pad tail-first along its normal, then turn; arrive nose-first and slow to a stop
   const want = backing ? PADS[c.pad].n : d; if (!backing || c.dir.dot(want) < 0.999) { const k = Math.min(1, dt * c.turn * (c.spd < 12 ? 2.2 : 1)); c.dir.lerp(backing ? c.dir : want, k).normalize(); }
   // clear of the pads a long-haul craft opens up to its cruise speed, and slows again before the next turn
   const far = c.cruise && !c.tow && !backing && !last && c.pos.distanceTo(c.path[0]) > 600 ? c.cruise : 1, vm = c.vmax * far;
-  const vWant = Math.min(c.vmax * (backing ? 0.3 : 1) * far, last ? Math.sqrt(2 * c.acc * 0.6 * Math.max(0, dist - 1)) + 1.5 : far > 1 ? Math.sqrt(2 * c.acc * far * 0.5 * dist) + c.vmax : c.vmax, 12 + (vm - 15) * Math.max(0, backing ? 1 : c.dir.dot(d)));
+  const appr = !c.tow && !last && c.i === c.path.length - 2;   /* the approach point off the pad: reached slowly and exactly, so the last leg runs down the pad's own axis (build BQ) */
+  const vWant = Math.min(c.vmax * (backing ? 0.3 : 1) * far, appr ? Math.sqrt(2 * c.acc * 0.6 * dist) + 14 : 1e9, last ? Math.sqrt(2 * c.acc * 0.6 * Math.max(0, dist - 1)) + 1.5 : far > 1 ? Math.sqrt(2 * c.acc * far * 0.5 * dist) + c.vmax : c.vmax, 12 + (vm - 15) * Math.max(0, backing ? 1 : c.dir.dot(d)));
   c.spd += clamp(vWant - c.spd, -c.acc * far * dt, c.acc * far * dt);
   if (backing) c.pos.addScaledVector(d, c.spd * dt); else c.pos.addScaledVector(c.dir, c.spd * dt * (dist < 60 && last ? 0.4 : 1)).addScaledVector(d, dist < 60 && last ? c.spd * dt * 0.6 : 0);
-  if (!c.tow && dist < (last ? 2 : Math.max(30, c.spd * 1.1))) { if (last) { c.pad = c.to; c.path = null; c.spd = 0; c.idle = 25 + Math.random() * 40; c.note = 'On the pad'; if (c.pad === 'gilad') { c.obj.visible = false; c.note = 'On the surface at Gilad'; } } else c.i++; }
+  if (!c.tow && dist < (last ? 2 : appr ? 12 : Math.max(30, c.spd * 1.1))) { if (last) { c.pad = c.to; c.path = null; c.noBack = false; c.spd = 0; c.idle = 25 + Math.random() * 40; c.note = 'On the pad'; if (c.pad === 'gilad') { c.obj.visible = false; c.note = 'On the surface at Gilad'; } } else c.i++; }
+  // safety net (build BQ): between its pads a craft is pushed off any hull it comes within 40 m of, along the hull's surface normal
+  if (c.tow ? dist > 200 : !backing && !last && c.i > 0) for (const so of SOLIDS) { if (!so.o.visible || (c.tow && so.o === c.tow.obj)) continue; const sd = hullSd(so, c.pos); if (sd >= 40) continue; const h = 2;
+    _lt.set(hullSd(so, _lv.copy(c.pos).setX(c.pos.x + h)) - hullSd(so, _lv.copy(c.pos).setX(c.pos.x - h)), hullSd(so, _lv.copy(c.pos).setY(c.pos.y + h)) - hullSd(so, _lv.copy(c.pos).setY(c.pos.y - h)), hullSd(so, _lv.copy(c.pos).setZ(c.pos.z + h)) - hullSd(so, _lv.copy(c.pos).setZ(c.pos.z - h)));
+    if (_lt.lengthSq() > 1e-8) c.pos.addScaledVector(_lt.normalize(), Math.min((40 - sd) * 0.5, 60 * dt + Math.max(0, -sd))); }
   c.obj.position.copy(c.pos); _lm.lookAt(_lv.set(0, 0, 0), c.dir, _up); c.obj.quaternion.slerp(_lq2.setFromRotationMatrix(_lm), Math.min(1, dt * 3));
   for (const g of c.obj.userData.glows) g.material.opacity = 0.25 + 0.6 * Math.min(1, c.spd / 40);
   if (c.ent) c.ent.vel.copy(c.dir).multiplyScalar(c.spd); }
