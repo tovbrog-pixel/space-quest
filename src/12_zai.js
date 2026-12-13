@@ -57,11 +57,12 @@ Your job now: write background radio exchanges that the pilot overhears. Each ex
 Rules:
 - Match the live picture you are given. Only mention raiders when the picture says a raid is on; then the talk is tense and short. Ships that are docked talk about the berth, ships on the lane talk about the lane.
 - Never address Shofar One and never clear anyone to the fighter bay; the pilot's own calls are handled elsewhere.
+- Only the listed speakers have voices. A speaker names itself by its own callsign; Gilad Approach and other stations outside the list may be mentioned or called, but never speak.
 - Every exchange new: no line may repeat or closely paraphrase a line in the list of lines already heard. Vary speakers, topics and openings.`;
 // build BI (Tov 12 Dec: "If it isn't understood, can the AI respond naturally?"): every station asks back like a real radio operator
 // BL (Tov after the BK flight: "how come I can't have a conversation with any of the stations?", "maybe it should be more banter too"):
 // after a station answers, what you say in the next AI_CONV_S seconds goes to that same station with no name and no wake word, and every station may chat.
-const AI_CONV_S = 20; AI.conv = null;
+const AI_CONV_S = 12;   /* BM: 20 s in BL caught four stray phrases */ AI.conv = null;
 function aiConv(to) { AI.conv = { to, t: performance.now() }; }
 function aiConvOpen(n) { const c = AI.conv; if (!c || !aiReady() || AI.bad || performance.now() - c.t > AI_CONV_S * 1000 || !n || n.split(' ').length < 2 || (typeof AI_NOISE !== 'undefined' && AI_NOISE.test(n))) return null;
   return c.to === 'wing' ? (pwUp() ? 'Shofar Two, ' : null) : c.to === 'shilo' ? 'Shilo Control, ' : AI_SHIPS[c.to] ? AI_SHIPS[c.to].name + ', ' : null; }
@@ -92,7 +93,7 @@ function aiState() { const L = []; const t = (f, d = '') => { try { return f(); 
 // BK (Tov 12 Dec: "we need to speed up voice reading and response"): with the Fast replies tick, the stations you talk to answer on the quickest model
 const AI_FAST = /^(?:Shilo Control|Shofar Two|instructor|Yehoshua|Benayahu|Yoav|Kinor|Zevulun.*)$/;
 async function aiCall(system, messages, schema, maxTok, why) { const model = AI.fast && AI_FAST.test(why) ? 'claude-haiku-5-5' : AI.model;
-  const body = { model, max_tokens: maxTok, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages,
+  const body = { model, max_tokens: maxTok, system: Array.isArray(system) ? [{ type: 'text', text: system[0], cache_control: { type: 'ephemeral' } }, { type: 'text', text: system[1] }] : [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages,   /* BM: [stable, tail]: the stable part (designer brief and intent) is cached, so a second question inside five minutes pays a tenth for it */
     output_config: { effort: 'low', format: { type: 'json_schema', schema } } };
   const hdr = { 'content-type': 'application/json', 'x-api-key': AI.key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
   if (model !== 'claude-haiku-5-5') { body.fallbacks = 'default'; hdr['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }   // a declined request is re-run on a fallback model inside the same call
@@ -121,7 +122,9 @@ async function aiRefill() { const now = performance.now(); if (!aiReady() || AI.
     const out = await aiCall(AI_CHAT_SYS, [{ role: 'user', content: user }], AI_CHAT_SCHEMA, 2000, 'chatter');
     if (out && Array.isArray(out.exchanges)) { let got = 0; const seen = new Set(AI.said.map(aiNorm));
       for (const ex of out.exchanges) { const lines = (ex.lines || []).filter(l => AI_SPK[l.speaker] && l.text && l.text.length < 260 && !seen.has(aiNorm(l.text))); if (!lines.length) continue;
-        lines.forEach(l => seen.add(aiNorm(l.text))); AI.buf.push({ lines, raid: !!raid.active, t: clockT }); got++; }
+        lines.forEach(l => { seen.add(aiNorm(l.text)); l.text = aiPin(l.speaker, l.text); }); AI.buf.push({ lines, raid: !!raid.active, t: clockT }); got++;
+        /* BM (BL flight: chatter took a median 13.2 s to make at its turn, 12 lines fell back to Edge voices): the voice is made now, while the exchange waits its turn, and kept */
+        if (typeof KK !== 'undefined' && KK.state === 'ready') lines.forEach(l => { kkSay(l.text, l.speaker); }); }
       if (!got) { AI.nextT = performance.now() + 120000; log('AI chatter: nothing new in that batch, next try in 2 min'); } }
   } finally { AI.busy = false; } }
 function aiHeard(text) { AI.said.push(text); if (AI.said.length > 80) AI.said.splice(0, AI.said.length - 80); try { localStorage.setItem('shofarAiSaid', JSON.stringify(AI.said)); } catch (e) {} }
@@ -135,6 +138,11 @@ function aiLine(voice, text, first) { if (radioQ.length >= 12) return; const it 
   // BK: an answer to you goes to the head of the queue and cuts a background chatter line that is on the air (on the BJ flight one reply waited 6.8 s behind chatter)
   it.first = true; let i = 0; while (i < radioQ.length && radioQ[i].first) i++; radioQ.splice(i, 0, it); radioGap = 0;
   const c = radioCur; if (c && c.tts && !c.first) { if (c.u && window.speechSynthesis) { c.u = null; speechSynthesis.cancel(); } else if (c.pcm && sound.radioSrc) { try { sound.radioSrc.stop(); } catch (e) {} } radioT = 0.05; log('AI RADIO: chatter cut for a reply'); } }
+// BM (in-game Claude after the BL flight: Shilo Control spoke a line as "Gilad Approach"): a speaker who opens by naming a station that has no voice here gets its own callsign back
+const AI_NOVOICE = /\b(?:Gilad|Lane|Gate|Sector|Shilo) (?:Approach|Departure|Tower|Ground|Traffic|Centre|Center)\b/;
+function aiPin(sp, text) { const own = AI_SPK[sp]; if (!own) return text; const head = text.split(/[.!?]/)[0], m = AI_NOVOICE.exec(head);
+  if (!m || /\b(?:contact|call|for|to|with|from|switch to|over to)\s+$/i.test(head.slice(0, m.index)) || m.index === 0) return text;   /* "contact Gilad Approach" and a call addressed to it stay */
+  log('AI chatter: "' + m[0] + '" spoken by ' + own + ' changed to its own callsign'); return text.replace(m[0], own); }
 function aiQueue(lines) { for (const l of lines) aiLine(l.speaker, l.text); }
 { const f = updateAmbient; updateAmbient = function (dt) {
     if (aiReady() && !AI.bad && !TUT.on) { if (AI.buf.length < 2) aiRefill();

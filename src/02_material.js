@@ -49,6 +49,7 @@ function hullMat(o = {}) {
 const TEKHELET = 0x3a6fb4;
 const M = {
   gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.5, rough: 0.7, env: 1.2 }),                                  // fighter gunmetal
+  radiator: new THREE.MeshStandardMaterial({ color: 0x241410, emissive: 0xb82a0c, emissiveIntensity: 0.3, roughness: 0.85, metalness: 0.2, side: THREE.DoubleSide }),   /* BM: radiator panels on the Gidon */
   gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.6, rough: 0.64, grime: 0.5, env: 1.2 }),
   milDrab: hullMat({ paint: 0x4d5436, scale: 5.5, metal: 0.3, rough: 0.78, grime: 0.6, env: 0.9 }),   // olive drab for Yehoshua's hangar carts (build BC)
   pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.0015, env: 0.5, set: HTP }),   /* finer seams and a shallower bump than the hulls (bump was 0.004) */

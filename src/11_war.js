@@ -85,7 +85,7 @@ function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0x
   radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
-function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
+function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.fleeCalled = false; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
   for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3000, (Math.random() - 0.5) * 1200, (Math.random() - 0.5) * 3000));
     o.position.copy(p); o.lookAt(station.position); o.rotateY(Math.PI);
     const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
@@ -114,7 +114,7 @@ function aiFighter(e, dt) {
     if (e.flt && e.flt.wing === e && wingUp(e.flt.lead)) best = bd > 0 || e.flt.phase === 'rtb' ? wingTarget(e, list) : null;
     e.tgt = best; e.t = 0; if (best && e.st === 'patrol') e.st = 'attack'; if (!best && e.fac === 'isr') e.st = 'patrol'; }
   if (e.fac === 'mid' && e.hl < e.hlMax * 0.25 && e.st !== 'flee') { e.st = 'flee'; e.fleeDir = P.clone().sub(station.position).normalize(); }
-  if (e.st === 'flee') { want = e.fleeDir; spd = FIGHTER.max; if (P.distanceTo(S.pos) > 14000) { e.gone = true; e.obj.visible = false; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; radioId('w_flee'); } }
+  if (e.st === 'flee') { want = e.fleeDir; spd = FIGHTER.max; if (P.distanceTo(S.pos) > 14000) { e.gone = true; e.obj.visible = false; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; if (!raid.fleeCalled) { raid.fleeCalled = true; radioId('w_flee'); }   /* BM: Kinor calls the first runner of a raid only; in BL the same line played for every raider that ran */ } }
   else if ((e.st === 'patrol' || !e.tgt || bayHeld(e)) && e.flt) { const fs = flightSteer(e, dt); if (!fs) return; want = fs.want; spd = fs.spd; e.calm = fs.calm; }
   else if (e.st === 'patrol' || !e.tgt) { const LP = e.loop || LOOP; e.wp = e.wp || 0; if (P.distanceTo(LP[e.wp]) < 400) e.wp = (e.wp + 1) % 8; want = _ad.copy(LP[e.wp]).sub(P).normalize().clone(); spd = 190; }
   else if (e.st === 'break') { want = e.breakDir; spd = FIGHTER.max; if (e.t < -2.6) { e.st = 'attack'; e.t = 0; } }

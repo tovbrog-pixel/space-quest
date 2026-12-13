@@ -1,9 +1,9 @@
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL and BM) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for build BL, 12 Dec 2026)
+DESIGN BRIEF (written by the designer for build BM, 13 Dec 2026)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -12,36 +12,38 @@ DESIGN BRIEF (written by the designer for build BL, 12 Dec 2026)
 - Combat design has not started. Gun, signature, wingman (AI_TAC) and raid numbers are first pass and expected to change.
 
 2. What the last flights showed
-- 12 Dec, build BK (23 min, Kokoro voice pack loaded for the first time): Tov called it "much improved" and asked for more wingman work and faster, more talkative stations. 74 phrases heard, 17 ignored, Whisper median 1.7 s. Median 33 fps (low 20). 47 AI calls, $0.48, median 4.1 s. Kokoro made 56 lines at a median 7.3 s each: Shofar Two 4.4 s, Shilo Control 13.2 s, worst 17 s, because replies queued behind chatter. One reply reached Tov 16.6 s after he spoke. No voice stalls.
-- BK formation hold: 40 of 42 samples within 6 m and 6 degrees of the lead. But from 804 s to 1259 s there were no hold lines through four station orders while Tov flew 260 m/s at full throttle: the wingman never got inside 150 m of his slot. Tov's notes: "Shofar Two is not responding", "you are still in front of me", "my wingman is upside down again".
-- BK order faults: "Two o'clock, 50 meters" as a follow-on became dead ahead; "you are still in front of me" was read as an order; "maintain position", "take wing station" and "astern of me" (Whisper: "a sternner") left him waiting; "fire one missile" with no target named drew "no bandit by that name"; "respond" and "acknowledge" went to the AI and took 9 s. Unheard: "Shafar to", "Surfar Two", "Go far to", "Shofar" alone, "Claw it", "Flaw". Misses: "Computer lock", "Computer engage threat", "find see-lope".
-- BK notes from Tov: wants a missile count indicator; the wingman's missiles still showed after he fired; stations should hold a conversation and banter; "Claude, talk to me" got no spoken answer. Pad four worked. The end-of-flight review was lost to the length cap.
-- BK mic prompt: cause found. Edge keeps no microphone permission for a page opened from a file, and the start-page mic light asked again after the headset session ("mic request 7 by miclRead").
+- 12 Dec, build BL (39 min, Fast replies on): 103 phrases heard, 23 ignored, Whisper median 1.6 s. Median 32 fps (lowest tenth 21). 115 AI calls, $0.72; Haiku replies 2.0-2.3 s. 23 of 37 Shofar Two replies played at once from the stock answers; the rest gave first words in 2.1-5.2 s. Formation: 134 of 149 samples within 6 m and 6 degrees. He rejoined from 11.6 km. First general order flown ("scout gate 3", 13 plan looks, all keep). One hesitation join. The mic was asked for twice at load and never again. brief.md was read and the live log written.
+- BL faults: Tov asked the wingman to hold still seven ways and only "maintain heading" worked (the AI had no steady move in its list and no stop move existed). The talk window after a station's answer took four stray phrases, two of them the second halves of Tov's notes to Claude. Chatter lines took a median 13.2 s to make (worst 42.8 s) and 12 fell back to Edge voices, because one voice engine was reserved for replies. "land at Shilo" and "use guns only" were unable. Unheard: "Yoshua requesting landing" three times, "Zevulan", "the show far two". Misses: "attract nearest enemy", "finds Evulon". Shilo Control was voiced once as "Gilad Approach". Kinor's "letting him go" call played for every raider that ran. The review digest kept 226 of 1880 log lines.
+- BL notes from Tov: wants a hold-still mode; a fighter flew through a wall; a shuttle came through a shut blast door on Yehoshua; Yehoshua's blast doors show see-through lines and should look more corrugated; the fighters look too much like F-18s (he wants more spaceship; no change made yet).
+- 12 Dec, build BK (23 min): Kokoro lines made at a median 7.3 s; formation 40 of 42 samples good but no hold at 260 m/s; several order phrasings missed. All addressed in BL.
 - 12 Dec, build BJ (33 min): first flight with hands-free voice and the live AI crew; its wingman and voice faults were fixed in BK. General orders to the wingman have never been tried in any flight.
 - 11 Dec, build BC: median 28 fps with only 400 draw calls and 3 ms CPU, so the limit looks GPU or Link side. Guns in GIMBAL: 186 hits of 278 shots, but 8 of 48 on raiders and no raider gun kill.
 
 3. Open issues
 - Frame rate: target is a steady 36 fps or better; raids fall to 20-28.
-- Voice delay is Tov's first complaint. Chain: pause wait 0.45 s, Whisper about 1.7 s, the AI 2-5 s for anything the fixed phrases miss, then Kokoro. Whisper's time is the floor on one thread.
-- Wingman behaviour is Tov's second complaint: "needs to be even more responsive, but it's better".
+- Voice delay: pause wait 0.45 s, Whisper about 1.6 s, the AI 2-5 s for anything the fixed phrases miss, then Kokoro.
+- Wingman behaviour is still Tov's main interest: he wants to tell him anything and see a fitting move.
+- Fighter look: first refit is in BM; the raider Orev is unchanged.
 - XR session start time (37-61 s) and missing haptics, both unexplained.
 - Raiders are hard to hit with guns; whether that is good difficulty or a tracking fault is undecided.
-- General orders (AI planner) are unflown.
 - Combat design has not started.
+- The live notebook has not carried a designer note in flight yet (Tov has to write "flying now" in the thread first).
 
-4. What build BL is testing: watch for these and report on each
-- Rejoin: outside the hold the wingman now flies the lead's velocity plus up to 320 m/s of closing speed straight at his slot, with the lead's "up". Log every 10 s: "WINGMAN rejoin: N m from his slot, closing at N m/s", then "WINGMAN formation: ..." once inside 150 m. Report how long each station order took to reach the hold, the lead's speed at the time, and any note about him lagging, overshooting or sitting at the wrong angle. The hold now also applies on a cover order with no raider near.
-- New wingman words: steady ("maintain position", "do not move": he flies straight so Tov can fly round him), radio check ("respond", "acknowledge") and "report status", all answered with no AI call; a remark ("you are still in front of me") goes to the AI as talk; a missile with no target named goes to Tov's target, then the nearest hostile in range. He carries four missiles and each fired round leaves his pylon. Count "WINGMAN: waiting for the rest of the order" lines that never completed.
-- Voice speed: Kokoro lines now log "first words in N s, K pieces" for replies (sent piece by piece) and "made in N s" for chatter. One voice engine makes only replies. "kokoro voices: N fixed acknowledgements made ahead in N s" says when the wingman's stock answers became instant. Report the time from "VOICE HF ... after you stopped" to the "AI RADIO" line for each reply, and compare with BK (Shofar Two 4.4 s, Shilo 13.2 s to make). Count "the rest of that reply was not made in 8 s" lines.
-- Conversation: for 20 s after a station answers, speech with no name goes to that station ("carries on the talk with ..."). Count those, and count any that were plainly Tov talking to himself. Judge from the text whether stations chatted back in character. A bare "Shilo" now gets an instant "go ahead".
-- Hesitation: "sounds unfinished; waiting 6 s for the rest", then "joined to the held words" or "nothing followed" or "dropped, you started again". Count each and say whether the joined command was right.
-- Claude on the radio: a plain note is answered "Noted."; "Claude, talk to me" and questions get a spoken answer. New sound-alikes: Claw it, Flaw.
-- Brief as a file and the live notebook: "design brief: brief.md read from the folder" and "live notebook: on" at the start; "DESIGNER LIVE NOTE: ..." is a line the designer wrote into the folder during the flight and the game spoke. Any "live notebook:" error line matters.
-- The saved zip now holds recommendations.txt with your recommendations and Tov's notes. Keep each recommendation short and concrete: Tov picks from them as a list.
-- Missile count: "MSL n" stays on the gunsight glass with no target, with "TWO MSL n" for the wingman. Only Tov can say whether it reads well.
-- Mic prompt: after BL the mic light reads the open microphone. Any "mic request" line after the first two, without "answered with the open microphone", is a fault.
-- New cockpit phrases: "lock", "engage threat" (both track the nearest threat), "find see-lope" (Shilo).
-- General orders, still untested: "WINGMAN plan n (goal): move | why" lines. Judge whether each move fitted the picture and whether he swapped moves too often. "WINGMAN unable" lines list moves the game lacks.
+4. What build BM is testing: watch for these and report on each
+- Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
+- Other new wingman words: "land at Shilo", "commence landing", "proceed home" (rtb); "guns only" (log "guns only, missile orders refused", then "missile refused" if Tov orders one) and "missiles free"; "cease fire", "hold fire" (back to formation); an order's second half now counts even when it arrives before he has launched; "the Shofar Two" is heard as his name.
+- Notes to Claude: a note that carries on after a pause now joins the note (8 s window) before any station's talk window can take it. The talk window is 12 s (was 20) and the wingman's stock answers no longer open one. Count "carries on the talk with" lines and say how many were plainly Tov talking to himself or finishing a note. A snapshot taken within 90 s before a note is named in the note line ("[snapshot ...]").
+- Chatter voice: each chatter batch has its voices made when the batch arrives, so "made in N s" for chatter should be near 0. Report the median and worst "made in" time and the count of "(Edge, Kokoro ...)" fallbacks against BL's 13.2 s, 42.8 s and 12.
+- Station names: chatter may only use speakers that have a voice; a line that names another station as the speaker is re-voiced or dropped. Report any AI RADIO line where the speaker's name and the words disagree.
+- Kinor's runner call plays once per raid.
+- Wall clips: "CLIP n: name is N m inside hull, K km from you (what it was doing)". Each one is a craft inside a hull within 8 km of Tov. Group them by cause (flight phase, bay lane, wingman order) and say which Tov could have seen.
+- Yehoshua blast doors: slats overlap and carry three ribs each. Her shuttles leave through the middle deck, so the doors now open for them: "blast doors: Yehoshua middle deck opening for NAME". Only Tov can say how the doors look.
+- Voice pack status: the start page shows engines up and stock answers made, and says READY FOR VR; the log line "kokoro voices: all up" marks it. Report how long after page load that came and whether Tov entered VR before it.
+- Gidon refit (Tov asked for less F-18, more spaceship): fins and strakes replaced by four radiator panels in an X, the delta wing by a short weapon boom, intakes sealed, wider engine bells, thruster blocks at nose, tail and boom tips, sensor hardpoints where the canards were, a ventral keel. Guns, rails and cockpit are where they were. Shofar Two's thruster blocks flash when he manoeuvres. Only Tov can judge the look: collect every note about it. Watch fps against BL's median 32.
+- New names and phrases: Yoshua (Yehoshua), Zevulan and Evulon (Zevulun), "track nearest enemy", "find Zevulun" (targets a ship by name).
+- Design intent: when the log says "design intent: intent.md read from the folder", a DESIGN INTENT section leads this brief. Test each recommendation against it and say which of Tov's goals it serves.
+- Your digest: it now opens with a count block from the whole log and keeps every test line from the whole flight. Say if a number you needed was missing from it.
+- General orders: one flown so far. Judge each "WINGMAN plan" move against the picture.
 - Notes to Claude: every DESIGNER NOTE needs a reply in your review.
 
 5. How to report

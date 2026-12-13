@@ -8,6 +8,7 @@ const { chromium } = require('playwright'); const path = require('path');
   let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
   // step the sim by hand, quickly, as the bay test does
   const R = (src) => p.evaluate(x => __yeh.run(x), '(() => {' + src + '})()');
+  await R('YB.noShuttleDoor = true;');   /* BM: the doors also open for Yehoshua's shuttles; that traffic is random, so it is switched off here and checked in crewtest */
   const step = (sec) => R(`for (let t = 0; t < ${sec}; t += 1 / 30) { clockT += 1 / 30; flight(1 / 30); updateTraffic(1 / 30); updateWar(1 / 30); updateFleet(1 / 30); updateLife(1 / 30); } return __yeh.state();`);
   await R(` __dbg.noRaid && __dbg.noRaid(); paused = true; __dbg.S.msl = 0; __dbg.S.armor = 0.6; __yeh.approach(900); `);
   let s = await step(1); ok(s.door === 0 && !s.cleared, 'doors shut before clearance: ' + JSON.stringify(s));

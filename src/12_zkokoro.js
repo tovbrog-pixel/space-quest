@@ -5,7 +5,7 @@
 // The engine: Kokoro 82M (int8 ONNX) on onnxruntime-web, single thread, in a worker so the frame rate holds while it speaks; espeak-ng (wasm) turns the
 // words into phonemes, with the same hand-written Hebrew phonemes as the recorded lines. Everything comes from one file, Shofar voices.pack (110 MB, built
 // by tools/voicepack.py), picked once on the start page and kept in the browser's storage, like the Whisper model.
-const KK = { state: 'none', workers: [], q: [], err: '', job: 0, cb: {}, ms: [], meta: null, cache: new Map(), hits: 0, warm: [] };
+const KK = { state: 'none', workers: [], q: [], err: '', job: 0, cb: {}, ms: [], meta: null, cache: new Map(), hits: 0, warm: [], warmN: 0, warmDone: 0 };
 const KK_WORKER = `
 let ORT, phon, sess, V, vocab, ipa, pat, meta;
 const PUNCT = /(\\s*[;:,.!?\\u2014\\u2026"()]+\\s*)+/g;
@@ -48,7 +48,7 @@ async function kkStart(buf, from) { KK.state = 'loading'; KK.err = ''; kkStatus(
     const src = URL.createObjectURL(new Blob([part('ort'), '\n', part('phon'), '\n', KK_WORKER], { type: 'text/javascript' }));   /* one classic worker holding all three scripts: from file:// the browser refuses module workers, import() and importScripts of blob URLs */
     for (let i = 0; i < KK_N; i++) { const w = new Worker(src), x = { w, busy: false, ok: false }; KK.workers.push(x);
       w.onmessage = e => { const d = e.data;
-        if (d.kind === 'init') { if (d.ok && !d.err) { x.ok = true; up++; if (up === 1) { KK.state = 'ready'; setTimeout(() => kkWarm([]), 500); log('kokoro voices: ready (' + from + '), first line made in ' + (d.warm / 1000).toFixed(1) + ' s'); kkStatus(); } else log('kokoro voices: engine ' + (i + 1) + ' ready'); kkNext(); }
+        if (d.kind === 'init') { if (d.ok && !d.err) { x.ok = true; up++; if (up === 1) { KK.state = 'ready'; setTimeout(() => kkWarm([]), 500); log('kokoro voices: ready (' + from + '), first line made in ' + (d.warm / 1000).toFixed(1) + ' s'); kkStatus(); } else { log('kokoro voices: engine ' + (i + 1) + ' ready'); kkStatus(); } kkNext(); }
           else if (!up && KK.workers.every(y => !y.ok)) { KK.state = 'failed'; KK.err = d.err || 'the engine did not start'; log('kokoro voices: failed: ' + KK.err); kkStatus(); } return; }
         if (d.kind === 'step') return;
         x.busy = false; const cb = KK.cb[d.job]; delete KK.cb[d.job]; if (cb) cb(d); kkNext(); };
@@ -75,7 +75,8 @@ function kkCut(text) { const parts = []; for (const p of text.match(/[^.!?,;]+[.
   if (parts.length > 1 && parts[parts.length - 1].length < 6) { const t = parts.pop(); parts[parts.length - 1] += ' ' + t; } return parts; }
 function kkStream(text, spk) { spk = kkSpk(spk); if (KK.state !== 'ready' || !KK.meta || !KK.meta[spk]) return null; return kkCut(text).map(t => kkPiece(t, spk, true)); }
 function kkWarm(list) { KK.warm = KK.warm.concat(list); if (KK.state !== 'ready') return; const L = KK.warm; KK.warm = []; let n = 0; const t0 = performance.now();
-  const all = []; for (const [spk0, text] of L) { const spk = kkSpk(spk0); if (!KK.meta[spk]) continue; for (const t of kkCut(text)) { if (/\{t\}/.test(t) || KK.cache.has(spk + '|' + t)) continue; n++; all.push(kkPiece(t, spk, 'warm')); } }
+  const all = []; for (const [spk0, text] of L) { const spk = kkSpk(spk0); if (!KK.meta[spk]) continue; for (const t of kkCut(text)) { if (/\{t\}/.test(t) || KK.cache.has(spk + '|' + t)) continue; n++; all.push(kkPiece(t, spk, 'warm').then(x => { KK.warmDone++; kkStatus(); return x; })); } }
+  KK.warmN += n; kkStatus();
   if (n) Promise.all(all).then(() => log('kokoro voices: ' + n + ' fixed acknowledgements made ahead in ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s; they now play with no wait')); }
 // Make one line. Resolves to a Float32Array at 24 kHz, or null if the engine is not ready or a piece fails. first: an answer to the pilot, made before chatter.
 const KK_ALIAS = { wing: 'exch' };   /* build BI: two borrows the exchange voice until a pack holds his own */
@@ -90,11 +91,16 @@ function kkPick() { const inp = document.createElement('input'); inp.type = 'fil
     kkStart(buf, f.name); };
   inp.click(); }
 async function kkBoot() { const m = await kkDb('readonly', s => s.get('pack')); if (m && m.byteLength) kkStart(m, 'kept pack, ' + (m.byteLength / 1e6).toFixed(0) + ' MB'); else { log('kokoro voices: no pack kept in this browser; AI lines use Edge voices, with no static. Load "Shofar voices.pack" on the start page'); kkStatus(); } }
+/* BM (Tov 12 Dec: "show status of the voice pack load"): pack, engines and the stock answers made ahead, so he knows when to enter VR */
+function kkAllUp() { return KK.state === 'ready' && KK.workers.filter(x => x.ok).length >= KK_N && KK.warmN > 0 && KK.warmDone >= KK.warmN; }
+function kkReadyText() { const up = KK.workers.filter(x => x.ok).length, w = KK.warmN ? KK.warmDone + ' of ' + KK.warmN : 'waiting';
+  if (kkAllUp()) { if (!KK.allSaid) { KK.allSaid = true; log('kokoro voices: all up, ' + up + ' engines, ' + KK.warmDone + ' stock answers made'); } return 'Voice pack: READY FOR VR. Pack loaded, engines ' + up + ' of ' + KK_N + ' up, stock answers ' + w + ' made.'; }
+  return 'Voice pack: loaded, engines ' + up + ' of ' + KK_N + ' up, stock answers ' + w + ' made. You can fly now; Shofar Two answers at once when all are made.'; }
 function kkStatus() { const el = $('kkstat'); if (!el) return; const avg = KK.ms.length ? ' Last lines took ' + (KK.ms.reduce((a, b) => a + b, 0) / KK.ms.length / 1000).toFixed(1) + ' s each to make.' : '';
   el.textContent = { none: 'Kokoro voices: no pack yet. Click Load voice pack and pick "Shofar voices.pack" in Downloads\\Shofar\\Tools. Until then Edge voices speak the AI lines.',
-    loading: 'Kokoro voices: loading the pack...', ready: 'Kokoro voices: ready, offline. AI lines sound like the recorded radio.' + avg,
+    loading: 'Voice pack: loading, engines 0 of ' + KK_N + ' up. Wait before entering VR.', ready: kkReadyText() + avg,
     failed: 'Kokoro voices: failed (' + KK.err + '). Edge voices speak the AI lines.' }[KK.state];
-  el.style.color = KK.state === 'ready' ? '#9fe0a0' : KK.state === 'failed' ? '#ff8a7a' : '#e0c070'; }
+  el.style.color = KK.state === 'ready' ? (kkAllUp() ? '#9fe0a0' : '#e0c070') : KK.state === 'failed' ? '#ff8a7a' : '#e0c070'; }
 { const st = $('aistat'); if (st) { const d = document.createElement('div'); d.style.cssText = 'margin-top:6px;font:13px Inter,sans-serif'; d.innerHTML = '<button id="kkload">Load voice pack</button> <span id="kkstat"></span>'; st.after(d);
     $('kkload').onclick = e => { e.preventDefault(); kkPick(); }; } kkBoot(); }
 if (Q.has('debug')) window.__kk = { KK, start: (buf, from) => kkStart(buf, from || 'test'), say: async (t, s) => { const p = await kkSay(t, s); return p && { n: p.length, peak: p.reduce((m, x) => Math.max(m, Math.abs(x)), 0) }; },

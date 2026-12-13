@@ -236,6 +236,7 @@ function hullMat(o = {}) {
 const TEKHELET = 0x3a6fb4;
 const M = {
   gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.5, rough: 0.7, env: 1.2 }),                                  // fighter gunmetal
+  radiator: new THREE.MeshStandardMaterial({ color: 0x241410, emissive: 0xb82a0c, emissiveIntensity: 0.3, roughness: 0.85, metalness: 0.2, side: THREE.DoubleSide }),   /* BM: radiator panels on the Gidon */
   gunDark: hullMat({ paint: 0x4c5258, scale: 5.5, metal: 0.6, rough: 0.64, grime: 0.5, env: 1.2 }),
   milDrab: hullMat({ paint: 0x4d5436, scale: 5.5, metal: 0.3, rough: 0.78, grime: 0.6, env: 0.9 }),   // olive drab for Yehoshua's hangar carts (build BC)
   pit: hullMat({ paint: 0x3a3f44, scale: 1.6, grime: 0.25, chip: 0.25, metal: 0.3, bump: 0.0015, env: 0.5, set: HTP }),   /* finer seams and a shallower bump than the hulls (bump was 0.004) */
@@ -580,14 +581,18 @@ function buildGidon(o = {}) {
     // engine nacelles blended into the rear hull, angular intakes with hazard lips
     const nx = s * 1.6;
     k.add('gun', loft([{ z: -0.4, w: 0.5, top: 0.46, bot: 0.5, x: nx, y: -0.02, c: 0.16 }, { z: 0.6, w: 0.64, top: 0.6, bot: 0.6, x: nx, y: 0.0, c: 0.2 }, { z: 5.6, w: 0.66, top: 0.62, bot: 0.6, x: nx, y: 0.0, c: 0.22 }, { z: 6.9, w: 0.6, top: 0.56, bot: 0.54, x: nx, y: 0.0, c: 0.2 }]));
-    k.add('black', box(0.82, 0.78, 0.1), [nx + s * 0.05, -0.02, -0.42]); k.add('hazard', box(0.92, 0.07, 0.12), [nx + s * 0.05, 0.42, -0.44]); k.add('hazard', box(0.92, 0.07, 0.12), [nx + s * 0.05, -0.46, -0.44]);
-    k.add('gunDark', box(0.06, 0.8, 0.6), [nx, -0.02, -0.1]);                                                            // intake splitter
-    k.add('nozzle', latheZ([[0.56, 6.85], [0.6, 7.25], [0.66, 7.6], [0.5, 7.6], [0.44, 7.2]], 8).rotateZ(Math.PI / 8), [nx, 0, 0]);   // octagonal nozzle
+    /* BM refit (Tov, 12 Dec: "less F-18 and more spaceship"): no air to breathe, so the intake mouths are sealed with armoured caps that carry a sensor window; the engine bells are 1.4 times wider */
+    k.add('gunDark', loft([{ z: -1.7, w: 0.16, top: 0.14, bot: 0.16, x: nx, y: -0.02, c: 0.05 }, { z: -0.95, w: 0.4, top: 0.36, bot: 0.4, x: nx, y: -0.02, c: 0.12 }, { z: -0.38, w: 0.5, top: 0.46, bot: 0.5, x: nx, y: -0.02, c: 0.16 }]));
+    k.add('lensA', box(0.05, 0.16, 0.5), [nx + s * 0.42, 0.0, -0.75], [0, -s * 0.3, 0]); k.add('tek', box(1.02, 0.07, 0.1), [nx, 0.47, -0.36]);
+    k.add('nozzle', latheZ([[0.56, 6.85], [0.68, 7.3], [0.92, 7.95], [0.8, 7.95], [0.5, 7.2]], 12), [nx, 0, 0]);   // engine bell
     k.add('tek', box(1.34, 0.09, 0.32), [nx, 0.62, 1.4]); k.add('tek', box(1.34, 0.09, 0.2), [nx, 0.6, 5.2]);
     // cranked delta, set low, tips drooping
-    const wing = plan([[s * 1.0, -2.4], [s * 3.4, 1.6], [s * 5.2, 4.2], [s * 5.4, 5.7], [s * 1.0, 5.9]], 0.26, 0.05);
+    /* BM refit: the cranked delta is gone. A short, thick weapon boom with square ends carries the cannon, the pylons and the rails in the same places as before */
+    const wing = plan([[s * 1.0, 1.45], [s * 5.0, 1.45], [s * 5.4, 1.9], [s * 5.4, 5.35], [s * 5.0, 5.75], [s * 1.0, 5.75]], 0.4, 0.06);
     k.add('gun', wing, [0, -0.36, 0], [0, 0, -s * 0.07]);
-    k.add('tek', plan([[s * 1.4, -1.65], [s * 3.4, 1.6], [s * 3.55, 1.9], [s * 1.5, -1.3]], 0.28, 0.0), [0, -0.36, 0], [0, 0, -s * 0.07]);   // leading-edge stripe
+    k.add('tek', plan([[s * 1.5, 1.4], [s * 4.9, 1.4], [s * 4.9, 1.62], [s * 1.5, 1.62]], 0.42, 0.0), [0, -0.36, 0], [0, 0, -s * 0.07]);   // stripe on the boom's front face
+    for (const bx of [2.2, 3.1, 4.0]) k.add('gunDark', box(0.14, 0.42, 4.1), [s * bx, -0.36 - 0.07 * bx, 3.6], [0, 0, -s * 0.07]);   // structural frames across the boom
+    k.add('gunDark', bbox(0.5, 0.5, 2.6, 0.08), [s * 1.45, -0.42, 3.2]);   // root block where the boom meets the nacelle
     k.add('gunDark', bbox(0.4, 0.3, 0.9, 0.04), [s * 2.9, -0.62, 3.0]);                                               // actuator fairing
     // wingtip cannon: housing and long barrel
     const tx = s * 5.25, ty = -0.36 - 0.07 * 4.25;
@@ -595,16 +600,23 @@ function buildGidon(o = {}) {
     k.add('gunDark', cylZ(0.07, 0.09, 3.6, 8), [tx, ty, -0.6]); k.add('gunDark', cylZ(0.12, 0.12, 0.4, 8), [tx, ty, -2.3]);
     // The cannon is carried on the wing, and has to look it. Its housing ran forward of the swept leading edge with nothing between, and the barrel stood 3.6 m ahead of that,
     // so from the cockpit the gun seemed to hang in space. A fairing now fills the gap from the leading edge to the housing, and a brace runs from the wing out to the barrel.
-    k.add('gun', plan([[s * 3.75, 2.1], [s * 5.04, 1.35], [s * 5.04, 4.0]], 0.2, 0.04), [0, -0.37, 0], [0, 0, -s * 0.07]);
     k.add('gunDark', box(0.09, 0.09, 2.95), [s * 4.3, -0.64, 0.45], [0, Math.atan2(1.9 * s, -2.3), 0]); k.add('gunDark', bbox(0.3, 0.2, 0.3, 0.04), [tx, ty, -0.75]); k.add('gunDark', bbox(0.26, 0.2, 0.34, 0.04), [s * 3.42, -0.6, 1.62]);
     // canards
-    k.add('gun', plan([[s * 0.8, -5.4], [s * 2.0, -4.3], [s * 2.0, -3.9], [s * 0.8, -3.8]], 0.12, 0.03), [0, -0.16, 0], [0, 0, -s * 0.05]);
+    /* BM refit (Tov: "replace canard with sensor hard points"): a stub pylon each side of the nose with a faceted sensor head and a lit window */
+    k.add('gunDark', bbox(0.5, 0.14, 0.7, 0.03), [s * 1.12, -0.18, -4.3]); k.add('gun', bbox(0.34, 0.3, 0.95, 0.06), [s * 1.42, -0.18, -4.35]);
+    k.add('lensB', box(0.3, 0.12, 0.04), [s * 1.42, -0.18, -4.84]); k.add('steel', box(0.02, 0.26, 0.2), [s * 1.42, -0.44, -4.2]);
     // chin guns
     k.add('gunDark', bbox(0.32, 0.28, 1.4, 0.05), [s * 0.95, -0.52, -3.4]); k.add('gunDark', cylZ(0.07, 0.09, 2.2, 8), [s * 0.95, -0.52, -5.1]);
     // fins canted out on the nacelles, ventral strakes
-    k.add('gun', profile([[6.9, 0.5], [4.2, 0.5], [6.0, 2.3], [7.2, 2.3]], 0.15, 0.03), [nx + s * 0.2, 0, 0], [0, 0, -s * 0.32]);
-    k.add('tek', profile([[7.25, 2.3], [6.0, 2.3], [6.12, 2.44], [7.3, 2.44]], 0.16, 0.0), [nx + s * 0.2, 0, 0], [0, 0, -s * 0.32]);
-    k.add('gunDark', profile([[6.8, -0.5], [4.8, -0.5], [6.2, -1.25], [7.0, -1.25]], 0.1, 0.02), [nx, 0, 0], [0, 0, s * 0.35]);
+    /* BM refit: fins and strakes are gone. Four square radiator panels stand in an X on the engine pods, dull red with engine heat */
+    for (const [y0, y1, rz] of [[0.55, 2.35, -s * 0.78], [-0.5, -1.85, s * 0.78]]) { const R = [nx, 0, 0], rot = [0, 0, rz];
+      k.add('radiator', profile([[4.5, y0], [7.0, y0], [7.0, y1], [4.5, y1]], 0.07, 0.0), R, rot);
+      for (const [z0, z1] of [[4.4, 4.56], [5.68, 5.82], [6.94, 7.1]]) k.add('gunDark', profile([[z0, y0], [z1, y0], [z1, y1], [z0, y1]], 0.13, 0.0), R, rot);
+      k.add('gunDark', profile([[4.4, y1], [7.1, y1], [7.1, y1 + Math.sign(y1) * 0.1], [4.4, y1 + Math.sign(y1) * 0.1]], 0.13, 0.0), R, rot); }
+    /* thruster blocks: four small nozzles each, at the nose flank and above and below the boom tip */
+    for (const [bx, by, bz] of [[s * 0.9, -0.1, -5.5], [s * 5.25, -0.36 - 0.07 * 5.25 + 0.38, 4.7], [s * 5.25, -0.36 - 0.07 * 5.25 - 0.38, 4.7]]) { k.add('gunDark', bbox(0.3, 0.26, 0.4, 0.04), [bx, by, bz]);
+      for (const dz of [-0.26, 0.26]) k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx, by, bz + dz], dz > 0 ? [0, Math.PI, 0] : [0, 0, 0]);
+      k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx + s * 0.2, by, bz], [0, -s * Math.PI / 2, 0]); k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx, by + Math.sign(by + 0.5 || 1) * 0.18, bz], [Math.sign(by + 0.5 || 1) * Math.PI / 2, 0, 0]); }
     // missiles under the wings
     // wing pylons, two a side, with whatever this ship is carrying. o.stores picks the load:
     //   'cap' four missiles; 'ew' two missiles inboard, a jammer pod to port and a sensor pod to starboard; 'strike' two torpedoes inboard, two missiles outboard
@@ -631,6 +643,14 @@ function buildGidon(o = {}) {
       else { put('gun', cylZ(0.19, 0.19, 1.9, 12), [0, -0.48, 0.15]); put('gunDark', new THREE.SphereGeometry(0.19, 12, 8), [0, -0.48, 1.1]);
         put('black', new THREE.SphereGeometry(0.2, 14, 10), [0, -0.5, -0.86]); put('glass', new THREE.SphereGeometry(0.215, 14, 10), [0, -0.5, -0.86]); put('lensB', cylZ(0.07, 0.07, 0.03, 10), [0, -0.5, -1.07]); } }   // sensor ball with a lit optic
   }
+  /* BM (Tov, 12 Dec: "three exhaust visible in a triangle setup"): a third engine rides on the spine, so the three bells make a triangle from astern */
+  k.add('gun', loft([{ z: 3.2, w: 0.3, top: 0.2, bot: 0.3, y: 0.95, c: 0.1 }, { z: 4.4, w: 0.56, top: 0.5, bot: 0.5, y: 1.12, c: 0.18 }, { z: 6.0, w: 0.6, top: 0.54, bot: 0.54, y: 1.15, c: 0.2 }, { z: 6.9, w: 0.56, top: 0.5, bot: 0.5, y: 1.15, c: 0.18 }]));
+  k.add('nozzle', latheZ([[0.52, 6.85], [0.64, 7.3], [0.86, 7.95], [0.75, 7.95], [0.46, 7.2]], 12), [0, 1.15, 0]); k.add('tek', box(1.14, 0.09, 0.2), [0, 1.68, 5.2]);
+  /* BM (Tov: "add the turret to others"): every other Gidon carries the nose turret too, fixed forward; yours is the live one in 12_zgun.js */
+  if (!o.pit) { k.add('gunDark', cylZ(0.26, 0.3, 0.1, 16).rotateX(Math.PI / 2), [0, 0.22, -5.9]); k.add('gun', bbox(0.32, 0.2, 0.38, 0.06), [0, 0.41, -5.9]); k.add('tek', box(0.33, 0.03, 0.2), [0, 0.48, -5.86]);
+    for (const sx of [-1, 1]) k.add('gunDark', cylZ(0.035, 0.045, 0.9, 8), [sx * 0.08, 0.41, -6.5]); }
+  for (const y of [1.82, -0.82]) { k.add('gunDark', bbox(0.34, 0.24, 0.44, 0.04), [0, y, 6.1]); for (const sx of [-1, 1]) k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [sx * 0.22, y, 6.1], [0, -sx * Math.PI / 2, 0]); }   /* BM: tail thruster blocks, above and below */
+  k.add('gunDark', profile([[4.3, -0.6], [6.7, -0.6], [6.4, -1.25], [4.7, -1.25]], 0.16, 0.03));   /* BM: a ventral keel, so the ship carries as much below as above */
   // ventral jammer pod (EW), armour plates and vents
   k.add('gunDark', loft([{ z: 0.2, w: 0.2, top: 0.2, bot: 0.2, y: -0.98, c: 0.08 }, { z: 0.9, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 3.4, w: 0.3, top: 0.28, bot: 0.28, y: -1.0, c: 0.1 }, { z: 4.1, w: 0.18, top: 0.18, bot: 0.18, y: -0.98, c: 0.07 }]));
   // Armour plates lie on the fuselage's top face. Until 11 Dec 2026 they sat at two fixed heights (0.81 and 0.94 m), so ahead of the canopy they hung
@@ -660,13 +680,15 @@ function buildGidon(o = {}) {
   // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
   const nm = hullTex(o.name || 'גדעון', o.en || 'GIDON', o.num || '41', { color: '#dfe3e6' });
   decal(nm, 2.6, 0.41, [2.27, 0.05, 3.2], [0, Math.PI / 2, 0], grp); decal(nm, 2.6, 0.41, [-2.27, 0.05, 3.2], [0, -Math.PI / 2, 0], grp);
-  for (const s of [-1, 1]) { const g = new THREE.Group(); g.rotation.z = -s * 0.07; g.position.set(0, -0.36, 0); grp.add(g); decal(o.emblem === 'navy' ? menasheTex : shofarTex, o.emblem === 'navy' ? 0.95 : 1.35, o.emblem === 'navy' ? 0.95 : 1.35, [s * 3.7, 0.16, 4.3], [-Math.PI / 2, 0, 0], g); }
+  for (const s of [-1, 1]) { const g = new THREE.Group(); g.rotation.z = -s * 0.07; g.position.set(0, -0.36, 0); grp.add(g); decal(o.emblem === 'navy' ? menasheTex : shofarTex, o.emblem === 'navy' ? 0.95 : 1.35, o.emblem === 'navy' ? 0.95 : 1.35, [s * 3.55, 0.225, 3.9], [-Math.PI / 2, 0, 0], g); }
   if (o.kills !== false) decal(killTex, 0.9, 0.22, [-1.215, 0.3, -2.6], [0, -Math.PI / 2 - 0.05, 0], grp);
   // engines and running lights
   const glows = [];
-  for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.5, 8).rotateZ(Math.PI / 8), emissive(0x9fd4ff, 2.2)); d.position.set(s * 1.6, 0, 7.55); grp.add(d);
-    glows.push(glow(0x7fc4ff, 2.6, [s * 1.6, 0, 7.9], grp, 0.9)); glow(s < 0 ? 0xff4a3a : 0x4aff8a, 0.45, [s * 5.45, -0.68, 5.6], grp); }
-  glow(0xffffff, 0.35, [0, 0.72, 6.6], grp, 0.8);
+  for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.66, 12), emissive(0x9fd4ff, 2.2)); d.position.set(s * 1.6, 0, 7.6); grp.add(d);
+    glows.push(glow(0x7fc4ff, 3.4, [s * 1.6, 0, 8.2], grp, 0.9));
+    if (o.loose) { grp.userData.puffs ||= []; grp.userData.puffs.push(glow(0xcfe8ff, 1.1, [s * 5.25, -0.36 - 0.07 * 5.25, 4.7], grp, 0), glow(0xcfe8ff, 0.9, [s * 0.9, -0.1, -5.5], grp, 0)); }   /* BM: the wingman's thruster blocks flash when he manoeuvres (four sprites, his ship only, to spare the frame rate) */ glow(s < 0 ? 0xff4a3a : 0x4aff8a, 0.45, [s * 5.45, -0.68, 5.6], grp); }
+  { const d = new THREE.Mesh(new THREE.CircleGeometry(0.62, 12), emissive(0x9fd4ff, 2.2)); d.position.set(0, 1.15, 7.6); grp.add(d); glows.push(glow(0x7fc4ff, 3.2, [0, 1.15, 8.2], grp, 0.9)); }
+  glow(0xffffff, 0.35, [0, 1.95, 5.6], grp, 0.8);
   grp.userData.glows = glows;
   return grp;
 }
@@ -2248,7 +2270,7 @@ function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0x
   radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
-function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
+function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.fleeCalled = false; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
   for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3000, (Math.random() - 0.5) * 1200, (Math.random() - 0.5) * 3000));
     o.position.copy(p); o.lookAt(station.position); o.rotateY(Math.PI);
     const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
@@ -2277,7 +2299,7 @@ function aiFighter(e, dt) {
     if (e.flt && e.flt.wing === e && wingUp(e.flt.lead)) best = bd > 0 || e.flt.phase === 'rtb' ? wingTarget(e, list) : null;
     e.tgt = best; e.t = 0; if (best && e.st === 'patrol') e.st = 'attack'; if (!best && e.fac === 'isr') e.st = 'patrol'; }
   if (e.fac === 'mid' && e.hl < e.hlMax * 0.25 && e.st !== 'flee') { e.st = 'flee'; e.fleeDir = P.clone().sub(station.position).normalize(); }
-  if (e.st === 'flee') { want = e.fleeDir; spd = FIGHTER.max; if (P.distanceTo(S.pos) > 14000) { e.gone = true; e.obj.visible = false; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; radioId('w_flee'); } }
+  if (e.st === 'flee') { want = e.fleeDir; spd = FIGHTER.max; if (P.distanceTo(S.pos) > 14000) { e.gone = true; e.obj.visible = false; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; if (!raid.fleeCalled) { raid.fleeCalled = true; radioId('w_flee'); }   /* BM: Kinor calls the first runner of a raid only; in BL the same line played for every raider that ran */ } }
   else if ((e.st === 'patrol' || !e.tgt || bayHeld(e)) && e.flt) { const fs = flightSteer(e, dt); if (!fs) return; want = fs.want; spd = fs.spd; e.calm = fs.calm; }
   else if (e.st === 'patrol' || !e.tgt) { const LP = e.loop || LOOP; e.wp = e.wp || 0; if (P.distanceTo(LP[e.wp]) < 400) e.wp = (e.wp + 1) % 8; want = _ad.copy(LP[e.wp]).sub(P).normalize().clone(); spd = 190; }
   else if (e.st === 'break') { want = e.breakDir; spd = FIGHTER.max; if (e.t < -2.6) { e.st = 'attack'; e.t = 0; } }
@@ -3292,12 +3314,13 @@ const YB = { cleared: false, clrT: 0, phase: null, t: 0, warned: false, door: 0,
   YB.Q = new THREE.Quaternion();                                                       // parked nose to the bow (-z), as you leave
   YB.levels = [[-H * 0.36, -0.12 * H - 0.015 * H], [YB.floor, YB.ceil], [0.12 * H + 0.015 * H, H * 0.36]];
   yehoshua.updateMatrix(); YB.M = yehoshua.matrix.clone(); YB.Mi = YB.M.clone().invert(); }
-const _yl = new THREE.Vector3(), _yw = new THREE.Vector3(), _yq = new THREE.Quaternion();
+const _yc = new THREE.Vector3(), _yl = new THREE.Vector3(), _yw = new THREE.Vector3(), _yq = new THREE.Quaternion();
 const yLocal = (p, out = _yl) => out.copy(p).applyMatrix4(YB.Mi), ySim = (p, out = _yw) => out.copy(p).applyMatrix4(YB.M);
 YB.padS = ySim(YB.pad.clone().setY(YB.floor + 2.6), new THREE.Vector3());
 YB.DQ = yehoshua.quaternion.clone().multiply(YB.Q);                                    // parked heading in the sim's frame
 function yInside(m = 0, p = S.pos) { const l = yLocal(p); return Math.abs(l.x) < YB.XI - 4 - m && l.y > YB.floor + m && l.y < YB.ceil - m && l.z < YB.inZ && l.z > YB.doorZ + m; }
 
+const YB_RIBS = [[-0.56, 0.42, 1.7], [0, 0.3, 1.3], [0.56, 0.42, 1.7]];   /* corrugation: offset up the slat, rib height, rib depth (m) */
 // ----- the pad, clamps, blast deflector, lights and doors -----
 { const k = new Kit(), p = YB.pad, f = YB.floor, XI = YB.XI;
   k.add('capDark', cylZ(17, 17, 0.5, 40), [p.x, f + 0.25, p.z], [Math.PI / 2, 0, 0]);
@@ -3308,7 +3331,7 @@ function yInside(m = 0, p = S.pos) { const l = yLocal(p); return Math.abs(l.x) <
   for (const y of [YB.ceil - 1.4, f + 1.0]) k.add('capDark', bbox(2 * XI, y > 0 ? 2.8 : 2.0, 6, 0.3), [0, y, YB.doorZ]);
   for (const s of [-1, 1]) k.add('capDark', bbox(4, YB.ceil - f, 7, 0.3), [s * (XI - 2), 0, YB.doorZ]);
   // the upper and lower levels keep their doors shut: one rigid corrugated sheet each
-  for (const i of [0, 2]) { const [a, b] = YB.levels[i]; for (let y = a + 1; y < b - 0.5; y += 1.9) { k.add('hangar', box(2 * XI - 8, 1.8, 0.8), [0, y, YB.doorZ]); k.add('hangar', box(2 * XI - 8, 0.5, 1.5), [0, y, YB.doorZ]); }
+  for (const i of [0, 2]) { const [a, b] = YB.levels[i]; for (let y = a + 1; y < b - 0.5; y += 1.9) { k.add('hangar', box(2 * XI - 8, 1.96, 0.8), [0, y, YB.doorZ]); for (const [dy, hh, dd] of YB_RIBS) k.add('hangar', box(2 * XI - 8, hh, dd), [0, y + dy, YB.doorZ]); }   /* BM (Tov on the BL flight: see-through lines, wants more corrugated): each sheet overlaps the next, three ribs a sheet */
     k.add('hazard', box(2 * XI - 8, 1.2, 1.7), [0, (a + b) / 2, YB.doorZ]); }
   const g = k.build(); yehoshua.add(g);
   // pad ring: red and white blocks, a warship's deck marking
@@ -3329,8 +3352,8 @@ function yInside(m = 0, p = S.pos) { const l = yLocal(p); return Math.abs(l.x) <
   // lead-in: two rows of lamps down the inside of the fork and 600 m beyond the prong tips
   for (let z = YB.tip - 600; z < YB.doorZ - 20; z += 60) for (const s of [-1, 1]) YB.lead.push(glow(0xffffff, 12, [s * (XI - 8), 0, z], yehoshua, 0));
   // the middle doors: corrugated slats, top half rises into the slot above, bottom half sinks into the slot below
-  const sk = new Kit().add('hangar', box(2 * XI - 8, 1.8, 0.8)).add('hangar', box(2 * XI - 8, 0.5, 1.5)).build(false), N = Math.ceil(YB.ceil / 1.9);
-  YB.slatH = YB.ceil / N; YB.N = N;
+  const N = Math.ceil(YB.ceil / 1.9); YB.slatH = YB.ceil / N; YB.N = N;
+  const sk0 = new Kit().add('hangar', box(2 * XI - 8, YB.slatH + 0.08, 0.8)); for (const [dy, hh, dd] of YB_RIBS) sk0.add('hangar', box(2 * XI - 8, hh, dd), [0, dy, 0]); const sk = sk0.build(false);   /* BM: slats overlap by 8 cm, so no line of light shows between them */
   YB.slats = new THREE.InstancedMesh(sk.children[0].geometry, M.hangar, 2 * N);   /* the self-lit deck plating, so the doors read in the ship's shadow */ YB.slats.position.z = YB.doorZ; yehoshua.add(YB.slats);
   YB.edges = new THREE.InstancedMesh(box(2 * XI - 8, 1.2, 1.7), MATS.hazard, 2); YB.edges.position.z = YB.doorZ; yehoshua.add(YB.edges); }
 // the door's place: k = 0 shut, 1 open. A slat that has passed into its slot is hidden (scaled to nothing).
@@ -3373,6 +3396,12 @@ function yLights(dt) { const t = LIFE.t, near = S.pos.distanceTo(YB.padS) < 2000
   const dS = yLocal(S.pos).clone(), out = dS.z < YB.doorZ - 300 || Math.abs(dS.x) > 400 || Math.abs(dS.y) > 300;
   YB.doorWant = YB.phase === 'out' || (YB.cleared && S.pos.distanceTo(YB.padS) < 4000) || (!S.docked && !out && (yInside(-30) || dS.z < YB.doorZ && dS.z > YB.doorZ - 300 && Math.abs(dS.x) < YB.XI && Math.abs(dS.y) < YB.ceil)) ? 1 : 0;
   if (S.docked && S.dockAt === 'yeh' && !YB.phase) YB.doorWant = 0;
+  /* BM (Tov on the BL flight: a shuttle came through the shut blast door): Yehoshua's shuttles stand at the back of this deck and leave down the bow,
+     so the doors now open for them, and a shuttle waits at 3 m/s until the doors are nearly open */
+  if (!YB.noShuttleDoor) { let pass = null; const mine = (S.docked && S.dockAt === 'yeh') || !!YB.phase || yInside(-30);   /* while your ship is on this deck her shuttles hold where they are and the doors follow you alone */
+    for (const c of LIFE.craft) { if (!c.path || c.dead || (c.pad !== 'yeh' && c.to !== 'yeh')) continue; const l = yLocal(c.pos, _yc);
+      if (Math.abs(l.x) < YB.XI && Math.abs(l.y) < YB.ceil && l.z < YB.inZ + 40 && l.z > YB.doorZ - 650) { if (mine) { c.spd = 0; continue; } pass = pass || c; if (YB.door < 0.92 && l.z > YB.doorZ - 120) c.spd = Math.min(c.spd, 3); } }
+    if (pass) { YB.doorWant = 1; if (YB.passFor !== pass) log('blast doors: Yehoshua middle deck opening for ' + pass.contact.name); } YB.passFor = pass; }
   if (YB.door !== YB.doorWant) { if (!YB.doorRun) { YB.doorRun = true; if (S.pos.distanceTo(YB.padS) < 2500) sound.door(); } YB.door = YB.doorWant ? Math.min(1, YB.door + dt / 7) : Math.max(0, YB.door - dt / 7); yDoorPose(YB.door); }
   else YB.doorRun = false;
   if (!near) return;
@@ -4460,7 +4489,7 @@ function vcNorm(t) { let s = (' ' + String(t).toLowerCase() + ' ').replace(/[.,!
     .replace(/\b(minimise|minimize|minimised|minimized)\b/g, 'minimise')
     /* Tov's BA flight (11 Dec 2026): Whisper heard Shilo as sealove, silo and Sheila, and docking as knocking */
     .replace(/\b(sheila|shiloh|shila|sheela|shilow|silo|sealove|sea love|see love|she love|shy lo|shy low|shi lo|she lo|she low)\b/g, 'shilo')
-    .replace(/\b(yehoshuah|yehoshuwa|yehoshwa|yahoshua|yahushua|yehushua|yeshua|joshua|yeho shua|ye hoshua|yo shua|yah shua)\b/g, 'yehoshua').replace(/\b(knocking|knock)\b/g, 'docking').replace(/\b(camtrack|cam track|jamtrack|gem track)\b/g, 'jam track')   /* BC flight: "jam track" came out as Camtrack */.replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
+    .replace(/\b(yehoshuah|yehoshuwa|yehoshwa|yahoshua|yahushua|yehushua|yeshua|joshua|yoshua|yoshuah|yahshua|yehosua|yeho shua|ye hoshua|yo shua|yah shua)\b/g, 'yehoshua').replace(/\b(knocking|knock)\b/g, 'docking').replace(/\b(camtrack|cam track|jamtrack|gem track)\b/g, 'jam track')   /* BC flight: "jam track" came out as Camtrack */.replace(/\b(kilometers|kilometres|km|k|clicks|klicks)\b/g, '')
     .replace(/^\s*(uh|um|er|ok|okay|please|shofar|computer|so)\s+/, ' ').replace(/\s+please\s*$/, ' ').replace(/\s+/g, ' ').trim();
   const w = s.split(' '); for (let i = 1; i < w.length; i++) { const prev = w[i - 1] === 'range' && w[i - 2] === 'radar' ? 'radar range' : w[i - 1]; if (VC_NUMCTX.test(prev) && w[i] in VC_NUM) w[i] = String(VC_NUM[w[i]]); }
   return w.join(' ').replace(/\bew (\d)/g, 'ew $1'); }
@@ -4877,11 +4906,12 @@ Your job now: write background radio exchanges that the pilot overhears. Each ex
 Rules:
 - Match the live picture you are given. Only mention raiders when the picture says a raid is on; then the talk is tense and short. Ships that are docked talk about the berth, ships on the lane talk about the lane.
 - Never address Shofar One and never clear anyone to the fighter bay; the pilot's own calls are handled elsewhere.
+- Only the listed speakers have voices. A speaker names itself by its own callsign; Gilad Approach and other stations outside the list may be mentioned or called, but never speak.
 - Every exchange new: no line may repeat or closely paraphrase a line in the list of lines already heard. Vary speakers, topics and openings.`;
 // build BI (Tov 12 Dec: "If it isn't understood, can the AI respond naturally?"): every station asks back like a real radio operator
 // BL (Tov after the BK flight: "how come I can't have a conversation with any of the stations?", "maybe it should be more banter too"):
 // after a station answers, what you say in the next AI_CONV_S seconds goes to that same station with no name and no wake word, and every station may chat.
-const AI_CONV_S = 20; AI.conv = null;
+const AI_CONV_S = 12;   /* BM: 20 s in BL caught four stray phrases */ AI.conv = null;
 function aiConv(to) { AI.conv = { to, t: performance.now() }; }
 function aiConvOpen(n) { const c = AI.conv; if (!c || !aiReady() || AI.bad || performance.now() - c.t > AI_CONV_S * 1000 || !n || n.split(' ').length < 2 || (typeof AI_NOISE !== 'undefined' && AI_NOISE.test(n))) return null;
   return c.to === 'wing' ? (pwUp() ? 'Shofar Two, ' : null) : c.to === 'shilo' ? 'Shilo Control, ' : AI_SHIPS[c.to] ? AI_SHIPS[c.to].name + ', ' : null; }
@@ -4912,7 +4942,7 @@ function aiState() { const L = []; const t = (f, d = '') => { try { return f(); 
 // BK (Tov 12 Dec: "we need to speed up voice reading and response"): with the Fast replies tick, the stations you talk to answer on the quickest model
 const AI_FAST = /^(?:Shilo Control|Shofar Two|instructor|Yehoshua|Benayahu|Yoav|Kinor|Zevulun.*)$/;
 async function aiCall(system, messages, schema, maxTok, why) { const model = AI.fast && AI_FAST.test(why) ? 'claude-haiku-5-5' : AI.model;
-  const body = { model, max_tokens: maxTok, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages,
+  const body = { model, max_tokens: maxTok, system: Array.isArray(system) ? [{ type: 'text', text: system[0], cache_control: { type: 'ephemeral' } }, { type: 'text', text: system[1] }] : [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages,   /* BM: [stable, tail]: the stable part (designer brief and intent) is cached, so a second question inside five minutes pays a tenth for it */
     output_config: { effort: 'low', format: { type: 'json_schema', schema } } };
   const hdr = { 'content-type': 'application/json', 'x-api-key': AI.key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
   if (model !== 'claude-haiku-5-5') { body.fallbacks = 'default'; hdr['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }   // a declined request is re-run on a fallback model inside the same call
@@ -4941,7 +4971,9 @@ async function aiRefill() { const now = performance.now(); if (!aiReady() || AI.
     const out = await aiCall(AI_CHAT_SYS, [{ role: 'user', content: user }], AI_CHAT_SCHEMA, 2000, 'chatter');
     if (out && Array.isArray(out.exchanges)) { let got = 0; const seen = new Set(AI.said.map(aiNorm));
       for (const ex of out.exchanges) { const lines = (ex.lines || []).filter(l => AI_SPK[l.speaker] && l.text && l.text.length < 260 && !seen.has(aiNorm(l.text))); if (!lines.length) continue;
-        lines.forEach(l => seen.add(aiNorm(l.text))); AI.buf.push({ lines, raid: !!raid.active, t: clockT }); got++; }
+        lines.forEach(l => { seen.add(aiNorm(l.text)); l.text = aiPin(l.speaker, l.text); }); AI.buf.push({ lines, raid: !!raid.active, t: clockT }); got++;
+        /* BM (BL flight: chatter took a median 13.2 s to make at its turn, 12 lines fell back to Edge voices): the voice is made now, while the exchange waits its turn, and kept */
+        if (typeof KK !== 'undefined' && KK.state === 'ready') lines.forEach(l => { kkSay(l.text, l.speaker); }); }
       if (!got) { AI.nextT = performance.now() + 120000; log('AI chatter: nothing new in that batch, next try in 2 min'); } }
   } finally { AI.busy = false; } }
 function aiHeard(text) { AI.said.push(text); if (AI.said.length > 80) AI.said.splice(0, AI.said.length - 80); try { localStorage.setItem('shofarAiSaid', JSON.stringify(AI.said)); } catch (e) {} }
@@ -4955,6 +4987,11 @@ function aiLine(voice, text, first) { if (radioQ.length >= 12) return; const it 
   // BK: an answer to you goes to the head of the queue and cuts a background chatter line that is on the air (on the BJ flight one reply waited 6.8 s behind chatter)
   it.first = true; let i = 0; while (i < radioQ.length && radioQ[i].first) i++; radioQ.splice(i, 0, it); radioGap = 0;
   const c = radioCur; if (c && c.tts && !c.first) { if (c.u && window.speechSynthesis) { c.u = null; speechSynthesis.cancel(); } else if (c.pcm && sound.radioSrc) { try { sound.radioSrc.stop(); } catch (e) {} } radioT = 0.05; log('AI RADIO: chatter cut for a reply'); } }
+// BM (in-game Claude after the BL flight: Shilo Control spoke a line as "Gilad Approach"): a speaker who opens by naming a station that has no voice here gets its own callsign back
+const AI_NOVOICE = /\b(?:Gilad|Lane|Gate|Sector|Shilo) (?:Approach|Departure|Tower|Ground|Traffic|Centre|Center)\b/;
+function aiPin(sp, text) { const own = AI_SPK[sp]; if (!own) return text; const head = text.split(/[.!?]/)[0], m = AI_NOVOICE.exec(head);
+  if (!m || /\b(?:contact|call|for|to|with|from|switch to|over to)\s+$/i.test(head.slice(0, m.index)) || m.index === 0) return text;   /* "contact Gilad Approach" and a call addressed to it stay */
+  log('AI chatter: "' + m[0] + '" spoken by ' + own + ' changed to its own callsign'); return text.replace(m[0], own); }
 function aiQueue(lines) { for (const l of lines) aiLine(l.speaker, l.text); }
 { const f = updateAmbient; updateAmbient = function (dt) {
     if (aiReady() && !AI.bad && !TUT.on) { if (AI.buf.length < 2) aiRefill();
@@ -5034,12 +5071,12 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
 if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => aiRefill(), talk: t => aiTalk(t), opts: () => aiShiloOptions().list.map(o => o.label), radio: () => ({ q: radioQ.map(x => x.text || x.id), cur: radioCur && (radioCur.text || radioCur.id) }) };
 
 // ===== 12_zbrief.js =====
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL and BM) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for build BL, 12 Dec 2026)
+DESIGN BRIEF (written by the designer for build BM, 13 Dec 2026)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -5048,36 +5085,38 @@ DESIGN BRIEF (written by the designer for build BL, 12 Dec 2026)
 - Combat design has not started. Gun, signature, wingman (AI_TAC) and raid numbers are first pass and expected to change.
 
 2. What the last flights showed
-- 12 Dec, build BK (23 min, Kokoro voice pack loaded for the first time): Tov called it "much improved" and asked for more wingman work and faster, more talkative stations. 74 phrases heard, 17 ignored, Whisper median 1.7 s. Median 33 fps (low 20). 47 AI calls, $0.48, median 4.1 s. Kokoro made 56 lines at a median 7.3 s each: Shofar Two 4.4 s, Shilo Control 13.2 s, worst 17 s, because replies queued behind chatter. One reply reached Tov 16.6 s after he spoke. No voice stalls.
-- BK formation hold: 40 of 42 samples within 6 m and 6 degrees of the lead. But from 804 s to 1259 s there were no hold lines through four station orders while Tov flew 260 m/s at full throttle: the wingman never got inside 150 m of his slot. Tov's notes: "Shofar Two is not responding", "you are still in front of me", "my wingman is upside down again".
-- BK order faults: "Two o'clock, 50 meters" as a follow-on became dead ahead; "you are still in front of me" was read as an order; "maintain position", "take wing station" and "astern of me" (Whisper: "a sternner") left him waiting; "fire one missile" with no target named drew "no bandit by that name"; "respond" and "acknowledge" went to the AI and took 9 s. Unheard: "Shafar to", "Surfar Two", "Go far to", "Shofar" alone, "Claw it", "Flaw". Misses: "Computer lock", "Computer engage threat", "find see-lope".
-- BK notes from Tov: wants a missile count indicator; the wingman's missiles still showed after he fired; stations should hold a conversation and banter; "Claude, talk to me" got no spoken answer. Pad four worked. The end-of-flight review was lost to the length cap.
-- BK mic prompt: cause found. Edge keeps no microphone permission for a page opened from a file, and the start-page mic light asked again after the headset session ("mic request 7 by miclRead").
+- 12 Dec, build BL (39 min, Fast replies on): 103 phrases heard, 23 ignored, Whisper median 1.6 s. Median 32 fps (lowest tenth 21). 115 AI calls, $0.72; Haiku replies 2.0-2.3 s. 23 of 37 Shofar Two replies played at once from the stock answers; the rest gave first words in 2.1-5.2 s. Formation: 134 of 149 samples within 6 m and 6 degrees. He rejoined from 11.6 km. First general order flown ("scout gate 3", 13 plan looks, all keep). One hesitation join. The mic was asked for twice at load and never again. brief.md was read and the live log written.
+- BL faults: Tov asked the wingman to hold still seven ways and only "maintain heading" worked (the AI had no steady move in its list and no stop move existed). The talk window after a station's answer took four stray phrases, two of them the second halves of Tov's notes to Claude. Chatter lines took a median 13.2 s to make (worst 42.8 s) and 12 fell back to Edge voices, because one voice engine was reserved for replies. "land at Shilo" and "use guns only" were unable. Unheard: "Yoshua requesting landing" three times, "Zevulan", "the show far two". Misses: "attract nearest enemy", "finds Evulon". Shilo Control was voiced once as "Gilad Approach". Kinor's "letting him go" call played for every raider that ran. The review digest kept 226 of 1880 log lines.
+- BL notes from Tov: wants a hold-still mode; a fighter flew through a wall; a shuttle came through a shut blast door on Yehoshua; Yehoshua's blast doors show see-through lines and should look more corrugated; the fighters look too much like F-18s (he wants more spaceship; no change made yet).
+- 12 Dec, build BK (23 min): Kokoro lines made at a median 7.3 s; formation 40 of 42 samples good but no hold at 260 m/s; several order phrasings missed. All addressed in BL.
 - 12 Dec, build BJ (33 min): first flight with hands-free voice and the live AI crew; its wingman and voice faults were fixed in BK. General orders to the wingman have never been tried in any flight.
 - 11 Dec, build BC: median 28 fps with only 400 draw calls and 3 ms CPU, so the limit looks GPU or Link side. Guns in GIMBAL: 186 hits of 278 shots, but 8 of 48 on raiders and no raider gun kill.
 
 3. Open issues
 - Frame rate: target is a steady 36 fps or better; raids fall to 20-28.
-- Voice delay is Tov's first complaint. Chain: pause wait 0.45 s, Whisper about 1.7 s, the AI 2-5 s for anything the fixed phrases miss, then Kokoro. Whisper's time is the floor on one thread.
-- Wingman behaviour is Tov's second complaint: "needs to be even more responsive, but it's better".
+- Voice delay: pause wait 0.45 s, Whisper about 1.6 s, the AI 2-5 s for anything the fixed phrases miss, then Kokoro.
+- Wingman behaviour is still Tov's main interest: he wants to tell him anything and see a fitting move.
+- Fighter look: first refit is in BM; the raider Orev is unchanged.
 - XR session start time (37-61 s) and missing haptics, both unexplained.
 - Raiders are hard to hit with guns; whether that is good difficulty or a tracking fault is undecided.
-- General orders (AI planner) are unflown.
 - Combat design has not started.
+- The live notebook has not carried a designer note in flight yet (Tov has to write "flying now" in the thread first).
 
-4. What build BL is testing: watch for these and report on each
-- Rejoin: outside the hold the wingman now flies the lead's velocity plus up to 320 m/s of closing speed straight at his slot, with the lead's "up". Log every 10 s: "WINGMAN rejoin: N m from his slot, closing at N m/s", then "WINGMAN formation: ..." once inside 150 m. Report how long each station order took to reach the hold, the lead's speed at the time, and any note about him lagging, overshooting or sitting at the wrong angle. The hold now also applies on a cover order with no raider near.
-- New wingman words: steady ("maintain position", "do not move": he flies straight so Tov can fly round him), radio check ("respond", "acknowledge") and "report status", all answered with no AI call; a remark ("you are still in front of me") goes to the AI as talk; a missile with no target named goes to Tov's target, then the nearest hostile in range. He carries four missiles and each fired round leaves his pylon. Count "WINGMAN: waiting for the rest of the order" lines that never completed.
-- Voice speed: Kokoro lines now log "first words in N s, K pieces" for replies (sent piece by piece) and "made in N s" for chatter. One voice engine makes only replies. "kokoro voices: N fixed acknowledgements made ahead in N s" says when the wingman's stock answers became instant. Report the time from "VOICE HF ... after you stopped" to the "AI RADIO" line for each reply, and compare with BK (Shofar Two 4.4 s, Shilo 13.2 s to make). Count "the rest of that reply was not made in 8 s" lines.
-- Conversation: for 20 s after a station answers, speech with no name goes to that station ("carries on the talk with ..."). Count those, and count any that were plainly Tov talking to himself. Judge from the text whether stations chatted back in character. A bare "Shilo" now gets an instant "go ahead".
-- Hesitation: "sounds unfinished; waiting 6 s for the rest", then "joined to the held words" or "nothing followed" or "dropped, you started again". Count each and say whether the joined command was right.
-- Claude on the radio: a plain note is answered "Noted."; "Claude, talk to me" and questions get a spoken answer. New sound-alikes: Claw it, Flaw.
-- Brief as a file and the live notebook: "design brief: brief.md read from the folder" and "live notebook: on" at the start; "DESIGNER LIVE NOTE: ..." is a line the designer wrote into the folder during the flight and the game spoke. Any "live notebook:" error line matters.
-- The saved zip now holds recommendations.txt with your recommendations and Tov's notes. Keep each recommendation short and concrete: Tov picks from them as a list.
-- Missile count: "MSL n" stays on the gunsight glass with no target, with "TWO MSL n" for the wingman. Only Tov can say whether it reads well.
-- Mic prompt: after BL the mic light reads the open microphone. Any "mic request" line after the first two, without "answered with the open microphone", is a fault.
-- New cockpit phrases: "lock", "engage threat" (both track the nearest threat), "find see-lope" (Shilo).
-- General orders, still untested: "WINGMAN plan n (goal): move | why" lines. Judge whether each move fitted the picture and whether he swapped moves too often. "WINGMAN unable" lines list moves the game lacks.
+4. What build BM is testing: watch for these and report on each
+- Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
+- Other new wingman words: "land at Shilo", "commence landing", "proceed home" (rtb); "guns only" (log "guns only, missile orders refused", then "missile refused" if Tov orders one) and "missiles free"; "cease fire", "hold fire" (back to formation); an order's second half now counts even when it arrives before he has launched; "the Shofar Two" is heard as his name.
+- Notes to Claude: a note that carries on after a pause now joins the note (8 s window) before any station's talk window can take it. The talk window is 12 s (was 20) and the wingman's stock answers no longer open one. Count "carries on the talk with" lines and say how many were plainly Tov talking to himself or finishing a note. A snapshot taken within 90 s before a note is named in the note line ("[snapshot ...]").
+- Chatter voice: each chatter batch has its voices made when the batch arrives, so "made in N s" for chatter should be near 0. Report the median and worst "made in" time and the count of "(Edge, Kokoro ...)" fallbacks against BL's 13.2 s, 42.8 s and 12.
+- Station names: chatter may only use speakers that have a voice; a line that names another station as the speaker is re-voiced or dropped. Report any AI RADIO line where the speaker's name and the words disagree.
+- Kinor's runner call plays once per raid.
+- Wall clips: "CLIP n: name is N m inside hull, K km from you (what it was doing)". Each one is a craft inside a hull within 8 km of Tov. Group them by cause (flight phase, bay lane, wingman order) and say which Tov could have seen.
+- Yehoshua blast doors: slats overlap and carry three ribs each. Her shuttles leave through the middle deck, so the doors now open for them: "blast doors: Yehoshua middle deck opening for NAME". Only Tov can say how the doors look.
+- Voice pack status: the start page shows engines up and stock answers made, and says READY FOR VR; the log line "kokoro voices: all up" marks it. Report how long after page load that came and whether Tov entered VR before it.
+- Gidon refit (Tov asked for less F-18, more spaceship): fins and strakes replaced by four radiator panels in an X, the delta wing by a short weapon boom, intakes sealed, wider engine bells, thruster blocks at nose, tail and boom tips, sensor hardpoints where the canards were, a ventral keel. Guns, rails and cockpit are where they were. Shofar Two's thruster blocks flash when he manoeuvres. Only Tov can judge the look: collect every note about it. Watch fps against BL's median 32.
+- New names and phrases: Yoshua (Yehoshua), Zevulan and Evulon (Zevulun), "track nearest enemy", "find Zevulun" (targets a ship by name).
+- Design intent: when the log says "design intent: intent.md read from the folder", a DESIGN INTENT section leads this brief. Test each recommendation against it and say which of Tov's goals it serves.
+- Your digest: it now opens with a count block from the whole log and keeps every test line from the whole flight. Say if a number you needed was missing from it.
+- General orders: one flown so far. Judge each "WINGMAN plan" move against the picture.
 - Notes to Claude: every DESIGNER NOTE needs a reply in your review.
 
 5. How to report
@@ -5097,7 +5136,7 @@ DESIGN BRIEF (written by the designer for build BL, 12 Dec 2026)
 // Game code stays in charge: every AI choice is picked from the game's own list and checked before it runs.
 // Combat design has not started (Tov), so every number below is first pass and lives in this one table.
 const AI_TAC = {
-  wing: { right: 120, back: 160, up: 10,      // formation slot off your right wing, metres
+  wing: { stopA: 120,   /* BM "stop": braking, m/s2 */ right: 120, back: 160, up: 10,      // formation slot off your right wing, metres
     maxSpd: 520, catchUp: 8000, catchTo: 1500, // fastest he flies to keep up; past catchUp metres he is moved to catchTo behind you (he followed you through the lane)
     coverR: 6000,                             // "cover me": he takes raiders inside this distance of you, those on your tail first
     jamR: 12000, jamAim: 3, jamBlindRadar: true, // his jammer works inside jamR of the raider: its aim error x jamAim, and its radar cannot hold you
@@ -5119,10 +5158,10 @@ const PW_ACK = { join: ['Two, on your wing.', 'Two, rejoining.', 'Kibalti, Two, 
   escort: ['Two, kibalti. Escorting {t}.', 'Two, on my way. Staying with {t}.'], scout: ['Two, kibalti. Heading for {t}.', 'Two, on my way. Going to look at {t}.'], noplace: ['Two, I have nothing by that name.'], dark: ['Two, radar off. Running dark.'], radar: ['Two, radar on.'],
   there: ['Two, on station at {t}.'], unable: ['Two, unable.'], station: ['Two, kibalti. Taking station {t}.', 'Two, moving. {t}.', 'Kibalti, Two. {t}.'], hold: ['Two, holding here.', 'Two, orbiting this point.'], free: ['Two, weapons free.', 'Two, free to engage.'], rtb: ['Two, heading home. Shalom.', 'Two, returning to Shilo.'],
   launch: ['Shofar One, Shilo Control. Two is launching to you.', 'Shofar One, Shilo. Sending Shofar Two your way.'], none: ['Two, no target like that on my scope.', 'Two, I have no bandit by that name.'], again: ['Two, say again?', 'Two, you were broken. Say again.', 'Two, go ahead.'],
-  ack: ['Two, loud and clear.', 'Two, I read you.', 'Two, go ahead.'], steady: ['Two, holding steady.', 'Two, straight and level. Go around.'], notgt: ['Two, no target. Call one.'],
+  ack: ['Two, loud and clear.', 'Two, I read you.', 'Two, go ahead.'], steady: ['Two, holding steady.', 'Two, straight and level. Go around.'], stop: ['Two, stopping. Holding here.', 'Two, all stop.', 'Kibalti, Two. Stopped.'], gunsonly: ['Two, guns only.', 'Kibalti, Two. Missiles stay on the rails.'], mslfree: ['Two, missiles free.'], gunsref: ['Two, unable. You have me on guns only.'], notgt: ['Two, no target. Call one.'],
   fox: ['Two, fox two. Missile away on {t}.', 'Two, missile away. Target {t}.'], winchester: ['Two, winchester. No missiles left.'], mslfar: ['Two, unable. {t} is out of missile range.'],
   splash: ['Two, splash one.', 'Two, splash one. {t} is down.'], lost: ['Two is hit. Ejecting!', 'Two, I am going down!'], far: ['Two, closing. {t} is out of jammer range.'] };
-function pwSay(kind, t, voice) { if (!voice && kind !== 'lost' && typeof aiConv === 'function') aiConv('wing'); const L = PW_ACK[kind]; const i = (PW.said[kind] = ((PW.said[kind] || 0) + 1)) % L.length; aiLine(voice || 'wing', L[i].replace('{t}', pwSpoken(t) || 'the bandit'), true); }
+function pwSay(kind, t, voice) { const L = PW_ACK[kind]; const i = (PW.said[kind] = ((PW.said[kind] || 0) + 1)) % L.length; aiLine(voice || 'wing', L[i].replace('{t}', pwSpoken(t) || 'the bandit'), true); }
 const pwSpoken = t => String(t || '').replace(/ \(visual\)/, '').replace(/^Unknown contact$/, 'the contact').replace(/^Midianite raider$/, 'the raider');   /* BK flight: he said "Unknown contact is mine" */
 function pwUp() { return PW.e && !PW.e.dead && !PW.e.gone; }
 function pwSpawn(how) { if (pwUp()) return true; if (clockT - PW.lostT < AI_TAC.wing.recall && PW.lostT > 0) { say('Shilo has no fighter for you yet: ' + Math.ceil(AI_TAC.wing.recall - (clockT - PW.lostT)) + ' s'); return false; }
@@ -5147,12 +5186,13 @@ const pwName = e => e && e.contact ? known(e.contact).name || e.contact.name : '
 function pwOrder(o, tgtPhrase, quiet) { let slot = null;
   // BK (BJ flight, 12 Dec): a pause in the middle of an order. "Shofar Two, take station..." waits for "...to my port beam" (pwFollow) in place of guessing
   if (o === 'pend') { PW.pend = String(tgtPhrase || ''); PW.heardT = performance.now(); if (pwUp()) { say('Shofar Two: go ahead'); sound.cue('squelchOn'); } log('WINGMAN: waiting for the rest of the order' + (PW.pend ? ' ("' + PW.pend + '")' : '')); return true; }
+  if (o === 'guns_only' || o === 'missiles_free') { if (!pwUp()) return false; PW.gunsOnly = o === 'guns_only'; log('WINGMAN order: ' + (PW.gunsOnly ? 'guns only, missile orders refused until "missiles free"' : 'missiles free')); if (!quiet) pwSay(PW.gunsOnly ? 'gunsonly' : 'mslfree'); return true; }   /* BM (BL flight: "use guns only" was unable) */
   if (o === 'ack') { if (!pwUp()) return false; log('WINGMAN: radio check answered'); if (!quiet) pwSay('ack'); return true; }
   if (o === 'status') { if (!pwUp()) return false; const e = PW.e, d = Math.round(e.obj.position.distanceTo(S.pos)), hp = Math.round(100 * Math.max(0, e.hp) / (e.hpMax || e.hp || 1));
-    const line = 'Two, hull ' + (isFinite(hp) ? Math.min(100, hp) : 100) + ' percent, ' + (PW.msl > 0 ? PW.msl + (PW.msl === 1 ? ' missile' : ' missiles') : 'no missiles') + ', ' + (PW.plan ? 'working your order' : PW.order === 'join' ? (d < 1000 ? d + ' metres off you' : (d / 1000).toFixed(1) + ' kilometres off you') : PW.order === 'engage' ? 'engaged' : PW.order === 'cover' ? 'covering you' : PW.order === 'steady' ? 'holding steady' : PW.order) + '.';
+    const line = 'Two, hull ' + (isFinite(hp) ? Math.min(100, hp) : 100) + ' percent, ' + (PW.msl > 0 ? PW.msl + (PW.msl === 1 ? ' missile' : ' missiles') : 'no missiles') + ', ' + (PW.plan ? 'working your order' : PW.order === 'join' ? (d < 1000 ? d + ' metres off you' : (d / 1000).toFixed(1) + ' kilometres off you') : PW.order === 'engage' ? 'engaged' : PW.order === 'cover' ? 'covering you' : PW.order === 'steady' ? 'holding steady' : PW.order === 'stop' ? 'stopped' : PW.order) + (PW.gunsOnly ? ', guns only' : '') + '.';
     log('WINGMAN status: ' + line); if (!quiet) aiLine('wing', line, true); return true; }
   if (o === 'missile') { if (!pwUp()) return false; const e = PW.e, W = AI_TAC.wing, t = (tgtPhrase && pwTarget(String(tgtPhrase))) || (PW.tgt && !PW.tgt.dead && !PW.tgt.gone ? PW.tgt : null) || pwTarget('my target') || pwTarget('lead') || pwHostiles(false).filter(x => x.obj.position.distanceTo(e.obj.position) < W.mslR).sort((a, b) => a.obj.position.distanceTo(e.obj.position) - b.obj.position.distanceTo(e.obj.position))[0] || null;   /* BL: no target named: yours, then the nearest hostile in range */
-    if (!t) { if (!quiet) pwSay(tgtPhrase ? 'none' : 'notgt'); return false; } if (!(PW.msl > 0)) { if (!quiet) pwSay('winchester'); return false; }
+    if (!t) { if (!quiet) pwSay(tgtPhrase ? 'none' : 'notgt'); return false; } if (PW.gunsOnly) { log('WINGMAN: missile refused, he is on guns only'); if (!quiet) pwSay('gunsref'); return false; } if (!(PW.msl > 0)) { if (!quiet) pwSay('winchester'); return false; }
     const d = e.obj.position.distanceTo(t.obj.position); if (d > W.mslR) { if (!quiet) pwSay('mslfar', pwName(t)); return false; }
     PW.msl--; let off = new THREE.Vector3(0, -1.5, 0); { const hung = (PW.rails || []).filter(m => m.visible), r = hung.find(m => Math.sign(m.position.x) !== (PW.mslLast || 1)) || hung[0]; if (r) { r.visible = false; PW.mslLast = Math.sign(r.position.x); off = r.position.clone(); } }
     launch('msl', e.obj.position.clone().add(off.applyQuaternion(e.obj.quaternion)), new THREE.Vector3(0, 0, -1).applyQuaternion(e.obj.quaternion), e.vel, t, 'wing', 0.4);
@@ -5172,32 +5212,35 @@ function pwOrder(o, tgtPhrase, quiet) { let slot = null;
   PW.anchor = null; PW.scout = null;   /* any other order ends an escort or a scout */
   if (o === 'join') PW.slot = slot;   /* plain "join on me" brings him back to the close slot */
   if (slot) { PW.order = 'join'; PW.tgt = null; PW.holdAt = null; log('WINGMAN order: station ' + slot.say + ' (bearing ' + Math.round(slot.b) + ', ' + Math.round(slot.d) + ' m)'); if (!quiet) pwSay('station', slot.say); return true; }
-  PW.order = o; PW.tgt = t; PW.holdAt = o === 'hold' ? PW.e.obj.position.clone() : null; if (o === 'engage') { PW.e.tgt = t; PW.e.st = 'attack'; PW.e.t = 0; }
+  PW.stopSaid = false; PW.order = o; PW.tgt = t; PW.holdAt = o === 'hold' ? PW.e.obj.position.clone() : null; if (o === 'engage') { PW.e.tgt = t; PW.e.st = 'attack'; PW.e.t = 0; }
   log('WINGMAN order: ' + o + (t ? ' ' + pwName(t) : '')); if (!quiet) pwSay(o, pwName(t)); return true; }
 // fixed phrases: they act the moment Whisper hands over the words
 // Tov 12 Dec: callsigns are Shofar One (you) and Shofar Two (wingman). A bare "Two, ..." counts only when an order follows (see aiAddr).
 // The voice grammar's own tidy-up drops the word Shofar, so the address is read from the words as Whisper wrote them (lower case, no punctuation).
 const PW_ADDR = /^(?:(?:shofar|show far|sho far|shoffar|chauffeur|so far|shofer) (?:two|2|to|too)|wingman|wing|shofar(?= (?:take|move|join|engage|cover|close|hold|fire|break|go|form|station|report|respond|acknowledge|maintain|stay)\b))\b[ ,]*(?:a (?=move\b))?/;   /* BL: "Shofar, take station..." with the number dropped is still him (you are One) */
 const PW_SOUND = /\b(?:so far|show far|sho far|show for|show our|show bar|show fire|show fur|chop our|chofar|shofa|shoffar|schofar|schofer|shofer|chauffeur|sofar|so for|sh of are|shafar|shaffar|surfar|sirfar|shufar|shofar|chauffer|shilo(?= (?:two|2|ii)\b)|go far(?= (?:to|too|two|2)\b))\b/g;   /* BJ flight: Whisper wrote all of these for "Shofar" (Tov: anything that sounds like shofar is shofar) */
-const pwLight = t => String(t).toLowerCase().replace(/[.,!?;:"]/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim().replace(PW_SOUND, 'shofar').replace(/\bshofar (?:to|too|tu|ii|2)\b/g, 'shofar two').replace(/^(?:wing man|wigman|we man|we men|wing men|wingmen|wigmen|women)\b/, 'wingman').replace(/\ba ?stern+(?:n?er)?\b/g, 'astern').replace(/\b(do|does|is|are|ca) ?n[' ]?t\b/g, '$1 not').replace(/\bdon t\b/g, 'do not');
+const pwLight = t => String(t).toLowerCase().replace(/[.,!?;:"]/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim().replace(PW_SOUND, 'shofar').replace(/\bshofar (?:to|too|tu|ii|2)\b/g, 'shofar two').replace(/^the (?=shofar two\b|wingman\b)/, '')   /* BM: "the show far two" (BL flight) */.replace(/^(?:wing man|wigman|we man|we men|wing men|wingmen|wigmen|women)\b/, 'wingman').replace(/\ba ?stern+(?:n?er)?\b/g, 'astern').replace(/\b(do|does|is|are|ca) ?n[' ]?t\b/g, '$1 not').replace(/\bdon t\b/g, 'do not');
 const PW_FAST = [[/^(?:escort|stay with|go with|protect|guard) (.+)$/, 'escort'], [/^(?:scout|recon|check out|go (?:and )?(?:look at|check(?: out)?|scout)) (.+)$/, 'scout'], [/^(?:radar off|go dark|run dark|lights out)$/, 'emcon_on'], [/^(?:radar on|go active|light up)$/, 'emcon_off'],
-  [/^(?:join(?: up)?(?: on me)?|form up(?: on me)?|rejoin|on me|come with me|launch|join me|close on me|form on me|break contact|break off|disengage|knock it off|return to formation|come back)$/, 'join'], [/^(?:fire|launch|shoot|loose)(?: (?:a|one|1|your|the))? missiles?(?: (?:at|on) (.+))?$/, 'missile'], [/^fox (?:two|2|three|3)$/, 'missile'], [/^(?:cover me|check my six|watch my (?:six|back|tail)|get (?:him|them) off me|help me)\b/, 'cover']   /* the urgent one: extra words after it ("watch my six, I'm going in") still act at once */,
-  [/^(?:engage|attack|take|hit|kill|shoot|go for|splash)\s*(.*)$/, 'engage'], [/^jam\s+(.+)$/, 'jam'], [/^(?:hold|hold here|hold position|orbit|orbit here|stay here|wait here)$/, 'hold'],
-  [/^(?:maintain (?:your )?(?:position|station|course|heading)|do not move|stay (?:put|still|where you are|there|steady)|hold (?:still|steady|your (?:position|course|heading)|course)|steady|fly straight|straight and level)\b/, 'steady'],
+  [/^(?:join(?: up)?(?: on me)?|form up(?: on me)?|rejoin|on me|come with me|launch|join me|close on me|form on me|break contact|break off|disengage|knock it off|return to formation|come back|cease fire|hold (?:your )?fire|weapons hold|weapons tight|stop (?:shooting|firing|attacking))$/, 'join'], [/^(?:fire|launch|shoot|loose)(?: (?:a|one|1|your|the))? missiles?(?: (?:at|on) (.+))?$/, 'missile'], [/^fox (?:two|2|three|3)$/, 'missile'], [/^(?:cover me|check my six|watch my (?:six|back|tail)|get (?:him|them) off me|help me)\b/, 'cover']   /* the urgent one: extra words after it ("watch my six, I'm going in") still act at once */,
+  [/^(?:(?:use )?guns only|(?:use )?(?:only )?(?:your )?guns|no missiles|save your missiles|hold your missiles)$/, 'guns_only'], [/^(?:missiles free|missiles are free|you may use missiles|use (?:your )?missiles)$/, 'missiles_free'],
+  [/^(?:engage|attack|take|hit|kill|shoot|go for|splash)\s*(.*)$/, 'engage'], [/^jam\s+(.+)$/, 'jam'], [/^(?:hold|hold here|orbit|orbit here)$/, 'hold'],
+  [/^(?:stop|halt|freeze|full stop|all stop)$|^(?:stop (?:here|there|moving|now|following|your (?:ship|engines?))|come to a (?:full |complete )?stop|stand still|stay still|hold still|stay put|stay (?:where you are|there|here)|hold position|do not move|cut (?:your )?(?:speed|engines?|throttle)|kill (?:your )?(?:speed|engines?)|zero (?:speed|throttle)|park (?:it|here)|do not (?:keep|hold) station|do not follow|wait (?:here|there))\b/, 'stop'],   /* BM (BL flight: hold-still asked seven ways) */
+  [/^(?:maintain (?:your )?(?:position|station|course|heading|speed)|stay steady|hold (?:steady|your (?:course|heading)|course|heading)|steady|fly straight|straight and level|do not (?:maneuver|manoeuvre|turn)|stop (?:maneuvering|manoeuvring|turning)|no (?:maneuvering|manoeuvring|maneuvers))\b/, 'steady'],
   [/^(?:respond|acknowledge|radio check|comm check|do you (?:read|copy)(?: me)?|are you (?:there|with me|up)|how (?:do you )?(?:copy|read)(?: me)?|say something|check in|you there|copy)$/, 'ack'], [/^(?:report|say|what is your|give me(?: a| your)?) ?(?:your )?(?:status|state|fuel state|condition)(?: report)?$|^status(?: report)?$|^how are you(?: doing)?$/, 'status'],
-  [/^(?:weapons free|free hunt|clear to engage|engage at will|you are free|go hunting)$/, 'free'], [/^(?:go home|rtb|return to base|head home|go back to shilo|land|recover|bingo)$/, 'rtb']];
+  [/^(?:weapons free|free hunt|clear to engage|engage at will|you are free|go hunting)$/, 'free'], [/^(?:go home|rtb|return to base|head (?:home|back)|go back to shilo|land|recover|bingo|land at shilo|return to shilo|commence landing|proceed home|proceed to shilo|go land|you are dismissed|dismissed)$/, 'rtb']];
 const PW_REMARK = /^(?:you are|you re|youre|you were|you seem|why|i am|i m|i see|i think|that is|that was|good|nice|thanks|thank you|todah|finally|well done|there you are)\b/;
-const PW_STEADY_I = PW_FAST.findIndex(x => x[1] === 'steady');
+const PW_STEADY_I = PW_FAST.findIndex(x => x[1] === 'steady'), PW_STOP_I = PW_FAST.findIndex(x => x[1] === 'stop');
 function pwFast(t, addressed) { if (addressed && aiReady() && !AI.bad && /^(?:protect|guard|defend|clear|sweep|patrol|keep|make sure|find|hunt|deal with|handle|take care of|look after)\b/.test(t)) return null;   /* a general order: the AI plans it (pwReplan) */
   if (addressed) { if (!t) return { o: 'pend', tp: '' };   /* his name alone: wait for the order */
     if (PW_REMARK.test(t)) return null;   /* BL: a remark to him ("you are still in front of me") is talk for the AI, never a station order */
+    if (PW_FAST[PW_STOP_I][0].test(t)) return { o: 'stop', tp: '' };
     { const m = t.match(PW_FAST[PW_STEADY_I][0]); if (m) return { o: 'steady', tp: '' }; }   /* "maintain position": before the station words are read */
     if ((/\b(?:wingman|wing|normal|usual|default) (?:position|station)\b/.test(t) || /\b(?:station|position) on my wing\b/.test(t)) && !/\d|\b(?:aft|astern|behind|ahead|front|port|starboard|left|right|high|low|above|below)\b/.test(t)) return { o: 'join', tp: '' };
     const st = pwStation(t); if (st) return { o: 'station', tp: st };
     if (/\b(?:station|position|formation)\b/.test(t) || /\b(?:to|at|off|on) my$/.test(t)) { if (aiReady() && !AI.bad && !/\b(?:station|position|formation|my|at|to|off|on|the|a)$/.test(t)) return null;   /* BL: a whole sentence the parser cannot place goes to the AI in place of waiting ("take station a stern of me") */
       return { o: 'pend', tp: t }; } }   /* "take station" with no place yet: never an engage */
   for (const [re, o] of PW_FAST) { const m = t.match(re); if (!m) continue; if (o === 'jam' && !addressed && !/raider|bandit|orev|lead|my target|hostile/.test(m[1])) return null;   /* "jam track" and friends stay yours */
-    if ((o === 'escort' || o === 'scout' || o === 'missile' || o === 'steady' || o === 'ack' || o === 'status' || o.startsWith('emcon')) && !addressed) return null;
+    if ((o === 'escort' || o === 'scout' || o === 'missile' || o === 'steady' || o === 'stop' || o === 'guns_only' || o === 'missiles_free' || o === 'ack' || o === 'status' || o.startsWith('emcon')) && !addressed) return null;
     return { o, tp: m[1] || '' }; } return null; }
 // his flying: orders above, the fighter AI below for the fighting
 const _pwq = new THREE.Quaternion(), _pwp = new THREE.Vector3();
@@ -5233,11 +5276,11 @@ function pwStation(t, loose) { const strong = /\b(station|position|formation|ech
   const up = /\b(high|above|over me)\b/.test(x) ? 1 : /\b(low|below|under me)\b/.test(x) ? -1 : 0, dist = d === null ? Math.min(curD, 300) : d;   /* no distance spoken: stay as near as now, never farther than 300 m */
   return pwMakeSlot(b === null ? curB : b, dist, up * dist * W.stackShare); }
 // words that follow a call to him inside followS seconds belong to the same order
-function pwFollow(n) { if (!pwUp() || !PW.heardT || performance.now() - PW.heardT > AI_TAC.wing.followS * 1000) return null;
+function pwFollow(n) { if ((!pwUp() && PW.pend == null) || !PW.heardT || performance.now() - PW.heardT > AI_TAC.wing.followS * 1000) return null;
   if (PW.pend != null) return ('Shofar Two, ' + PW.pend + ' ' + n).replace(/\s+/g, ' ');
   if (PW_REMARK.test(n)) return null;   /* BL: a remark after an order is talk, never the rest of the order */
   if (pwStation(n, true)) return 'Shofar Two, take station ' + n;
-  const fp = pwFast(n, true); return fp && /^(join|cover|hold|free|rtb|missile|station|steady)$/.test(fp.o) ? 'Shofar Two, ' + n : null; }
+  const fp = pwFast(n, true); return fp && /^(join|cover|hold|free|rtb|missile|station|steady|stop|guns_only|missiles_free)$/.test(fp.o) ? 'Shofar Two, ' + n : null; }
 // BK formation hold (Tov on the BJ flight: "he should stay tight", "he's upside down"): near his slot he stops flying like a separate aircraft.
 // He takes your velocity plus the slot's own motion and a closing term, and rolls to your attitude, so he turns, rolls and pulls with you.
 const _pwS = new THREE.Vector3();
@@ -5274,6 +5317,8 @@ function pwFly(e, dt) { const W = AI_TAC.wing, P = e.obj.position;
   let want, spd;
   if (PW.order === 'rtb') { const m = _pw1.set(BAY.c.x, BAY.c.y, BAY.mouth + 200); want = _pw2.copy(m).sub(P); const d = want.length(); want.normalize(); spd = 300;
     if (d < 400 || (S.docked && P.distanceTo(S.pos) > 3000)) { e.obj.visible = false; e.gone = true; e.down = true; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; log('WINGMAN: Shofar Two recovered at Shilo'); } }
+  else if (PW.order === 'stop') { PW.locked = false; const v = e.vel.length(); if (v > 0.5) e.vel.multiplyScalar(Math.max(0, 1 - W.stopA * dt / v)); else e.vel.set(0, 0, 0); P.addScaledVector(e.vel, dt); e.spd = e.vel.length(); e.w.multiplyScalar(Math.exp(-dt * 3)); e.calm = true;
+    if (!PW.stopSaid && e.spd < 0.5) { PW.stopSaid = true; log('WINGMAN stopped: at rest ' + Math.round(P.distanceTo(S.pos)) + ' m from you'); } return true; }   /* BM "stop": brakes to rest and keeps his attitude until the next order */
   else if (PW.order === 'steady') { PW.locked = false; if (e.vel.length() < 60) e.vel.copy(_pw1.set(0, 0, -1).applyQuaternion(e.obj.quaternion)).multiplyScalar(60); P.addScaledVector(e.vel, dt); e.spd = e.vel.length(); e.w.multiplyScalar(Math.exp(-dt * 3)); e.calm = true; fighterAvoid(e, dt); return true; }   /* BL "maintain position, I will go around you": straight line, constant speed, no turning, so you can fly round him */
   else if (PW.order === 'hold' || PW.order === 'scout') { const c = PW.holdAt || P, r = _pw2.copy(P).sub(c); r.y = 0; const d = r.length() || 1; r.divideScalar(d); want = _pw1.set(-r.z, 0, r.x).addScaledVector(r, (1200 - d) / 800).normalize(); spd = 200; }
   else { // join, and jam (he jams from formation, closing only when out of range)
@@ -5287,7 +5332,10 @@ function pwFly(e, dt) { const W = AI_TAC.wing, P = e.obj.position;
         if (va > 80) { const vh = _pw1.copy(av).divideScalar(va), ca = c.dot(vh); if (ca < -0.6 * va) c.addScaledVector(vh, -0.6 * va - ca); }   // a slot behind: slow down and let it come, no turning back
         want = c.add(av); spd = clamp(want.length(), anc ? 20 : 60, W.maxSpd); want.normalize(); } } }
   e.calm = PW.order !== 'jam'; flyFighter(e, dt, want, spd); fighterAvoid(e, dt); return true; }
-{ const f = aiFighter; aiFighter = function (e, dt) { if (e.pw) { if (e.dead) { if (!e.deadSaid) { e.deadSaid = true; pwSay('lost'); PW.lostT = clockT; PW.tgt = null; log('WINGMAN: Shofar Two shot down'); } return; } e.deadSaid = false; if (e.gone) return; if (pwFly(e, dt)) return; }
+/* BM: his thruster blocks flash with turning and with changes of speed */
+function pwPuff(e, dt) { const P = e.obj.userData.puffs; if (!P) return; const sp = e.vel.length(), acc = Math.abs(sp - (e.puffV ?? sp)) / Math.max(dt, 1e-3); e.puffV = sp;
+  const k = clamp((e.w ? e.w.length() : 0) * 1.6 + acc / 60, 0, 1), on = k > 0.08 ? k * (0.55 + 0.45 * Math.random()) : 0; for (const g of P) g.material.opacity += (on - g.material.opacity) * Math.min(1, dt * 14); }
+{ const f = aiFighter; aiFighter = function (e, dt) { if (e.pw && !e.dead && !e.gone) pwPuff(e, dt); if (e.pw) { if (e.dead) { if (!e.deadSaid) { e.deadSaid = true; pwSay('lost'); PW.lostT = clockT; PW.tgt = null; log('WINGMAN: Shofar Two shot down'); } return; } e.deadSaid = false; if (e.gone) return; if (pwFly(e, dt)) return; }
     if (e.cmd && e.fac === 'mid') { if (rcFly(e, dt)) return; }
     return f(e, dt); }; }
 // his jammer, against the raider he was told to jam
@@ -5299,9 +5347,12 @@ let pwWas = true; function pwAuto() { const inBay = S.docked || insideBay(S.pos,
   if (PW.auto && pwWas && !inBay && !S.dead && !TUT.on && !pwUp() && clockT - PW.lostT > AI_TAC.wing.recall) { if (pwSpawn('follow')) { log('WINGMAN: followed you out'); setTimeout(() => pwSay('join'), 1500); } }
   pwWas = inBay; }
 // BK: cockpit phrases the BJ flight missed. Either the game acts here, or the words are re-spelled the way the grammar knows them.
+const pwShipFix = t => String(t).replace(/\b(?:zevulan|zevulin|zevulon|zebulun|zebulon|zebulan|zevalon|zevelon|evulon|evulun|evulan|the vulon|zev ulun)\b/g, 'zevulun').replace(/\b(?:yoshua|yoshuah|yahshua|yehosua|yeshuah|joshua)\b/g, 'yehoshua');
 function pwCockpit(heard) { const l = String(heard).toLowerCase().replace(/[,!?;:"]/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim(); let m;
   if ((m = l.match(/^(?:track|select|find|target|lock on|lock)\s+(.+)$/)) && /^(?:my )?(?:shofar two|wingman)$/.test(pwLight(m[1]))) return { label: 'target Shofar Two', run() { if (!pwUp()) { say('Shofar Two is not up'); return; } target = PW.e.contact; sound.cue('radar'); say('Target: Shofar Two'); drawList(); } };
   if (/^lock(?: on)?$|^(?:engage|attack|lock on|lock)(?: the)?(?: nearest| closest)? (?:threat|hostile|bandit|raider)$/.test(l)) return { alt: 'track nearest threat' };   /* BL: "Computer lock", "Computer engage threat" (BK flight). The computer tracks; you fire. */ if ((m = l.match(/^lock on (.+)$/))) return { alt: 'track ' + m[1].replace(/\b(?:shilop|shiloh|shylo|see[- ]?lope|sea[- ]?lope|she[- ]?lo)\b/, 'shilo') };
+  if (/^(?:attract|a track|at track|track|attack|target)(?: the)? (?:nearest|closest) (?:enemy|enemies|hostile|bandit|threat|raider)$/.test(l)) return { alt: 'track nearest threat' };   /* BM: "attract nearest enemy" (BL flight) */
+  if ((m = l.match(/^(?:track|select|finds?|find the|target|lock on|lock) (.+)$/))) { const nm = pwShipFix(m[1]); if (/zevulun|benayahu|yoav|kinor/.test(nm)) { const c = pwPlace(nm); if (c && CONTACTS.includes(c)) return { label: 'target ' + c.name, run() { target = c; sound.cue('radar'); say('Target: ' + c.name); drawList(); } }; } }   /* BM: "finds Evulon" (BL flight): ships by name */
   if (/^(?:tracking|track|target|targeting) off$|^stop track(?:ing)?$|^untrack$/.test(l)) return { alt: 'drop target' };
   if (/^(?:stop|cancel|end|break off) intercept$|^intercept off$/.test(l)) return { label: 'intercept off', run() { if (S.match) toggleMatch(); else say('Intercept is off'); } };
   if ((m = l.match(/^(?:set )?radar (?:range )?(?:to )?(\d+)(?:\.0)? ?(?:km|k|kilometers?|kilometres?)?(?: range)?$/))) return { alt: 'radar range ' + m[1] };
@@ -5309,12 +5360,12 @@ function pwCockpit(heard) { const l = String(heard).toLowerCase().replace(/[,!?;
   if (/\b(?:shilop|shiloh|shylo|see[- ]?lope|sea[- ]?lope|she[- ]?lo)\b/.test(l)) return { alt: l.replace(/\b(?:shilop|shiloh|shylo|see[- ]?lope|sea[- ]?lope|she[- ]?lo)\b/g, 'shilo') };
   return null; }
 // ----- 1 and 2: who are you talking to -----
-const AI_SHIPS = { yehoshua: { re: /(yehoshua)/, name: 'Yehoshua', voice: 'yehoshua', who: 'the battleship Yehoshua (deck and bridge; holds station east of Shilo; refit bay on the middle deck for Shofar One)' },
+const AI_SHIPS = { yehoshua: { re: /(yehoshua|yoshua|yoshuah|yahshua|yehosua)/, name: 'Yehoshua', voice: 'yehoshua', who: 'the battleship Yehoshua (deck and bridge; holds station east of Shilo; refit bay on the middle deck for Shofar One)' },
   benayahu: { re: /(benayahu|benaiah|ben a yahu|ben ayahu|benny yahoo)/, name: 'Benayahu', voice: 'benayahu', who: 'the frigate Benayahu, moored at Shilo\'s arm' },
   yoav: { re: /(yoav|joab|yo av|yoab)/, name: 'Yoav', voice: 'yoav', who: 'the cruiser Yoav, Yehoshua\'s escort' },
-  zev71: { re: /((?:zevulun|zebulun|zevulon) )?(seven one|7 1|71)\b/, name: 'Zevulun 71', voice: 'zev71', who: 'the hauler Zevulun seven-one, a civilian cargo crew' },
-  zev72: { re: /((?:zevulun|zebulun|zevulon) )?(seven two|7 2|72)\b/, name: 'Zevulun 72', voice: 'zev72', who: 'the hauler Zevulun seven-two, a civilian cargo crew' },
-  zev73: { re: /((?:zevulun|zebulun|zevulon) )?(seven three|7 3|73)\b/, name: 'Zevulun 73', voice: 'zev73', who: 'the hauler Zevulun seven-three, a civilian cargo crew' },
+  zev71: { re: /((?:zevulun|zebulun|zevulon|zevulan|zevulin|zebulon|evulon|evulun) )?(seven one|7 1|71)\b/, name: 'Zevulun 71', voice: 'zev71', who: 'the hauler Zevulun seven-one, a civilian cargo crew' },
+  zev72: { re: /((?:zevulun|zebulun|zevulon|zevulan|zevulin|zebulon|evulon|evulun) )?(seven two|7 2|72)\b/, name: 'Zevulun 72', voice: 'zev72', who: 'the hauler Zevulun seven-two, a civilian cargo crew' },
+  zev73: { re: /((?:zevulun|zebulun|zevulon|zevulan|zevulin|zebulon|evulon|evulun) )?(seven three|7 3|73)\b/, name: 'Zevulun 73', voice: 'zev73', who: 'the hauler Zevulun seven-three, a civilian cargo crew' },
   kinor: { re: /(kinor|keener|kino|kenor|kinnor)/, name: 'Kinor 1', voice: 'kinor', who: 'Kinor flight lead, two Gidons on patrol (they fly dark and prefer quiet radio)' } };
 function aiAddr(n, raw) { const head = n.split(' ').slice(0, 4).join(' ');
   const lr = pwLight(raw), me = /^(?:this is )?(?:(?:shofar|show far|sho far) )?(?:one|1|won)\b[ ,]*/;
@@ -5344,7 +5395,7 @@ async function aiTalkShip(k, heard) { const s = AI_SHIPS[k]; if (AI.talkBusy) { 
   } finally { AI.talkBusy = false; } }
 AI.histS = {};
 // the wingman by AI: what the fixed phrases did not catch
-const PW_ACTS = ['none', 'unable', 'join', 'station', 'missile', 'escort', 'scout', 'radar_off', 'radar_on', 'cover', 'engage', 'jam', 'hold', 'free', 'rtb'];
+const PW_ACTS = ['none', 'unable', 'join', 'station', 'missile', 'escort', 'scout', 'radar_off', 'radar_on', 'cover', 'engage', 'jam', 'hold', 'free', 'rtb', 'steady', 'stop', 'guns_only', 'missiles_free'];   /* BM: steady was missing in BL, so the AI could never pick it */
 const PW_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'order', 'target', 'bearing_deg', 'distance_m', 'height_m', 'standing'], properties: { reply: { type: 'string' }, standing: { type: 'string' }, order: { type: 'string', enum: PW_ACTS }, target: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' } } };
 // one move from the AI, handed to the game; false when the game refused it
 function pwApply(out, heard) { const tn = String(out.target || '');
@@ -5359,7 +5410,7 @@ const pwState = () => pwUp() ? 'Shofar Two is up: order ' + PW.order + (PW.tgt ?
 const PW_PLAN_SCHEMA = { type: 'object', additionalProperties: false, required: ['order', 'target', 'bearing_deg', 'distance_m', 'height_m', 'say', 'why', 'done'], properties: { order: { type: 'string', enum: ['keep', ...PW_ACTS.filter(a => a !== 'none' && a !== 'unable')] }, target: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' }, say: { type: 'string' }, why: { type: 'string' }, done: { type: 'boolean' } } };
 const PW_PLAN_SYS = AI_WORLD + `
 Your job now: you are Shofar Two, the player's wingman. He gave you a standing order and trusts you to carry it out on your own judgement. Every few seconds the game shows you the picture and you choose your next move.
-Moves the game can fly: join (close on his right wing), station (bearing_deg clockwise from his nose, distance_m 20 to 5000, height_m), missile (one missile at a named hostile; you carry two, reach 9 km), cover (take whoever threatens the pilot), engage (attack one named hostile), jam (jam one named hostile), hold (orbit where you are), free (hunt the nearest hostile on your own), rtb (fly home to Shilo and land), escort (hold station on a named friendly ship: target is its name), scout (fly to a named ship, station or lane gate and orbit there: target is its name, distance_m the standoff), radar_off, radar_on, and keep (carry on with the present move).
+Moves the game can fly: join (close on his right wing), station (bearing_deg clockwise from his nose, distance_m 20 to 5000, height_m), missile (one missile at a named hostile; you carry four, reach 9 km), steady (fly straight at constant speed, no turns), stop (brake to rest and stay there, attitude held), guns_only (missile orders refused until missiles_free), missiles_free, cover (take whoever threatens the pilot), engage (attack one named hostile), jam (jam one named hostile), hold (orbit where you are), free (hunt the nearest hostile on your own), rtb (fly home to Shilo and land), escort (hold station on a named friendly ship: target is its name), scout (fly to a named ship, station or lane gate and orbit there: target is its name, distance_m the standoff), radar_off, radar_on, and keep (carry on with the present move).
 Rules:
 - Answer keep unless the picture calls for a change. A move needs time to work: do not swap back and forth.
 - For engage or jam, target is a hostile's name from the list exactly. For every move but station, escort and scout, the three numbers are 0.
@@ -5383,7 +5434,7 @@ function pwPlanTick(dt) { const p = PW.plan; if (!p) return; if (!pwUp()) { log(
 async function aiTalkWing(heard, unclear) { if (AI.talkBusy) { say('Still waiting on the last answer'); return; } AI.talkBusy = true; aiConv('wing'); say('To Shofar Two: ' + heard);
   try { const sys = AI_WORLD + `
 Your job now: you are Shofar Two, the player's wingman, flying a Gidon on his right wing. You answer him on the radio and may take an order.
-Orders the game can fly: join (form close on his right wing), station (hold a set position relative to him: bearing_deg clockwise from his nose, so 90 is his starboard beam, 135 his starboard quarter, 180 astern, 225 his port quarter, 270 his port beam; distance_m from 20 to 5000; height_m above him, negative for below; in station and join you match his attitude and roll with him), missile (fire one missile at a named hostile, or with an empty target at his tracked contact or the nearest hostile; they reach 9 km), steady (fly straight at constant speed with no turns, so he can fly around you or look you over: for "do not move", "maintain position", "hold still"), cover (take whoever threatens him), engage (attack one named hostile), jam (jam one named hostile from formation), hold (orbit where you are), free (hunt on your own), rtb (fly home to Shilo), escort (hold station on a named friendly ship in place of the pilot: target is its name; bearing_deg and distance_m optional, 0 for the default 300 m off its starboard beam), scout (fly to a named ship, station or lane gate, orbit there and report: target is its name, distance_m the standoff, 0 for 3 km), radar_off and radar_on (your own radar), none (he is only talking), unable (he wants something these orders cannot do).
+Orders the game can fly: join (form close on his right wing), station (hold a set position relative to him: bearing_deg clockwise from his nose, so 90 is his starboard beam, 135 his starboard quarter, 180 astern, 225 his port quarter, 270 his port beam; distance_m from 20 to 5000; height_m above him, negative for below; in station and join you match his attitude and roll with him), missile (fire one missile at a named hostile, or with an empty target at his tracked contact or the nearest hostile; they reach 9 km), steady (fly straight at constant speed with no turns, so he can fly around you or look you over: for "maintain heading", "do not maneuver"), stop (brake to rest and hold your attitude until his next order: for "stop", "hold still", "stand still", "cut speed", "stop following me"), guns_only (you refuse missile orders until missiles_free), missiles_free, cover (take whoever threatens him), engage (attack one named hostile), jam (jam one named hostile from formation), hold (orbit where you are), free (hunt on your own), rtb (fly home to Shilo), escort (hold station on a named friendly ship in place of the pilot: target is its name; bearing_deg and distance_m optional, 0 for the default 300 m off its starboard beam), scout (fly to a named ship, station or lane gate, orbit there and report: target is its name, distance_m the standoff, 0 for 3 km), radar_off and radar_on (your own radar), none (he is only talking), unable (he wants something these orders cannot do).
 Rules:
 - For an order, reply in one short radio sentence starting "Two", twelve words at most: he waits for every word. When he is only talking, two short sentences are fine. Use only the facts in the picture.
 - You carry four missiles; your state line says how many are left.
@@ -5648,7 +5699,7 @@ if (Q.has('debug')) window.__gun = { GUN, GUN_TUR, gunSet, gunToggle, gunTrack, 
 // Anything else is ignored (logged as "VOICE HF ignored"), so you can talk to yourself. X keeps working as before.
 // The game's own radio and instructor lines can leak from the Quest speakers into its mic, so a phrase that repeats a line the game spoke
 // in the last 12 s is dropped as an echo. All numbers are first pass and live in HF_VAD.
-const HF_VAD = { chunk: 2048, minLevel: 0.006, ratio: 3.2, startChunks: 2, endMs: 450, shortMs: 1100, endShortMs: 900, holdS: 6, padMs: 300, rereadMs: 1100,   /* BK: a phrase ends after 0.45 s of quiet (0.65 in BJ); after under 1.1 s of speech ("Computer," or a name alone) it waits 0.75 s, so the pause after the wake word does not split the command */ preMs: 300, minMs: 380, maxMs: 6500, noteMs: 40000, maxQueue: 4, noteGap: 4, armS: 5, echoS: 12, echoShare: 0.6 };
+const HF_VAD = { chunk: 2048, minLevel: 0.006, ratio: 3.2, startChunks: 2, endMs: 450, shortMs: 1100, endShortMs: 900, holdS: 6, padMs: 300, rereadMs: 1100,   /* BK: a phrase ends after 0.45 s of quiet (0.65 in BJ); after under 1.1 s of speech ("Computer," or a name alone) it waits 0.75 s, so the pause after the wake word does not split the command */ preMs: 300, minMs: 380, maxMs: 6500, noteMs: 40000, maxQueue: 4, noteGap: 8, armS: 5, echoS: 12, echoShare: 0.6 };
 const HF = { on: false, node: null, src: null, stream: null, rate: 48000, floor: 0.003, speech: false, buf: [], pre: [], loud: 0, quiet: 0, len: 0, id: 900, armT: -99, busy: 0, n: 0, ign: 0, said: [] };
 try { HF.on = localStorage.getItem('shofarHF') === '1'; } catch (e) {}
 const HF_WAKE = /^(?:(?:ok|okay|hey|hi)\s+)?(?:computer|computers|compute|commuter|komputer|come pewter)\b[\s,.!?:-]*/i;
@@ -5720,7 +5771,7 @@ function hfHeard(id, t, ms, t0, span) { t = hfClean(t); const H = HF.hold, n = v
 function hfHoldRun(h) { if (HF.hold !== h) return; HF.hold = null; log('VOICE HF ' + h.id + ': nothing followed; the held words run as they are'); hfHeard2(h.id, h.text, h.ms, h.t0, h.span); }
 function hfHeard2(id, t, ms, t0, span) { HF.n++;
   if (hfEcho(t)) { log('VOICE HF ' + id + ' echo of the radio, ignored: "' + t + '"'); return; }
-  const w = hfWake(t); if (!w && noteMore(id, t, span)) return;   /* a note to Claude carries on after a short pause */
+  const w = hfWake(t); if ((!w || w.conv) && noteMore(id, t, span)) return;   /* BM: a note to Claude carries on before the talk window gets the words (two BL notes lost their second half to Shofar Two) */   /* a note to Claude carries on after a short pause */
   if (w && span && NOTE_TO.test(vcNorm(t))) NOTES.hfEnd = span.end; else if (w) NOTES.hfEnd = 0;
   if (w && w.text) { log('VOICE HF ' + id + ': "' + t + '" carries on ' + (w.conv ? 'the talk with ' + w.conv.replace(/, $/, '') : 'the order to Shofar Two')); t = w.text; }
   if (!w) { HF.ign++; log('VOICE HF ' + id + ' ignored (no wake word): "' + t + '"'); return; }
@@ -5748,7 +5799,7 @@ if (Q.has('debug')) window.__hf = { HF, HF_VAD, wake: t => hfWake(t), echo: t =>
 // The engine: Kokoro 82M (int8 ONNX) on onnxruntime-web, single thread, in a worker so the frame rate holds while it speaks; espeak-ng (wasm) turns the
 // words into phonemes, with the same hand-written Hebrew phonemes as the recorded lines. Everything comes from one file, Shofar voices.pack (110 MB, built
 // by tools/voicepack.py), picked once on the start page and kept in the browser's storage, like the Whisper model.
-const KK = { state: 'none', workers: [], q: [], err: '', job: 0, cb: {}, ms: [], meta: null, cache: new Map(), hits: 0, warm: [] };
+const KK = { state: 'none', workers: [], q: [], err: '', job: 0, cb: {}, ms: [], meta: null, cache: new Map(), hits: 0, warm: [], warmN: 0, warmDone: 0 };
 const KK_WORKER = `
 let ORT, phon, sess, V, vocab, ipa, pat, meta;
 const PUNCT = /(\\s*[;:,.!?\\u2014\\u2026"()]+\\s*)+/g;
@@ -5791,7 +5842,7 @@ async function kkStart(buf, from) { KK.state = 'loading'; KK.err = ''; kkStatus(
     const src = URL.createObjectURL(new Blob([part('ort'), '\n', part('phon'), '\n', KK_WORKER], { type: 'text/javascript' }));   /* one classic worker holding all three scripts: from file:// the browser refuses module workers, import() and importScripts of blob URLs */
     for (let i = 0; i < KK_N; i++) { const w = new Worker(src), x = { w, busy: false, ok: false }; KK.workers.push(x);
       w.onmessage = e => { const d = e.data;
-        if (d.kind === 'init') { if (d.ok && !d.err) { x.ok = true; up++; if (up === 1) { KK.state = 'ready'; setTimeout(() => kkWarm([]), 500); log('kokoro voices: ready (' + from + '), first line made in ' + (d.warm / 1000).toFixed(1) + ' s'); kkStatus(); } else log('kokoro voices: engine ' + (i + 1) + ' ready'); kkNext(); }
+        if (d.kind === 'init') { if (d.ok && !d.err) { x.ok = true; up++; if (up === 1) { KK.state = 'ready'; setTimeout(() => kkWarm([]), 500); log('kokoro voices: ready (' + from + '), first line made in ' + (d.warm / 1000).toFixed(1) + ' s'); kkStatus(); } else { log('kokoro voices: engine ' + (i + 1) + ' ready'); kkStatus(); } kkNext(); }
           else if (!up && KK.workers.every(y => !y.ok)) { KK.state = 'failed'; KK.err = d.err || 'the engine did not start'; log('kokoro voices: failed: ' + KK.err); kkStatus(); } return; }
         if (d.kind === 'step') return;
         x.busy = false; const cb = KK.cb[d.job]; delete KK.cb[d.job]; if (cb) cb(d); kkNext(); };
@@ -5818,7 +5869,8 @@ function kkCut(text) { const parts = []; for (const p of text.match(/[^.!?,;]+[.
   if (parts.length > 1 && parts[parts.length - 1].length < 6) { const t = parts.pop(); parts[parts.length - 1] += ' ' + t; } return parts; }
 function kkStream(text, spk) { spk = kkSpk(spk); if (KK.state !== 'ready' || !KK.meta || !KK.meta[spk]) return null; return kkCut(text).map(t => kkPiece(t, spk, true)); }
 function kkWarm(list) { KK.warm = KK.warm.concat(list); if (KK.state !== 'ready') return; const L = KK.warm; KK.warm = []; let n = 0; const t0 = performance.now();
-  const all = []; for (const [spk0, text] of L) { const spk = kkSpk(spk0); if (!KK.meta[spk]) continue; for (const t of kkCut(text)) { if (/\{t\}/.test(t) || KK.cache.has(spk + '|' + t)) continue; n++; all.push(kkPiece(t, spk, 'warm')); } }
+  const all = []; for (const [spk0, text] of L) { const spk = kkSpk(spk0); if (!KK.meta[spk]) continue; for (const t of kkCut(text)) { if (/\{t\}/.test(t) || KK.cache.has(spk + '|' + t)) continue; n++; all.push(kkPiece(t, spk, 'warm').then(x => { KK.warmDone++; kkStatus(); return x; })); } }
+  KK.warmN += n; kkStatus();
   if (n) Promise.all(all).then(() => log('kokoro voices: ' + n + ' fixed acknowledgements made ahead in ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s; they now play with no wait')); }
 // Make one line. Resolves to a Float32Array at 24 kHz, or null if the engine is not ready or a piece fails. first: an answer to the pilot, made before chatter.
 const KK_ALIAS = { wing: 'exch' };   /* build BI: two borrows the exchange voice until a pack holds his own */
@@ -5833,11 +5885,16 @@ function kkPick() { const inp = document.createElement('input'); inp.type = 'fil
     kkStart(buf, f.name); };
   inp.click(); }
 async function kkBoot() { const m = await kkDb('readonly', s => s.get('pack')); if (m && m.byteLength) kkStart(m, 'kept pack, ' + (m.byteLength / 1e6).toFixed(0) + ' MB'); else { log('kokoro voices: no pack kept in this browser; AI lines use Edge voices, with no static. Load "Shofar voices.pack" on the start page'); kkStatus(); } }
+/* BM (Tov 12 Dec: "show status of the voice pack load"): pack, engines and the stock answers made ahead, so he knows when to enter VR */
+function kkAllUp() { return KK.state === 'ready' && KK.workers.filter(x => x.ok).length >= KK_N && KK.warmN > 0 && KK.warmDone >= KK.warmN; }
+function kkReadyText() { const up = KK.workers.filter(x => x.ok).length, w = KK.warmN ? KK.warmDone + ' of ' + KK.warmN : 'waiting';
+  if (kkAllUp()) { if (!KK.allSaid) { KK.allSaid = true; log('kokoro voices: all up, ' + up + ' engines, ' + KK.warmDone + ' stock answers made'); } return 'Voice pack: READY FOR VR. Pack loaded, engines ' + up + ' of ' + KK_N + ' up, stock answers ' + w + ' made.'; }
+  return 'Voice pack: loaded, engines ' + up + ' of ' + KK_N + ' up, stock answers ' + w + ' made. You can fly now; Shofar Two answers at once when all are made.'; }
 function kkStatus() { const el = $('kkstat'); if (!el) return; const avg = KK.ms.length ? ' Last lines took ' + (KK.ms.reduce((a, b) => a + b, 0) / KK.ms.length / 1000).toFixed(1) + ' s each to make.' : '';
   el.textContent = { none: 'Kokoro voices: no pack yet. Click Load voice pack and pick "Shofar voices.pack" in Downloads\\Shofar\\Tools. Until then Edge voices speak the AI lines.',
-    loading: 'Kokoro voices: loading the pack...', ready: 'Kokoro voices: ready, offline. AI lines sound like the recorded radio.' + avg,
+    loading: 'Voice pack: loading, engines 0 of ' + KK_N + ' up. Wait before entering VR.', ready: kkReadyText() + avg,
     failed: 'Kokoro voices: failed (' + KK.err + '). Edge voices speak the AI lines.' }[KK.state];
-  el.style.color = KK.state === 'ready' ? '#9fe0a0' : KK.state === 'failed' ? '#ff8a7a' : '#e0c070'; }
+  el.style.color = KK.state === 'ready' ? (kkAllUp() ? '#9fe0a0' : '#e0c070') : KK.state === 'failed' ? '#ff8a7a' : '#e0c070'; }
 { const st = $('aistat'); if (st) { const d = document.createElement('div'); d.style.cssText = 'margin-top:6px;font:13px Inter,sans-serif'; d.innerHTML = '<button id="kkload">Load voice pack</button> <span id="kkstat"></span>'; st.after(d);
     $('kkload').onclick = e => { e.preventDefault(); kkPick(); }; } kkBoot(); }
 if (Q.has('debug')) window.__kk = { KK, start: (buf, from) => kkStart(buf, from || 'test'), say: async (t, s) => { const p = await kkSay(t, s); return p && { n: p.length, peak: p.reduce((m, x) => Math.max(m, Math.abs(x)), 0) }; },
@@ -5855,8 +5912,9 @@ kkWarm(Object.entries(PW_ACK).flatMap(([k, L]) => L.map(x => [k === 'launch' ? '
 //    a soft cue and "Noted for Claude" on the caption. At the end of the flight the log lists all of them together under "DESIGNER NOTES".
 const NOTES = { list: [], q: [], busy: false };
 const NOTE_TO = /^(?:hey |ok |okay )?(?:claude|claud|clawed|clawd|claw it|claw|clod|clot|klaud|klod|clyde|flaw|cloud)\b[\s,.:!-]*/i;   /* BK flight: Whisper wrote "Claw it" and "Flaw" */
-function noteSave(id, text, how) { const t = text.replace(NOTE_TO, '').trim(); if (!t) { say('Claude is listening: say your note'); return; }
-  NOTES.list.push({ id, t, at: Math.round(clockT) }); log('DESIGNER NOTE ' + id + ' (' + how + '): ' + t); say('Noted for Claude'); sound.cue('vcok');
+const noteSnap = () => NOTES.snap && clockT - NOTES.snap.t < 90 ? ' [snapshot ' + NOTES.snap.name + ', taken ' + Math.round(clockT - NOTES.snap.t) + ' s earlier]' : '';   /* BM: a note made soon after a snapshot names the picture, so the review can say which file to open */
+function noteSave(id, text, how) { const t = text.replace(NOTE_TO, '').trim(); if (!t) { say('Claude is listening: say your note'); return; } if (typeof AI !== 'undefined') AI.conv = null;   /* a note ends any talk with a station */
+  NOTES.list.push({ id, t: t + noteSnap(), at: Math.round(clockT) }); log('DESIGNER NOTE ' + id + ' (' + how + '): ' + t + noteSnap()); say('Noted for Claude'); sound.cue('vcok');
   if (typeof KK !== 'undefined' && KK.state === 'ready') aiLine('claude', 'Noted.', true); }   /* BL: you hear him take the note (made once, then kept) */
 // hands-free: speech that starts within HF_VAD.noteGap seconds of the end of a note to Claude is the same note carrying on
 function noteMore(id, t, span) { const last = NOTES.list[NOTES.list.length - 1]; if (!last || !span || !NOTES.hfEnd || span.start - NOTES.hfEnd > HF_VAD.noteGap) return false;
@@ -5864,7 +5922,7 @@ function noteMore(id, t, span) { const last = NOTES.list[NOTES.list.length - 1];
 // a short call to Claude, on the X press or hands-free
 { const f = vcRun; vcRun = function (alts, why) { const a0 = alts && alts[0] ? String(alts[0]).trim() : ''; if (!NOTE_TO.test(a0) || why === 'test') return f(alts, why);
     const q = a0.replace(NOTE_TO, '').trim(), ask = q && NOTE_Q.test(q) && aiReady() && !AI.bad;
-    if (ask) { NOTES.list.push({ id: VC.id, t: q, at: Math.round(clockT) }); log('DESIGNER NOTE ' + VC.id + ' (question): ' + q); sound.cue('vcok'); noteAsk(VC.id, a0); } else noteSave(VC.id, a0, 'short');
+    if (ask) { AI.conv = null; NOTES.list.push({ id: VC.id, t: q + noteSnap(), at: Math.round(clockT) }); log('DESIGNER NOTE ' + VC.id + ' (question): ' + q + noteSnap()); sound.cue('vcok'); noteAsk(VC.id, a0); } else noteSave(VC.id, a0, 'short');
     return { t: vcNorm(a0), g: 'NOTE', label: ask ? 'question for Claude (live AI)' : 'note for Claude', run() {} }; }; }
 // long speech: Whisper writes it out in 28 s pieces, one job at a time behind the commands
 function whLong(id, pcm, rate, how, span) { if (WH.state !== 'ready' || !WH.worker) return; const step = Math.floor(rate * 28), parts = [];
@@ -5881,7 +5939,8 @@ function noteDone(j) { const t = j.out.join(' ').replace(/\s+/g, ' ').trim(); if
 // every radio line in the log (the AI ones log themselves when they play)
 { const f = setCaption; setCaption = function (who, text) { if (text && !(radioCur && radioCur.tts) && text !== NOTES.lastCap) { NOTES.lastCap = text; log('RADIO ' + (who || '?') + ': ' + text); } else if (!text) NOTES.lastCap = ''; return f.apply(this, arguments); }; }
 // the flight's notes for Claude, together at the end of the log
-{ const f = log; log = function (m) { if ((m === 'session ended' || /^flight ended from the cockpit/.test(m)) && NOTES.list.length && !NOTES.done) { NOTES.done = true;
+{ const f = log; log = function (m) { { const sm = /^SNAP \d+: (\S+)/.exec(String(m)); if (sm) NOTES.snap = { name: sm[1], t: clockT }; }
+    if ((m === 'session ended' || /^flight ended from the cockpit/.test(m)) && NOTES.list.length && !NOTES.done) { NOTES.done = true;
       f('DESIGNER NOTES (' + NOTES.list.length + '):\n' + NOTES.list.map((n, i) => '  ' + (i + 1) + '. [' + Math.floor(n.at / 60) + ':' + String(n.at % 60).padStart(2, '0') + '] ' + n.t).join('\n')); }
     return f.apply(this, arguments); }; }
 if (Q.has('debug')) window.__notes = { NOTES, save: (t, id) => noteSave(id || 970, t, 'test'), long: (b64, rate, id) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); whLong(id || 980, new Float32Array(u.buffer), rate || 16000, 'note'); } };
@@ -5891,9 +5950,26 @@ if (Q.has('debug')) window.__notes = { NOTES, save: (t, id) => noteSave(id || 97
 // (numbers and words); it has no view of the picture in the headset.
 AI_SPK.claude = 'Claude'; AI_VPREF.claude = ['Andrew', 'Brian', 'Guy']; KK_ALIAS.claude = 'yoav';
 const NOTE_KEEP = /fps|VOICE (MISS|REFUSED|CMD|HF)|note text|DESIGNER NOTE|INSTRUCTOR|guns|[Rr]aid|RAID CMD|WINGMAN|wake:|canopy|AI TALK|stalled|fail|error|dock|test card|hands-free|whisper|kokoro|session|XR|haptic|shot down|kill|missile|EW |jam|SEEN|RADIO /;
-function noteDigest(max = 18000) { const L = LOG.filter(l => NOTE_KEEP.test(l) && !/recogniser \(|^\S+ s {2}MARK /.test(l)).map(l => l.length > 260 ? l.slice(0, 260) + '...' : l); let out = [], n = 0;
-  for (let i = L.length - 1; i >= 0 && n + L[i].length < max; i--) { out.unshift(L[i]); n += L[i].length + 1; }
-  return 'Build: ' + document.title + '. Flight time ' + Math.round(clockT / 60) + ' min. Log lines kept: ' + out.length + ' of ' + LOG.length + '.\n' + out.join('\n'); }
+/* BM (in-game Claude, BL review: the digest kept 226 of 1880 lines, newest only, so the build's test lines from early in the flight were lost):
+   test lines are always kept (up to 60% of the space), the rest fills with the newest other lines, and a count block made from the whole log leads. */
+const NOTE_TEST = /WINGMAN (rejoin|plan|unable|status)|DESIGNER (NOTE|LIVE NOTE|ANSWER)|VOICE (MISS|REFUSED)|live notebook|design brief|mic request|joined to the held|kokoro voices|live AI radio|CLIP|blast door|SNAP|note text|guns total|raid pilots|AI totals|ignored \(no wake/;
+function noteStats() { const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; }, p10 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 10)] : null;
+  const num = (re, i = 1) => LOG.map(l => re.exec(l)).filter(Boolean).map(m => +m[i]), cnt = re => LOG.filter(l => re.test(l)).length;
+  const fps = num(/(\d+(?:\.\d+)?) fps/), form = LOG.map(l => /WINGMAN formation: (\d+) m off his slot, attitude (\d+) deg/.exec(l)).filter(Boolean), made = num(/\(Kokoro, made in ([\d.]+) s/), first = num(/\(Kokoro, first words in ([\d.]+) s/);
+  const f1 = x => x == null ? 'none' : (+x).toFixed(1);
+  return ['Counts from the whole log (' + LOG.length + ' lines):',
+    ' fps samples ' + fps.length + ', median ' + f1(med(fps)) + ', lowest tenth ' + f1(p10(fps)),
+    ' wingman formation samples ' + form.length + ', within 6 m and 6 deg ' + form.filter(m => +m[1] <= 6 && +m[2] <= 6).length + '; rejoin lines ' + cnt(/WINGMAN rejoin/) + '; plan lines ' + cnt(/WINGMAN plan/) + '; unable ' + cnt(/WINGMAN unable/),
+    ' Kokoro lines made at their turn ' + made.length + ' (median ' + f1(med(made)) + ' s, longest ' + f1(made.length ? Math.max(...made) : null) + ' s); streamed replies ' + first.length + ' (first words median ' + f1(med(first)) + ' s); Edge fallbacks ' + cnt(/AI RADIO [^(]*\(Edge, Kokoro/) + '; voices stalled ' + cnt(/voice stalled/),
+    ' voice: phrases ' + cnt(/^\S+ s {2}VOICE HF \d+/) + ', ignored without a wake word ' + cnt(/ignored \(no wake/) + ', misses ' + cnt(/VOICE MISS/) + ', refused ' + cnt(/VOICE REFUSED/) + ', hesitation joins ' + cnt(/joined to the held/),
+    ' designer notes ' + cnt(/DESIGNER NOTE/) + ', live notes ' + cnt(/DESIGNER LIVE NOTE/) + ', snapshots ' + cnt(/SNAP \d+/) + ', mic requests ' + cnt(/mic request \d+ by/) + ', wall clips ' + cnt(/CLIP /) + ', AI calls ' + cnt(/^\S+ s {2}AI (TALK|CALL)|RAID CMD \d+|WINGMAN plan/)].join('\n'); }
+function noteDigest(max = 40000) { const cut = l => l.length > 260 ? l.slice(0, 260) + '...' : l, ok = l => !/recogniser \(|^\S+ s {2}MARK /.test(l);
+  const keep = new Set(); let n = 0;
+  for (let i = LOG.length - 1; i >= 0; i--) { const l = LOG[i]; if (!ok(l) || !NOTE_TEST.test(l)) continue; const c = Math.min(l.length, 263) + 1; if (n + c > max * 0.6) break; keep.add(i); n += c; }
+  const test = keep.size;
+  for (let i = LOG.length - 1; i >= 0; i--) { if (keep.has(i)) continue; const l = LOG[i]; if (!ok(l) || !NOTE_KEEP.test(l)) continue; const c = Math.min(l.length, 263) + 1; if (n + c > max) break; keep.add(i); n += c; }
+  const out = [...keep].sort((a, b) => a - b).map(i => cut(LOG[i]));
+  return 'Build: ' + document.title + '. Flight time ' + Math.round(clockT / 60) + ' min. Log lines kept: ' + out.length + ' of ' + LOG.length + ' (' + test + ' are test lines, kept from the whole flight; the rest are the newest).\n' + noteStats() + '\n\n' + out.join('\n'); }
 const NOTE_SYS = `You are Claude, the designer of Shofar, a browser VR space combat sim flown by its owner and only test pilot, Tov (callsign Shofar One), on a Quest headset over Link from a Windows laptop. Builds are single HTML files; Tov flies a build, and its flight log comes back to you to decide what to fix.
 You are given a digest of this flight's log: frame rate lines, voice commands with misses, radio traffic, instructor faults, gun and raid tallies, wingman and raid-commander lines, and Tov's own notes to you ("DESIGNER NOTE"). You see no picture, only this text. Say so when a finding would need eyes.
 Be specific and honest: quote the numbers and the log wording you rely on, separate what the log shows from what you infer, and never invent an event that is absent from the digest.`;
@@ -5902,18 +5978,18 @@ const NOTE_REV_SCHEMA = { type: 'object', additionalProperties: false, required:
   recommendations: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['title', 'evidence', 'fix', 'priority'], properties: { title: { type: 'string' }, evidence: { type: 'string' }, fix: { type: 'string' }, priority: { type: 'string', enum: ['high', 'medium', 'low'] } } } } } };
 const NOTE_Q = /\?\s*$|^(?:what|why|how|do|does|did|can|could|should|would|is|are|any|which|tell me|give me|recommend|suggest|review|summari[sz]e|talk to me|say something|answer me|respond|speak|are you there|you there|your (?:view|thoughts|opinion|take))\b/i;   /* BL: "Claude, talk to me" gets a spoken answer */
 async function noteAsk(id, text) { const q = text.replace(NOTE_TO, '').trim(); if (NOTES.asking) { say('Claude is still answering'); return; } NOTES.asking = true; say('To Claude: ' + q);
-  try { const out = await aiCall(NOTE_SYS + '\nTov is asking you a question from the cockpit, by voice, in flight. Answer in two or three short spoken sentences, most useful point first. No lists.',
-      [{ role: 'user', content: 'Flight log digest so far:\n' + noteDigest(12000) + '\n' + noteBrief() + '\n\nTov asks: "' + q.replace(/"/g, "'") + '"' }], NOTE_ASK_SCHEMA, 700, 'Claude (designer)');
+  try { const out = await aiCall([NOTE_SYS + '\n' + noteBrief(), 'Tov is asking you a question from the cockpit, by voice, in flight. Answer in two or three short spoken sentences, most useful point first. No lists.'],
+      [{ role: 'user', content: 'Flight log digest so far:\n' + noteDigest(16000)  + '\n\nTov asks: "' + q.replace(/"/g, "'") + '"' }], NOTE_ASK_SCHEMA, 700, 'Claude (designer)');
     if (!out || !out.reply) { say('Claude did not answer: ' + (AI.lastErr || 'no reply')); return; }
     log('DESIGNER ANSWER ' + id + ': ' + out.reply); aiLine('claude', out.reply.slice(0, 420), true);
   } finally { NOTES.asking = false; } }
 async function noteReview() { if (NOTES.reviewed || !aiReady() || AI.bad || clockT < 60) return; NOTES.reviewed = true; say('Claude is reviewing the flight...');
-  const out = await aiCall(NOTE_SYS + '\nThe flight has ended. Write your review for the build log: up to six observations (what happened, with numbers), then up to six recommended fixes or improvements, each with a short title, its evidence from the log in a sentence or two, the change you would make in a sentence or two, and a priority. Keep every observation to two sentences. Put Tov\'s own notes first: each one deserves an answer.',
-    [{ role: 'user', content: 'Flight log digest:\n' + noteDigest() + '\n' + noteBrief() }], NOTE_REV_SCHEMA, 8000, 'Claude (flight review)');
+  const out = await aiCall([NOTE_SYS + '\n' + noteBrief(), 'The flight has ended. Write your review for the build log: up to six observations (what happened, with numbers), then up to six recommended fixes or improvements, each with a short title, its evidence from the log in a sentence or two, the change you would make in a sentence or two, and a priority. Keep every observation to two sentences. Put Tov\'s own notes first: each one deserves an answer.'],
+    [{ role: 'user', content: 'Flight log digest:\n' + noteDigest()  }], NOTE_REV_SCHEMA, 8000, 'Claude (flight review)');
   /* BL (the BK review was lost to the length cap; Tov: "make space for Claude in-game recommendations"): three times the room, and a second, shorter ask for the recommendations alone */
   if (!out) { log('DESIGNER REVIEW: first answer lost (' + (AI.lastErr || '?') + '); asking for the recommendations alone');
-    const o2 = await aiCall(NOTE_SYS + '\nThe flight has ended. Give up to six recommended fixes or improvements, most important first. Each: a short title, one sentence of evidence from the log, one or two sentences on the change, and a priority. Answer Tov\'s own notes first. Leave observations empty.',
-      [{ role: 'user', content: 'Flight log digest:\n' + noteDigest(9000) + '\n' + noteBrief() }], NOTE_REV_SCHEMA, 8000, 'Claude (flight review, short)');
+    const o2 = await aiCall([NOTE_SYS + '\n' + noteBrief(), 'The flight has ended. Give up to six recommended fixes or improvements, most important first. Each: a short title, one sentence of evidence from the log, one or two sentences on the change, and a priority. Answer Tov\'s own notes first. Leave observations empty.'],
+      [{ role: 'user', content: 'Flight log digest:\n' + noteDigest(16000)  }], NOTE_REV_SCHEMA, 8000, 'Claude (flight review, short)');
     if (!o2) { log('DESIGNER REVIEW: no answer from the AI (' + (AI.lastErr || '?') + ')'); return; }
     NOTES.recs = o2.recommendations || [];
     log('DESIGNER REVIEW (recommendations only, written by the AI from this log; it saw no picture):\n  Recommendations:\n' + (o2.recommendations || []).map((r, i) => '   ' + (i + 1) + '. [' + r.priority + '] ' + r.title + '\n      evidence: ' + r.evidence + '\n      fix: ' + r.fix).join('\n')); return; }
@@ -5997,6 +6073,24 @@ sigDraw();
 GUIDE.push(['Wake meter', '', '', 'Above the GUNS plate: how far raiders hear your radar or jammer, paint you on radar, see your heat and your gun flash. Red ticks are raiders.']);
 if (Q.has('debug')) window.__sig = { SIG, sigDraw, sigPanel, sigRaiders, sigEcho, sigWhy: () => sigWhy(ewRanges(), sigEcho()), R: () => ewRanges(), EW_SIG };
 
+// ===== 12_zzclip.js =====
+// ---------- BM: wall clips in the log (in-game Claude's recommendation after the BL flight; Tov's note: "a fighter flew through a wall") ----------
+// Once a second every fighter and moving shuttle inside 8 km of you is tested against the big hulls. One that is more than CLIP.deep metres
+// inside a hull gets a log line with its name, the hull's name, the depth and what it was doing, so a debrief can find the cause.
+const CLIP = { deep: 4, near: 8000, every: 1, quiet: 30, max: 60, n: 0, last: new Map() };
+const _cp = new THREE.Vector3();
+function clipName(so) { const c = CONTACTS.find(x => x.obj === so.o); return c ? c.name : so.o === station ? 'Shilo Station' : 'a hull'; }
+function clipScan() { if (paused || CLIP.n >= CLIP.max || !S || S.dead) return; const out = [];
+  const test = (name, P, what, key) => { if (P.distanceTo(S.pos) > CLIP.near) return; if (bayZone(P) || (typeof yInside === 'function' && yInside(0, P))) return;
+    for (const so of SOLIDS) { if (!so.o.visible) continue; const d = hullSd(so, P); if (d > -CLIP.deep) continue; const k = key + '|' + clipName(so); if (clockT - (CLIP.last.get(k) || -99) < CLIP.quiet) continue; CLIP.last.set(k, clockT);
+      out.push('CLIP ' + (++CLIP.n) + ': ' + name + ' is ' + Math.round(-d) + ' m inside ' + clipName(so) + ', ' + (P.distanceTo(S.pos) / 1000).toFixed(1) + ' km from you (' + what + ')'); } };
+  for (const e of ENTS) { if (e.kind !== 'fighter' || e.dead || e.gone || e.down || !e.obj.visible || e.isPlayer) continue;
+    test(e.contact ? e.contact.name : 'a fighter', e.obj.position, e.pw ? 'wingman, order ' + PW.order : e.bay ? 'on a bay lane' : e.flt ? 'flight phase ' + e.flt.phase : e.fac === 'mid' ? 'raider, ' + e.st : e.st || 'fighter', 'f' + ENTS.indexOf(e)); }
+  for (const c of LIFE.craft) { if (!c.path || c.dead || !c.obj.visible) continue; test(c.contact.name, c.pos, 'shuttle, ' + (c.note || 'under way'), 's' + c.contact.name); }
+  for (const l of out) log(l); if (CLIP.n >= CLIP.max) log('CLIP: ' + CLIP.max + ' lines written, no more this flight'); return out; }
+setInterval(clipScan, CLIP.every * 1000);
+if (Q.has('debug')) window.__clip = { CLIP, scan: () => clipScan() };
+
 // ===== 12_zzlive.js =====
 // ===== BRIEF AS A FILE, AND THE LIVE NOTEBOOK (build BL, 12 Dec 2026) =====
 // Tov, 12 Dec ("so, do both"):
@@ -6006,16 +6100,20 @@ if (Q.has('debug')) window.__sig = { SIG, sigDraw, sigPanel, sigRaiders, sigEcho
 //     that file, writes lines into "Live\claude says.md"; each new line there is spoken once on the radio in Claude's voice and goes into the log.
 // Everything here runs off a timer, away from the frame loop, one file job at a time, and every failure is swallowed: a slow or missing folder can
 // never stall the game. With no folder picked, or no permission, nothing here runs and the built-in brief is used.
-const LIVE_T = { tick: 5, brief: 60, says: 20, write: 15, briefMax: 12000, sayMax: 320 };
-const LIVE = { brief: '', briefAt: 0, briefT: -1e9, saysT: -1e9, writeT: -1e9, wrote: 0, said: new Set(), first: true, busy: false, on: false, writes: 0, err: '' };
-function noteBrief() { return NOTE_BRIEF + (LIVE.brief ? '\n\nLATEST NOTES FROM THE DESIGNER (file brief.md, read ' + Math.round((performance.now() - LIVE.briefAt) / 1000) + ' s ago; where they differ from the brief above, these win)\n' + LIVE.brief : ''); }
+const LIVE_T = { tick: 5, brief: 60, says: 20, write: 15, briefMax: 12000, intentMax: 16000, sayMax: 320 };
+const LIVE = { intent: '', intentOn: true, brief: '', briefAt: 0, briefT: -1e9, saysT: -1e9, writeT: -1e9, wrote: 0, said: new Set(), first: true, busy: false, on: false, writes: 0, err: '' };
+/* BM (Tov, 12 Dec: let the in-game Claude know the game's intent from the design talks): intent.md, beside brief.md, holds his goals, decisions and rules,
+   distilled by the designer from the project notes. It goes at the head of the brief, in the cached system text. The start-page tick "Design intent" turns it off. */
+function noteBrief() { return (LIVE.intentOn && LIVE.intent ? 'DESIGN INTENT (file intent.md: what Tov wants from Shofar, what he decided and ruled out; measure every recommendation against it)\n' + LIVE.intent + '\n\n' : '') + NOTE_BRIEF + (LIVE.brief ? '\n\nLATEST NOTES FROM THE DESIGNER (file brief.md; where they differ from the brief above, these win)\n' + LIVE.brief : ''); }
 async function liveText(dir, name) { try { const f = await dir.getFileHandle(name), file = await f.getFile(); return await file.text(); } catch (e) { return null; } }
 async function liveTick() { if (LIVE.busy || !SAVEDIR.h || !SAVEDIR.ok) return; LIVE.busy = true; const now = performance.now() / 1000;
   try { const root = SAVEDIR.h;
     if (!LIVE.on) { LIVE.on = true; log('live notebook: on, folder ' + root.name + ' (brief.md, Live\\flight log.txt, Live\\claude says.md)'); }
     if (now - LIVE.briefT > LIVE_T.brief) { LIVE.briefT = now; const t = await liveText(root, 'brief.md');
       if (t !== null) { const b = t.trim().slice(0, LIVE_T.briefMax); if (b !== LIVE.brief) { LIVE.brief = b; log('design brief: brief.md read from the folder, ' + b.length + ' characters' + (LIVE.briefAt ? ' (changed since the last read)' : '')); } LIVE.briefAt = performance.now(); }
-      else if (LIVE.first) log('design brief: no brief.md in folder ' + root.name + '; using the brief built into this build'); }
+      else if (LIVE.first) log('design brief: no brief.md in folder ' + root.name + '; using the brief built into this build');
+      const it = await liveText(root, 'intent.md'); if (it !== null) { const b = it.trim().slice(0, LIVE_T.intentMax); if (b !== LIVE.intent) { LIVE.intent = b; log('design intent: intent.md read from the folder, ' + b.length + ' characters' + (LIVE.intentOn ? '' : ' (switched off on the start page)')); } }
+      else if (LIVE.first) log('design intent: no intent.md in folder ' + root.name); }
     if (now - LIVE.saysT > LIVE_T.says) { LIVE.saysT = now; let dir = null; try { dir = await root.getDirectoryHandle('Live', { create: true }); } catch (e) {}
       const t = dir && await liveText(dir, 'claude says.md');
       if (t) { const lines = t.split(/\r?\n/).map(x => x.replace(/^[-*\d.\s]+/, '').trim()).filter(x => x.length > 2 && !/^#/.test(x));
@@ -6029,6 +6127,10 @@ async function liveTick() { if (LIVE.busy || !SAVEDIR.h || !SAVEDIR.ok) return; 
   finally { LIVE.busy = false; } }
 setInterval(liveTick, LIVE_T.tick * 1000);
 if (Q.has('debug')) window.__live = { LIVE, LIVE_T, tick: () => liveTick(), brief: () => noteBrief() };
+
+try { LIVE.intentOn = localStorage.getItem('shofarIntent') !== '0'; } catch (e) {}
+{ const st = $('aistat'); if (st) { const l = document.createElement('label'); l.style.cssText = 'display:block;margin-top:4px'; l.innerHTML = '<input type="checkbox" id="aiintent"> Design intent: Claude the designer reads intent.md from the Shofar folder (your goals and decisions) with every answer and review.'; st.before(l);
+    $('aiintent').checked = LIVE.intentOn; $('aiintent').onchange = e => { LIVE.intentOn = e.target.checked; try { localStorage.setItem('shofarIntent', LIVE.intentOn ? '1' : '0'); } catch (x) {} log('design intent: ' + (LIVE.intentOn ? 'on' : 'off')); }; } }
 
 // ===== 12_zzmic.js =====
 // ===== MICROPHONE WATCH (build BK, 12 Dec 2026) =====

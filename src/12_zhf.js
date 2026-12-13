@@ -7,7 +7,7 @@
 // Anything else is ignored (logged as "VOICE HF ignored"), so you can talk to yourself. X keeps working as before.
 // The game's own radio and instructor lines can leak from the Quest speakers into its mic, so a phrase that repeats a line the game spoke
 // in the last 12 s is dropped as an echo. All numbers are first pass and live in HF_VAD.
-const HF_VAD = { chunk: 2048, minLevel: 0.006, ratio: 3.2, startChunks: 2, endMs: 450, shortMs: 1100, endShortMs: 900, holdS: 6, padMs: 300, rereadMs: 1100,   /* BK: a phrase ends after 0.45 s of quiet (0.65 in BJ); after under 1.1 s of speech ("Computer," or a name alone) it waits 0.75 s, so the pause after the wake word does not split the command */ preMs: 300, minMs: 380, maxMs: 6500, noteMs: 40000, maxQueue: 4, noteGap: 4, armS: 5, echoS: 12, echoShare: 0.6 };
+const HF_VAD = { chunk: 2048, minLevel: 0.006, ratio: 3.2, startChunks: 2, endMs: 450, shortMs: 1100, endShortMs: 900, holdS: 6, padMs: 300, rereadMs: 1100,   /* BK: a phrase ends after 0.45 s of quiet (0.65 in BJ); after under 1.1 s of speech ("Computer," or a name alone) it waits 0.75 s, so the pause after the wake word does not split the command */ preMs: 300, minMs: 380, maxMs: 6500, noteMs: 40000, maxQueue: 4, noteGap: 8, armS: 5, echoS: 12, echoShare: 0.6 };
 const HF = { on: false, node: null, src: null, stream: null, rate: 48000, floor: 0.003, speech: false, buf: [], pre: [], loud: 0, quiet: 0, len: 0, id: 900, armT: -99, busy: 0, n: 0, ign: 0, said: [] };
 try { HF.on = localStorage.getItem('shofarHF') === '1'; } catch (e) {}
 const HF_WAKE = /^(?:(?:ok|okay|hey|hi)\s+)?(?:computer|computers|compute|commuter|komputer|come pewter)\b[\s,.!?:-]*/i;
@@ -79,7 +79,7 @@ function hfHeard(id, t, ms, t0, span) { t = hfClean(t); const H = HF.hold, n = v
 function hfHoldRun(h) { if (HF.hold !== h) return; HF.hold = null; log('VOICE HF ' + h.id + ': nothing followed; the held words run as they are'); hfHeard2(h.id, h.text, h.ms, h.t0, h.span); }
 function hfHeard2(id, t, ms, t0, span) { HF.n++;
   if (hfEcho(t)) { log('VOICE HF ' + id + ' echo of the radio, ignored: "' + t + '"'); return; }
-  const w = hfWake(t); if (!w && noteMore(id, t, span)) return;   /* a note to Claude carries on after a short pause */
+  const w = hfWake(t); if ((!w || w.conv) && noteMore(id, t, span)) return;   /* BM: a note to Claude carries on before the talk window gets the words (two BL notes lost their second half to Shofar Two) */   /* a note to Claude carries on after a short pause */
   if (w && span && NOTE_TO.test(vcNorm(t))) NOTES.hfEnd = span.end; else if (w) NOTES.hfEnd = 0;
   if (w && w.text) { log('VOICE HF ' + id + ': "' + t + '" carries on ' + (w.conv ? 'the talk with ' + w.conv.replace(/, $/, '') : 'the order to Shofar Two')); t = w.text; }
   if (!w) { HF.ign++; log('VOICE HF ' + id + ' ignored (no wake word): "' + t + '"'); return; }

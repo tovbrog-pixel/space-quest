@@ -13,12 +13,13 @@ const YB = { cleared: false, clrT: 0, phase: null, t: 0, warned: false, door: 0,
   YB.Q = new THREE.Quaternion();                                                       // parked nose to the bow (-z), as you leave
   YB.levels = [[-H * 0.36, -0.12 * H - 0.015 * H], [YB.floor, YB.ceil], [0.12 * H + 0.015 * H, H * 0.36]];
   yehoshua.updateMatrix(); YB.M = yehoshua.matrix.clone(); YB.Mi = YB.M.clone().invert(); }
-const _yl = new THREE.Vector3(), _yw = new THREE.Vector3(), _yq = new THREE.Quaternion();
+const _yc = new THREE.Vector3(), _yl = new THREE.Vector3(), _yw = new THREE.Vector3(), _yq = new THREE.Quaternion();
 const yLocal = (p, out = _yl) => out.copy(p).applyMatrix4(YB.Mi), ySim = (p, out = _yw) => out.copy(p).applyMatrix4(YB.M);
 YB.padS = ySim(YB.pad.clone().setY(YB.floor + 2.6), new THREE.Vector3());
 YB.DQ = yehoshua.quaternion.clone().multiply(YB.Q);                                    // parked heading in the sim's frame
 function yInside(m = 0, p = S.pos) { const l = yLocal(p); return Math.abs(l.x) < YB.XI - 4 - m && l.y > YB.floor + m && l.y < YB.ceil - m && l.z < YB.inZ && l.z > YB.doorZ + m; }
 
+const YB_RIBS = [[-0.56, 0.42, 1.7], [0, 0.3, 1.3], [0.56, 0.42, 1.7]];   /* corrugation: offset up the slat, rib height, rib depth (m) */
 // ----- the pad, clamps, blast deflector, lights and doors -----
 { const k = new Kit(), p = YB.pad, f = YB.floor, XI = YB.XI;
   k.add('capDark', cylZ(17, 17, 0.5, 40), [p.x, f + 0.25, p.z], [Math.PI / 2, 0, 0]);
@@ -29,7 +30,7 @@ function yInside(m = 0, p = S.pos) { const l = yLocal(p); return Math.abs(l.x) <
   for (const y of [YB.ceil - 1.4, f + 1.0]) k.add('capDark', bbox(2 * XI, y > 0 ? 2.8 : 2.0, 6, 0.3), [0, y, YB.doorZ]);
   for (const s of [-1, 1]) k.add('capDark', bbox(4, YB.ceil - f, 7, 0.3), [s * (XI - 2), 0, YB.doorZ]);
   // the upper and lower levels keep their doors shut: one rigid corrugated sheet each
-  for (const i of [0, 2]) { const [a, b] = YB.levels[i]; for (let y = a + 1; y < b - 0.5; y += 1.9) { k.add('hangar', box(2 * XI - 8, 1.8, 0.8), [0, y, YB.doorZ]); k.add('hangar', box(2 * XI - 8, 0.5, 1.5), [0, y, YB.doorZ]); }
+  for (const i of [0, 2]) { const [a, b] = YB.levels[i]; for (let y = a + 1; y < b - 0.5; y += 1.9) { k.add('hangar', box(2 * XI - 8, 1.96, 0.8), [0, y, YB.doorZ]); for (const [dy, hh, dd] of YB_RIBS) k.add('hangar', box(2 * XI - 8, hh, dd), [0, y + dy, YB.doorZ]); }   /* BM (Tov on the BL flight: see-through lines, wants more corrugated): each sheet overlaps the next, three ribs a sheet */
     k.add('hazard', box(2 * XI - 8, 1.2, 1.7), [0, (a + b) / 2, YB.doorZ]); }
   const g = k.build(); yehoshua.add(g);
   // pad ring: red and white blocks, a warship's deck marking
@@ -50,8 +51,8 @@ function yInside(m = 0, p = S.pos) { const l = yLocal(p); return Math.abs(l.x) <
   // lead-in: two rows of lamps down the inside of the fork and 600 m beyond the prong tips
   for (let z = YB.tip - 600; z < YB.doorZ - 20; z += 60) for (const s of [-1, 1]) YB.lead.push(glow(0xffffff, 12, [s * (XI - 8), 0, z], yehoshua, 0));
   // the middle doors: corrugated slats, top half rises into the slot above, bottom half sinks into the slot below
-  const sk = new Kit().add('hangar', box(2 * XI - 8, 1.8, 0.8)).add('hangar', box(2 * XI - 8, 0.5, 1.5)).build(false), N = Math.ceil(YB.ceil / 1.9);
-  YB.slatH = YB.ceil / N; YB.N = N;
+  const N = Math.ceil(YB.ceil / 1.9); YB.slatH = YB.ceil / N; YB.N = N;
+  const sk0 = new Kit().add('hangar', box(2 * XI - 8, YB.slatH + 0.08, 0.8)); for (const [dy, hh, dd] of YB_RIBS) sk0.add('hangar', box(2 * XI - 8, hh, dd), [0, dy, 0]); const sk = sk0.build(false);   /* BM: slats overlap by 8 cm, so no line of light shows between them */
   YB.slats = new THREE.InstancedMesh(sk.children[0].geometry, M.hangar, 2 * N);   /* the self-lit deck plating, so the doors read in the ship's shadow */ YB.slats.position.z = YB.doorZ; yehoshua.add(YB.slats);
   YB.edges = new THREE.InstancedMesh(box(2 * XI - 8, 1.2, 1.7), MATS.hazard, 2); YB.edges.position.z = YB.doorZ; yehoshua.add(YB.edges); }
 // the door's place: k = 0 shut, 1 open. A slat that has passed into its slot is hidden (scaled to nothing).
@@ -94,6 +95,12 @@ function yLights(dt) { const t = LIFE.t, near = S.pos.distanceTo(YB.padS) < 2000
   const dS = yLocal(S.pos).clone(), out = dS.z < YB.doorZ - 300 || Math.abs(dS.x) > 400 || Math.abs(dS.y) > 300;
   YB.doorWant = YB.phase === 'out' || (YB.cleared && S.pos.distanceTo(YB.padS) < 4000) || (!S.docked && !out && (yInside(-30) || dS.z < YB.doorZ && dS.z > YB.doorZ - 300 && Math.abs(dS.x) < YB.XI && Math.abs(dS.y) < YB.ceil)) ? 1 : 0;
   if (S.docked && S.dockAt === 'yeh' && !YB.phase) YB.doorWant = 0;
+  /* BM (Tov on the BL flight: a shuttle came through the shut blast door): Yehoshua's shuttles stand at the back of this deck and leave down the bow,
+     so the doors now open for them, and a shuttle waits at 3 m/s until the doors are nearly open */
+  if (!YB.noShuttleDoor) { let pass = null; const mine = (S.docked && S.dockAt === 'yeh') || !!YB.phase || yInside(-30);   /* while your ship is on this deck her shuttles hold where they are and the doors follow you alone */
+    for (const c of LIFE.craft) { if (!c.path || c.dead || (c.pad !== 'yeh' && c.to !== 'yeh')) continue; const l = yLocal(c.pos, _yc);
+      if (Math.abs(l.x) < YB.XI && Math.abs(l.y) < YB.ceil && l.z < YB.inZ + 40 && l.z > YB.doorZ - 650) { if (mine) { c.spd = 0; continue; } pass = pass || c; if (YB.door < 0.92 && l.z > YB.doorZ - 120) c.spd = Math.min(c.spd, 3); } }
+    if (pass) { YB.doorWant = 1; if (YB.passFor !== pass) log('blast doors: Yehoshua middle deck opening for ' + pass.contact.name); } YB.passFor = pass; }
   if (YB.door !== YB.doorWant) { if (!YB.doorRun) { YB.doorRun = true; if (S.pos.distanceTo(YB.padS) < 2500) sound.door(); } YB.door = YB.doorWant ? Math.min(1, YB.door + dt / 7) : Math.max(0, YB.door - dt / 7); yDoorPose(YB.door); }
   else YB.doorRun = false;
   if (!near) return;
