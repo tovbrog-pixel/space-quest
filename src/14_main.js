@@ -109,6 +109,8 @@ function hero(obj, P, dist, front, bias) { // camera on the sunlit side; ship tu
   const f = side.clone().multiplyScalar(1 - Math.abs(front)).addScaledVector(c, front).normalize(); obj.visible = true; obj.position.copy(P); yaw(obj, f); obj.updateMatrixWorld(true);
   shotSet(P.clone().addScaledVector(c, dist).add(new THREE.Vector3(0, dist * 0.12, 0)), P, P, dist * 0.9); }
 let shotSet;
+/* concept stills from the seat: ?concept puts the concept hull round your cockpit in place of the Gidon's */
+const GX = Q.has('concept') ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : null; if (GX) { craft.add(GX); GX.visible = false; }
 function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name === 'cockpit'; hud.visible = name === 'cockpit'; capPanel.visible = false;
   const set = (camPos, look, shadowAt, half = 60) => { S.pos.copy(camPos); const m = new THREE.Matrix4().lookAt(camPos, look, new THREE.Vector3(0, 1, 0)); S.q.setFromRotationMatrix(m); head.position.set(0, 0, 0);
     camera.rotation.set(0, 0, 0); shadowCenter.copy(shadowAt).sub(camPos); SC.left = SC.bottom = -half; SC.right = SC.top = half; SC.far = half * 6; SC.updateProjectionMatrix(); sunLight.shadow.camera.near = 1; };
@@ -144,7 +146,7 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
     case 'station': camera.fov = 60; camera.updateProjectionMatrix(); set(new THREE.Vector3(1700, 620, 2900), new THREE.Vector3(150, -200, 0), new THREE.Vector3(), 2800); break;
     case 'gate': set(LANE_S.clone().addScaledVector(LANE_D, -900).add(new THREE.Vector3(260, 140, 0)), LANE_S.clone().addScaledVector(LANE_D, 3000), LANE_S, 300); break;
     case 'planet': { camera.fov = 70; camera.updateProjectionMatrix(); const n = LANE_E.clone().sub(PC).normalize(), tg = new THREE.Vector3().crossVectors(n, AXIS).normalize(); const cp = LANE_E.clone().addScaledVector(n, 30000); set(cp, cp.clone().addScaledVector(tg, 100000).addScaledVector(n, -60000), LANE_E, 60); break; }
-    case 'cockpit': { camera.fov = 75; camera.updateProjectionMatrix(); startId = 'off'; reset(); head.position.copy(EYE); target = CONTACTS[3]; shadowCenter.set(0, 0, 0); SC.left = SC.bottom = -60; SC.right = SC.top = 60; SC.updateProjectionMatrix();
+    case 'cockpit': { camera.fov = 75; camera.updateProjectionMatrix(); startId = 'off'; reset(); head.position.copy(EYE); head.rotation.set((+Q.get('pitch') || 0) * Math.PI / 180, (+Q.get('yaw') || 0) * Math.PI / 180, 0, 'YXZ'); if (GX) { gidon.visible = false; GX.visible = true; } target = CONTACTS[3]; shadowCenter.set(0, 0, 0); SC.left = SC.bottom = -60; SC.right = SC.top = 60; SC.updateProjectionMatrix();
       radioId('start'); updateRadio(0.1); capsOn = true; capPanel.visible = true; setCaption(radioCur.who, radioCur.text); break; }
   }
   updateTraffic(0.001); placeWorld(); drawScreens(); drawHud(); updateBracket();
