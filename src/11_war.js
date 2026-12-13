@@ -57,7 +57,7 @@ Object.assign(S, { gunE: 1, gunT: 0, gunSide: 0, ff: 0, ffT: -99, rogue: false, 
 // (Before, one gun fired at a time in rotation, so the outboard cannons were easy to miss.) Rate and energy per bolt are unchanged.
 function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
   if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; S.kick = 1; buzz(1, 170, 0.55);   /* one call: a hard kick in the gun hand, a lighter one in the other. Two calls in a row let the second, weaker pulse replace the first on the gun hand, which is why the kick went missing. */
-  const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
+  const mounts = [[3.35, -0.6, -2.6], [-3.35, -0.6, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
   for (const i of [pair, pair + 1]) { const p = new THREE.Vector3(...mounts[i]).applyQuaternion(S.q).add(S.pos);
     // the guns cross at the tracked target's lead range, or 700 m ahead with no target in reach
@@ -126,7 +126,7 @@ function aiFighter(e, dt) {
     if (d < (e.fac === 'isr' ? 1700 : 1400) && off < (e.fac === 'isr' ? 0.1 : 0.07) && e.fireT <= 0)   /* fleet gunnery is a little better than a raider's, so a pair wins its fights in a few minutes */
     { if (e.burst <= 0) e.burst = 0.9; }
     if (e.burst > 0) { e.burst -= dt; if (e.fireT <= 0) { e.fireT = e.fac === 'mid' ? 0.13 : 0.16; e.gun = 1 - e.gun;
-      const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 5.25 : -5.25, -0.73, -2.6];
+      const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 3.35 : -3.35, -0.6, -2.6];
       const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = (e.fac === 'mid' ? 0.016 : 0.01) * ewAimErr(e);   /* ewAimErr: your jamming on its fire-control band (11_xew.js); 1 when not jammed */
       const dir = want.clone().add(new THREE.Vector3((Math.random() - 0.5) * err, (Math.random() - 0.5) * err, (Math.random() - 0.5) * err)).normalize();
       shoot(e.fac === 'mid' ? 'tracer' : 'laser', p, dir, e.vel, e); sound.cue(e.fac === 'mid' ? 'tracer' : 'laser', p); }

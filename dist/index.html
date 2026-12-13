@@ -574,8 +574,8 @@ const killTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c9c3b6'; for (
 function buildGidon(o = {}) {
   // Faceted armour throughout: a low wedge nose, blended engine nacelles, a cranked delta with drooping tips and wingtip cannons.
   // The cockpit opening keeps its old size and height, so the interior in 09_cockpit.js still fits.
-  /* CONCEPT v2 (13 Dec, stills only, o.v2): engines pulled in and shrouded, booms cut to 3.5 m, missiles recessed in the pods, radiators that fold (o.fold) */
-  const V2 = !!o.v2, NX = V2 ? 1.2 : 1.6, TIP = V2 ? 3.5 : 5.4, BR = V2 ? 0.8 : 1, SY = V2 ? 1.0 : 1.15, CX = TIP - 0.15;
+  /* Build BO (Tov, 12 Dec 23:19 local, from stills: "Go with this design"): engines pulled in and shrouded, booms cut to 3.5 m, missiles recessed in the pods; radiators can be drawn folded (o.fold). o.v2 === false gives the BN shape */
+  const V2 = o.v2 !== false, NX = V2 ? 1.2 : 1.6, TIP = V2 ? 3.5 : 5.4, BR = V2 ? 0.8 : 1, SY = V2 ? 1.0 : 1.15, CX = TIP - 0.15;
   const k = new Kit(), grp = new THREE.Group(), loft = secs => facetLoft(secs), hullLoft = secs => facetLoft(secs, o.pit);   /* only the main fuselage keeps the old winding on your own ship: the cockpit sits inside it. Nacelles, spine and pods face outward like everyone else's, so you see them from your seat. */
   const FUS = [[-7.9, 0.1, 0.05, 0.1, -0.3, 0.03], [-6.7, 0.5, 0.26, 0.3, -0.22, 0.12], [-5.1, 0.92, 0.5, 0.48, -0.1, 0.24], [-3.6, 1.14, 0.78, 0.6, 0.0, 0.32],
     [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
@@ -643,7 +643,8 @@ function buildGidon(o = {}) {
       k.add('steel', box(0.06, 0.04, 1.9), [x, yt + 0.51, mz]);   // launch rail
       grp.userData.rails ||= []; grp.userData.rails.push([x, yt + 0.64, mz]); }
     for (const [mx, st] of (V2 ? [[2.0, inb], [2.9, outb]] : [[2.9, inb], [4.15, outb]])) { if (o.live && st === 'msl') continue;
-      if (V2 && st === 'msl' && !o.loose) { for (const yy of [0.34, -0.34]) { const a = Math.atan2(yy, 0.6), px = nx + s * Math.cos(a) * 0.64, py = Math.sin(a) * 0.64; k.add('black', bbox(0.3, 0.3, 2.9, 0.04), [nx + s * Math.cos(a) * 0.56, Math.sin(a) * 0.56, 3.1], [0, 0, s * a]); k.add('ord', cylZ(0.105, 0.105, 2.5, 10), [px, py, 3.1]); k.add('red', cylZ(0.11, 0.11, 0.12, 10), [px, py, 2.3]); k.add('glass', new THREE.SphereGeometry(0.105, 10, 8), [px, py, 1.85]); } continue; }   /* v2: rounds sunk into the pod's flank */   /* your missiles ride on top (above) */
+      if (V2 && st === 'msl') { const yy = mx < 2.5 ? 0.34 : -0.34, a = Math.atan2(yy, 0.6), px = nx + s * Math.cos(a) * 0.64, py = Math.sin(a) * 0.64; k.add('black', bbox(0.3, 0.3, 2.9, 0.04), [nx + s * Math.cos(a) * 0.56, Math.sin(a) * 0.56, 3.1], [0, 0, s * a]);
+        if (o.loose) { grp.userData.rails ||= []; grp.userData.rails.push([px, py, 3.1]); } else { k.add('ord', cylZ(0.105, 0.105, 2.5, 10), [px, py, 3.1]); k.add('red', cylZ(0.11, 0.11, 0.12, 10), [px, py, 2.3]); k.add('glass', new THREE.SphereGeometry(0.105, 10, 8), [px, py, 1.85]); } continue; }   /* v2: rounds sunk into the pod's flank */   /* your missiles ride on top (above) */
       const x = s * mx, y = -0.62 - 0.07 * (mx - 1), put = (m, g, p, r) => k.add(m, g, [x + p[0], y + p[1], 2.6 + p[2]], r);
       put('gunDark', profile([[-1.1, 0.12], [1.0, 0.12], [0.7, -0.22], [-0.9, -0.22]], 0.09, 0.02), [0, 0, 0]);                                      // pylon blade
       put('steel', box(0.07, 0.05, 1.5), [0, -0.25, 0]);                                                                                             // rail
@@ -1180,9 +1181,9 @@ function buildGate() {
 progress(0.78, 'Wiring the cockpit...');
 await nextFrame();
 const craft = new THREE.Group(); scene.add(craft);
-const gidon = buildGidon({ pit: true, stores: 'ew', live: true, v2: /^v2/.test(Q.get('concept') || ''), fold: Q.get('concept') === 'v2fold' }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
+const gidon = buildGidon({ pit: true, stores: 'ew', live: true }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
 // muzzle flashes at the wingtip cannons and the chin guns
-const MUZZLES = [[5.25, -0.66, -2.55], [-5.25, -0.66, -2.55], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]].map(p => glow(0x9fd8ff, 2.4, p, gidon, 0));
+const MUZZLES = [[3.35, -0.53, -2.55], [-3.35, -0.53, -2.55], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]].map(p => glow(0x9fd8ff, 2.4, p, gidon, 0));
 const head = new THREE.Group(); craft.add(head);
 // headPush sits between the seat frame (head) and the headset camera. It carries only the canopy stop below, so the hands and the recentre maths never see it.
 const headPush = new THREE.Group(); head.add(headPush); headPush.add(camera);
@@ -2302,7 +2303,7 @@ Object.assign(S, { gunE: 1, gunT: 0, gunSide: 0, ff: 0, ffT: -99, rogue: false, 
 // (Before, one gun fired at a time in rotation, so the outboard cannons were easy to miss.) Rate and energy per bolt are unchanged.
 function playerFire(dt, trigger) { S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
   if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; S.kick = 1; buzz(1, 170, 0.55);   /* one call: a hard kick in the gun hand, a lighter one in the other. Two calls in a row let the second, weaker pulse replace the first on the gun hand, which is why the kick went missing. */
-  const mounts = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
+  const mounts = [[3.35, -0.6, -2.6], [-3.35, -0.6, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]], pair = (S.gunSide = (S.gunSide + 1) % 2) * 2;
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q);
   for (const i of [pair, pair + 1]) { const p = new THREE.Vector3(...mounts[i]).applyQuaternion(S.q).add(S.pos);
     // the guns cross at the tracked target's lead range, or 700 m ahead with no target in reach
@@ -2371,7 +2372,7 @@ function aiFighter(e, dt) {
     if (d < (e.fac === 'isr' ? 1700 : 1400) && off < (e.fac === 'isr' ? 0.1 : 0.07) && e.fireT <= 0)   /* fleet gunnery is a little better than a raider's, so a pair wins its fights in a few minutes */
     { if (e.burst <= 0) e.burst = 0.9; }
     if (e.burst > 0) { e.burst -= dt; if (e.fireT <= 0) { e.fireT = e.fac === 'mid' ? 0.13 : 0.16; e.gun = 1 - e.gun;
-      const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 5.25 : -5.25, -0.73, -2.6];
+      const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 3.35 : -3.35, -0.6, -2.6];
       const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = (e.fac === 'mid' ? 0.016 : 0.01) * ewAimErr(e);   /* ewAimErr: your jamming on its fire-control band (11_xew.js); 1 when not jammed */
       const dir = want.clone().add(new THREE.Vector3((Math.random() - 0.5) * err, (Math.random() - 0.5) * err, (Math.random() - 0.5) * err)).normalize();
       shoot(e.fac === 'mid' ? 'tracer' : 'laser', p, dir, e.vel, e); sound.cue(e.fac === 'mid' ? 'tracer' : 'laser', p); }
@@ -5136,7 +5137,7 @@ if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => ai
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM and BN, 13 Dec 2026)
+DESIGN BRIEF (written by the designer for builds BM, BN and BO, 13 Dec 2026)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -5172,7 +5173,7 @@ DESIGN BRIEF (written by the designer for builds BM and BN, 13 Dec 2026)
 - Wall clips: "CLIP n: name is N m inside hull, K km from you (what it was doing)". Each one is a craft inside a hull within 8 km of Tov. Group them by cause (flight phase, bay lane, wingman order) and say which Tov could have seen.
 - Yehoshua blast doors: slats overlap and carry three ribs each. Her shuttles leave through the middle deck, so the doors now open for them: "blast doors: Yehoshua middle deck opening for NAME". Only Tov can say how the doors look.
 - Voice pack status: the start page shows engines up and stock answers made, and says READY FOR VR; the log line "kokoro voices: all up" marks it. Report how long after page load that came and whether Tov entered VR before it.
-- Gidon refit (Tov asked for less F-18, more spaceship): fins and strakes replaced by four radiator panels in an X, the delta wing by a short weapon boom, intakes sealed, wider engine bells, thruster blocks at nose, tail and boom tips, sensor hardpoints where the canards were, a ventral keel. Guns, rails and cockpit are where they were. Shofar Two's thruster blocks flash when he manoeuvres. In build BN every Gidon but Tov's own also has a round hull and cylindrical engine pods (his cockpit keeps the faceted hull). Only Tov can judge the look: collect every note about it. Watch fps against BL's median 32.
+- Gidon refit (Tov asked for less F-18, more spaceship): fins and strakes replaced by four radiator panels in an X, the delta wing by a short weapon boom, intakes sealed, wider engine bells, thruster blocks at nose, tail and boom tips, sensor hardpoints where the canards were, a ventral keel. Guns, rails and cockpit are where they were. Shofar Two's thruster blocks flash when he manoeuvres. Build BO (the design Tov chose from stills): on every Gidon, his own included, the engines sit closer together inside one shroud, the booms are 3.5 m (span 7 m, was 10.8), the gun muzzles moved in with them, and other Gidons carry their missiles in troughs on the engine pods. His own four missiles are on rails nearer the hull and are harder to see over the shoulder: report anything he says about that. From BN every Gidon but Tov's own also has a round hull and cylindrical engine pods (his cockpit keeps the faceted hull). Only Tov can judge the look: collect every note about it. Watch fps against BL's median 32.
 - New names and phrases: Yoshua (Yehoshua), Zevulan and Evulon (Zevulun), "track nearest enemy", "find Zevulun" (targets a ship by name).
 - Design intent: when the log says "design intent: intent.md read from the folder", a DESIGN INTENT section leads this brief. Test each recommendation against it and say which of Tov's goals it serves.
 - Your digest: it now opens with a count block from the whole log and keeps every test line from the whole flight. Say if a number you needed was missing from it.
@@ -5668,7 +5669,7 @@ function gunTrack(dt) {
   const d = GUN.aim; GUN_TUR.yawG.rotation.y = Math.atan2(-d.x, -d.z); GUN_TUR.pitG.rotation.x = Math.asin(clamp(d.y, -1, 1)); }
 
 // ----- firing: the same rate and energy per bolt, now three stations in turn: wingtip cannons, chin guns, nose turret -----
-const GUN_MOUNTS = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]];
+const GUN_MOUNTS = [[3.35, -0.6, -2.6], [-3.35, -0.6, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]];
 playerFire = function (dt, trigger) { gunTrack(dt); S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
   if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; S.kick = 1; buzz(1, 170, 0.55);
   const step = GUN.step = ((GUN.step ?? -1) + 1) % 3, aimW = _gn1.copy(GUN.aim).applyQuaternion(S.q), R = GUN.st === 'lock' && GUN.mode === 'gimbal' ? clamp(GUN.ld, 200, 3400) : (S.aimD || 700);
@@ -6639,14 +6640,14 @@ function frameBody() {
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
-const CONCEPT = Q.get('concept') || '', showGidon = /^v2/.test(CONCEPT) ? buildGidon({ stores: 'ew', v2: true, fold: CONCEPT === 'v2fold' }) : CONCEPT ? buildGidonX({ fold: CONCEPT === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
+const CONCEPT = Q.get('concept') || '', showGidon = CONCEPT === 'v2fold' ? buildGidon({ stores: 'ew', fold: true }) : CONCEPT === 'bn' ? buildGidon({ stores: 'ew', v2: false }) : CONCEPT ? buildGidonX({ fold: CONCEPT === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
 function hero(obj, P, dist, front, bias) { // camera on the sunlit side; ship turned three-quarters toward or away from it
   const c = SUN.clone().add(new THREE.Vector3(...bias)).normalize(); const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), c).normalize();
   const f = side.clone().multiplyScalar(1 - Math.abs(front)).addScaledVector(c, front).normalize(); obj.visible = true; obj.position.copy(P); yaw(obj, f); obj.updateMatrixWorld(true);
   shotSet(P.clone().addScaledVector(c, dist).add(new THREE.Vector3(0, dist * 0.12, 0)), P, P, dist * 0.9); }
 let shotSet;
 /* concept stills from the seat: ?concept puts the concept hull round your cockpit in place of the Gidon's */
-const GX = Q.has('concept') && !/^v2/.test(Q.get('concept')) ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : null; if (GX) { craft.add(GX); GX.visible = false; }
+const GX = /^(open|fold)$/.test(Q.get('concept') || '') ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : null; if (GX) { craft.add(GX); GX.visible = false; }
 function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name === 'cockpit'; hud.visible = name === 'cockpit'; capPanel.visible = false;
   const set = (camPos, look, shadowAt, half = 60) => { S.pos.copy(camPos); const m = new THREE.Matrix4().lookAt(camPos, look, new THREE.Vector3(0, 1, 0)); S.q.setFromRotationMatrix(m); head.position.set(0, 0, 0);
     camera.rotation.set(0, 0, 0); shadowCenter.copy(shadowAt).sub(camPos); SC.left = SC.bottom = -half; SC.right = SC.top = half; SC.far = half * 6; SC.updateProjectionMatrix(); sunLight.shadow.camera.near = 1; };

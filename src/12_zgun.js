@@ -76,7 +76,7 @@ function gunTrack(dt) {
   const d = GUN.aim; GUN_TUR.yawG.rotation.y = Math.atan2(-d.x, -d.z); GUN_TUR.pitG.rotation.x = Math.asin(clamp(d.y, -1, 1)); }
 
 // ----- firing: the same rate and energy per bolt, now three stations in turn: wingtip cannons, chin guns, nose turret -----
-const GUN_MOUNTS = [[5.25, -0.73, -2.6], [-5.25, -0.73, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]];
+const GUN_MOUNTS = [[3.35, -0.6, -2.6], [-3.35, -0.6, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]];
 playerFire = function (dt, trigger) { gunTrack(dt); S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
   if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; S.kick = 1; buzz(1, 170, 0.55);
   const step = GUN.step = ((GUN.step ?? -1) + 1) % 3, aimW = _gn1.copy(GUN.aim).applyQuaternion(S.q), R = GUN.st === 'lock' && GUN.mode === 'gimbal' ? clamp(GUN.ld, 200, 3400) : (S.aimD || 700);

@@ -31,8 +31,8 @@ const killTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c9c3b6'; for (
 function buildGidon(o = {}) {
   // Faceted armour throughout: a low wedge nose, blended engine nacelles, a cranked delta with drooping tips and wingtip cannons.
   // The cockpit opening keeps its old size and height, so the interior in 09_cockpit.js still fits.
-  /* CONCEPT v2 (13 Dec, stills only, o.v2): engines pulled in and shrouded, booms cut to 3.5 m, missiles recessed in the pods, radiators that fold (o.fold) */
-  const V2 = !!o.v2, NX = V2 ? 1.2 : 1.6, TIP = V2 ? 3.5 : 5.4, BR = V2 ? 0.8 : 1, SY = V2 ? 1.0 : 1.15, CX = TIP - 0.15;
+  /* Build BO (Tov, 12 Dec 23:19 local, from stills: "Go with this design"): engines pulled in and shrouded, booms cut to 3.5 m, missiles recessed in the pods; radiators can be drawn folded (o.fold). o.v2 === false gives the BN shape */
+  const V2 = o.v2 !== false, NX = V2 ? 1.2 : 1.6, TIP = V2 ? 3.5 : 5.4, BR = V2 ? 0.8 : 1, SY = V2 ? 1.0 : 1.15, CX = TIP - 0.15;
   const k = new Kit(), grp = new THREE.Group(), loft = secs => facetLoft(secs), hullLoft = secs => facetLoft(secs, o.pit);   /* only the main fuselage keeps the old winding on your own ship: the cockpit sits inside it. Nacelles, spine and pods face outward like everyone else's, so you see them from your seat. */
   const FUS = [[-7.9, 0.1, 0.05, 0.1, -0.3, 0.03], [-6.7, 0.5, 0.26, 0.3, -0.22, 0.12], [-5.1, 0.92, 0.5, 0.48, -0.1, 0.24], [-3.6, 1.14, 0.78, 0.6, 0.0, 0.32],
     [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
@@ -100,7 +100,8 @@ function buildGidon(o = {}) {
       k.add('steel', box(0.06, 0.04, 1.9), [x, yt + 0.51, mz]);   // launch rail
       grp.userData.rails ||= []; grp.userData.rails.push([x, yt + 0.64, mz]); }
     for (const [mx, st] of (V2 ? [[2.0, inb], [2.9, outb]] : [[2.9, inb], [4.15, outb]])) { if (o.live && st === 'msl') continue;
-      if (V2 && st === 'msl' && !o.loose) { for (const yy of [0.34, -0.34]) { const a = Math.atan2(yy, 0.6), px = nx + s * Math.cos(a) * 0.64, py = Math.sin(a) * 0.64; k.add('black', bbox(0.3, 0.3, 2.9, 0.04), [nx + s * Math.cos(a) * 0.56, Math.sin(a) * 0.56, 3.1], [0, 0, s * a]); k.add('ord', cylZ(0.105, 0.105, 2.5, 10), [px, py, 3.1]); k.add('red', cylZ(0.11, 0.11, 0.12, 10), [px, py, 2.3]); k.add('glass', new THREE.SphereGeometry(0.105, 10, 8), [px, py, 1.85]); } continue; }   /* v2: rounds sunk into the pod's flank */   /* your missiles ride on top (above) */
+      if (V2 && st === 'msl') { const yy = mx < 2.5 ? 0.34 : -0.34, a = Math.atan2(yy, 0.6), px = nx + s * Math.cos(a) * 0.64, py = Math.sin(a) * 0.64; k.add('black', bbox(0.3, 0.3, 2.9, 0.04), [nx + s * Math.cos(a) * 0.56, Math.sin(a) * 0.56, 3.1], [0, 0, s * a]);
+        if (o.loose) { grp.userData.rails ||= []; grp.userData.rails.push([px, py, 3.1]); } else { k.add('ord', cylZ(0.105, 0.105, 2.5, 10), [px, py, 3.1]); k.add('red', cylZ(0.11, 0.11, 0.12, 10), [px, py, 2.3]); k.add('glass', new THREE.SphereGeometry(0.105, 10, 8), [px, py, 1.85]); } continue; }   /* v2: rounds sunk into the pod's flank */   /* your missiles ride on top (above) */
       const x = s * mx, y = -0.62 - 0.07 * (mx - 1), put = (m, g, p, r) => k.add(m, g, [x + p[0], y + p[1], 2.6 + p[2]], r);
       put('gunDark', profile([[-1.1, 0.12], [1.0, 0.12], [0.7, -0.22], [-0.9, -0.22]], 0.09, 0.02), [0, 0, 0]);                                      // pylon blade
       put('steel', box(0.07, 0.05, 1.5), [0, -0.25, 0]);                                                                                             // rail
