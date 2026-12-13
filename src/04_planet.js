@@ -133,7 +133,7 @@ function updatePlanet(t) { planetMat.uniforms.uT.value = t; planet.getWorldPosit
   // the moon: moves along its orbit; near it your ship rides along, so it holds still round you and you can circle it at normal speeds
   moonAt(ORB.t, ORB.moon); moon.position.copy(ORB.moon); moon.quaternion.copy(ORB.R).multiply(ORB.qM);
   { const d = S.pos.distanceTo(ORB.moon) - MOON_R; ORB.moonD = d;
-    ORB.carry = 1 - THREE.MathUtils.smoothstep(d, 60000, 120000);
+    ORB.carry = 1 - THREE.MathUtils.smoothstep(d, 35000, 55000);   /* the moon passes 73 km from the tactical range and 98 km from the EW range: keep them out of the ride */
     if (ORB.prevMoon && ORB.carry > 0 && !S.docked) S.pos.addScaledVector(_mv.copy(ORB.moon).sub(ORB.prevMoon), ORB.carry);
     if (d < 3000 && !S.docked) { _mn.copy(S.pos).sub(ORB.moon).normalize(); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + 3000); const vn = S.vel.dot(_mn); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
       if (t - ORB.warnT > 4) { ORB.warnT = t; say('Terrain. Pull up.'); } }
