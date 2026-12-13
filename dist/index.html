@@ -574,6 +574,8 @@ const killTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#c9c3b6'; for (
 function buildGidon(o = {}) {
   // Faceted armour throughout: a low wedge nose, blended engine nacelles, a cranked delta with drooping tips and wingtip cannons.
   // The cockpit opening keeps its old size and height, so the interior in 09_cockpit.js still fits.
+  /* CONCEPT v2 (13 Dec, stills only, o.v2): engines pulled in and shrouded, booms cut to 3.5 m, missiles recessed in the pods, radiators that fold (o.fold) */
+  const V2 = !!o.v2, NX = V2 ? 1.2 : 1.6, TIP = V2 ? 3.5 : 5.4, BR = V2 ? 0.8 : 1, SY = V2 ? 1.0 : 1.15, CX = TIP - 0.15;
   const k = new Kit(), grp = new THREE.Group(), loft = secs => facetLoft(secs), hullLoft = secs => facetLoft(secs, o.pit);   /* only the main fuselage keeps the old winding on your own ship: the cockpit sits inside it. Nacelles, spine and pods face outward like everyone else's, so you see them from your seat. */
   const FUS = [[-7.9, 0.1, 0.05, 0.1, -0.3, 0.03], [-6.7, 0.5, 0.26, 0.3, -0.22, 0.12], [-5.1, 0.92, 0.5, 0.48, -0.1, 0.24], [-3.6, 1.14, 0.78, 0.6, 0.0, 0.32],
     [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
@@ -590,28 +592,28 @@ function buildGidon(o = {}) {
   k.add('gunDark', bbox(0.5, 0.16, 1.1, 0.06), [0, 1.24, 2.6]); k.add('gunDark', box(0.04, 0.6, 0.04), [0.18, 1.5, 3.4]); k.add('gunDark', box(0.04, 0.42, 0.04), [-0.18, 1.42, 3.8]);
   for (const s of [-1, 1]) {
     // engine nacelles blended into the rear hull, angular intakes with hazard lips
-    const nx = s * 1.6;
+    const nx = s * NX;
     k.add('gun', roundLoft([{ z: -0.4, rx: 0.5, x: nx, y: -0.02 }, { z: 0.6, rx: 0.64, x: nx }, { z: 5.6, rx: 0.66, x: nx }, { z: 6.9, rx: 0.58, x: nx }], 16));   /* engine pods are true cylinders now */
     for (const z of [1.4, 5.2]) k.add('tek', roundLoft([{ z: z - 0.14, rx: 0.685, x: nx }, { z: z + 0.14, rx: 0.685, x: nx }], 16));
     /* BM refit (Tov, 12 Dec: "less F-18 and more spaceship"): no air to breathe, so the intake mouths are sealed with armoured caps that carry a sensor window; the engine bells are 1.4 times wider */
     k.add('gunDark', roundLoft([{ z: -1.7, rx: 0.12, x: nx, y: -0.02 }, { z: -0.95, rx: 0.38, x: nx, y: -0.02 }, { z: -0.38, rx: 0.5, x: nx, y: -0.02 }], 16));
     k.add('lensA', box(0.05, 0.16, 0.5), [nx + s * 0.42, 0.0, -0.75], [0, -s * 0.3, 0]); 
-    k.add('nozzle', latheZ([[0.56, 6.85], [0.68, 7.3], [0.92, 7.95], [0.8, 7.95], [0.5, 7.2]], 12), [nx, 0, 0]);   // engine bell
+    k.add('nozzle', latheZ([[0.56 * BR, 6.85], [0.68 * BR, 7.3], [0.92 * BR, 7.95], [0.8 * BR, 7.95], [0.5 * BR, 7.2]], 12), [nx, 0, 0]);   // engine bell
     // cranked delta, set low, tips drooping
     /* BM refit: the cranked delta is gone. A short, thick weapon boom with square ends carries the cannon, the pylons and the rails in the same places as before */
-    const wing = plan([[s * 1.0, 1.45], [s * 5.0, 1.45], [s * 5.4, 1.9], [s * 5.4, 5.35], [s * 5.0, 5.75], [s * 1.0, 5.75]], 0.4, 0.06);
+    const wing = plan([[s * 1.0, 1.45], [s * (TIP - 0.4), 1.45], [s * TIP, 1.9], [s * TIP, 5.35], [s * (TIP - 0.4), 5.75], [s * 1.0, 5.75]], 0.4, 0.06);
     k.add('gun', wing, [0, -0.36, 0], [0, 0, -s * 0.07]);
-    k.add('tek', plan([[s * 1.5, 1.4], [s * 4.9, 1.4], [s * 4.9, 1.62], [s * 1.5, 1.62]], 0.42, 0.0), [0, -0.36, 0], [0, 0, -s * 0.07]);   // stripe on the boom's front face
-    for (const bx of [2.2, 3.1, 4.0]) k.add('gunDark', box(0.14, 0.42, 4.1), [s * bx, -0.36 - 0.07 * bx, 3.6], [0, 0, -s * 0.07]);   // structural frames across the boom
-    k.add('gunDark', bbox(0.5, 0.5, 2.6, 0.08), [s * 1.45, -0.42, 3.2]);   // root block where the boom meets the nacelle
+    k.add('tek', plan([[s * 1.5, 1.4], [s * (TIP - 0.5), 1.4], [s * (TIP - 0.5), 1.62], [s * 1.5, 1.62]], 0.42, 0.0), [0, -0.36, 0], [0, 0, -s * 0.07]);   // stripe on the boom's front face
+    for (const bx of [2.2, 3.1, 4.0]) if (bx < TIP - 0.6) k.add('gunDark', box(0.14, 0.42, 4.1), [s * bx, -0.36 - 0.07 * bx, 3.6], [0, 0, -s * 0.07]);   // structural frames across the boom
+    k.add('gunDark', bbox(0.5, 0.5, 2.6, 0.08), [s * (NX - 0.15), -0.42, 3.2]);   // root block where the boom meets the nacelle
     k.add('gunDark', bbox(0.4, 0.3, 0.9, 0.04), [s * 2.9, -0.62, 3.0]);                                               // actuator fairing
     // wingtip cannon: housing and long barrel
-    const tx = s * 5.25, ty = -0.36 - 0.07 * 4.25;
+    const tx = s * CX, ty = -0.36 - 0.07 * (CX - 1.0);
     k.add('gunDark', loft([{ z: 5.6, w: 0.2, top: 0.22, bot: 0.22, x: tx, y: ty, c: 0.07 }, { z: 2.4, w: 0.26, top: 0.26, bot: 0.26, x: tx, y: ty, c: 0.08 }, { z: 1.2, w: 0.18, top: 0.18, bot: 0.18, x: tx, y: ty, c: 0.06 }]));
     k.add('gunDark', cylZ(0.07, 0.09, 3.6, 8), [tx, ty, -0.6]); k.add('gunDark', cylZ(0.12, 0.12, 0.4, 8), [tx, ty, -2.3]);
     // The cannon is carried on the wing, and has to look it. Its housing ran forward of the swept leading edge with nothing between, and the barrel stood 3.6 m ahead of that,
     // so from the cockpit the gun seemed to hang in space. A fairing now fills the gap from the leading edge to the housing, and a brace runs from the wing out to the barrel.
-    k.add('gunDark', box(0.09, 0.09, 2.95), [s * 4.3, -0.64, 0.45], [0, Math.atan2(1.9 * s, -2.3), 0]); k.add('gunDark', bbox(0.3, 0.2, 0.3, 0.04), [tx, ty, -0.75]); k.add('gunDark', bbox(0.26, 0.2, 0.34, 0.04), [s * 3.42, -0.6, 1.62]);
+    if (!V2) k.add('gunDark', box(0.09, 0.09, 2.95), [s * 4.3, -0.64, 0.45], [0, Math.atan2(1.9 * s, -2.3), 0]); k.add('gunDark', bbox(0.3, 0.2, 0.3, 0.04), [tx, ty, -0.75]); k.add('gunDark', bbox(0.26, 0.2, 0.34, 0.04), [s * 3.42, -0.6, 1.62]);
     // canards
     /* BM refit (Tov: "replace canard with sensor hard points"): a stub pylon each side of the nose with a faceted sensor head and a lit window */
     k.add('gunDark', bbox(0.5, 0.14, 0.7, 0.03), [s * 1.12, -0.18, -4.3]); k.add('gun', bbox(0.34, 0.3, 0.95, 0.06), [s * 1.42, -0.18, -4.35]);
@@ -620,12 +622,14 @@ function buildGidon(o = {}) {
     { const gx = o.pit ? 0.95 : 0.8; k.add('gunDark', bbox(0.32, 0.28, 1.4, 0.05), [s * gx, -0.52, -3.4]); k.add('gunDark', cylZ(0.07, 0.09, 2.2, 8), [s * gx, -0.52, -5.1]); }
     // fins canted out on the nacelles, ventral strakes
     /* BM refit: fins and strakes are gone. Four square radiator panels stand in an X on the engine pods, dull red with engine heat */
-    for (const [y0, y1, rz] of [[0.55, 2.35, -s * 0.78], [-0.5, -1.85, s * 0.78]]) { const R = [nx, 0, 0], rot = [0, 0, rz];
+    if (o.fold) for (const a of [0.78, -0.78]) { const R = [nx, 0, 0], rot = [0, 0, -s * a - (a < 0 ? Math.PI : 0) * 0]; const yy = a > 0 ? [0.68, 0.76] : [-0.76, -0.68];   /* folded: each panel lies flat against its pod */
+      k.add('radiator', profile([[4.5, yy[0]], [7.0, yy[0]], [7.0, yy[1]], [4.5, yy[1]]], 0.95, 0.0), R, rot); k.add('gunDark', profile([[4.4, yy[0] - 0.02], [4.56, yy[0] - 0.02], [4.56, yy[1] + 0.02], [4.4, yy[1] + 0.02]], 1.0, 0.0), R, rot); }
+    else for (const [y0, y1, rz] of [[0.55, 2.35, -s * 0.78], [-0.5, -1.85, s * 0.78]]) { const R = [nx, 0, 0], rot = [0, 0, rz];
       k.add('radiator', profile([[4.5, y0], [7.0, y0], [7.0, y1], [4.5, y1]], 0.07, 0.0), R, rot);
       for (const [z0, z1] of [[4.4, 4.56], [5.68, 5.82], [6.94, 7.1]]) k.add('gunDark', profile([[z0, y0], [z1, y0], [z1, y1], [z0, y1]], 0.13, 0.0), R, rot);
       k.add('gunDark', profile([[4.4, y1], [7.1, y1], [7.1, y1 + Math.sign(y1) * 0.1], [4.4, y1 + Math.sign(y1) * 0.1]], 0.13, 0.0), R, rot); }
     /* thruster blocks: four small nozzles each, at the nose flank and above and below the boom tip */
-    for (const [bx, by, bz] of [[s * (o.pit ? 0.9 : 0.74), -0.1, -5.5], [s * 5.25, -0.36 - 0.07 * 5.25 + 0.38, 4.7], [s * 5.25, -0.36 - 0.07 * 5.25 - 0.38, 4.7]]) { k.add('gunDark', bbox(0.3, 0.26, 0.4, 0.04), [bx, by, bz]);
+    for (const [bx, by, bz] of [[s * (o.pit ? 0.9 : 0.74), -0.1, -5.5], [s * CX, -0.36 - 0.07 * CX + 0.38, 4.7], [s * CX, -0.36 - 0.07 * CX - 0.38, 4.7]]) { k.add('gunDark', bbox(0.3, 0.26, 0.4, 0.04), [bx, by, bz]);
       for (const dz of [-0.26, 0.26]) k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx, by, bz + dz], dz > 0 ? [0, Math.PI, 0] : [0, 0, 0]);
       k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx + s * 0.2, by, bz], [0, -s * Math.PI / 2, 0]); k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx, by + Math.sign(by + 0.5 || 1) * 0.18, bz], [Math.sign(by + 0.5 || 1) * Math.PI / 2, 0, 0]); }
     // missiles under the wings
@@ -634,11 +638,12 @@ function buildGidon(o = {}) {
     const load = o.stores || 'cap', inb = load === 'strike' ? 'torp' : 'msl', outb = load === 'ew' ? (s < 0 ? 'jam' : 'eye') : 'msl';
     // Your own ship (o.live) carries four missiles on rails on top of the wings, two a side, where you can see them from the seat (Tov, 11 Dec 2026).
     // Before build AZ it carried two on the inboard pylons under the wings, out of sight. The pods stay on the outboard pylons underneath.
-    if (o.live) for (const [mx, mz] of [[4.6, 4.0], [3.6, 4.3]]) { const x = s * mx, yt = -0.23 - 0.07 * mx;   /* top of the drooping wing here. Outboard on purpose: the hull top sits only 0.4 m under your eye, so rails nearer the root stay hidden behind it; these show when you lean toward that wing */
+    if (o.live) for (const [mx, mz] of (V2 ? [[2.95, 4.0], [2.25, 4.3]] : [[4.6, 4.0], [3.6, 4.3]])) { const x = s * mx, yt = -0.23 - 0.07 * mx;   /* top of the drooping wing here. Outboard on purpose: the hull top sits only 0.4 m under your eye, so rails nearer the root stay hidden behind it; these show when you lean toward that wing */
       k.add('gunDark', profile([[mz - 0.85, 0], [mz + 0.75, 0], [mz + 0.55, 0.51], [mz - 0.6, 0.51]], 0.07, 0.015), [x, yt - 0.02, 0]);   // dorsal pylon blade: lifts the round half a metre so it shows over your own hull: look back over your shoulder and lean a little toward that wing
       k.add('steel', box(0.06, 0.04, 1.9), [x, yt + 0.51, mz]);   // launch rail
       grp.userData.rails ||= []; grp.userData.rails.push([x, yt + 0.64, mz]); }
-    for (const [mx, st] of [[2.9, inb], [4.15, outb]]) { if (o.live && st === 'msl') continue;   /* your missiles ride on top (above) */
+    for (const [mx, st] of (V2 ? [[2.0, inb], [2.9, outb]] : [[2.9, inb], [4.15, outb]])) { if (o.live && st === 'msl') continue;
+      if (V2 && st === 'msl' && !o.loose) { for (const yy of [0.34, -0.34]) { const a = Math.atan2(yy, 0.6), px = nx + s * Math.cos(a) * 0.64, py = Math.sin(a) * 0.64; k.add('black', bbox(0.3, 0.3, 2.9, 0.04), [nx + s * Math.cos(a) * 0.56, Math.sin(a) * 0.56, 3.1], [0, 0, s * a]); k.add('ord', cylZ(0.105, 0.105, 2.5, 10), [px, py, 3.1]); k.add('red', cylZ(0.11, 0.11, 0.12, 10), [px, py, 2.3]); k.add('glass', new THREE.SphereGeometry(0.105, 10, 8), [px, py, 1.85]); } continue; }   /* v2: rounds sunk into the pod's flank */   /* your missiles ride on top (above) */
       const x = s * mx, y = -0.62 - 0.07 * (mx - 1), put = (m, g, p, r) => k.add(m, g, [x + p[0], y + p[1], 2.6 + p[2]], r);
       put('gunDark', profile([[-1.1, 0.12], [1.0, 0.12], [0.7, -0.22], [-0.9, -0.22]], 0.09, 0.02), [0, 0, 0]);                                      // pylon blade
       put('steel', box(0.07, 0.05, 1.5), [0, -0.25, 0]);                                                                                             // rail
@@ -655,8 +660,9 @@ function buildGidon(o = {}) {
         put('black', new THREE.SphereGeometry(0.2, 14, 10), [0, -0.5, -0.86]); put('glass', new THREE.SphereGeometry(0.215, 14, 10), [0, -0.5, -0.86]); put('lensB', cylZ(0.07, 0.07, 0.03, 10), [0, -0.5, -1.07]); } }   // sensor ball with a lit optic
   }
   /* BM (Tov, 12 Dec: "three exhaust visible in a triangle setup"): a third engine rides on the spine, so the three bells make a triangle from astern */
-  k.add('gun', roundLoft([{ z: 3.0, rx: 0.2, y: 0.95 }, { z: 4.4, rx: 0.54, y: 1.12 }, { z: 6.0, rx: 0.6, y: 1.15 }, { z: 6.9, rx: 0.54, y: 1.15 }], 16)); k.add('tek', roundLoft([{ z: 5.06, rx: 0.61, y: 1.14 }, { z: 5.34, rx: 0.61, y: 1.15 }], 16));
-  k.add('nozzle', latheZ([[0.52, 6.85], [0.64, 7.3], [0.86, 7.95], [0.75, 7.95], [0.46, 7.2]], 12), [0, 1.15, 0]); 
+  k.add('gun', roundLoft([{ z: 3.0, rx: 0.2, y: 0.95 }, { z: 4.4, rx: 0.54, y: SY - 0.03 }, { z: 6.0, rx: 0.6, y: SY }, { z: 6.9, rx: 0.54, y: SY }], 16)); k.add('tek', roundLoft([{ z: 5.06, rx: 0.61, y: SY - 0.01 }, { z: 5.34, rx: 0.61, y: SY }], 16));
+  k.add('nozzle', latheZ([[0.52 * BR, 6.85], [0.64 * BR, 7.3], [0.86 * BR, 7.95], [0.75 * BR, 7.95], [0.46 * BR, 7.2]], 12), [0, SY, 0]);
+  if (V2) { const g = cylZ(1, 1, 1.5, 28, true); g.scale(NX + 0.86, 1.42, 1); k.add('gunDark', g, [0, 0.3, 7.35]); const g2 = cylZ(1, 1, 0.12, 28, true); g2.scale(NX + 0.9, 1.46, 1); k.add('tek', g2, [0, 0.3, 6.66]); }   /* v2: one shroud round the three bells hides them from the side */ 
   /* BM (Tov: "add the turret to others"): every other Gidon carries the nose turret too, fixed forward; yours is the live one in 12_zgun.js */
   if (!o.pit) { k.add('gunDark', cylZ(0.26, 0.3, 0.1, 16).rotateX(Math.PI / 2), [0, 0.22, -5.9]); k.add('gun', bbox(0.32, 0.2, 0.38, 0.06), [0, 0.41, -5.9]); k.add('tek', box(0.33, 0.03, 0.2), [0, 0.48, -5.86]);
     for (const sx of [-1, 1]) k.add('gunDark', cylZ(0.035, 0.045, 0.9, 8), [sx * 0.08, 0.41, -6.5]); }
@@ -690,15 +696,15 @@ function buildGidon(o = {}) {
   grp.add(k.build());
   // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
   const nm = hullTex(o.name || 'גדעון', o.en || 'GIDON', o.num || '41', { color: '#dfe3e6' });
-  decal(nm, 2.6, 0.41, [2.27, 0.05, 3.2], [0, Math.PI / 2, 0], grp); decal(nm, 2.6, 0.41, [-2.27, 0.05, 3.2], [0, -Math.PI / 2, 0], grp);
-  for (const s of [-1, 1]) { const g = new THREE.Group(); g.rotation.z = -s * 0.07; g.position.set(0, -0.36, 0); grp.add(g); decal(o.emblem === 'navy' ? menasheTex : shofarTex, o.emblem === 'navy' ? 0.95 : 1.35, o.emblem === 'navy' ? 0.95 : 1.35, [s * 3.55, 0.225, 3.9], [-Math.PI / 2, 0, 0], g); }
+  decal(nm, 2.6, 0.41, [NX + 0.67, 0.05, 3.2], [0, Math.PI / 2, 0], grp); decal(nm, 2.6, 0.41, [-NX - 0.67, 0.05, 3.2], [0, -Math.PI / 2, 0], grp);
+  for (const s of [-1, 1]) { const g = new THREE.Group(); g.rotation.z = -s * 0.07; g.position.set(0, -0.36, 0); grp.add(g); decal(o.emblem === 'navy' ? menasheTex : shofarTex, o.emblem === 'navy' ? 0.95 : 1.35, o.emblem === 'navy' ? 0.95 : 1.35, [s * (V2 ? 2.6 : 3.55), 0.225, 3.9], [-Math.PI / 2, 0, 0], g); }
   if (o.kills !== false) decal(killTex, 0.9, 0.22, [-1.215, 0.3, -2.6], [0, -Math.PI / 2 - 0.05, 0], grp);
   // engines and running lights
   const glows = [];
-  for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.66, 12), emissive(0x9fd4ff, 2.2)); d.position.set(s * 1.6, 0, 7.6); grp.add(d);
-    glows.push(glow(0x7fc4ff, 3.4, [s * 1.6, 0, 8.2], grp, 0.9));
-    if (o.loose) { grp.userData.puffs ||= []; grp.userData.puffs.push(glow(0xcfe8ff, 1.1, [s * 5.25, -0.36 - 0.07 * 5.25, 4.7], grp, 0), glow(0xcfe8ff, 0.9, [s * 0.9, -0.1, -5.5], grp, 0)); }   /* BM: the wingman's thruster blocks flash when he manoeuvres (four sprites, his ship only, to spare the frame rate) */ glow(s < 0 ? 0xff4a3a : 0x4aff8a, 0.45, [s * 5.45, -0.68, 5.6], grp); }
-  { const d = new THREE.Mesh(new THREE.CircleGeometry(0.62, 12), emissive(0x9fd4ff, 2.2)); d.position.set(0, 1.15, 7.6); grp.add(d); glows.push(glow(0x7fc4ff, 3.2, [0, 1.15, 8.2], grp, 0.9)); }
+  for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.66 * BR, 12), emissive(0x9fd4ff, 2.2)); d.position.set(s * NX, 0, 7.6); grp.add(d);
+    glows.push(glow(0x7fc4ff, 3.4 * BR, [s * NX, 0, 8.2], grp, 0.9));
+    if (o.loose) { grp.userData.puffs ||= []; grp.userData.puffs.push(glow(0xcfe8ff, 1.1, [s * CX, -0.36 - 0.07 * CX, 4.7], grp, 0), glow(0xcfe8ff, 0.9, [s * 0.9, -0.1, -5.5], grp, 0)); }   /* BM: the wingman's thruster blocks flash when he manoeuvres (four sprites, his ship only, to spare the frame rate) */ glow(s < 0 ? 0xff4a3a : 0x4aff8a, 0.45, [s * (TIP + 0.05), -0.68, 5.6], grp); }
+  { const d = new THREE.Mesh(new THREE.CircleGeometry(0.62 * BR, 12), emissive(0x9fd4ff, 2.2)); d.position.set(0, SY, 7.6); grp.add(d); glows.push(glow(0x7fc4ff, 3.2 * BR, [0, SY, 8.2], grp, 0.9)); }
   glow(0xffffff, 0.35, [0, 1.95, 5.6], grp, 0.8);
   grp.userData.glows = glows;
   return grp;
@@ -1174,7 +1180,7 @@ function buildGate() {
 progress(0.78, 'Wiring the cockpit...');
 await nextFrame();
 const craft = new THREE.Group(); scene.add(craft);
-const gidon = buildGidon({ pit: true, stores: 'ew', live: true }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
+const gidon = buildGidon({ pit: true, stores: 'ew', live: true, v2: /^v2/.test(Q.get('concept') || ''), fold: Q.get('concept') === 'v2fold' }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
 // muzzle flashes at the wingtip cannons and the chin guns
 const MUZZLES = [[5.25, -0.66, -2.55], [-5.25, -0.66, -2.55], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]].map(p => glow(0x9fd8ff, 2.4, p, gidon, 0));
 const head = new THREE.Group(); craft.add(head);
@@ -6633,14 +6639,14 @@ function frameBody() {
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
-const showGidon = Q.has('concept') ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
+const CONCEPT = Q.get('concept') || '', showGidon = /^v2/.test(CONCEPT) ? buildGidon({ stores: 'ew', v2: true, fold: CONCEPT === 'v2fold' }) : CONCEPT ? buildGidonX({ fold: CONCEPT === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
 function hero(obj, P, dist, front, bias) { // camera on the sunlit side; ship turned three-quarters toward or away from it
   const c = SUN.clone().add(new THREE.Vector3(...bias)).normalize(); const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), c).normalize();
   const f = side.clone().multiplyScalar(1 - Math.abs(front)).addScaledVector(c, front).normalize(); obj.visible = true; obj.position.copy(P); yaw(obj, f); obj.updateMatrixWorld(true);
   shotSet(P.clone().addScaledVector(c, dist).add(new THREE.Vector3(0, dist * 0.12, 0)), P, P, dist * 0.9); }
 let shotSet;
 /* concept stills from the seat: ?concept puts the concept hull round your cockpit in place of the Gidon's */
-const GX = Q.has('concept') ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : null; if (GX) { craft.add(GX); GX.visible = false; }
+const GX = Q.has('concept') && !/^v2/.test(Q.get('concept')) ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : null; if (GX) { craft.add(GX); GX.visible = false; }
 function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name === 'cockpit'; hud.visible = name === 'cockpit'; capPanel.visible = false;
   const set = (camPos, look, shadowAt, half = 60) => { S.pos.copy(camPos); const m = new THREE.Matrix4().lookAt(camPos, look, new THREE.Vector3(0, 1, 0)); S.q.setFromRotationMatrix(m); head.position.set(0, 0, 0);
     camera.rotation.set(0, 0, 0); shadowCenter.copy(shadowAt).sub(camPos); SC.left = SC.bottom = -half; SC.right = SC.top = half; SC.far = half * 6; SC.updateProjectionMatrix(); sunLight.shadow.camera.near = 1; };

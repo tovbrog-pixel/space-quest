@@ -103,14 +103,14 @@ function frameBody() {
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
-const showGidon = Q.has('concept') ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
+const CONCEPT = Q.get('concept') || '', showGidon = /^v2/.test(CONCEPT) ? buildGidon({ stores: 'ew', v2: true, fold: CONCEPT === 'v2fold' }) : CONCEPT ? buildGidonX({ fold: CONCEPT === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
 function hero(obj, P, dist, front, bias) { // camera on the sunlit side; ship turned three-quarters toward or away from it
   const c = SUN.clone().add(new THREE.Vector3(...bias)).normalize(); const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), c).normalize();
   const f = side.clone().multiplyScalar(1 - Math.abs(front)).addScaledVector(c, front).normalize(); obj.visible = true; obj.position.copy(P); yaw(obj, f); obj.updateMatrixWorld(true);
   shotSet(P.clone().addScaledVector(c, dist).add(new THREE.Vector3(0, dist * 0.12, 0)), P, P, dist * 0.9); }
 let shotSet;
 /* concept stills from the seat: ?concept puts the concept hull round your cockpit in place of the Gidon's */
-const GX = Q.has('concept') ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : null; if (GX) { craft.add(GX); GX.visible = false; }
+const GX = Q.has('concept') && !/^v2/.test(Q.get('concept')) ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : null; if (GX) { craft.add(GX); GX.visible = false; }
 function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name === 'cockpit'; hud.visible = name === 'cockpit'; capPanel.visible = false;
   const set = (camPos, look, shadowAt, half = 60) => { S.pos.copy(camPos); const m = new THREE.Matrix4().lookAt(camPos, look, new THREE.Vector3(0, 1, 0)); S.q.setFromRotationMatrix(m); head.position.set(0, 0, 0);
     camera.rotation.set(0, 0, 0); shadowCenter.copy(shadowAt).sub(camPos); SC.left = SC.bottom = -half; SC.right = SC.top = half; SC.far = half * 6; SC.updateProjectionMatrix(); sunLight.shadow.camera.near = 1; };

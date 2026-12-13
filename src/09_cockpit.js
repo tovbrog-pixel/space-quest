@@ -2,7 +2,7 @@
 progress(0.78, 'Wiring the cockpit...');
 await nextFrame();
 const craft = new THREE.Group(); scene.add(craft);
-const gidon = buildGidon({ pit: true, stores: 'ew', live: true }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
+const gidon = buildGidon({ pit: true, stores: 'ew', live: true, v2: /^v2/.test(Q.get('concept') || ''), fold: Q.get('concept') === 'v2fold' }); craft.add(gidon);   // your ship carries the jammer pod and the target-camera pod it uses
 // muzzle flashes at the wingtip cannons and the chin guns
 const MUZZLES = [[5.25, -0.66, -2.55], [-5.25, -0.66, -2.55], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]].map(p => glow(0x9fd8ff, 2.4, p, gidon, 0));
 const head = new THREE.Group(); craft.add(head);
