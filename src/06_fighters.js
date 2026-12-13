@@ -36,7 +36,11 @@ function buildGidon(o = {}) {
     [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
   { const secs = FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }));
     if (o.pit) { k.add('gun', loft(secs.slice(0, 4))); k.add('gun', hullLoft(secs.slice(3))); }   /* your own ship: the nose ahead of the cockpit (from 3.6 m forward) faces outward, so you see it from the seat (7 Dec 2026); the old winding stays round the cockpit */
-    else k.add('gun', hullLoft(secs)); }
+    else { /* Tov, 12 Dec: "the bodies should be more cylindrical". Every Gidon but your own (whose cockpit is built into the faceted hull) gets a round hull through the same stations, grown downward so the canopy sits as before */
+      const R = FUS.map(([z, w, top, bot, y]) => { const h = (top + bot) / 2, rx = w * 0.9, ry = Math.max(h, rx * 0.82); return { z, rx, ry, y: y + (top - bot) / 2 - (ry - h) * 0.6 }; });
+      k.add('gun', roundLoft(R)); grp.userData.round = R;
+      for (const z of [-4.6, 0.4, 2.6, 4.8]) { let a = R[0], b = R[1]; for (let j = 0; j < R.length - 1; j++) if (z >= R[j].z) { a = R[j]; b = R[j + 1]; } const t = clamp((z - a.z) / (b.z - a.z), 0, 1);
+        k.add('gunDark', roundLoft([{ z: z - 0.09, rx: lerp(a.rx, b.rx, t) + 0.03, ry: lerp(a.ry, b.ry, t) + 0.03, y: lerp(a.y, b.y, t) }, { z: z + 0.09, rx: lerp(a.rx, b.rx, t) + 0.03, ry: lerp(a.ry, b.ry, t) + 0.03, y: lerp(a.y, b.y, t) }])); } } }   // section joint bands
   k.add('gunDark', loft([{ z: -7.95, w: 0.06, top: 0.03, bot: 0.06, y: -0.33, c: 0.02 }, { z: -6.9, w: 0.42, top: 0.06, bot: 0.12, y: -0.4, c: 0.05 }, { z: -4.8, w: 0.82, top: 0.08, bot: 0.16, y: -0.5, c: 0.06 }]));   // chin plate
   // dorsal spine and sensor hump behind the canopy
   k.add('gun', loft([{ z: -0.2, w: 0.2, top: 0.04, bot: 0.04, y: 0.92, c: 0.03 }, { z: 0.8, w: 0.46, top: 0.24, bot: 0.04, y: 0.94, c: 0.12 }, { z: 4.2, w: 0.5, top: 0.26, bot: 0.04, y: 0.86, c: 0.14 }, { z: 6.4, w: 0.26, top: 0.1, bot: 0.04, y: 0.6, c: 0.06 }]));
@@ -44,12 +48,12 @@ function buildGidon(o = {}) {
   for (const s of [-1, 1]) {
     // engine nacelles blended into the rear hull, angular intakes with hazard lips
     const nx = s * 1.6;
-    k.add('gun', loft([{ z: -0.4, w: 0.5, top: 0.46, bot: 0.5, x: nx, y: -0.02, c: 0.16 }, { z: 0.6, w: 0.64, top: 0.6, bot: 0.6, x: nx, y: 0.0, c: 0.2 }, { z: 5.6, w: 0.66, top: 0.62, bot: 0.6, x: nx, y: 0.0, c: 0.22 }, { z: 6.9, w: 0.6, top: 0.56, bot: 0.54, x: nx, y: 0.0, c: 0.2 }]));
+    k.add('gun', roundLoft([{ z: -0.4, rx: 0.5, x: nx, y: -0.02 }, { z: 0.6, rx: 0.64, x: nx }, { z: 5.6, rx: 0.66, x: nx }, { z: 6.9, rx: 0.58, x: nx }], 16));   /* engine pods are true cylinders now */
+    for (const z of [1.4, 5.2]) k.add('tek', roundLoft([{ z: z - 0.14, rx: 0.685, x: nx }, { z: z + 0.14, rx: 0.685, x: nx }], 16));
     /* BM refit (Tov, 12 Dec: "less F-18 and more spaceship"): no air to breathe, so the intake mouths are sealed with armoured caps that carry a sensor window; the engine bells are 1.4 times wider */
-    k.add('gunDark', loft([{ z: -1.7, w: 0.16, top: 0.14, bot: 0.16, x: nx, y: -0.02, c: 0.05 }, { z: -0.95, w: 0.4, top: 0.36, bot: 0.4, x: nx, y: -0.02, c: 0.12 }, { z: -0.38, w: 0.5, top: 0.46, bot: 0.5, x: nx, y: -0.02, c: 0.16 }]));
-    k.add('lensA', box(0.05, 0.16, 0.5), [nx + s * 0.42, 0.0, -0.75], [0, -s * 0.3, 0]); k.add('tek', box(1.02, 0.07, 0.1), [nx, 0.47, -0.36]);
+    k.add('gunDark', roundLoft([{ z: -1.7, rx: 0.12, x: nx, y: -0.02 }, { z: -0.95, rx: 0.38, x: nx, y: -0.02 }, { z: -0.38, rx: 0.5, x: nx, y: -0.02 }], 16));
+    k.add('lensA', box(0.05, 0.16, 0.5), [nx + s * 0.42, 0.0, -0.75], [0, -s * 0.3, 0]); 
     k.add('nozzle', latheZ([[0.56, 6.85], [0.68, 7.3], [0.92, 7.95], [0.8, 7.95], [0.5, 7.2]], 12), [nx, 0, 0]);   // engine bell
-    k.add('tek', box(1.34, 0.09, 0.32), [nx, 0.62, 1.4]); k.add('tek', box(1.34, 0.09, 0.2), [nx, 0.6, 5.2]);
     // cranked delta, set low, tips drooping
     /* BM refit: the cranked delta is gone. A short, thick weapon boom with square ends carries the cannon, the pylons and the rails in the same places as before */
     const wing = plan([[s * 1.0, 1.45], [s * 5.0, 1.45], [s * 5.4, 1.9], [s * 5.4, 5.35], [s * 5.0, 5.75], [s * 1.0, 5.75]], 0.4, 0.06);
@@ -70,7 +74,7 @@ function buildGidon(o = {}) {
     k.add('gunDark', bbox(0.5, 0.14, 0.7, 0.03), [s * 1.12, -0.18, -4.3]); k.add('gun', bbox(0.34, 0.3, 0.95, 0.06), [s * 1.42, -0.18, -4.35]);
     k.add('lensB', box(0.3, 0.12, 0.04), [s * 1.42, -0.18, -4.84]); k.add('steel', box(0.02, 0.26, 0.2), [s * 1.42, -0.44, -4.2]);
     // chin guns
-    k.add('gunDark', bbox(0.32, 0.28, 1.4, 0.05), [s * 0.95, -0.52, -3.4]); k.add('gunDark', cylZ(0.07, 0.09, 2.2, 8), [s * 0.95, -0.52, -5.1]);
+    { const gx = o.pit ? 0.95 : 0.8; k.add('gunDark', bbox(0.32, 0.28, 1.4, 0.05), [s * gx, -0.52, -3.4]); k.add('gunDark', cylZ(0.07, 0.09, 2.2, 8), [s * gx, -0.52, -5.1]); }
     // fins canted out on the nacelles, ventral strakes
     /* BM refit: fins and strakes are gone. Four square radiator panels stand in an X on the engine pods, dull red with engine heat */
     for (const [y0, y1, rz] of [[0.55, 2.35, -s * 0.78], [-0.5, -1.85, s * 0.78]]) { const R = [nx, 0, 0], rot = [0, 0, rz];
@@ -78,7 +82,7 @@ function buildGidon(o = {}) {
       for (const [z0, z1] of [[4.4, 4.56], [5.68, 5.82], [6.94, 7.1]]) k.add('gunDark', profile([[z0, y0], [z1, y0], [z1, y1], [z0, y1]], 0.13, 0.0), R, rot);
       k.add('gunDark', profile([[4.4, y1], [7.1, y1], [7.1, y1 + Math.sign(y1) * 0.1], [4.4, y1 + Math.sign(y1) * 0.1]], 0.13, 0.0), R, rot); }
     /* thruster blocks: four small nozzles each, at the nose flank and above and below the boom tip */
-    for (const [bx, by, bz] of [[s * 0.9, -0.1, -5.5], [s * 5.25, -0.36 - 0.07 * 5.25 + 0.38, 4.7], [s * 5.25, -0.36 - 0.07 * 5.25 - 0.38, 4.7]]) { k.add('gunDark', bbox(0.3, 0.26, 0.4, 0.04), [bx, by, bz]);
+    for (const [bx, by, bz] of [[s * (o.pit ? 0.9 : 0.74), -0.1, -5.5], [s * 5.25, -0.36 - 0.07 * 5.25 + 0.38, 4.7], [s * 5.25, -0.36 - 0.07 * 5.25 - 0.38, 4.7]]) { k.add('gunDark', bbox(0.3, 0.26, 0.4, 0.04), [bx, by, bz]);
       for (const dz of [-0.26, 0.26]) k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx, by, bz + dz], dz > 0 ? [0, Math.PI, 0] : [0, 0, 0]);
       k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx + s * 0.2, by, bz], [0, -s * Math.PI / 2, 0]); k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx, by + Math.sign(by + 0.5 || 1) * 0.18, bz], [Math.sign(by + 0.5 || 1) * Math.PI / 2, 0, 0]); }
     // missiles under the wings
@@ -108,8 +112,8 @@ function buildGidon(o = {}) {
         put('black', new THREE.SphereGeometry(0.2, 14, 10), [0, -0.5, -0.86]); put('glass', new THREE.SphereGeometry(0.215, 14, 10), [0, -0.5, -0.86]); put('lensB', cylZ(0.07, 0.07, 0.03, 10), [0, -0.5, -1.07]); } }   // sensor ball with a lit optic
   }
   /* BM (Tov, 12 Dec: "three exhaust visible in a triangle setup"): a third engine rides on the spine, so the three bells make a triangle from astern */
-  k.add('gun', loft([{ z: 3.2, w: 0.3, top: 0.2, bot: 0.3, y: 0.95, c: 0.1 }, { z: 4.4, w: 0.56, top: 0.5, bot: 0.5, y: 1.12, c: 0.18 }, { z: 6.0, w: 0.6, top: 0.54, bot: 0.54, y: 1.15, c: 0.2 }, { z: 6.9, w: 0.56, top: 0.5, bot: 0.5, y: 1.15, c: 0.18 }]));
-  k.add('nozzle', latheZ([[0.52, 6.85], [0.64, 7.3], [0.86, 7.95], [0.75, 7.95], [0.46, 7.2]], 12), [0, 1.15, 0]); k.add('tek', box(1.14, 0.09, 0.2), [0, 1.68, 5.2]);
+  k.add('gun', roundLoft([{ z: 3.0, rx: 0.2, y: 0.95 }, { z: 4.4, rx: 0.54, y: 1.12 }, { z: 6.0, rx: 0.6, y: 1.15 }, { z: 6.9, rx: 0.54, y: 1.15 }], 16)); k.add('tek', roundLoft([{ z: 5.06, rx: 0.61, y: 1.14 }, { z: 5.34, rx: 0.61, y: 1.15 }], 16));
+  k.add('nozzle', latheZ([[0.52, 6.85], [0.64, 7.3], [0.86, 7.95], [0.75, 7.95], [0.46, 7.2]], 12), [0, 1.15, 0]); 
   /* BM (Tov: "add the turret to others"): every other Gidon carries the nose turret too, fixed forward; yours is the live one in 12_zgun.js */
   if (!o.pit) { k.add('gunDark', cylZ(0.26, 0.3, 0.1, 16).rotateX(Math.PI / 2), [0, 0.22, -5.9]); k.add('gun', bbox(0.32, 0.2, 0.38, 0.06), [0, 0.41, -5.9]); k.add('tek', box(0.33, 0.03, 0.2), [0, 0.48, -5.86]);
     for (const sx of [-1, 1]) k.add('gunDark', cylZ(0.035, 0.045, 0.9, 8), [sx * 0.08, 0.41, -6.5]); }
@@ -122,13 +126,13 @@ function buildGidon(o = {}) {
   // Each plate now takes the hull's top height and slope at its own station, stays inside the flat of the top face, and none goes under the glass.
   const topAt = z => { let a = FUS[0], b = FUS[1]; for (let j = 0; j < FUS.length - 1; j++) if (z >= FUS[j][0]) { a = FUS[j]; b = FUS[j + 1]; } const t = clamp((z - a[0]) / (b[0] - a[0]), 0, 1);
     const yt = lerp(a[4] + a[2], b[4] + b[2], t), flat = lerp(a[1] - a[5], b[1] - b[5], t); return { y: yt, flat, slope: (b[4] + b[2] - a[4] - a[2]) / (b[0] - a[0]) }; };
-  SEED = 77; for (let i = 0; i < 34; i++) { const z = -4.5 + rnd() * 10.5, s = rnd() < 0.5 ? -1 : 1, w = rnd() < 0.5;
+  SEED = 77; if (o.pit) for (let i = 0; i < 34; i++) {   /* armour plates lie on the flat top of the faceted hull: yours only */ const z = -4.5 + rnd() * 10.5, s = rnd() < 0.5 ? -1 : 1, w = rnd() < 0.5;
     if (w && z > -1.5 && z < -0.2) continue;
     if (z > -4.35 && z < -0.05) continue;   // under the canopy glass, on every Gidon: nothing there to bolt to
     const mat = rnd() < 0.55 ? 'gunDark' : 'gun', pw = 0.18 + rnd() * 0.4, pl = Math.min(0.25 + rnd() * 0.7, z < -3.6 ? 0.4 : 9), xo = 0.15 + rnd() * 0.55, T = topAt(z);
     if (T.flat < pw / 2 + 0.05) continue; const x = s * Math.min(xo, T.flat - pw / 2 - 0.03);
     k.add(mat, box(pw, 0.05, pl), [x, T.y + 0.02, z], [-Math.atan(T.slope), 0, 0]); }
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.add('black', box(0.03, 0.08, 0.32), [s * 1.29, 0.36, 1.2 + i * 0.42]);   // side vents
+  if (o.pit) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.add('black', box(0.03, 0.08, 0.32), [s * 1.29, 0.36, 1.2 + i * 0.42]);   // side vents
   // canopy: same shape and seat as before
   const canopyGeo = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2); canopyGeo.scale(0.98, 0.62, 2.1);
   k.add('glass', canopyGeo, [0, 0.86, -2.2]);

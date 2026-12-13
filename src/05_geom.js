@@ -115,6 +115,13 @@ function facetLoft(secs, legacy) { // hard-edged hull through chamfered-rectangl
   const cap = (j, flip) => { const ci = pos.length / 3; pos.push(secs[j].x || 0, secs[j].y || 0, secs[j].z); for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; flip ? idx.push(ci, b, a) : idx.push(ci, a, b); } };
   legacy ? (cap(0, desc), cap(secs.length - 1, !desc)) : (cap(0, !desc), cap(secs.length - 1, desc));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return f; }
+function roundLoft(secs, N = 20) { // BM+: a hull through elliptical sections {z, rx, ry, x, y}; same winding rules as facetLoft
+  const desc = secs[0].z > secs[1].z, pos = [], idx = [];
+  for (const s of secs) for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; pos.push((s.x || 0) + Math.cos(a) * s.rx, (s.y || 0) + Math.sin(a) * (s.ry ?? s.rx), s.z); }
+  for (let j = 0; j < secs.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N, c = (j + 1) * N + i, d = (j + 1) * N + (i + 1) % N; desc ? idx.push(a, c, b, b, c, d) : idx.push(a, b, c, b, d, c); }
+  const cap = (j, flip) => { const ci = pos.length / 3; pos.push(secs[j].x || 0, secs[j].y || 0, secs[j].z); for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; flip ? idx.push(ci, b, a) : idx.push(ci, a, b); } };
+  cap(0, !desc); cap(secs.length - 1, desc);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return f; }
 Kit.prototype.addM = function (mat, geo, m) { const g = prep(geo, mat === 'hazard'); g.applyMatrix4(m); (this.parts[mat] ||= []).push(g); return this; };
 const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _te = new THREE.Euler();
 function mtx(pos, rot = [0, 0, 0], scl = [1, 1, 1]) { _te.set(rot[0], rot[1], rot[2]); _tq.setFromEuler(_te); return new THREE.Matrix4().compose(new THREE.Vector3(...pos), _tq.clone(), new THREE.Vector3(...scl)); }

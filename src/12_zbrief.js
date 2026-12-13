@@ -3,7 +3,7 @@
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for build BM, 13 Dec 2026)
+DESIGN BRIEF (written by the designer for builds BM and BN, 13 Dec 2026)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -39,7 +39,7 @@ DESIGN BRIEF (written by the designer for build BM, 13 Dec 2026)
 - Wall clips: "CLIP n: name is N m inside hull, K km from you (what it was doing)". Each one is a craft inside a hull within 8 km of Tov. Group them by cause (flight phase, bay lane, wingman order) and say which Tov could have seen.
 - Yehoshua blast doors: slats overlap and carry three ribs each. Her shuttles leave through the middle deck, so the doors now open for them: "blast doors: Yehoshua middle deck opening for NAME". Only Tov can say how the doors look.
 - Voice pack status: the start page shows engines up and stock answers made, and says READY FOR VR; the log line "kokoro voices: all up" marks it. Report how long after page load that came and whether Tov entered VR before it.
-- Gidon refit (Tov asked for less F-18, more spaceship): fins and strakes replaced by four radiator panels in an X, the delta wing by a short weapon boom, intakes sealed, wider engine bells, thruster blocks at nose, tail and boom tips, sensor hardpoints where the canards were, a ventral keel. Guns, rails and cockpit are where they were. Shofar Two's thruster blocks flash when he manoeuvres. Only Tov can judge the look: collect every note about it. Watch fps against BL's median 32.
+- Gidon refit (Tov asked for less F-18, more spaceship): fins and strakes replaced by four radiator panels in an X, the delta wing by a short weapon boom, intakes sealed, wider engine bells, thruster blocks at nose, tail and boom tips, sensor hardpoints where the canards were, a ventral keel. Guns, rails and cockpit are where they were. Shofar Two's thruster blocks flash when he manoeuvres. In build BN every Gidon but Tov's own also has a round hull and cylindrical engine pods (his cockpit keeps the faceted hull). Only Tov can judge the look: collect every note about it. Watch fps against BL's median 32.
 - New names and phrases: Yoshua (Yehoshua), Zevulan and Evulon (Zevulun), "track nearest enemy", "find Zevulun" (targets a ship by name).
 - Design intent: when the log says "design intent: intent.md read from the folder", a DESIGN INTENT section leads this brief. Test each recommendation against it and say which of Tov's goals it serves.
 - Your digest: it now opens with a count block from the whole log and keeps every test line from the whole flight. Say if a number you needed was missing from it.
