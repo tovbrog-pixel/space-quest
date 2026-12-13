@@ -32,7 +32,7 @@ function updateRings(dt) {
     S.pos.sub(PC).applyQuaternion(_rr).add(PC); S.vel.applyQuaternion(_rr); S.q.premultiply(_rr); } }
   RING.prevAng = ORB.ang;
   const near = band > 0 && Math.abs(RING.h) < RING.H + RING.R;
-  if (!near) { if (RING.cell) { RING.cell = ''; RING.mesh.count = 0; RING.rocks.length = 0; } return; }
+  if (!near) { if (RING.cell) { RING.cell = ''; RING.mesh.count = 0; RING.rocks.length = 0; RING.n = 0; } return; }
   RING.mesh.position.copy(PC); RING.mesh.quaternion.copy(_rq);
   _rl.copy(S.pos).sub(PC).applyQuaternion(_rqi); const ci = Math.floor(_rl.x / RING.C), cj = Math.floor(_rl.y / RING.C), key = ci + ',' + cj;
   if (key !== RING.cell) { RING.cell = key; ringBuild(ci, cj, 0); }

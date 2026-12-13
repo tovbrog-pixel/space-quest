@@ -282,7 +282,7 @@ float vnoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(hash3(i+vec3(0,0,0)),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fbm(vec3 p){ float f=0.0, a=0.5; for(int i=0;i<6;i++){ f+=a*vnoise(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; } return f; }`;
-const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uSun: { value: SUN } },
+const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uSun: { value: SUN.clone() } },   /* baked once at orbit time 0; the bake turns with the stars */
   vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: NOISE_GLSL + `varying vec3 vD; uniform vec3 uSun;
   void main(){ vec3 d = normalize(vD);
@@ -327,7 +327,7 @@ const PR = 120000;                                                 // planet rad
 const toPlanet = new THREE.Vector3(0.12, -0.45, -0.88).normalize();
 const PC = toPlanet.clone().multiplyScalar(200000);                // planet centre in world metres (station at origin)
 const AXIS = toPlanet.clone().negate().add(new THREE.Vector3(0, 0.6, -0.4)).normalize();
-const RING_IN = 160000, RING_OUT = 285000;
+const RING_IN = 215000, RING_OUT = 340000;   // BS: Shilo's inclined orbit crosses the ring plane at 200 km, so the rings start outside it
 const RING_GLSL = `float ringA(float r){ float t = (r - ${RING_IN}.0) / (${RING_OUT - RING_IN}.0); if (t < 0.0 || t > 1.0) return 0.0;
   float b = 0.45 + 0.55*vnoise(vec3(t*9.0, 0.5, 0.5)) * (0.7 + 0.3*vnoise(vec3(t*38.0, 2.0, 1.0)));
   float gap = smoothstep(0.012,0.0,abs(t-0.58)) + smoothstep(0.02,0.0,abs(t-0.81))*0.8;
@@ -388,7 +388,7 @@ const ring = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({ transparent: tru
   vertexShader: LOGV + 'varying vec3 vW; varying float vR; void main(){ vR = length(position.xy); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
   fragmentShader: LOGF + NOISE_GLSL + RING_GLSL + `varying vec3 vW; varying float vR; uniform vec3 uSun; uniform vec3 uC; void main(){
     #include <logdepthbuf_fragment>
-    float a = ringA(vR); if (a < 0.01) discard;
+    float a = ringA(vR) * smoothstep(1500.0, 20000.0, length(vW - cameraPosition)); if (a < 0.01) discard;   // BS: the painted disc thins out round you; inside the ring the rock field carries the look
     vec3 p = vW - uC; float b = dot(p, uSun); vec3 q = p - uSun*b; float sh = (b < 0.0 && length(q) < ${PR}.0) ? 0.22 : 1.0;
     float grain = 0.8 + 0.4*vnoise(vec3(vR*0.002, 0.0, 0.0));
     vec3 col = mix(vec3(0.42,0.37,0.30), vec3(0.58,0.53,0.46), vnoise(vec3(vR*0.00012, 1.0, 2.0)))*grain*sh*0.9;
@@ -397,19 +397,88 @@ const ring = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({ transparent: tru
     #include <colorspace_fragment>
   }` }));
 ring.position.copy(PC); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), AXIS); world.add(ring);
-const moon = new THREE.Mesh(new THREE.SphereGeometry(22000, 96, 48), new THREE.ShaderMaterial({ uniforms: { uSun: { value: SUN } },
-  vertexShader: LOGV + 'varying vec3 vO; varying vec3 vN; void main(){ vO = normalize(position); vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}',
-  fragmentShader: LOGF + NOISE_GLSL + `varying vec3 vO; varying vec3 vN; uniform vec3 uSun; void main(){
+// BS: the moon is a place you fly to now, so its surface carries detail down to a few hundred metres: maria, craters with bright rims, and shading from the slope
+const moon = new THREE.Mesh(new THREE.SphereGeometry(22000, 192, 96), new THREE.ShaderMaterial({ uniforms: { uSun: { value: SUN } },
+  vertexShader: LOGV + 'varying vec3 vO; varying vec3 vN; varying vec3 vW; void main(){ vO = normalize(position); vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
+  fragmentShader: LOGF + NOISE_GLSL + `varying vec3 vO; varying vec3 vN; varying vec3 vW; uniform vec3 uSun;
+  float crat(vec3 p){ vec3 i = floor(p), f = fract(p); float h = 0.0; for (int k = 0; k < 8; k++) { vec3 o = vec3(float(k&1), float((k>>1)&1), float((k>>2)&1));
+      vec3 c = o + vec3(hash3(i+o), hash3(i+o+7.1), hash3(i+o+3.3)); float r = 0.18 + 0.3*hash3(i+o+1.9); float d = length(f - c) / r;
+      h += (d < 1.0 ? (d*d - 1.0)*0.6 : 0.0) + smoothstep(1.3, 1.0, d)*smoothstep(0.8, 1.0, d)*0.35; } return h; }
+  float hgt(vec3 o, float lod){ float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + crat(o*31.0)*0.18;
+    if (lod > 0.01) h += lod*(crat(o*110.0)*0.07 + crat(o*380.0)*0.03 + vnoise(o*900.0)*0.02); return h; }
+  void main(){
     #include <logdepthbuf_fragment>
-    float c = fbm(vO*6.0), cr = smoothstep(0.55,0.6,fbm(vO*14.0+3.0)); vec3 alb = vec3(0.42,0.40,0.37)*(0.7+0.5*c) - cr*0.08;
-    gl_FragColor = vec4(alb*max(dot(normalize(vN), uSun),0.0)*1.5, 1.0);
+    float dist = length(cameraPosition - vW), lod = 1.0 - smoothstep(30000.0, 90000.0, dist);
+    vec3 n0 = normalize(vN), t1 = normalize(cross(n0, abs(n0.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0))), t2 = cross(n0, t1);
+    vec3 a1 = normalize(cross(vO, abs(vO.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0))), a2 = cross(vO, a1);
+    float e = mix(0.004, 0.0008, lod), h0 = hgt(vO, lod), hx = hgt(normalize(vO + a1*e), lod), hy = hgt(normalize(vO + a2*e), lod);
+    vec3 n = normalize(n0 - (t1*(hx - h0) + t2*(hy - h0)) / e * 0.012);
+    float mare = smoothstep(0.52, 0.6, fbm(vO*2.2 + 5.0)); vec3 alb = mix(vec3(0.46,0.44,0.41), vec3(0.24,0.235,0.23), mare) * (0.8 + 0.35*fbm(vO*40.0));
+    alb += vec3(0.08) * smoothstep(0.1, 0.3, crat(vO*31.0));
+    float l = max(dot(n, uSun), 0.0) * smoothstep(-0.05, 0.1, dot(n0, uSun));
+    gl_FragColor = vec4(alb*l*1.6 + alb*0.012, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }` }));
-moon.position.copy(PC).add(new THREE.Vector3(-420000, 160000, -260000)); world.add(moon);
+const MOON_R = 22000, MOON0 = new THREE.Vector3(-420000, 160000, -260000);   // moon offset from Gilad's centre at orbit time 0
+moon.position.copy(PC).add(MOON0); world.add(moon);
 const qPlanet = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), AXIS), qSpin = new THREE.Quaternion(), _pc = new THREE.Vector3();
+// ---------- BS: orbits. Shilo, her fleet and everything built round her ride one orbit of Gilad, so the game keeps Shilo's frame fixed:
+// Gilad's centre stays put below, and whatever does not share the orbit (the sun, the stars, the rings' tilt, Gilad's surface, the moon) turns round
+// Gilad's centre once per Shilo orbit. Everything follows from the orbit clock ORB.t, so a replay with the same flight clock sees the same sky.
+// Periods are game scale, first pass: Shilo 90 min, the moon 8 h, Gilad's day about 4.4 h. ?orbit=<min> sets Shilo's period (0 stops all motion), ?orbitat=<min> starts part way round.
+const ORB = { per: (Q.has('orbit') ? +Q.get('orbit') : 90) * 60, at: (+Q.get('orbitat') || 0) * 60, moonPer: 8 * 3600, spin: 0.0004, t: 0, ang: 0, lit: 1, carry: 0, moonD: 1e9, prevMoon: null, warnT: 0 };
+ORB.SUN0 = SUN.clone();
+ORB.N = toPlanet.clone().negate().cross(ORB.SUN0).normalize();     // orbit pole: the orbit plane holds Shilo and the sun, so Shilo passes behind Gilad each orbit
+ORB.NM = AXIS.clone().addScaledVector(MOON0.clone().normalize(), -AXIS.dot(MOON0.clone().normalize())).normalize();   // the moon orbits close to Gilad's equator, through its old spot
+ORB.R = new THREE.Quaternion(); ORB.Ri = new THREE.Quaternion(); ORB.qM = new THREE.Quaternion(); ORB.ringQ0 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), AXIS);
+ORB.axis = AXIS.clone(); ORB.moon = new THREE.Vector3(); ORB.e = new THREE.Euler();
+// where the moon's centre is at orbit time t, in Shilo's frame
+function moonAt(t, out) { const w = ORB.per > 0 ? 2 * Math.PI / ORB.per : 0, wm = ORB.per > 0 ? 2 * Math.PI / ORB.moonPer : 0;
+  ORB.qM.setFromAxisAngle(ORB.NM, wm * t); const r = _mq.setFromAxisAngle(ORB.N, w * t);
+  return out.copy(MOON0).applyQuaternion(ORB.qM).applyQuaternion(r).add(PC); }
+const _mq = new THREE.Quaternion(), _mv = new THREE.Vector3(), _mn = new THREE.Vector3();
+// 1 in full sun, 0 in Gilad's shadow, between in the penumbra; a point in Shilo's frame
+function sunLitAt(p) { _mv.copy(p).sub(PC); const b = _mv.dot(SUN); if (b > 0) return 1; const q = Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
+  return THREE.MathUtils.smoothstep(q, PR + 300, PR + 5000); }
+const SUN_COL = new THREE.Color(0xfff1dc), SUN_DUSK = new THREE.Color(0xff9a5a);
 function updatePlanet(t) { planetMat.uniforms.uT.value = t; planet.getWorldPosition(_pc); planetMat.uniforms.uC.value.copy(_pc); ring.material.uniforms.uC.value.copy(_pc);
-  planet.quaternion.copy(qPlanet).multiply(qSpin.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t * 0.0004)); }
+  ORB.t = t + ORB.at; const w = ORB.per > 0 ? 2 * Math.PI / ORB.per : 0; ORB.ang = w * ORB.t;
+  ORB.R.setFromAxisAngle(ORB.N, ORB.ang); ORB.Ri.copy(ORB.R).invert();
+  SUN.copy(ORB.SUN0).applyQuaternion(ORB.R);                                       // every shader and the EW code hold this same vector
+  ORB.axis.copy(AXIS).applyQuaternion(ORB.R); planetMat.uniforms.uAxis.value = ORB.axis;
+  ring.quaternion.copy(ORB.R).multiply(ORB.ringQ0);
+  planet.quaternion.copy(ORB.R).multiply(qPlanet).multiply(qSpin.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t * ORB.spin));
+  // the baked stars turn with the sun. three.js samples the sky along Euler(-x,-y,-z) in the Euler's own order, which is the inverse of the same angles taken
+  // in reverse order: read R as ZYX angles and hand them over as XYZ, and the sky turns by exactly R
+  ORB.e.setFromQuaternion(ORB.R, 'ZYX'); scene.backgroundRotation.set(ORB.e.x, ORB.e.y, ORB.e.z, 'XYZ'); scene.environmentRotation.copy(scene.backgroundRotation);
+  // the moon: moves along its orbit; near it your ship rides along, so it holds still round you and you can circle it at normal speeds
+  moonAt(ORB.t, ORB.moon); moon.position.copy(ORB.moon); moon.quaternion.copy(ORB.R).multiply(ORB.qM);
+  { const d = S.pos.distanceTo(ORB.moon) - MOON_R; ORB.moonD = d;
+    ORB.carry = 1 - THREE.MathUtils.smoothstep(d, 35000, 55000);   /* the moon passes 73 km from the tactical range and 98 km from the EW range: keep them out of the ride */
+    if (ORB.prevMoon && ORB.carry > 0 && !S.docked) S.pos.addScaledVector(_mv.copy(ORB.moon).sub(ORB.prevMoon), ORB.carry);
+    if (d < 3000 && !S.docked) { _mn.copy(S.pos).sub(ORB.moon).normalize(); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + 3000); const vn = S.vel.dot(_mn); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
+      if (t - ORB.warnT > 4) { ORB.warnT = t; say('Terrain. Pull up.'); } }
+    ORB.lit = sunLitAt(S.pos); }
+  ORB.prevMoon = (ORB.prevMoon || new THREE.Vector3()).copy(ORB.moon);
+  // sunlight on your ship and the ships near you: off in Gilad's shadow, warmer as the sun sinks into her atmosphere
+  const lit = ORB.lit; sunLight.intensity = 4.2 * lit;   // the light stays switched on at zero: turning it off would rebuild every shader mid-flight
+  { _mv.copy(S.pos).sub(PC); const b = _mv.dot(SUN), q = b > 0 ? 1e9 : Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
+    sunLight.color.copy(SUN_COL).lerp(SUN_DUSK, 1 - THREE.MathUtils.smoothstep(q, PR + 3000, PR + 30000)); }
+  fill.intensity = 0.4 + 0.35 * lit; }
+// Shilo's day and night: orbit-time minutes when she enters and leaves Gilad's shadow, a line in the log at load so a debrief can place the sunsets,
+// and a plain sentence for the radio crew and the in-game Claude
+{ const per = ORB.per / 60, a0 = ORB.SUN0.angleTo(toPlanet) / D2R, half = Math.asin(PR / 200000) / D2R; ORB.inM = (a0 - half) / 360 * per; ORB.outM = (a0 + half) / 360 * per;
+  if (per > 0) { const f = m => ((m % per) + per) % per;
+    log('orbit: Shilo ' + per.toFixed(0) + ' min round Gilad, moon ' + (ORB.moonPer / 3600) + ' h; Shilo in Gilad\'s shadow from ' + f(ORB.inM - ORB.at / 60).toFixed(1) + ' to ' + f(ORB.outM - ORB.at / 60).toFixed(1) + ' min, then every ' + per.toFixed(0) + ' min'); }
+  else log('orbit: stopped (?orbit=0)'); }
+function orbitStatus() { const per = ORB.per / 60; if (!(per > 0)) return 'orbit stopped for this test: fixed sun'; const m = ((ORB.t / 60) % per + per) % per, night = m >= ORB.inM && m < ORB.outM;
+  const to = x => Math.round(((x - m) % per + per) % per);
+  let s = night ? 'Shilo is in Gilad\'s shadow (night), sunrise in ' + to(ORB.outM) + ' min' : 'Shilo is in sunlight, sunset in ' + to(ORB.inM) + ' min';
+  if (ORB.lit < 0.5 && !night) s += '; the player is in Gilad\'s shadow'; if (ORB.lit > 0.5 && night) s += '; the player is out in sunlight';
+  if (ORB.moonD < 150000) s += '; the player is ' + Math.round(ORB.moonD / 1000) + ' km off the moon\'s surface';
+  if (typeof RING !== 'undefined' && RING.dens > 0 && Math.abs(RING.h) < 5000) s += '; the player is in Gilad\'s rings among the rocks';
+  return s; }
 
 // ===== 05_geom.js =====
 // ---------- geometry helpers: merged parts per material keep draw calls low ----------
@@ -3465,6 +3534,60 @@ Object.assign(EW_TYPES, { tplat: 'Range test platform' }); EW.intel.add('tplat')
   for (const [v, n] of RNG_LIST) { const b = document.createElement('button'); b.dataset.ewt = v; b.textContent = 'Range ' + v.slice(1); b.title = n; b.onclick = () => ewtPick(v); $('rngbtns').appendChild(b); } }
 if (Q.has('debug')) Object.assign(window.__ew, { RNG, rng: () => ({ id: EWT.id, d: Math.round(S.pos.distanceTo(RNG.C)), hits: RNG.hits, buoys: RNG.buoys.map(b => [b.c.name, Math.round(b.p.distanceTo(S.pos)), JSON.stringify(b.has)]) }), look: (f, r, u, d) => { const T = rngAt(f, r, u); S.pos.copy(T).add(new THREE.Vector3(d, d * 0.4, d)); S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(S.pos, T, new THREE.Vector3(0, 1, 0))); S.vel.set(0, 0, 0); S.thr = 0; }, toBuoy: (i, d) => { const b = RNG.buoys[i]; S.pos.copy(b.p).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), -d); } });
 
+// ===== 11_xring.js =====
+// ---------- BS: the rings you can fly through. Tov 13 Dec: "I was never able to fly through the rings": the ring was a flat painted disc with nothing in it.
+// Near the ring plane a field of rocks now builds round you, cell by cell, from a hash of the cell, so the same rocks sit in the same place every time.
+// The ring turns through Shilo's frame at about 300 m/s (Shilo's orbit), so inside the ring layer your ship rides with the ring, the way it rides with the moon.
+// Rocks are solid: a strike costs shield and armour by closing speed (crash() in 11_sim.js). Numbers are first pass.
+const RING = { C: 200, H: 300, R: 2000, MAX: 2400, cell: '', rocks: [], carry: 0, h: 1e9, r: 0, dens: 0, prevAng: null, warnT: 0, hitT: 0, n: 0 };
+{ const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, seed0 = SEED; SEED = 77;
+  for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), k = 0.72 + 0.5 * rnd(); p.setXYZ(i, v.x * k, v.y * k * 0.8, v.z * k); }
+  g.computeVertexNormals(); RING.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x8c8274, roughness: 0.95, metalness: 0, flatShading: true }), RING.MAX);
+  RING.mesh.count = 0; RING.mesh.frustumCulled = false;   /* stays visible at count 0, so the shader warm-up compiles it before the flight */ world.add(RING.mesh); SEED = seed0; }   /* the rest of the build draws from the same random stream */
+const _rq = new THREE.Quaternion(), _rqi = new THREE.Quaternion(), _rl = new THREE.Vector3(), _rv = new THREE.Vector3(), _rm = new THREE.Matrix4(), _rs = new THREE.Vector3(), _rr = new THREE.Quaternion(), _re = new THREE.Euler();
+const rHash = (a, b, c, s) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+// how thick the ring is at a radius from Gilad's centre, 0 to 1: the same bands and gaps the painted ring shows
+function ringDens(r) { const t = (r - RING_IN) / (RING_OUT - RING_IN); if (t < 0 || t > 1) return 0; const ss = THREE.MathUtils.smoothstep;
+  const gap = Math.max(0, 1 - Math.abs(t - 0.58) / 0.012) + Math.max(0, 1 - Math.abs(t - 0.81) / 0.02) * 0.8;
+  return clamp(ss(t, 0, 0.05) * (1 - ss(t, 0.9, 1)) * (1 - gap) * (0.6 + 0.4 * Math.sin(t * 57) * Math.sin(t * 13)), 0, 1); }
+function ringBuild(ci, cj, ck) { const C = RING.C, n = Math.ceil(RING.R / C); RING.rocks.length = 0; let k = 0;
+  for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) { if ((i - ci) * (i - ci) + (j - cj) * (j - cj) > n * n) continue;
+    const dens = ringDens(Math.hypot((i + 0.5) * C, (j + 0.5) * C)); if (dens <= 0) continue;
+    for (let l = -Math.ceil(RING.H / C); l < Math.ceil(RING.H / C); l++) { const cnt = Math.floor(rHash(i, j, l, 1) * dens * 2.4); 
+      for (let m = 0; m < cnt && k < RING.MAX; m++) { const big = rHash(i, j, l, 10 + m) < 0.06, r = big ? 25 + rHash(i, j, l, 20 + m) * 35 : 2 + Math.pow(rHash(i, j, l, 30 + m), 2) * 12;
+        const x = (i + rHash(i, j, l, 40 + m)) * C, y = (j + rHash(i, j, l, 50 + m)) * C, z = (l + rHash(i, j, l, 60 + m)) * C * (RING.H / (Math.ceil(RING.H / C) * C)); if (Math.abs(z) > RING.H) continue;
+        _rr.setFromEuler(_re.set(rHash(i, j, l, 70 + m) * 6.3, rHash(i, j, l, 80 + m) * 6.3, rHash(i, j, l, 90 + m) * 6.3)); _rs.set(r, r * (0.7 + 0.5 * rHash(i, j, l, 99 + m)), r);
+        RING.rocks.push({ p: new THREE.Vector3(x, y, z), r }); RING.mesh.setMatrixAt(k++, _rm.compose(_rl.set(x, y, z), _rr, _rs)); } } }
+  RING.mesh.count = k; RING.mesh.instanceMatrix.needsUpdate = true; RING.n = k; }
+function updateRings(dt) {
+  _rq.copy(ring.quaternion); _rqi.copy(_rq).invert(); _rl.copy(S.pos).sub(PC).applyQuaternion(_rqi);   // you, in the ring's own frame (z along Gilad's pole)
+  RING.h = _rl.z; RING.r = Math.hypot(_rl.x, _rl.y); RING.dens = ringDens(RING.r);
+  // ride with the ring inside its layer: turn your position, heading and velocity about Shilo's orbit pole by the angle the ring turned this frame
+  const band = THREE.MathUtils.smoothstep(RING.r, RING_IN - 4000, RING_IN) * (1 - THREE.MathUtils.smoothstep(RING.r, RING_OUT, RING_OUT + 4000));
+  RING.carry = band * (1 - THREE.MathUtils.smoothstep(Math.abs(RING.h), 3000, 8000));
+  if (RING.prevAng !== null && RING.carry > 0 && !S.docked) { const da = (ORB.ang - RING.prevAng) * RING.carry; if (da) { _rr.setFromAxisAngle(ORB.N, da);
+    S.pos.sub(PC).applyQuaternion(_rr).add(PC); S.vel.applyQuaternion(_rr); S.q.premultiply(_rr); } }
+  RING.prevAng = ORB.ang;
+  const near = band > 0 && Math.abs(RING.h) < RING.H + RING.R;
+  if (!near) { if (RING.cell) { RING.cell = ''; RING.mesh.count = 0; RING.rocks.length = 0; RING.n = 0; } return; }
+  RING.mesh.position.copy(PC); RING.mesh.quaternion.copy(_rq);
+  _rl.copy(S.pos).sub(PC).applyQuaternion(_rqi); const ci = Math.floor(_rl.x / RING.C), cj = Math.floor(_rl.y / RING.C), key = ci + ',' + cj;
+  if (key !== RING.cell) { RING.cell = key; ringBuild(ci, cj, 0); }
+  if (S.docked || S.dead) return;
+  // strikes: you are a ball of 6 m; a rock pushes you out along the line between you, and hurts by closing speed
+  for (const k of RING.rocks) { const d = _rv.copy(_rl).sub(k.p), dd = d.length(), R = k.r + 6; if (dd >= R || dd < 0.01) continue;
+    d.divideScalar(dd).applyQuaternion(_rq); S.pos.addScaledVector(d, R - dd); const vn = S.vel.dot(d);
+    if (vn < 0) { S.vel.addScaledVector(d, -vn * 1.5); S.spd = S.vel.length(); if (vn < -3 && clockT - RING.hitT > 0.5) { RING.hitT = clockT; crash(-vn, S.pos.clone().addScaledVector(d, -6), clamp(k.r / 15, 0.3, 2), 'a ring rock'); sound.cue('bump'); log('ring rock strike: ' + Math.round(-vn) + ' m/s, rock ' + Math.round(k.r) + ' m'); } }
+    _rl.copy(S.pos).sub(PC).applyQuaternion(_rqi); }
+  if (RING.dens > 0.2 && Math.abs(RING.h) < RING.H + 200 && S.vel.length() > 400 && clockT - RING.warnT > 8) { RING.warnT = clockT; say('Ring debris. Slow down.'); }
+}
+// log lines for the debrief: when Shilo's sun sets and rises, when you go into and out of Gilad's shadow, the rings and the moon's ride-along zone
+const SKY = { night: null, shade: null, ring: null, moon: null };
+function skyLog() { const per = ORB.per / 60; if (per > 0) { const m = ((ORB.t / 60) % per + per) % per, n = m >= ORB.inM && m < ORB.outM; if (SKY.night !== null && n !== SKY.night) log('SKY ' + (n ? 'sunset' : 'sunrise') + ' at Shilo'); SKY.night = n; }
+  const sh = ORB.lit < 0.5; if (SKY.shade !== null && sh !== SKY.shade) log('SKY you ' + (sh ? 'entered' : 'left') + ' Gilad\'s shadow, ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(0) + ' km from Shilo'); SKY.shade = sh;
+  const rg = RING.n > 0 && Math.abs(RING.h) < RING.H + 500; if (SKY.ring !== null && rg !== SKY.ring) log('SKY you ' + (rg ? 'entered' : 'left') + ' the ring rocks at ' + (RING.r / 1000).toFixed(0) + ' km from Gilad, ' + RING.n + ' rocks round you, ' + Math.round(S.vel.length()) + ' m/s'); SKY.ring = rg;
+  const mo = ORB.carry > 0.5; if (SKY.moon !== null && mo !== SKY.moon) log('SKY you ' + (mo ? 'are riding with the moon' : 'left the moon\'s ride-along zone') + ', ' + Math.round(ORB.moonD / 1000) + ' km off its surface'); SKY.moon = mo; }
+
 // ===== 11_xyeh.js =====
 // ===== YEHOSHUA REFIT BAY (build AZ, 11 Dec 2026) =====
 // Tov, AY flight notes 25-28: make the battleship a place to refit and rearm, with the same services as Shilo, a bay like Shilo's
@@ -5227,7 +5350,7 @@ const aiSpoken = t => AI_SAY.reduce((s, [re, w]) => s.replace(re, w), t);
 const AI_WORLD = `You voice the radio around Shilo Station in a VR space combat sim. The player is a fighter pilot, callsign Shofar One (Hebrew: Shofar Echad), flying a Gidon fighter.
 The place:
 - Shilo Station: a spinning habitat drum with a traffic ring, a control tower and a fighter bay with five pads in a row. The Magen alert pair sits on pads one and five. Shilo Control works the radio (two controllers).
-- Gilad: the planet below; Gilad Approach handles the rings. Lane one is the fast transit lane, entered at gate one. Gate three is far out; the outer moon lies past the lane end.
+- Gilad: the planet below. Shilo, her ships and her traffic orbit Gilad together once every 90 minutes, so the sun rises and sets over the station; about 18 minutes of each orbit Shilo is in Gilad's shadow and runs on her own lights. Gilad Approach handles the rings: a field of ice and rock that pilots can fly into, risky at speed. Lane one is the fast transit lane, entered at gate one. Gate three is far out. Gilad's moon orbits every 8 hours about 520 km from Gilad; pilots fly out to it on cruise.
 - Zevulun seven-one, seven-two and seven-three: civilian cargo haulers that dock at berths 2, 4 and 6 on the ring and run lane one.
 - Kinor flight: two Gidons on patrol on the outer loop. They fly dark (transponders off).
 - Yehoshua: a warship holding station east of Shilo, with the EW test range; her own refit bay. Benayahu: a ship moored at Shilo's arm. Yoav: Yehoshua's escort.
@@ -5269,6 +5392,7 @@ function aiState() { const L = []; const t = (f, d = '') => { try { return f(); 
   L.push('Raid: ' + t(() => raid.active ? raid.list.filter(e => !e.dead && !e.gone).length + ' Midianite raiders inbound near gate three; Kinor flight engaging; Zevulun traffic holding at the ring' : 'none, sector quiet', 'none'));
   const fs = { docked: 'docked at berth', request: 'docked, asking to leave', depart: 'leaving the berth', toLane: 'heading out to the lane', lane: 'on lane one, outbound', away: 'away down the lane', laneIn: 'on lane one, inbound', arrive: 'arriving at Shilo', turn: 'turning in at its berth', final: 'backing onto its berth' };
   L.push('Haulers: ' + t(() => freighters.map(F => 'Zevulun ' + F.callEn + ' ' + (fs[F.state] || F.state) + (/dock|berth|request/.test(F.state) ? ' ' + F.berthNo : '')).join('; '), '?'));
+  L.push('Sky: ' + t(() => orbitStatus(), '?'));
   L.push('Training: ' + t(() => EWT.id ? 'player flying EW range case ' + EWT.id : 'none', 'none'));
   return L.join('\n'); }
 // ----- the call -----
@@ -5404,12 +5528,12 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
 if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => aiRefill(), talk: t => aiTalk(t), opts: () => aiShiloOptions().list.map(o => o.label), radio: () => ({ q: radioQ.map(x => x.text || x.id), cur: radioCur && (radioCur.text || radioCur.id) }) };
 
 // ===== 12_zbrief.js =====
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL and BM) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU and BS) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM to BU, 13 Dec 2026; BM to BR never flew, so BU carries all their test items. BU is BR plus the tactical range; it does not carry the BS orbit work)
+DESIGN BRIEF (written by the designer for builds BM to BS, 13 Dec 2026; BM to BU never flew, so BS carries all their test items. BS is BU, which is BR plus the tactical range, plus orbits, a flyable moon and flyable rings)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -5450,6 +5574,15 @@ DESIGN BRIEF (written by the designer for builds BM to BU, 13 Dec 2026; BM to BR
 - T1 Duel: one raider from 8 km, attacking. T2 Linked pair: pulsed and Doppler raiders on patrol 15 km out, unaware. T3 Site strike: a Zevach radar mast and a missile launcher 18 km out, two raiders on cover 4 km in front; once any has him, the launcher fires every 18 s inside 14 km. T4 Waves: wave n brings n craft, drones and raiders alternating, 9-12 km out within 60 deg of the nose.
 - Log lines: "TACTICAL: ... staged" (seed, pilots, damage, wingman), "TACTICAL: X destroyed by you/Shofar Two", "TACTICAL: launcher fired missile", "TACTICAL: wave n", and one "TACTICAL RESULT" per run (time, kills, shots, hits, damage taken, first seen and how, missiles at him).
 - Watch and report: every TACTICAL RESULT line, how fights went by pilot level, whether a duel felt fair, how often he was seen before he fired, whether T3 missiles hit or were jammed, the wave he reached, and any sign of a friendly or a battery joining in (there should be none). First pass numbers; combat design has not started.
+
+4c. New in BS: orbits, the moon and the rings (Tov asked 13 Dec for the planet to orbit and rotate and the moon to orbit, and to be able to fly round Gilad and round its moon; he also said he was never able to fly through the rings)
+- Shilo, her ships, gates, lanes and traffic ride one orbit of Gilad together, so the game keeps Shilo's frame fixed and Gilad stays below. Everything else turns round Gilad's centre once per Shilo orbit: the sun, the stars, the tilt of the rings, and Gilad's surface. Periods are game scale and first pass: Shilo 90 min, the moon 8 h. "orbit:" at load gives the shadow times; with no start offset Shilo enters Gilad's shadow at 25.7 min and leaves at 44.1 min, then every 90 min.
+- In Gilad's shadow the sunlight on Tov's ship and the ships near him goes to zero and the sky light drops; near the shadow's edge the light turns orange. Log lines: "SKY sunset at Shilo", "SKY sunrise at Shilo", "SKY you entered/left Gilad's shadow, N km from Shilo".
+- The moon (22 km radius, 519 km from Gilad's centre, never nearer than 332 km to Shilo) moves across Shilo's frame at about 600 m/s. Inside 55 km of its surface Tov's ship rides with it, fully inside 35 km, so he can circle it at normal speeds. Its surface is solid 3 km up ("Terrain. Pull up."). It passes 73 km from the tactical range and 98 km from the EW range, outside the ride zone. Log: "SKY you are riding with the moon" and "SKY you left the moon's ride-along zone".
+- The rings now start at 215 km from Gilad's centre (were 160 km) so Shilo's inclined orbit passes inside them; they span 215-340 km. In the ring plane (300 m either side) a rock field builds round him within 2 km: 2-14 m rocks with a few 25-60 m boulders, thicker where the painted ring is bright, none in its two gaps. Rocks are solid and a strike costs shield and armour by closing speed (log "ring rock strike: N m/s, rock M m"); above 400 m/s in dense ring the cockpit warns "Ring debris. Slow down." Within 8 km of the ring plane his ship rides with the ring, which otherwise sweeps past at about 300 m/s. Log: "SKY you entered/left the ring rocks at N km from Gilad, K rocks round you, V m/s".
+- The stations' radio now knows the time of day at Shilo, sunrise and sunset times, and whether Tov is in the rings or near the moon.
+- Watch and report: every SKY line with the flight time; frame rate at the moon and in the rings against the flight's median (the moon's surface shader and up to 2,400 rock instances are new costs); every ring rock strike and what Tov was doing; any jolt or swing when he enters or leaves a ride-along zone; whether he found the rings and the moon and how long the trip took; any rocks or ring sheet seen near Shilo, a gate or a range. Only Tov can say how the moon, the rocks, the night side and the turning stars look, so ask in your review.
+- Not built yet: the heat and EW terms for sun, shadow and background (Gilad's lit and dark disc, ring returns, sun glare). That is build BT. Darkness does not yet hide him from any sensor; note any raider that found him by sight while he was in shadow.
 
 5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
@@ -7007,7 +7140,7 @@ function frameBody() {
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
   if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
   if (msgT > 0) msgT -= dt;
-  placeWorld(); updatePlanet(clockT); laneDiscMat.uniforms.uT.value = clockT;
+  placeWorld(); updatePlanet(clockT); updateRings(dt); skyLog(); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;
   station.userData.drum.rotation.x = (clockT * DRUM_SPIN) % (Math.PI * 2);   // the habitat drum turns for 1 g at its hull
   for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;
   for (const gt of gates) for (let i = 0; i < gt.userData.lights.length; i++) gt.userData.lights[i].material.opacity = ((clockT * 3 - i * 0.25) % 3) < 0.5 ? 1 : 0.25;
