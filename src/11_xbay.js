@@ -3,7 +3,7 @@
 // Debug only for now: a trace that steps the sim and counts every fighter frame spent inside the bay's walls.
 function bayWallAt(p) { const { c, hx, hy, hz, wall: w } = BAY, dx = Math.abs(p.x - c.x), dy = Math.abs(p.y - c.y), dz = p.z - c.z;
   if (dx >= hx || dy >= hy || dz <= -hz || dz >= hz) return false;   // outside the shell
-  if (BAY.lifts && BAY.lifts.some(l => Math.abs(p.x - l.p.x) < 10 && Math.abs(p.z - l.p.z) < 10 && p.y > BAY.floor - 6)) return false;   // in a lift well
+  if (BAY.lifts && BAY.lifts.some(l => Math.abs(p.x - l.p.x) < 10 && Math.abs(p.z - l.p.z) < 10 && p.y > BAY.floor - 9)) return false;   // in a lift well
   return !(dx < hx - w && dy < hy - w && dz > -hz + w); }             // inside the shell and outside the hollow: in the steel
 if (Q.has('debug')) window.__bayTrace = (sec, opt = {}) => { const out = { wall: {}, pop: {}, jump: {}, inBay: {}, ev: [] }, prev = new Map(), _p = new THREE.Vector3(), dt = 1 / 30;
   const name = e => (e.contact && e.contact.name) || 'fighter';
@@ -28,12 +28,50 @@ if (Q.has('debug')) window.__bayTrace = (sec, opt = {}) => { const out = { wall:
 // the alert pair to and from their pads, the others to two lift plates near the mouth that take them below decks.
 const _xa = new THREE.Vector3(), _xb = new THREE.Vector3(), _xc = new THREE.Vector3(), _xm = new THREE.Matrix4(), _xq = new THREE.Quaternion(), _xUp = new THREE.Vector3(0, 1, 0);
 const PARK_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0));   // parked: nose to the mouth (+z), as the pads hold them
-// two lift plates near the mouth, port and starboard, clear of your pad's lane, the alert pads' lanes and the shuttle spot
-BAY.lifts = [-72, 72].map(dx =>   // x +-100 until build BE; +-72 keeps them between the alert lanes (pads 1 and 5) and your outer pads' lanes (2 and 4)
-   ({ p: new THREE.Vector3(BAY.c.x + dx, BAY.floor, BAY.c.z + 58), by: null }));
-{ const k = new Kit(); for (const L of BAY.lifts) { const p = L.p; k.add('stnDark', box(19, 0.5, 19), [p.x, p.y + 0.25, p.z]);
-    for (const s of [-1, 1]) { k.add('hazard', box(22, 0.6, 1.5), [p.x, p.y + 0.3, p.z + s * 10.25]); k.add('hazard', box(1.5, 0.6, 22), [p.x + s * 10.25, p.y + 0.3, p.z]); } }
-  station.add(k.build()); }
+// two lift plates near the mouth, port and starboard, clear of your pad's lane, the alert pads' lanes and the shuttle spot.
+// Build BP (Tov, 13 Dec 2026: "there should be some walls visible from outside that would mark a space to accommodate the aircraft"):
+// each plate is its own mesh and rides its well with the fighter, 22 m down to the stowage deck under the bay.
+const LIFT = { drop: STOW.clear + BAY.wall, spd: 3, idle: 5, rest: 2.2, near: 900 };   // drop: deck top to stowage floor; rest: a parked Gidon's height over the plate
+BAY.lifts = BAY.wellX.map(dx =>   // x +-100 until build BE; +-72 keeps them between the alert lanes (pads 1 and 5) and your outer pads' lanes (2 and 4)
+   ({ p: new THREE.Vector3(BAY.c.x + dx, BAY.floor, BAY.c.z + BAY.wellZ), by: null, y: 0 }));
+MATS.stowLamp ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2b0).multiplyScalar(1.6), toneMapped: false });
+{ const k = new Kit(), c = BAY.c, f = BAY.floor, Y0 = c.y - BAY.hy, FL = f - LIFT.drop, H = STOW.clear + STOW.slab, zc = c.z + (STOW.z0 + STOW.z1) / 2, D = STOW.z1 - STOW.z0, W = 2 * STOW.hx, t = STOW.wall, zf = c.z + STOW.z1 - t / 2, zb = c.z + STOW.z0 + t / 2;
+  for (const L of BAY.lifts) { const p = L.p, pk = new Kit();
+    for (const s of [-1, 1]) { k.add('hazard', box(22, 0.6, 1.5), [p.x, p.y + 0.3, p.z + s * 10.25]); k.add('hazard', box(1.5, 0.6, 22), [p.x + s * 10.25, p.y + 0.3, p.z]); }
+    pk.add('stnDark', box(19, 1.2, 19), [0, -0.35, 0]); pk.add('stnRust', box(19.3, 0.5, 19.3), [0, -1.2, 0]);
+    for (const s of [-1, 1]) pk.add('hazard', box(13, 0.06, 0.7), [0, 0.28, s * 6.5]);
+    L.g = pk.build(); L.g.position.copy(p); station.add(L.g);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { k.add('stnRust', box(0.9, STOW.clear, 0.9), [p.x + sx * 10.6, Y0 - STOW.clear / 2, p.z + sz * 10.6]);   // guide columns under the deck
+      k.add('stowLamp', box(0.25, BAY.wall - 1.5, 0.25), [p.x + sx * (BAY.wellH - 0.1), f - BAY.wall / 2, p.z + sz * (BAY.wellH - 0.1)]); }   // lamp strips down the corners of the well
+    glow(0xffd9a0, 46, [p.x, Y0 - 5, p.z], station, 0.4); }
+  // the stowage deck: floor, back and side walls, a front wall with a glazed strip, ribs outside
+  k.add('hangar', box(W, STOW.slab, D), [c.x, FL - STOW.slab / 2, zc]);
+  k.add('stnDark', box(W, H, t), [c.x, Y0 - H / 2, zb]); for (const s of [-1, 1]) k.add('stnDark', box(t, H, D), [c.x + s * (STOW.hx - t / 2), Y0 - H / 2, zc]);
+  k.add('hangar', box(W - 2 * t - 0.4, STOW.clear, 0.3), [c.x, Y0 - STOW.clear / 2, zb + t / 2 + 0.2]); for (const s of [-1, 1]) k.add('hangar', box(0.3, STOW.clear, D - 2 * t), [c.x + s * (STOW.hx - t - 0.2), Y0 - STOW.clear / 2, zc]);   // lit liners
+  { const wy0 = FL + 0.6, wy1 = FL + 5.2, ww = 156;   // the window: a Gidon's whole height shows through it, under the bay's sill
+    k.add('stnDark', box(W, wy0 - (FL - STOW.slab), t), [c.x, (wy0 + FL - STOW.slab) / 2, zf]); k.add('stnDark', box(W, Y0 - wy1, t), [c.x, (Y0 + wy1) / 2, zf]);
+    for (const s of [-1, 1]) k.add('stnDark', box((W - ww) / 2, wy1 - wy0, t), [c.x + s * (ww / 2 + (W - ww) / 4), (wy0 + wy1) / 2, zf]);
+    k.add('glass', box(ww, wy1 - wy0, 0.25), [c.x, (wy0 + wy1) / 2, zf]);
+    for (let x = -ww / 2 + 26; x < ww / 2 - 1; x += 26) k.add('stnDark', box(1, wy1 - wy0, t + 0.6), [c.x + x, (wy0 + wy1) / 2, zf]);
+    k.add('stnRust', box(ww + 4, 0.7, t + 1.2), [c.x, wy0 - 0.35, zf]); k.add('stnRust', box(ww + 4, 0.7, t + 1.2), [c.x, wy1 + 0.35, zf]);
+    decal(textTex(['FIGHTER STOWAGE  ' + 'מחסן'], 1024, 64, { size: 46, color: '#f1e9d2' }), 44, 2.75, [c.x, FL - 1.3, c.z + STOW.z1 + 0.06], [0, 0, 0], station); }
+  for (let x = -STOW.hx + 13; x <= STOW.hx - 12; x += 26) { k.add('stnDark', bbox(2.4, H + 1.5, 1.6, 0.3), [c.x + x, Y0 - H / 2 - 0.75, zb - t / 2 - 0.6]); k.add('stnDark', bbox(2.4, 1.6, D + 2, 0.3), [c.x + x, FL - STOW.slab - 0.6, zc]); }   // back ribs, belly ribs
+  for (const s of [-1, 1]) for (let z = STOW.z0 + 10; z < STOW.z1; z += 21) k.add('stnDark', bbox(1.6, H + 1.5, 2.4, 0.3), [c.x + s * (STOW.hx + 0.6), Y0 - H / 2 - 0.75, c.z + z]);   // side ribs
+  for (const z of [-12, 12]) k.add('stowLamp', box(W - 30, 0.25, 0.7), [c.x, Y0 - 0.2, c.z + BAY.wellZ + z]);   // two lamp strips on the stowage ceiling
+  for (const x of [-45, 15]) k.add('hazard', box(0.5, 0.06, 16), [c.x + x - 6, FL + 0.05, c.z + BAY.wellZ]);
+  station.add(k.build());
+  for (const x of [-40, 40]) glow(0xffd9a0, 60, [c.x + x, Y0 - 5, c.z + BAY.wellZ], station, 0.3);
+  // two Gidons in stowage, seen through the window and down the wells; drawn only when you are near
+  BAY.stowed = [[-45, '61', 'cap'], [15, '62', 'strike']].map(([x, num, stores]) => { const g = buildGidon({ name: 'גדעון', num, kills: false, emblem: 'navy', stores }); g.position.set(c.x + x, FL + LIFT.rest, c.z + BAY.wellZ); g.rotation.y = Math.PI; g.visible = false; station.add(g); return g; }); }
+// each frame: a plate follows the ship it carries; an empty plate goes to fetch a ship waiting below, or back up flush with the deck
+function liftStep(dt) { const f = BAY.floor, near = S.pos.distanceTo(BAY.c) < LIFT.near; for (const g of BAY.stowed) g.visible = near;
+  for (const L of BAY.lifts) { const e = L.by && L.by.bay && L.by.bay.lift === L && !L.by.dead ? L.by : null; let want = 0;
+    if (e) { const R = e.bay, P = e.obj.position, on = Math.abs(P.x - L.p.x) < 1.5 && Math.abs(P.z - L.p.z) < 1.5, py = clamp(P.y - LIFT.rest - f, -LIFT.drop, 0);
+      if (R.out && R.i === 0 && on && L.y > py + 0.05) { want = py; P.y = f - LIFT.drop + LIFT.rest; e.spd = 0; e.vel.set(0, 0, 0); }   // the ship waits on the stowage floor until its plate comes down for it
+      else if (on) { L.y = py; want = py; } }
+    if (L.y !== want) L.y += clamp(want - L.y, -LIFT.idle * dt, LIFT.idle * dt);
+    L.g.position.y = f + L.y; } }
+{ const fn = updateLife; updateLife = function (dt) { fn(dt); liftStep(dt); }; }
 // the bay and the 150 m in front of its mouth: no hull push here; fighters are held inside the hollow instead
 function bayZone(p) { const { c, hx, hy, hz, wall: w } = BAY; return Math.abs(p.x - c.x) < hx - w && Math.abs(p.y - c.y) < hy - w && p.z - c.z > -hz + w && p.z - c.z < hz + 150; }
 function bayClamp(e) { const P = e.obj.position, { c, hx, hy, hz, wall: w } = BAY, mx = hx - w - 8, my = hy - w - 3;
@@ -68,20 +106,21 @@ function railEnd(e) { const R = e.bay; e.bay = null; if (R.lift && R.lift.by ===
 function bayLane(F, e, reserve) { if (F.alert) { const p = BAY.pads[BAY.alert[F.members.indexOf(e) ? 1 : 0]]; return { x: p.x, z: p.z, deck: 2.2 }; }
   const free = l => !l.by || l.by === e || l.by.dead || !l.by.bay;   // a lift is held only while its ship is on the rail
   const pref = BAY.lifts[F.members.indexOf(e) ? 1 : 0], L = free(pref) ? pref : BAY.lifts.find(free);
-  if (!L) return null; if (reserve) L.by = e; return { x: L.p.x, z: L.p.z, deck: -4.5, lift: L }; }   // -4.5: inside the deck slab, out of sight from above and below
+  if (!L) return null; if (reserve) L.by = e; return { x: L.p.x, z: L.p.z, deck: LIFT.rest - LIFT.drop, lift: L }; }   // on the stowage floor under the bay (-4.5, inside the deck slab, until build BP)
 // launch: up off the pad (or up out of the deck on the lift), out along the lane, released 400 m past the mouth at 150 m/s
 function bayLaunchOK(F) { if (F.alert) return true; const n = F.members.filter(e => !e.dead).length; return BAY.lifts.filter(l => !l.by || l.by.dead || !l.by.bay).length >= n; }
 function bayLaunch(F, e) { const f = BAY.floor, c = BAY.c, pts = [], L = BAY.lifts[F.members.indexOf(e) ? 1 : 0];
-  const ln = F.alert && !e.obj.visible ? { x: L.p.x, z: L.p.z, deck: -4.5 } : bayLane(F, e, true);   // a replacement for a lost alert ship was never on its pad: it comes up the lift
+  const ln = F.alert && !e.obj.visible ? { x: L.p.x, z: L.p.z, deck: LIFT.rest - LIFT.drop, lift: L } : bayLane(F, e, true);   // a replacement for a lost alert ship was never on its pad: it comes up the lift
   e.bayFresh = true; e.obj.position.set(ln.x, f + ln.deck, ln.z); e.obj.quaternion.copy(PARK_Q); e.spd = 0; e.vel.set(0, 0, 0); e.obj.visible = true;
-  if (ln.deck < 0) pts.push(railPt(ln.x, f + 2.2, ln.z, 0, { vmax: 2.5, q: PARK_Q }));
+  if (ln.deck < 0) pts.push(railPt(ln.x, f + 2.2, ln.z, 0, { vmax: LIFT.spd, q: PARK_Q }));
   pts.push(railPt(ln.x, f + 10, ln.z, 0, { vmax: 3, q: PARK_Q }), railPt(ln.x, f + 12, BAY.mouth + 20, 70), railPt(ln.x, c.y - 10, BAY.mouth + 400, 150));
+  if (ln.lift && !ln.lift.by) ln.lift.by = e;   // a replacement alert ship holds the plate it comes up on
   railStart(e, pts, { out: true, lift: ln.lift }); }
 // recovery: line up 1.8 km out on your lane, fly it in, hover over the spot, turn to face the mouth, settle (and on a lift, sink below decks)
 function bayRecover(F, e) { const P = e.obj.position, ln = bayLane(F, e, false), c = BAY.c, f = BAY.floor;
   const A0 = _xa.set(ln ? ln.x : c.x, c.y - 10, BAY.mouth + 1800);
   if (ln && P.distanceTo(A0) < 1500 && P.z > BAY.mouth + 900) { const L = bayLane(F, e, true), pts = [railPt(L.x, c.y - 10, BAY.mouth + 700, 70), railPt(L.x, f + 12, BAY.mouth + 20, 25), railPt(L.x, f + 10, L.z, 0, { vmax: 25 }), railPt(L.x, f + 2.2, L.z, 0, { vmax: 2.5, q: PARK_Q })];
-    if (L.deck < 0) pts.push(railPt(L.x, f + L.deck, L.z, 0, { vmax: 2, q: PARK_Q }));
+    if (L.deck < 0) pts.push(railPt(L.x, f + L.deck, L.z, 0, { vmax: LIFT.spd, q: PARK_Q }));
     railStart(e, pts, { steer: true, lift: L.lift }); return null; }
   return { want: A0.clone().sub(P).normalize(), spd: P.distanceTo(A0) < 2500 ? 110 : WING.OUT, calm: true }; }   // no free lift: hold off the mouth until one is
 if (Q.has('debug')) window.__doors = () => WING.homes.map(h => { const d = h.door(new THREE.Vector3()); let m = 1e9; for (const so of SOLIDS) m = Math.min(m, hullSd(so, d)); return h.name + ' ' + Math.round(m); });

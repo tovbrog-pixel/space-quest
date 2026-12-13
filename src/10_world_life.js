@@ -44,7 +44,10 @@ BAY.floor = BAY.c.y - BAY.hy + BAY.wall; BAY.mouth = BAY.c.z + BAY.hz;
 BAY.my = 1; BAY.alert = [0, 4]; BAY.mine = [1, 2, 3]; BAY.pad = () => BAY.pads[BAY.my];
 const PAD_WORD = ['one', 'two', 'three', 'four', 'five'];
 { const k = new Kit(), { c, hx, hy, hz, wall: w } = BAY;
-  k.add('hangar', bbox(2 * hx, w, 2 * hz, 2), [c.x, c.y + hy - w / 2, c.z]); k.add('hangar', bbox(2 * hx, w, 2 * hz, 2), [c.x, c.y - hy + w / 2, c.z]);          // roof, deck
+  k.add('hangar', bbox(2 * hx, w, 2 * hz, 2), [c.x, c.y + hy - w / 2, c.z]); BAY.wellX = [-72, 72]; BAY.wellZ = 58; BAY.wellH = 9.75;   // two lift wells through the deck (build BP): the plates of 11_xbay.js ride in them
+  { const y = c.y - hy + w / 2, z0 = BAY.wellZ - BAY.wellH, z1 = BAY.wellZ + BAY.wellH, xs = [-hx, BAY.wellX[0] - BAY.wellH, BAY.wellX[0] + BAY.wellH, BAY.wellX[1] - BAY.wellH, BAY.wellX[1] + BAY.wellH, hx];
+    k.add('hangar', box(2 * hx, w, hz + z0), [c.x, y, c.z + (z0 - hz) / 2]); k.add('hangar', box(2 * hx, w, hz - z1), [c.x, y, c.z + (z1 + hz) / 2]);
+    for (let i = 0; i < 6; i += 2) k.add('hangar', box(xs[i + 1] - xs[i], w, z1 - z0), [c.x + (xs[i] + xs[i + 1]) / 2, y, c.z + BAY.wellZ]); }          // roof, deck (in five pieces round the wells)
   for (const s of [-1, 1]) k.add('hangar', bbox(w, 2 * hy, 2 * hz, 2), [c.x + s * (hx - w / 2), c.y, c.z]);                                                      // side walls
   k.add('hangar', bbox(2 * hx, 2 * hy, w, 2), [c.x, c.y, c.z - hz + w / 2]);                                                                                  // back wall
   for (const s of [-1, 1]) { k.add('stnDark', bbox(30, 30, 60, 4), [c.x + s * 80, c.y + hy + 12, c.z]); k.add('stnDark', bbox(14, 2 * hy + 16, 14, 2), [c.x + s * (hx + 5), c.y, BAY.mouth - 8]); }   // hangers to the spine, mouth posts
@@ -82,7 +85,10 @@ flushGlows();
 function sdBay(p) { const { c, hx, hy, hz, wall: w } = BAY, dx = Math.abs(p.x - c.x), dy = p.y - c.y, dz = p.z - c.z;
   if (dx < hx - w && Math.abs(dy) < hy - w && dz > -hz + w && dz < hz + 40) return Math.min(hx - w - dx, hy - w - Math.abs(dy), dz + hz - w) + (dz > hz ? dz - hz : 0);
   return Math.max(dx - hx, Math.abs(dy) - hy, Math.abs(dz) - hz); }
-{ const base = SOLIDS[0].sd; SOLIDS[0].sd = p => Math.min(base(p), sdBay(p)); }
+// the fighter stowage deck that hangs under the forward half of the bay (build BP; built in 11_xbay.js)
+const STOW = { hx: 104, z0: 20, z1: 103, clear: 14, slab: 3, wall: 3 };
+function sdStow(p) { const c = BAY.c, top = c.y - BAY.hy, h = (STOW.clear + STOW.slab) / 2; return Math.max(Math.abs(p.x - c.x) - STOW.hx, Math.abs(p.y - (top - h)) - h, Math.abs(p.z - c.z - (STOW.z0 + STOW.z1) / 2) - (STOW.z1 - STOW.z0) / 2); }
+{ const base = SOLIDS[0].sd; SOLIDS[0].sd = p => Math.min(base(p), sdBay(p), sdStow(p)); }
 
 // ----- shuttles and tugs -----
 MATS.shWhite ||= new THREE.MeshStandardMaterial({ color: 0xd9dcde, roughness: 0.55, metalness: 0.45 }); MATS.shRed ||= new THREE.MeshStandardMaterial({ color: 0xb3261a, roughness: 0.6, metalness: 0.3 });
