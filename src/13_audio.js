@@ -64,8 +64,8 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     else if (n === 'laneIn') tone(120, 1600, 1.6, 0.12, 'sawtooth'); else if (n === 'laneOut') tone(1400, 100, 1.4, 0.12, 'sawtooth'); };
   sound.chirp = (kind, str) => { const f = kind === 'S' ? 2300 : kind === 'W' ? 1900 : 2900; tone(f, f * 1.08, 0.07, 0.015 + 0.05 * str); };
   sound.update = (dt) => { const t = C.currentTime, sp = Math.min(1, (S.lane ? 520 : S.vel.length()) / 520);
-    rg.gain.setTargetAtTime(paused ? 0 : 0.12 + 0.2 * S.thr + (S.boosting ? 0.25 : 0), t, 0.2); rlp.frequency.setTargetAtTime(140 + 220 * S.thr + (S.boosting ? 300 : 0), t, 0.2);
-    tg.gain.setTargetAtTime(paused ? 0 : 0.02 + 0.05 * S.thr, t, 0.2); tur.frequency.setTargetAtTime(70 + 90 * S.thr + (S.boosting ? 60 : 0), t, 0.2);
+    rg.gain.setTargetAtTime(paused ? 0 : (S.coast ? 0.05 : 0.12) + 0.2 * (S.coast ? 0 : S.thr) + (S.boosting ? 0.25 : 0), t, 0.2); rlp.frequency.setTargetAtTime(140 + 220 * (S.coast ? 0 : S.thr) + (S.boosting ? 300 : 0), t, 0.2);
+    tg.gain.setTargetAtTime(paused ? 0 : 0.02 + 0.05 * (S.coast ? 0 : S.thr), t, 0.2); tur.frequency.setTargetAtTime(70 + 90 * (S.coast ? 0 : S.thr) + (S.boosting ? 60 : 0), t, 0.2);
     wg.gain.setTargetAtTime(paused ? 0 : 0.03 * S.cruise, t, 0.3); whine.frequency.setTargetAtTime(300 + 900 * S.cruise, t, 0.3);
     rsg.gain.setTargetAtTime(paused ? 0 : (S.lane ? 0.35 : 0.04 * sp), t, 0.3); };
   // ----- fighter bay ambience (7 Dec 2026). The bay holds air, so it carries sound: a hall echo over air handling, the PA, cart motors, clanks and tools.

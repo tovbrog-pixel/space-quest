@@ -15,7 +15,7 @@ const EW_RADAR = 12000;      // a raider's search radar finds you out to here wh
 const EW_HEAR = { radar: 25000, jam: 35000 };   // hostile receivers hear your radar and your jammer out to here (a bearing, enough to come looking)
 const EW_LINKJAM = 25000;    // an enemy link jammer cuts your fleet link inside this range of it
 const EW_STALE = 30;         // seconds a link track stays on the list after the link goes, ageing, before it drops
-const EW = { on: !Q.has('noew'), mode: 'spot', band: 'T', lk: new Map(), ir: 0.2, eo: 0.1, eoT: -99, sig: { rdr: 0, ir: 0.2, eo: 0.1 },
+const EW = { on: !Q.has('noew'), heat: 0, hullIr: 0, rad: false, radT: 0, heatLock: false, heatWarn: false, mode: 'spot', band: 'T', lk: new Map(), ir: 0.2, eo: 0.1, eoT: -99, sig: { rdr: 0, ir: 0.2, eo: 0.1 },
   link: 'up', linkT: 0, intel: new Set(['orev', 'orevp', 'zevach']), jammers: [] };
 // ----- the jammer -----
 function ewPow(b) { if (!EW.on || !S.jam) return 0; return EW.mode === 'barrage' ? 0.25 : EW.band === b ? 1 : 0; }
@@ -41,10 +41,16 @@ const EW_SIG = {
   eo: { base: 0.1, fade: 1.2 },                                    // flash, 0 to 1: resting glint, and seconds for a gun burst or launch flash to fade
   rdr: { radar: 0.6, jam: 0.4 },                                   // emission bar share for your radar and your jammer
   km: { ir0: 1500, ir1: 6000, eo0: 1000, eo1: 3000 },              // metres: a raider sees your heat inside ir0 + ir1 * IR, your flash inside eo0 + eo1 * EO
-  hear: EW_HEAR };                                                 // metres: a raider hears your radar, or your jammer, inside these
+  hear: EW_HEAR,                                                   // metres: a raider hears your radar, or your jammer, inside these
+  // Build BR (Tov 13 Dec, "Proceed" on the burn-and-coast walkthrough): hull HEAT, 0 to 1, builds with thrust and drains through the radiators.
+  // gain per second: thr * throttle (not while coasting), boost, cruise, the flight computer's sideways push (m/s2 * rcs, capped), and cold-gas trim.
+  // drain per second: heat / tau; tau is long with radiators folded and short with them out; fast in a bay. Heat adds hull IR on top of the engine plume.
+  // Radiators out glow (IR) and catch radar (ECHO x radEcho). At lock the boost is locked out until heat falls to unlock.
+  heat: { thr: 0.004, boost: 0.03, cruise: 0.006, lane: 0.002, rcs: 0.00004, rcsMax: 0.015, trim: 0.006, tauIn: 150, tauOut: 25, tauBay: 10, ir: 0.5, radIr: 0.15, radIrHeat: 0.25, radEcho: 1.35, radMove: 2, warn: 0.8, lock: 0.97, unlock: 0.8 } };                                                 // metres: a raider hears your radar, or your jammer, inside these
 function ewSignature(dt) { const sg = EW.sig, W = EW_SIG, boost = S.boosting || S.cruiseOn || !!S.lane;
-  const irWant = S.dead || S.docked ? 0 : clamp(W.ir.base + W.ir.thr * clamp(S.thr, 0, 1) + (boost ? W.ir.boost : 0), 0, 1);
-  EW.ir += (irWant - EW.ir) * Math.min(1, dt / (irWant > EW.ir ? W.ir.rise : W.ir.fall)); sg.ir = EW.ir;
+  const irWant = S.dead || S.docked || S.coast ? 0 : clamp(W.ir.base + W.ir.thr * clamp(S.thr, 0, 1) + (boost ? W.ir.boost : 0), 0, 1);   /* BR: a coasting ship's engines are cold: no plume at all */
+  EW.ir += (irWant - EW.ir) * Math.min(1, dt / (irWant > EW.ir ? W.ir.rise : W.ir.fall)); heatStep(dt);
+  const H = W.heat, out = radOut(); EW.hullIr = S.dead || S.docked ? 0 : H.ir * EW.heat + out * (H.radIr + H.radIrHeat * EW.heat); sg.ir = clamp(EW.ir + EW.hullIr, 0, 1);
   sg.eo = S.dead || S.docked ? 0 : Math.max(W.eo.base, Math.exp(-(clockT - EW.eoT) / W.eo.fade));
   sg.rdr = clamp((S.emcon ? 0 : W.rdr.radar) + (S.jam ? W.rdr.jam : 0), 0, 1); }
 function ewRanges() { const sg = EW.sig, W = EW_SIG; return { heard: (S.jam ? W.hear.jam : 0) || (!S.emcon ? W.hear.radar : 0), ir: W.km.ir0 + W.km.ir1 * sg.ir, eo: W.km.eo0 + W.km.eo1 * sg.eo }; }
@@ -60,9 +66,21 @@ function ewGroup(e) { return raid.list.includes(e) ? raid.list : EWT.ents.includ
 const EW_RT = { orev: 'doppler', orevp: 'pulse', zevach: 'pulse' }, EW_NOTCH = 25;
 const _ewa = new THREE.Vector3(), _ewb = new THREE.Vector3();
 function ewRadarKind(c) { return EW_RT[ewTypeOf(c)] || null; }
-function ewAspect(e) { const c = e.contact, k = c ? ewRadarKind(c) : null; if (!k) return 1; _ewa.copy(e.obj.position).sub(S.pos).normalize();   /* from you toward the radar */
-  if (k === 'pulse') { const cs = Math.max(0, _ewb.set(0, 0, -1).applyQuaternion(S.q).dot(_ewa)); return 1 - 0.7 * cs ** 6; }
-  const vr = Math.abs(S.vel.dot(_ewa)); return 0.25 + 0.75 * clamp((vr - EW_NOTCH) / 20, 0, 1); }
+// Build BR (Tov 13 Dec: "add a radar cross section model for my fighter"): your Gidon's return depends on which face it shows the radar.
+// EW_RCS holds the share of a radar's range at which it finds you, per face: the nose is the smallest, the tail shows the engine shroud and bells,
+// top and bottom show the whole planform, and dead broadside the flat flank flashes for a few degrees. Faces blend by the squared direction cosines.
+// Radiators out multiply it (EW_SIG.heat.radEcho). Both radar types see it; a Doppler radar also loses you in its notch. First-pass numbers.
+const EW_RCS = { nose: 0.3, tail: 0.8, side: 1.0, top: 1.15, bottom: 1.1, flankSpike: 1.3, flankDeg: 6 };
+const _ewr = new THREE.Vector3(), _ewq = new THREE.Quaternion();
+function ewRcs(toRadar) { const d = _ewr.copy(toRadar).applyQuaternion(_ewq.copy(S.q).invert()), R = EW_RCS;   /* d in your frame: x right, y up, -z the nose */
+  let v = d.x * d.x * R.side + d.y * d.y * (d.y > 0 ? R.top : R.bottom) + d.z * d.z * (d.z < 0 ? R.nose : R.tail);
+  const fl = Math.abs(d.x), c = Math.cos(R.flankDeg * D2R); if (fl > c) v *= 1 + (R.flankSpike - 1) * (fl - c) / (1 - c);
+  return v * radEcho(); }
+function ewFace(toRadar) { const d = _ewr.copy(toRadar).applyQuaternion(_ewq.copy(S.q).invert()), a = [Math.abs(d.x), Math.abs(d.y), Math.abs(d.z)], m = Math.max(...a);
+  return m === a[2] ? (d.z < 0 ? 'NOSE' : 'TAIL') : m === a[0] ? (a[0] > Math.cos(EW_RCS.flankDeg * D2R) ? 'BROADSIDE' : 'SIDE') : d.y > 0 ? 'TOP' : 'BELLY'; }
+function ewAspect(e) { const c = e.contact, k = c ? ewRadarKind(c) : null; _ewa.copy(e.obj.position).sub(S.pos).normalize();   /* from you toward the radar */
+  const rcs = ewRcs(_ewa); if (k !== 'doppler') return rcs;
+  const vr = Math.abs(S.vel.dot(_ewa)); return rcs * (0.25 + 0.75 * clamp((vr - EW_NOTCH) / 20, 0, 1)); }
 function ewOwn(e) { if (S.dead) return null; const d = e.obj.position.distanceTo(S.pos);
   if (clockT - (e.aggro ?? -99) < 20) return 'HIT';
   if (!e.dark && !(e.contact && e.contact.dark) && d < (ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(e))) return 'RDR';
