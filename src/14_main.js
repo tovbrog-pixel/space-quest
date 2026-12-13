@@ -103,7 +103,7 @@ function frameBody() {
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
-const showGidon = buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
+const showGidon = Q.has('concept') ? buildGidonX({ fold: Q.get('concept') === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
 function hero(obj, P, dist, front, bias) { // camera on the sunlit side; ship turned three-quarters toward or away from it
   const c = SUN.clone().add(new THREE.Vector3(...bias)).normalize(); const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), c).normalize();
   const f = side.clone().multiplyScalar(1 - Math.abs(front)).addScaledVector(c, front).normalize(); obj.visible = true; obj.position.copy(P); yaw(obj, f); obj.updateMatrixWorld(true);
