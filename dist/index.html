@@ -576,7 +576,7 @@ function buildGidon(o = {}) {
   // The cockpit opening keeps its old size and height, so the interior in 09_cockpit.js still fits.
   /* Build BO (Tov, 12 Dec 23:19 local, from stills: "Go with this design"): engines pulled in and shrouded, booms cut to 3.5 m, missiles recessed in the pods; radiators can be drawn folded (o.fold). o.v2 === false gives the BN shape */
   const V2 = o.v2 !== false, NX = V2 ? 1.2 : 1.6, TIP = V2 ? 3.5 : 5.4, BR = V2 ? 0.8 : 1, SY = V2 ? 1.0 : 1.15, CX = TIP - 0.15;
-  const k = new Kit(), grp = new THREE.Group(), loft = secs => facetLoft(secs), hullLoft = secs => facetLoft(secs, o.pit);   /* only the main fuselage keeps the old winding on your own ship: the cockpit sits inside it. Nacelles, spine and pods face outward like everyone else's, so you see them from your seat. */
+  const k = new Kit(), kMain = k, RADK = o.live ? { open: new Kit(), fold: new Kit() } : null, grp = new THREE.Group(), loft = secs => facetLoft(secs), hullLoft = secs => facetLoft(secs, o.pit);   /* only the main fuselage keeps the old winding on your own ship: the cockpit sits inside it. Nacelles, spine and pods face outward like everyone else's, so you see them from your seat. */
   const FUS = [[-7.9, 0.1, 0.05, 0.1, -0.3, 0.03], [-6.7, 0.5, 0.26, 0.3, -0.22, 0.12], [-5.1, 0.92, 0.5, 0.48, -0.1, 0.24], [-3.6, 1.14, 0.78, 0.6, 0.0, 0.32],
     [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
   { const secs = FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }));
@@ -622,12 +622,14 @@ function buildGidon(o = {}) {
     { const gx = o.pit ? 0.95 : 0.8; k.add('gunDark', bbox(0.32, 0.28, 1.4, 0.05), [s * gx, -0.52, -3.4]); k.add('gunDark', cylZ(0.07, 0.09, 2.2, 8), [s * gx, -0.52, -5.1]); }
     // fins canted out on the nacelles, ventral strakes
     /* BM refit: fins and strakes are gone. Four square radiator panels stand in an X on the engine pods, dull red with engine heat */
-    if (o.fold) for (const a of [0.78, -0.78]) { const R = [nx, 0, 0], rot = [0, 0, -s * a - (a < 0 ? Math.PI : 0) * 0]; const yy = a > 0 ? [0.68, 0.76] : [-0.76, -0.68];   /* folded: each panel lies flat against its pod */
-      k.add('radiator', profile([[4.5, yy[0]], [7.0, yy[0]], [7.0, yy[1]], [4.5, yy[1]]], 0.95, 0.0), R, rot); k.add('gunDark', profile([[4.4, yy[0] - 0.02], [4.56, yy[0] - 0.02], [4.56, yy[1] + 0.02], [4.4, yy[1] + 0.02]], 1.0, 0.0), R, rot); }
+    /* BR: your own ship builds both shapes, each its own group, and HEAT (11_xew.js) shows one: folded or out. Its panels glow with hull heat (MATS.radLive) */
+    for (const fold of o.live ? [true, false] : [!!o.fold]) { const k = o.live ? RADK[fold ? 'fold' : 'open'] : kMain, RM = o.live ? 'radLive' : 'radiator';
+    if (fold) for (const a of [0.78, -0.78]) { const R = [nx, 0, 0], rot = [0, 0, -s * a - (a < 0 ? Math.PI : 0) * 0]; const yy = a > 0 ? [0.68, 0.76] : [-0.76, -0.68];   /* folded: each panel lies flat against its pod */
+      k.add(RM, profile([[4.5, yy[0]], [7.0, yy[0]], [7.0, yy[1]], [4.5, yy[1]]], 0.95, 0.0), R, rot); k.add('gunDark', profile([[4.4, yy[0] - 0.02], [4.56, yy[0] - 0.02], [4.56, yy[1] + 0.02], [4.4, yy[1] + 0.02]], 1.0, 0.0), R, rot); }
     else for (const [y0, y1, rz] of [[0.55, 2.35, -s * 0.78], [-0.5, -1.85, s * 0.78]]) { const R = [nx, 0, 0], rot = [0, 0, rz];
-      k.add('radiator', profile([[4.5, y0], [7.0, y0], [7.0, y1], [4.5, y1]], 0.07, 0.0), R, rot);
+      k.add(RM, profile([[4.5, y0], [7.0, y0], [7.0, y1], [4.5, y1]], 0.07, 0.0), R, rot);
       for (const [z0, z1] of [[4.4, 4.56], [5.68, 5.82], [6.94, 7.1]]) k.add('gunDark', profile([[z0, y0], [z1, y0], [z1, y1], [z0, y1]], 0.13, 0.0), R, rot);
-      k.add('gunDark', profile([[4.4, y1], [7.1, y1], [7.1, y1 + Math.sign(y1) * 0.1], [4.4, y1 + Math.sign(y1) * 0.1]], 0.13, 0.0), R, rot); }
+      k.add('gunDark', profile([[4.4, y1], [7.1, y1], [7.1, y1 + Math.sign(y1) * 0.1], [4.4, y1 + Math.sign(y1) * 0.1]], 0.13, 0.0), R, rot); } }
     /* thruster blocks: four small nozzles each, at the nose flank and above and below the boom tip */
     for (const [bx, by, bz] of [[s * (o.pit ? 0.9 : 0.74), -0.1, -5.5], [s * CX, -0.36 - 0.07 * CX + 0.38, 4.7], [s * CX, -0.36 - 0.07 * CX - 0.38, 4.7]]) { k.add('gunDark', bbox(0.3, 0.26, 0.4, 0.04), [bx, by, bz]);
       for (const dz of [-0.26, 0.26]) k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx, by, bz + dz], dz > 0 ? [0, Math.PI, 0] : [0, 0, 0]);
@@ -695,6 +697,7 @@ function buildGidon(o = {}) {
     k.add('black', new THREE.SphereGeometry(0.176, 12, 6, Math.PI * 1.16, Math.PI * 0.68, Math.PI * 0.34, Math.PI * 0.24), [0, 1.25, -2.12]);
     k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]); }
   grp.add(k.build());
+  if (RADK) { if (!MATS.radLive) MATS.radLive = M.radiator.clone(); grp.userData.rad = { open: RADK.open.build(), fold: RADK.fold.build() }; grp.add(grp.userData.rad.open, grp.userData.rad.fold); grp.userData.rad.open.visible = false; }
   // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
   const nm = hullTex(o.name || 'גדעון', o.en || 'GIDON', o.num || '41', { color: '#dfe3e6' });
   decal(nm, 2.6, 0.41, [NX + 0.67, 0.05, 3.2], [0, Math.PI / 2, 0], grp); decal(nm, 2.6, 0.41, [-NX - 0.67, 0.05, 3.2], [0, -Math.PI / 2, 0], grp);
@@ -1812,7 +1815,7 @@ function diagScreen(c, t) { if (!c) return; const s = c.g.userData.screen, k = C
 // ===== 11_sim.js =====
 // ---------- simulation: flight model, input, traffic, lane, collisions, targeting, radio ----------
 const S = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: new THREE.Vector3(), w: new THREE.Vector3(), thr: 0.35, spd: 0, boost: 1, boosting: false,
-  cruise: 0, cruiseOn: false, lane: null, emcon: true, jam: false, decoys: 6, shield: 1, armor: 1, assist: true };
+  cruise: 0, cruiseOn: false, lane: null, emcon: true, jam: false, decoys: 6, shield: 1, armor: 1, assist: true, coast: false, coastWas: true, coastThr: 0, trim: 0, rcsA: 0 };
 const START = [
   { id: 'off', name: 'Off Shilo Station', pos: [300, 250, 3800], look: [0, 0, 0], thr: 0.3 },
   { id: 'arm', name: 'Benayahu at the docking arm', pos: [2350, -560, 420], look: [2162, -768, 0], thr: 0.1 },
@@ -1843,7 +1846,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
 function toggleEmcon() { if (S.docked || insideBay(S.pos, 0)) { say('No emissions in the bay: radar stays off'); return; } S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); sound.cue('radar'); lockCalls(); }
 function toggleJam() { if (S.docked || insideBay(S.pos, 0)) { say('No emissions in the bay: jammer stays off'); return; } S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); sound.cue('jam'); }
 const ASSIST_CAP = 700;
-function toggleAssist() { if (S.assist && (S.match || S.cruiseOn || S.lane || BAY.phase || S.docked)) { say('Flight assist stays on while the autopilot, cruise or docking has the ship'); return; }
+function toggleAssist() { if (S.coast) { coastSet(false, 'assist switch'); return; } if (S.assist && (S.match || S.cruiseOn || S.lane || BAY.phase || S.docked)) { say('Flight assist stays on while the autopilot, cruise or docking has the ship'); return; }
   S.assist = !S.assist; sound.cue('radar'); say(S.assist ? 'Flight assist on. The ship flies where it points.' : 'Flight assist off. You coast. Burn against your path to slow.'); }
 function toggleList() { listAct({ tab: (LISTV.tab + 1) % LIST_TABS.length }); }   /* the list is a fixed screen now and always lit; its key and button step through its groups */
 function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); const cb = $('capsbox'); if (cb) cb.checked = capsOn; }
@@ -2141,6 +2144,9 @@ function setCaption(who, text) { capWho = who; capText = text; const el = $('cap
 function wrap(g, t, x, y, w, lh) { const words = t.split(' '); let line = ''; for (const wd of words) { const tst = line ? line + ' ' + wd : wd; if (g.measureText(tst).width > w) { g.fillText(line, x, y); y += lh; line = wd; } else line = tst; } if (line) g.fillText(line, x, y); }
 let msg = '', msgT = 0; function say(t) { msg = t; msgT = 4; }
 // ----- flight -----
+const _pv = new THREE.Vector3(), _dv = new THREE.Vector3();
+// COAST numbers (build BR, first pass): gyro turn rate share, and the cold-gas trim's push in m/s2
+const COAST = { gyro: 0.7, trimA: 5 };
 const _f = new THREE.Vector3(), _u = new THREE.Vector3(), _r = new THREE.Vector3(), _w = new THREE.Vector3(), _sp = new THREE.Vector3();
 const input = { pitch: 0, roll: 0, yaw: 0 }, FOLLOW_SIGN = [1, 1];
 let collideT = 0, laneMsg = 0, zoneT = 0;
@@ -2158,6 +2164,9 @@ function flight(dt) {
   // match speed: hold the throttle at the target's speed until the pilot moves the throttle, drops the target or goes to cruise
   if (S.match) { if (thrD !== 0 || thrAbs !== null || !target || target !== S.matchT || S.cruiseOn || S.lane) { S.match = false; say('Intercept off'); }
     else { const e = target.ent || target.obj.userData.ent, v = S.follow ? S.followSpd : e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05 && S.vel.length() < v - 8) boost = true;   /* boost only until the wanted speed is reached. It used to stay lit for any speed over 262, which sent the ship in at 500 m/s whatever the autopilot asked for and carried it through the slot. */ } }
+  // COAST (build BR): engines cold, the stick turns the ship on gyros, the throttle becomes a cold-gas trim along the nose. Boost ends the coast with a burn.
+  S.trim = 0; if (S.coast) { if (boost && !(typeof heatLocked === 'function' && heatLocked())) coastSet(false, 'boost'); else { boost = false; S.trim = thrAbs !== null ? (Math.abs(thrAbs - S.coastThr) > 0.08 ? clamp((thrAbs - S.coastThr) * 4, -1, 1) : 0) : thrD; S.thr = thrAbs !== null ? S.thr : S.coastKeep; } }
+  if (boost && typeof heatLocked === 'function' && heatLocked()) boost = false;   /* BR: no boost at the heat limit */
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
   if (S.lane) { S.assist = true; // carried along the lane
@@ -2166,7 +2175,7 @@ function flight(dt) {
     const along = S.pos.clone().sub(LANE_S).dot(LANE_D); _sp.copy(LANE_S).addScaledVector(LANE_D, along); S.pos.lerp(_sp, 1 - Math.exp(-dt * 1.5));
     if (along > LANE_LEN * 0.97) { S.lane = null; S.spd = 400; say('Lane exit. Gilad below.'); radioId('laneOut'); sound.cue('laneOut'); }
     return; }
-  const rateP = 1.15, rateY = 0.55, rateR = 2.3, cruiseLimit = S.cruise > 0.5 ? 0.35 : 1;
+  const rateP = 1.15, rateY = 0.55, rateR = 2.3, cruiseLimit = S.cruise > 0.5 ? 0.35 : S.coast ? COAST.gyro : 1;
   _w.set(input.pitch * rateP * cruiseLimit, -input.yaw * rateY * cruiseLimit, -input.roll * rateR * cruiseLimit);
   S.w.lerp(_w, 1 - Math.exp(-dt * 5));
   _qq.setFromEuler(new THREE.Euler(S.w.x * dt, S.w.y * dt, S.w.z * dt, 'XYZ')); S.q.multiply(_qq).normalize();
@@ -2178,13 +2187,17 @@ function flight(dt) {
   // OFF: Newton. Your velocity stays as it is until you thrust. The throttle is thrust along the nose and nothing else; turning the nose does not turn your path.
   // To slow down, point back along your path and burn. A 700 m/s limit stands in for the fuel you do not have to manage.
   // The autopilot, cruise, the lane and docking all need the computer, so each of them switches assist back on.
+  if (S.coast && (S.match || S.cruiseOn || S.cruise > 0.01 || BAY.phase || S.docked)) coastSet(false, S.docked || BAY.phase ? 'docking' : S.match ? 'intercept' : 'cruise');
   if (!S.assist && (S.match || S.cruiseOn || S.cruise > 0.01 || BAY.phase || S.docked)) { S.assist = true; say('Flight assist on'); }
-  if (!S.assist) { S.vel.addScaledVector(_f, (S.boosting ? 120 : S.thr * 70) * dt); const v = S.vel.length(); if (v > ASSIST_CAP) S.vel.multiplyScalar(ASSIST_CAP / v); S.spd = Math.max(0, S.vel.dot(_f)); }
+  _pv.copy(S.vel); S.rcsA = 0;
+  if (S.coast) { if (S.trim) S.vel.addScaledVector(_f, S.trim * COAST.trimA * dt); S.spd = Math.max(0, S.vel.dot(_f)); }
+  else if (!S.assist) { S.vel.addScaledVector(_f, (S.boosting ? 120 : S.thr * 70) * dt); const v = S.vel.length(); if (v > ASSIST_CAP) S.vel.multiplyScalar(ASSIST_CAP / v); S.spd = Math.max(0, S.vel.dot(_f)); }
   else { S.spd += clamp(tgt - S.spd, -acc * dt * 1.4, acc * dt); S.vel.lerp(_f.multiplyScalar(S.spd), 1 - Math.exp(-dt * 2.2)); }     // flight model 2: mostly aircraft, a little drift
+  if (S.assist && !S.coast && dt > 0) { const sp = _pv.length(); _dv.copy(S.vel).sub(_pv); if (sp > 1) _dv.addScaledVector(_pv, -_dv.dot(_pv) / (sp * sp)); S.rcsA = _dv.length() / dt; }   /* BR: sideways push the flight computer made this frame, which warms the hull */
   S.pos.addScaledVector(S.vel, dt);
   // enter the lane through gate one, nose along the lane
   const rel = S.pos.clone().sub(LANE_S), ax = rel.dot(LANE_D), radial = rel.clone().addScaledVector(LANE_D, -ax).length();
-  if (Math.abs(ax) < 60 && radial < 140 && S.vel.dot(LANE_D) > S.vel.length() * 0.6 && S.vel.length() > 20) { S.lane = { t: 0 }; S.cruiseOn = false; say('Lane engaged. Hands off; the lane flies you.'); sound.cue('laneIn');
+  if (Math.abs(ax) < 60 && radial < 140 && S.vel.dot(LANE_D) > S.vel.length() * 0.6 && S.vel.length() > 20) { S.lane = { t: 0 }; S.cruiseOn = false; if (S.coast) coastSet(false, 'lane'); say('Lane engaged. Hands off; the lane flies you.'); sound.cue('laneIn');
     radioId('laneIn'); }
   // collisions
   collideT -= dt; for (const so of SOLIDS) { if (!so.o.visible) continue; if (dockHeld(so.o)) continue; /* on the pad the bay has you */ const lp = so.o.worldToLocal(S.pos.clone().add(world.position)); const d = so.sd(lp);
@@ -2907,7 +2920,7 @@ const EW_RADAR = 12000;      // a raider's search radar finds you out to here wh
 const EW_HEAR = { radar: 25000, jam: 35000 };   // hostile receivers hear your radar and your jammer out to here (a bearing, enough to come looking)
 const EW_LINKJAM = 25000;    // an enemy link jammer cuts your fleet link inside this range of it
 const EW_STALE = 30;         // seconds a link track stays on the list after the link goes, ageing, before it drops
-const EW = { on: !Q.has('noew'), mode: 'spot', band: 'T', lk: new Map(), ir: 0.2, eo: 0.1, eoT: -99, sig: { rdr: 0, ir: 0.2, eo: 0.1 },
+const EW = { on: !Q.has('noew'), heat: 0, hullIr: 0, rad: false, radT: 0, heatLock: false, heatWarn: false, mode: 'spot', band: 'T', lk: new Map(), ir: 0.2, eo: 0.1, eoT: -99, sig: { rdr: 0, ir: 0.2, eo: 0.1 },
   link: 'up', linkT: 0, intel: new Set(['orev', 'orevp', 'zevach']), jammers: [] };
 // ----- the jammer -----
 function ewPow(b) { if (!EW.on || !S.jam) return 0; return EW.mode === 'barrage' ? 0.25 : EW.band === b ? 1 : 0; }
@@ -2933,10 +2946,16 @@ const EW_SIG = {
   eo: { base: 0.1, fade: 1.2 },                                    // flash, 0 to 1: resting glint, and seconds for a gun burst or launch flash to fade
   rdr: { radar: 0.6, jam: 0.4 },                                   // emission bar share for your radar and your jammer
   km: { ir0: 1500, ir1: 6000, eo0: 1000, eo1: 3000 },              // metres: a raider sees your heat inside ir0 + ir1 * IR, your flash inside eo0 + eo1 * EO
-  hear: EW_HEAR };                                                 // metres: a raider hears your radar, or your jammer, inside these
+  hear: EW_HEAR,                                                   // metres: a raider hears your radar, or your jammer, inside these
+  // Build BR (Tov 13 Dec, "Proceed" on the burn-and-coast walkthrough): hull HEAT, 0 to 1, builds with thrust and drains through the radiators.
+  // gain per second: thr * throttle (not while coasting), boost, cruise, the flight computer's sideways push (m/s2 * rcs, capped), and cold-gas trim.
+  // drain per second: heat / tau; tau is long with radiators folded and short with them out; fast in a bay. Heat adds hull IR on top of the engine plume.
+  // Radiators out glow (IR) and catch radar (ECHO x radEcho). At lock the boost is locked out until heat falls to unlock.
+  heat: { thr: 0.004, boost: 0.03, cruise: 0.006, lane: 0.002, rcs: 0.00004, rcsMax: 0.015, trim: 0.006, tauIn: 150, tauOut: 25, tauBay: 10, ir: 0.5, radIr: 0.15, radIrHeat: 0.25, radEcho: 1.35, radMove: 2, warn: 0.8, lock: 0.97, unlock: 0.8 } };                                                 // metres: a raider hears your radar, or your jammer, inside these
 function ewSignature(dt) { const sg = EW.sig, W = EW_SIG, boost = S.boosting || S.cruiseOn || !!S.lane;
-  const irWant = S.dead || S.docked ? 0 : clamp(W.ir.base + W.ir.thr * clamp(S.thr, 0, 1) + (boost ? W.ir.boost : 0), 0, 1);
-  EW.ir += (irWant - EW.ir) * Math.min(1, dt / (irWant > EW.ir ? W.ir.rise : W.ir.fall)); sg.ir = EW.ir;
+  const irWant = S.dead || S.docked || S.coast ? 0 : clamp(W.ir.base + W.ir.thr * clamp(S.thr, 0, 1) + (boost ? W.ir.boost : 0), 0, 1);   /* BR: a coasting ship's engines are cold: no plume at all */
+  EW.ir += (irWant - EW.ir) * Math.min(1, dt / (irWant > EW.ir ? W.ir.rise : W.ir.fall)); heatStep(dt);
+  const H = W.heat, out = radOut(); EW.hullIr = S.dead || S.docked ? 0 : H.ir * EW.heat + out * (H.radIr + H.radIrHeat * EW.heat); sg.ir = clamp(EW.ir + EW.hullIr, 0, 1);
   sg.eo = S.dead || S.docked ? 0 : Math.max(W.eo.base, Math.exp(-(clockT - EW.eoT) / W.eo.fade));
   sg.rdr = clamp((S.emcon ? 0 : W.rdr.radar) + (S.jam ? W.rdr.jam : 0), 0, 1); }
 function ewRanges() { const sg = EW.sig, W = EW_SIG; return { heard: (S.jam ? W.hear.jam : 0) || (!S.emcon ? W.hear.radar : 0), ir: W.km.ir0 + W.km.ir1 * sg.ir, eo: W.km.eo0 + W.km.eo1 * sg.eo }; }
@@ -2952,9 +2971,21 @@ function ewGroup(e) { return raid.list.includes(e) ? raid.list : EWT.ents.includ
 const EW_RT = { orev: 'doppler', orevp: 'pulse', zevach: 'pulse' }, EW_NOTCH = 25;
 const _ewa = new THREE.Vector3(), _ewb = new THREE.Vector3();
 function ewRadarKind(c) { return EW_RT[ewTypeOf(c)] || null; }
-function ewAspect(e) { const c = e.contact, k = c ? ewRadarKind(c) : null; if (!k) return 1; _ewa.copy(e.obj.position).sub(S.pos).normalize();   /* from you toward the radar */
-  if (k === 'pulse') { const cs = Math.max(0, _ewb.set(0, 0, -1).applyQuaternion(S.q).dot(_ewa)); return 1 - 0.7 * cs ** 6; }
-  const vr = Math.abs(S.vel.dot(_ewa)); return 0.25 + 0.75 * clamp((vr - EW_NOTCH) / 20, 0, 1); }
+// Build BR (Tov 13 Dec: "add a radar cross section model for my fighter"): your Gidon's return depends on which face it shows the radar.
+// EW_RCS holds the share of a radar's range at which it finds you, per face: the nose is the smallest, the tail shows the engine shroud and bells,
+// top and bottom show the whole planform, and dead broadside the flat flank flashes for a few degrees. Faces blend by the squared direction cosines.
+// Radiators out multiply it (EW_SIG.heat.radEcho). Both radar types see it; a Doppler radar also loses you in its notch. First-pass numbers.
+const EW_RCS = { nose: 0.3, tail: 0.8, side: 1.0, top: 1.15, bottom: 1.1, flankSpike: 1.3, flankDeg: 6 };
+const _ewr = new THREE.Vector3(), _ewq = new THREE.Quaternion();
+function ewRcs(toRadar) { const d = _ewr.copy(toRadar).applyQuaternion(_ewq.copy(S.q).invert()), R = EW_RCS;   /* d in your frame: x right, y up, -z the nose */
+  let v = d.x * d.x * R.side + d.y * d.y * (d.y > 0 ? R.top : R.bottom) + d.z * d.z * (d.z < 0 ? R.nose : R.tail);
+  const fl = Math.abs(d.x), c = Math.cos(R.flankDeg * D2R); if (fl > c) v *= 1 + (R.flankSpike - 1) * (fl - c) / (1 - c);
+  return v * radEcho(); }
+function ewFace(toRadar) { const d = _ewr.copy(toRadar).applyQuaternion(_ewq.copy(S.q).invert()), a = [Math.abs(d.x), Math.abs(d.y), Math.abs(d.z)], m = Math.max(...a);
+  return m === a[2] ? (d.z < 0 ? 'NOSE' : 'TAIL') : m === a[0] ? (a[0] > Math.cos(EW_RCS.flankDeg * D2R) ? 'BROADSIDE' : 'SIDE') : d.y > 0 ? 'TOP' : 'BELLY'; }
+function ewAspect(e) { const c = e.contact, k = c ? ewRadarKind(c) : null; _ewa.copy(e.obj.position).sub(S.pos).normalize();   /* from you toward the radar */
+  const rcs = ewRcs(_ewa); if (k !== 'doppler') return rcs;
+  const vr = Math.abs(S.vel.dot(_ewa)); return rcs * (0.25 + 0.75 * clamp((vr - EW_NOTCH) / 20, 0, 1)); }
 function ewOwn(e) { if (S.dead) return null; const d = e.obj.position.distanceTo(S.pos);
   if (clockT - (e.aggro ?? -99) < 20) return 'HIT';
   if (!e.dark && !(e.contact && e.contact.dark) && d < (ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(e))) return 'RDR';
@@ -3645,10 +3676,10 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   g.textAlign = 'left'; g.strokeRect(756, 380, 10, 270); g.fillRect(756, 650 - 270 * S.thr, 10, 270 * S.thr); g.fillText('THR', 776, 400);
   g.strokeStyle = '#ffb347'; g.fillStyle = '#ffb347'; g.strokeRect(780, 420, 6, 230); g.fillRect(780, 650 - 230 * S.boost, 6, 230 * S.boost); g.fillText('BST', 794, 640);
   g.fillStyle = '#7fd0ff'; g.strokeStyle = '#7fd0ff'; g.textAlign = 'center'; g.font = "700 30px Oxanium, sans-serif";
-  const mode = S.lane ? 'TRADE LANE' : S.cruise > 0.999 ? 'CRUISE' : S.cruiseOn ? 'CRUISE SPOOL ' + Math.round(S.cruise * 100) + '%' : !S.assist ? (S.boosting ? 'ASSIST OFF  BOOST' : 'ASSIST OFF  COASTING') : S.boosting ? 'BOOST' : '';
+  const mode = S.coast ? 'COAST  ENGINES COLD' + (S.trim ? '  TRIM' : '') : S.lane ? 'TRADE LANE' : S.cruise > 0.999 ? 'CRUISE' : S.cruiseOn ? 'CRUISE SPOOL ' + Math.round(S.cruise * 100) + '%' : !S.assist ? (S.boosting ? 'ASSIST OFF  BOOST' : 'ASSIST OFF  DRIFTING') : S.boosting ? 'BOOST' : '';
   // assist off: where you are actually going (ring with wings) and the point dead against it (ring with a cross), which is where to aim the nose to brake.
   // Either marker rides the edge of the display with a pointer when its direction is off the glass.
-  if (!S.assist && S.vel.lengthSq() > 25) { const v = _hv.copy(S.vel).applyQuaternion(_hq.copy(S.q).invert()); for (const sgn of [1, -1]) { const x = v.x * sgn, y = v.y * sgn, z = v.z * sgn;
+  if ((!S.assist || S.coast) && S.vel.lengthSq() > 25) { const v = _hv.copy(S.vel).applyQuaternion(_hq.copy(S.q).invert()); for (const sgn of [1, -1]) { const x = v.x * sgn, y = v.y * sgn, z = v.z * sgn;
       let px = Math.atan2(x, -z) / D2R * 9.5, py = -Math.atan2(y, Math.hypot(x, z)) / D2R * 9.5; const off = Math.hypot(px, py), LIM = 390, out = off > LIM; if (out) { px *= LIM / off; py *= LIM / off; }
       g.save(); g.translate(512 + px, 512 + py); g.strokeStyle = sgn > 0 ? '#9fe0a0' : '#ffb347'; g.fillStyle = g.strokeStyle; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.stroke();
       if (sgn > 0) { g.beginPath(); g.moveTo(-30, 0); g.lineTo(-13, 0); g.moveTo(13, 0); g.lineTo(30, 0); g.moveTo(0, -13); g.lineTo(0, -24); g.stroke(); } else { g.beginPath(); g.moveTo(-9, -9); g.lineTo(9, 9); g.moveTo(9, -9); g.lineTo(-9, 9); g.stroke(); }
@@ -3814,7 +3845,7 @@ function drawScreens() {
     bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Exo2'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
     g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px Oxanium"; // the first three tiles are touch buttons in the headset (12_point.js): radar on or off, radar range, jammer
-    [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? (EW.mode === 'spot' ? 'SPOT ' + EW.band : 'BARRAGE') : 'OFF', S.jam], ['ASSIST', S.assist ? 'ON' : 'OFF: COAST', !S.assist], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
+    [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? (EW.mode === 'spot' ? 'SPOT ' + EW.band : 'BARRAGE') : 'OFF', S.jam], ['ASSIST', S.coast ? 'COAST' : S.assist ? 'ON' : 'OFF', !S.assist || S.coast], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
       if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24); }); g.lineWidth = 1;
     t.needsUpdate = true; }
   if (CREW.diag) { drawDiag(); drawDiagList(); }
@@ -5212,13 +5243,13 @@ if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => ai
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM, BN, BO, BP and BQ, 13 Dec 2026)
+DESIGN BRIEF (written by the designer for builds BM to BR, 13 Dec 2026; BM to BQ never flew, so BR carries all their test items)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
 - World: Shilo Station (spinning drum, fighter bay with pads 1-5), battleship Yehoshua (refit bay), cruiser Yoav, frigate Benayahu, three Zevulun haulers on lane one, Kinor patrol flight, Midianite Orev raiders who come through gate three. The EW and stealth mechanics pay homage to F-117A Stealth Fighter: emissions, radar echo, heat and flash give you away (the WAKE meter).
 - Voice: Whisper runs in the page. The fixed grammar handles cockpit commands; the live AI (this API key) voices Shilo Control, ships, the wingman Shofar Two, instructor, raid commander and you. Tov is Shofar One. He speaks hands-free: "Computer, ..." for the cockpit, a station name for the radio. Game code decides every clearance and order; the AI only picks from the game's lists.
-- Combat design has not started. Gun, signature, wingman (AI_TAC) and raid numbers are first pass and expected to change.
+- Combat design has not started. Heat, radar cross-section, gun, signature, wingman (AI_TAC) and raid numbers are first pass and expected to change.
 
 2. What the last flights showed
 - 12 Dec, build BL (39 min, Fast replies on): 103 phrases heard, 23 ignored, Whisper median 1.6 s. Median 32 fps (lowest tenth 21). 115 AI calls, $0.72; Haiku replies 2.0-2.3 s. 23 of 37 Shofar Two replies played at once from the stock answers; the rest gave first words in 2.1-5.2 s. Formation: 134 of 149 samples within 6 m and 6 degrees. He rejoined from 11.6 km. First general order flown ("scout gate 3", 13 plan looks, all keep). One hesitation join. The mic was asked for twice at load and never again. brief.md was read and the live log written.
@@ -5238,7 +5269,15 @@ DESIGN BRIEF (written by the designer for builds BM, BN, BO, BP and BQ, 13 Dec 2
 - Combat design has not started.
 - The live notebook has not carried a designer note in flight yet (Tov has to write "flying now" in the thread first).
 
-4. What build BM is testing: watch for these and report on each
+4. New in BR: heat, radiators, coast and radar cross-section (Tov asked 13 Dec after comparing the stealth play with F-117A: space has no terrain or altitude, so he wanted more for the pilot to manage)
+- HEAT (0-100 %) now builds and drains. It rises with throttle, boost (+3 %/s), cruise, the flight computer's sideways pushes in hard turns, and cold-gas trim; it drains through the radiators, slowly folded (time constant 150 s) and fast deployed (25 s). Steady assist flight settles near 18 % at 35 % throttle and 54 % at full throttle; one full boost adds about 20 %. At 80 % the computer warns; at 97 % boost locks until heat is under 80 %. Log lines: "heat: N%, gain, radiators, mode, speed, IR seen" every 20 s, "heat: high", "heat: limit, boost locked", "radiators: out/in", "coast: on/off at N m/s".
+- Hull heat adds IR on top of the engine plume (half the heat level); radiators out add more IR (glow) and multiply radar return by 1.35. So radiators out is a trade: cool fast, but louder for the time they are out.
+- COAST: a third flight mode beside assist on and off. Engines go cold (no plume, quiet engine sound), velocity is held, the stick turns the ship on gyros at 70 % rate, the throttle becomes a cold-gas trim (5 m/s2, about 2 % heat per 3 s of trim). Boost, the ASSIST tile, intercept, cruise, the lane and docking end it and the previous assist setting returns. Intended play: burn far from sensors, coast cold through the defence line, radiators out only when nobody is looking.
+- Radar cross-section for Tov's Gidon (EW_RCS): the share of a radar's range at which it finds him, by the face he shows it: nose 0.3, tail 0.8, side 1.0, dead broadside (within 6 deg) up to 1.3, top 1.15, belly 1.1, blended between faces. Both radar types now use it; a Doppler radar also loses him in its notch (0.25). Change from BQ: a Doppler radar used to see him at full range from any angle, and a pulsed radar's nose-on dip was narrower. The WAKE meter's cause line now names the face the nearest radar sees, for example "ECHO: BROADSIDE".
+- Controls: HEAT plate right of the gunsight with RADIATORS and COAST touch switches; keys 7 and 8; voice "Computer, coast / coast off / go cold / engines on", "Computer, dump (deploy, open) radiators", "retract (close, fold, stow) radiators", "heat status". Any other "Computer, ..." phrase the grammar misses goes to the AI, which picks a fixed cockpit phrase or none (log "VOICE AI CMD: heard -> phrase (N s)"); end flight, restart and confirm are never offered.
+- Watch and report: how often Tov coasts and for how long, heat at each warning, whether the boost lock surprised him, every "VOICE AI CMD" line (right pick or wrong?), how often a raider found him by IR or RDR while coasting, and which faces the raiders saw him from. Also report every phrase about heat, radiators or coast that missed. Only Tov can judge the feel; collect his notes on it.
+
+5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
 - Other new wingman words: "land at Shilo", "commence landing", "proceed home" (rtb); "guns only" (log "guns only, missile orders refused", then "missile refused" if Tov orders one) and "missiles free"; "cease fire", "hold fire" (back to formation); an order's second half now counts even when it arrives before he has launched; "the Shofar Two" is heard as his name.
 - Notes to Claude: a note that carries on after a pause now joins the note (8 s window) before any station's talk window can take it. The talk window is 12 s (was 20) and the wingman's stock answers no longer open one. Count "carries on the talk with" lines and say how many were plainly Tov talking to himself or finishing a note. A snapshot taken within 90 s before a note is named in the note line ("[snapshot ...]").
@@ -5257,7 +5296,7 @@ DESIGN BRIEF (written by the designer for builds BM, BN, BO, BP and BQ, 13 Dec 2
 - General orders: one flown so far. Judge each "WINGMAN plan" move against the picture.
 - Notes to Claude: every DESIGNER NOTE needs a reply in your review.
 
-5. How to report
+6. How to report
 - Lead with faults and anything that surprised you, each with the log line or number it rests on. Then answers to Tov's notes. Then recommendations ranked by how much they would improve the next flight. Say plainly when the log cannot tell you (anything visual or audible).
 - Your review is read after the flight by the designer instance that makes the build changes, so name log lines, numbers and feature names exactly.`;
 
@@ -5600,7 +5639,7 @@ async function aiTalkIns(heard, unclear) { if (AI.talkBusy) return; AI.talkBusy 
 Your job now: you are the EW instructor flying with the pilot on a training flight. He just asked you something. Answer like a calm instructor in one to three short spoken sentences, with numbers where they help. Use only the facts and rules below and in the picture.
 EW rules of this sim: bands S (search radar), T (track / fire control), L (data link), M (missile seeker). Spot jamming puts full power on one band; barrage spreads a quarter on each, so burn-through doubles. Burn-through (inside it the victim sees through your noise): search ${EW_BT.S} m, track ${EW_BT.T} m, seeker ${EW_BT.M} m. A raider's radar finds you out to ${EW_RADAR / 1000} km when not jammed; Doppler radars (Orev) lose you when you fly across their line of sight (the notch), pulsed radars (Orev-B, Zevach) see you best nose-on. Hostile receivers hear your radar out to ${EW_HEAR.radar / 1000} km and your jammer out to ${EW_HEAR.jam / 1000} km, a bearing only; two raiders hearing you cross bearings into a fix. Linked raiders share what any one of them sees (a cue); jamming their link breaks that. Your heat (throttle, boost) and flash (guns, lights) give you away at close range. EMCON means your radar is off.
 Do not use the response JSON for anything but the spoken answer; action is always "none".` + AI_UNCLEAR.replace('Shofar One, say again', 'Say again?');
-    const R = ewRanges(), ins = 'Training: ' + (EWT.id ? ewtName(EWT.id) : 'none') + '. Instructor last said: ' + (INS.text || 'nothing') + '. Faults so far: ' + (INS.faults.slice(-5).map(f => f.f).join(', ') || 'none') + '.\nPilot EW: radar ' + (S.emcon ? 'off (EMCON)' : 'on') + ', jammer ' + (S.jam ? EW.mode + (EW.mode === 'spot' ? ' ' + EW.band : '') : 'off') + ', throttle ' + Math.round(S.thr * 100) + '%' + (S.boosting ? ', boosting' : '') + '. Own signature now: heat ' + (R.ir / 1000).toFixed(1) + ' km, flash ' + (R.eo / 1000).toFixed(1) + ' km, heard ' + (R.heard / 1000).toFixed(1) + ' km.\nWho has him: ' + ((EW.seenL || []).map(x => x.name + ' by ' + x.how).join(', ') || (EW.seenLast && clockT - EW.seenLast.t < 30 ? 'lately ' + EW.seenLast.name + ' by ' + EW.seenLast.how : 'nobody')) + '.';
+    const R = ewRanges(), ins = 'Training: ' + (EWT.id ? ewtName(EWT.id) : 'none') + '. Instructor last said: ' + (INS.text || 'nothing') + '. Faults so far: ' + (INS.faults.slice(-5).map(f => f.f).join(', ') || 'none') + '.\nPilot EW: radar ' + (S.emcon ? 'off (EMCON)' : 'on') + ', jammer ' + (S.jam ? EW.mode + (EW.mode === 'spot' ? ' ' + EW.band : '') : 'off') + ', throttle ' + Math.round(S.thr * 100) + '%' + (S.boosting ? ', boosting' : '') + '. Hull heat ' + Math.round(EW.heat * 100) + '%, radiators ' + (EW.rad ? 'out' : 'in') + (S.coast ? ', coasting with engines cold' : '') + '. Own signature now: heat ' + (R.ir / 1000).toFixed(1) + ' km, flash ' + (R.eo / 1000).toFixed(1) + ' km, heard ' + (R.heard / 1000).toFixed(1) + ' km.\nWho has him: ' + ((EW.seenL || []).map(x => x.name + ' by ' + x.how).join(', ') || (EW.seenLast && clockT - EW.seenLast.t < 30 ? 'lately ' + EW.seenLast.name + ' by ' + EW.seenLast.how : 'nobody')) + '.';
     const user = 'Live picture now:\n' + aiState() + '\n' + ins + '\nContacts from the pilot: ' + aiContacts() + '\n\nThe pilot ' + (unclear ? 'said (these words matched no command and speech recognition may have garbled them; ask him naturally what he meant, or leave reply empty if he plainly is not talking to you)' : 'asked') + ': "' + heard.replace(/"/g, "'") + '"';
     const out = await aiCall(sys, [...(AI.histS.ins || []).slice(-6), { role: 'user', content: user }], AI_ACT_SCHEMA, 900, 'instructor');
     if (!out) { insSpeak('Say again?', 'step'); return; } if (!out.reply) { log('AI TALK instructor: "' + heard + '" -> no answer'); return; }
@@ -6169,14 +6208,14 @@ function sigX(d, x0, w) { return x0 + w * clamp(Math.log(Math.max(d, SIG_MIN) / 
 // what makes the widest part of your wake, in words, for the meter's bottom line and the flight log
 function sigWhy(R, echo = 0) { const boost = S.boosting || S.cruiseOn || !!S.lane, top = Math.max(R.heard, R.ir, R.eo);
   if (R.heard && top === R.heard) return S.jam ? 'JAMMER ON AIR' : 'RADAR ACTIVE';
-  if (echo > top) return 'RADAR ECHO';
+  if (echo > top) return SIG.face ? 'ECHO: ' + SIG.face : 'RADAR ECHO';
   if (top === R.eo) return 'GUN FLASH';
   return boost ? 'BOOST HEAT' : S.thr > 0.35 ? 'THROTTLE HEAT' : 'QUIET'; }
 // raiders the receiver hears, nearest first, as distances in metres
 function sigRaiders() { const seen = new Set(), L = []; for (const m of EW.em || []) { if (!m.hostile || m.jam || seen.has(m.c)) continue; seen.add(m.c); if (m.d < SIG_MAX) L.push(m.d); } return L.sort((a, b) => a - b); }
 // ECHO: the nearest raider whose radar the receiver hears, and how far that radar paints you at your present aspect (ewOwn's RDR test)
 function sigEcho() { let best = null, bd = SIG_MAX; for (const m of EW.em || []) { const e = m.c.ent; if (!m.hostile || m.jam || !e || e.dead || e.gone || e.dark || m.c.dark || m.d >= bd) continue; bd = m.d; best = e; }
-  if (!best) return 0; return ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(best); }
+  if (!best) { SIG.face = ''; return 0; } SIG.face = ewFace(_ewa.copy(best.obj.position).sub(S.pos).normalize()); return ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(best); }   /* BR: which face of your ship that radar sees */
 function sigDraw() { const g = sigG, W = 256, H = 256, R = ewRanges(), rd = sigRaiders(), dock = S.docked || S.dead, near = rd.length ? rd[0] : Infinity;
   const echo = sigEcho(), rows = [['EMIT', R.heard], ['ECHO', echo], ['HEAT', R.ir], ['FLASH', R.eo]], reach = dock ? 0 : Math.max(R.heard, echo, R.ir, R.eo), why = dock ? (S.dead ? '' : 'IN BAY') : sigWhy(R, echo);
   const key = [dock, rows.map(r => Math.round(r[1] / 50)).join(','), rd.map(d => Math.round(d / 100)).join(','), why].join('|'); if (key === SIG.key) return; SIG.key = key;
@@ -6228,6 +6267,105 @@ function clipScan() { if (paused || CLIP.n >= CLIP.max || !S || S.dead) return; 
   for (const l of out) log(l); if (CLIP.n >= CLIP.max) log('CLIP: ' + CLIP.max + ' lines written, no more this flight'); return out; }
 setInterval(clipScan, CLIP.every * 1000);
 if (Q.has('debug')) window.__clip = { CLIP, scan: () => clipScan() };
+
+// ===== 12_zzheat.js =====
+// ===== HULL HEAT, RADIATORS AND COAST (build BR, 13 Dec 2026) =====
+// Tov said "Proceed" (13 Dec) on the burn-and-coast walkthrough: the first piece is a COAST flight mode and a HEAT that builds and drains.
+// HEAT (EW.heat, 0 to 1) builds with thrust, boost, cruise, the flight computer's sideways pushes and cold-gas trim, and drains through the radiators:
+// slowly with them folded, fast with them out. Hot hull adds IR on top of the engine plume; radiators out glow on IR and add radar return.
+// COAST: engines cold (no plume), velocity held, the stick turns the ship on gyros at 70 % rate, the throttle trims with cold gas (a little heat).
+// Boost, the ASSIST tile, intercept, cruise, the lane and docking end it. Every number sits in EW_SIG.heat (11_xew.js) and COAST (11_sim.js): first pass,
+// combat design has not started. Voice (Tov 13 Dec): "Computer, coast", "dump / deploy / open radiators", "retract / close / fold radiators", and any
+// other Computer phrase the game does not know goes to Claude, who picks the cockpit command it means (needs the API key).
+function radOut() { return EW.radT; }   // 0 folded, 1 fully out
+function radEcho() { return 1 + (EW_SIG.heat.radEcho - 1) * EW.radT; }
+function heatLocked() { return EW.heatLock; }
+const HEATP = { key: '', acc: 0, logT: 0, ai: false, aiN: 0 };
+const pct = v => Math.round(v * 100) + ' percent';
+function heatStep(dt) { const H = EW_SIG.heat; EW.radT = clamp(EW.radT + (EW.rad ? 1 : -1) * dt / H.radMove, 0, 1); if (S.dead) return;
+  let g = 0; if (!S.docked) { if (!S.coast) g += H.thr * clamp(S.thr, 0, 1); if (S.boosting) g += H.boost; if (S.cruise > 0.5) g += H.cruise; if (S.lane) g += H.lane;
+    g += Math.min(H.rcsMax, H.rcs * (S.rcsA || 0)); g += H.trim * Math.abs(S.trim || 0); }
+  const k = S.docked ? 1 / H.tauBay : (1 - EW.radT) / H.tauIn + EW.radT / H.tauOut; EW.heatG = g;
+  EW.heat = clamp(EW.heat + (g - EW.heat * k) * dt, 0, 1);
+  if (!EW.heatWarn && EW.heat >= H.warn) { EW.heatWarn = true; sound.cue('diag'); say('Heat high, ' + pct(EW.heat) + '. Radiators out, or ease off the throttle.'); log('heat: high, ' + pct(EW.heat) + ', radiators ' + (EW.rad ? 'out' : 'in')); }
+  else if (EW.heatWarn && EW.heat < H.warn - 0.1) EW.heatWarn = false;
+  if (!EW.heatLock && EW.heat >= H.lock) { EW.heatLock = true; sound.cue('diag'); say('Heat limit. Boost locked until heat is under ' + pct(H.unlock) + '.'); log('heat: limit, boost locked'); }
+  else if (EW.heatLock && EW.heat < H.unlock) { EW.heatLock = false; say('Heat under ' + pct(H.unlock) + '. Boost available.'); log('heat: boost unlocked'); } }
+function radSet(out, why) { if (out === EW.rad) { say('Radiators already ' + (out ? 'out' : 'in')); return; } EW.rad = out; sound.cue('radar');
+  say(out ? 'Radiators out. Heat drains fast, but they glow and catch radar.' : 'Radiators in. Hull heat drains slowly.'); log('radiators: ' + (out ? 'out' : 'in') + ' at heat ' + pct(EW.heat) + (why ? ' (' + why + ')' : '')); HEATP.key = ''; }
+function coastSet(on, why) { if (on === S.coast) { say(on ? 'Already coasting' : 'Not coasting'); return; }
+  if (on) { if (S.dead) return; if (S.docked || BAY.phase) { say('No coast while docking'); return; } if (S.lane) { say('The lane has the ship'); return; }
+    if (S.cruiseOn || S.cruise > 0.01) { say('Cruise engine still running. Coast once it has spooled down.'); return; }
+    if (S.match) { S.match = false; say('Intercept off'); }
+    S.coastWas = S.assist; S.coast = true; S.coastThr = S.thr; S.coastKeep = S.thr; sound.cue('thunk');
+    say('Coasting at ' + Math.round(S.vel.length()) + ' metres per second. Engines cold. Throttle trims with cold gas.'); log('coast: on at ' + Math.round(S.vel.length()) + ' m/s, heat ' + pct(EW.heat) + (why ? ' (' + why + ')' : '')); }
+  else { S.coast = false; S.assist = S.coastWas !== false; S.trim = 0; sound.cue('spool'); say('Coast off. Engines lit, flight assist ' + (S.assist ? 'on' : 'off') + '.'); log('coast: off at ' + Math.round(S.vel.length()) + ' m/s, heat ' + pct(EW.heat) + (why ? ' (' + why + ')' : '')); }
+  HEATP.key = ''; }
+function heatReport() { const R = ewRanges(); say('Heat ' + pct(EW.heat) + ', radiators ' + (EW.rad ? 'out' : 'in') + (S.coast ? ', coasting' : '') + '. Heat seen from ' + (R.ir / 1000).toFixed(1) + ' kilometres.'); }
+addEventListener('keydown', e => { if (e.repeat || paused || comm.open || (typeof KB !== 'undefined' && KB.on)) return; if (e.code === 'Digit7') radSet(!EW.rad, 'key'); if (e.code === 'Digit8') coastSet(!S.coast, 'key'); });
+{ const f = reset; reset = function () { const r = f.apply(this, arguments); EW.heat = 0; EW.rad = false; EW.radT = 0; EW.heatLock = false; EW.heatWarn = false; S.coast = false; S.trim = 0; HEATP.key = ''; return r; }; }
+
+// ----- the HEAT plate: right of the gunsight, mirroring the GUNS plate. Two touch switches: RADIATORS and COAST -----
+const heatC = document.createElement('canvas'); heatC.width = 256; heatC.height = 288; const heatG = heatC.getContext('2d'), heatT = new THREE.CanvasTexture(heatC); heatT.colorSpace = THREE.SRGBColorSpace;
+const heatPanel = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1125), new THREE.MeshBasicMaterial({ map: heatT, transparent: true, toneMapped: false })), 17.5, -0.078, 0.8); heatPanel.renderOrder = 5; cockpit.add(heatPanel);
+{ const plate = new THREE.Mesh(bbox(0.112, 0.124, 0.02, 0.006), M.pit); plate.quaternion.copy(heatPanel.quaternion); plate.position.copy(heatPanel.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(heatPanel.quaternion), 0.012); cockpit.add(plate); }
+function heatDraw() { const H = EW_SIG.heat, hv = (PT.hover.right || PT.hover.left || ''), R = ewRanges(), mv = EW.radT > 0 && EW.radT < 1;
+  const key = [Math.round(EW.heat * 100), EW.rad, mv, S.coast, S.trim ? 1 : 0, EW.heatLock, Math.round(R.ir / 100), S.docked, hv].join('|'); if (key === HEATP.key) return; HEATP.key = key;
+  const g = heatG, W = 256, Hh = 288, h = EW.heat, col = EW.heatLock ? RD : h >= H.warn ? RD : h >= 0.5 ? AM : '#9fe0a0';
+  g.clearRect(0, 0, W, Hh); g.fillStyle = '#0a141c'; g.fillRect(0, 0, W, Hh); g.strokeStyle = '#6fc8ff'; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, Hh - 6);
+  g.textAlign = 'left'; g.font = '700 26px Oxanium, sans-serif'; g.fillStyle = DIM; g.fillText('HEAT', 14, 36); g.textAlign = 'right'; g.font = '700 30px Oxanium, sans-serif'; g.fillStyle = col; g.fillText(Math.round(h * 100) + '%', W - 14, 38);
+  // the bar, with the warning and limit marks
+  g.fillStyle = '#16232c'; g.fillRect(14, 50, W - 28, 20); g.fillStyle = col; g.fillRect(14, 50, (W - 28) * h, 20);
+  for (const m of [H.warn, H.lock]) { const x = 14 + (W - 28) * m; g.strokeStyle = RD; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 46); g.lineTo(x, 74); g.stroke(); }
+  g.textAlign = 'left'; g.font = '600 17px Oxanium, sans-serif'; g.fillStyle = DIM; g.fillText('IR SEEN ' + (S.docked ? '--' : (R.ir / 1000).toFixed(1) + ' KM'), 14, 94);
+  if (EW.heatLock) { g.textAlign = 'right'; g.fillStyle = RD; g.fillText('BOOST LOCK', W - 14, 94); }
+  // two switches: radiators and coast
+  const btn = (y, label, state, lit, k) => { const hov = hv === k; g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(14, y, W - 28, 76); g.strokeStyle = hov ? '#ffffff' : '#6fc8ff'; g.lineWidth = hov ? 5 : 2; g.strokeRect(14, y, W - 28, 76);
+    g.textAlign = 'left'; g.font = '700 20px Oxanium, sans-serif'; g.fillStyle = DIM; g.fillText(label, 26, y + 28); g.font = '700 28px Oxanium, sans-serif'; g.fillStyle = lit ? AM : CY; g.fillText(state, 26, y + 62); };
+  btn(110, 'RADIATORS', mv ? (EW.rad ? 'OPENING' : 'CLOSING') : EW.rad ? 'OUT' : 'IN', EW.rad, 'heatrad');
+  btn(196, 'COAST', S.coast ? (S.trim ? 'TRIM' : 'ENGINES COLD') : 'OFF', S.coast, 'heatcoast');
+  heatT.needsUpdate = true; }
+heatDraw();
+{ const f = ptTargets; ptTargets = function () { const L = f(); L.push(heatPanel); return L; }; }
+{ const f = ptWhat; ptWhat = function (hit) { if (hit.object === heatPanel && hit.uv) { const y = (1 - hit.uv.y) * 288;
+    if (y >= 106 && y < 190) return { key: 'heatrad', enter: () => { HEATP.key = ''; }, act: () => radSet(!EW.rad, 'switch') };
+    if (y >= 192) return { key: 'heatcoast', enter: () => { HEATP.key = ''; }, act: () => coastSet(!S.coast, 'switch') }; return null; } return f(hit); }; }
+// every frame: the plate, your own radiators (folded or out, glowing with heat), and a heat line in the flight log every 20 s
+{ const f = updateWar; updateWar = function (dt) { f(dt); if (paused) return; if ((HEATP.acc += dt) >= 0.2) { HEATP.acc = 0; heatDraw(); }
+    const r = gidon.userData.rad; if (r) { const out = EW.radT > 0.5; r.open.visible = out; r.fold.visible = !out; }
+    if (MATS.radLive) MATS.radLive.emissiveIntensity = 0.12 + 1.6 * EW.heat;
+    if (!S.docked && !S.dead && clockT - HEATP.logT > 20) { HEATP.logT = clockT; const R = ewRanges(); log('heat: ' + Math.round(EW.heat * 100) + '%, gain ' + (EW.heatG || 0).toFixed(4) + '/s, radiators ' + (EW.rad ? 'out' : 'in') + ', ' + (S.coast ? 'coast' : S.assist ? 'assist on' : 'assist off') + ', ' + Math.round(S.vel.length()) + ' m/s, IR seen ' + (R.ir / 1000).toFixed(1) + ' km'); } }; }
+// the wake meter names hull heat and radiators as the cause when they make the widest part of the IR
+{ const f = sigWhy; sigWhy = function (R, echo) { const w = f(R, echo); if (!/HEAT$|^QUIET$/.test(w) || S.boosting) return w;
+    if (EW.radT > 0.5 && EW.hullIr > 0.1) return 'RADIATORS OUT'; if (EW.hullIr > EW.ir && EW.heat > 0.15) return 'HULL HEAT'; return S.coast ? 'QUIET' : w; }; }
+
+// ----- voice: fixed phrases first -----
+const HEAT_RAD = '(?:the )?(?:radiators?|radiator panels?|rads|heat sinks?|radiating panels?)';
+VC_CMDS.push(['EW', 'dump / deploy / open radiators', new RegExp('^(?:(?:dump|deploy|extend|open|spread|unfold|raise|pop|vent|put out|get out|run out|throw out|lower|unstow)(?: out)? ' + HEAT_RAD + '(?: out)?|' + HEAT_RAD + ' (?:out|open|deploy|deployed|extend|extended|on|down|unfold)|(?:dump|vent|shed|lose) (?:the )?heat|cool (?:me |us |the ship |her )?down)$'), () => radSet(true, 'voice')],
+  ['EW', 'retract / close / fold radiators', new RegExp('^(?:(?:retract|close|fold|stow|withdraw|pull in|bring in|tuck in|tuck away|put away|seal|shut)(?: up| in| away)? ' + HEAT_RAD + '(?: in| away| up)?|' + HEAT_RAD + ' (?:in|closed?|fold|folded|stow|stowed|away|off|up|retract|retracted))$'), () => radSet(false, 'voice')],
+  ['EW', 'coast', /^(?:coast|coast mode|coast on|coasting|start coasting|begin coast(?:ing)?|engage coast(?: mode)?|go cold|engines cold|cold coast|go ballistic|ballistic|drift|cut (?:the )?engines?|kill (?:the )?engines?|engines? off|shut down (?:the )?engines?)$/, () => coastSet(true, 'voice')],
+  ['EW', 'coast off', /^(?:coast off|end (?:the )?coast(?:ing)?|stop coast(?:ing)?|cancel coast(?:ing)?|exit coast(?: mode)?|engines? on|light (?:the )?engines?|relight(?: (?:the )?engines?)?|start (?:the )?engines?|go hot)$/, () => coastSet(false, 'voice')],
+  ['EW', 'heat status', /^(?:heat|heat status|heat report|heat state|check heat|what is (?:my|the) heat|how hot am i|how hot is (?:she|the ship)|temperature|hull temperature|hull heat)$/, () => heatReport()]);
+VC_FIXED.push('coast', 'coast off', 'dump radiators', 'deploy radiators', 'retract radiators', 'close radiators', 'radiators out', 'radiators in', 'heat status');
+
+// ----- voice: a "Computer, ..." phrase the game does not know goes to Claude, who picks the command it means (Tov 13 Dec: "other commands Claude will understand") -----
+// Only cockpit phrases from the fixed list can come back, never end flight, restart or confirm. Logged "VOICE AI CMD".
+const HEAT_AI_NO = /^(end flight|restart|confirm|cancel)$/;
+function heatAiList() { return [...new Set(VC_FIXED)].filter(p => !HEAT_AI_NO.test(p)); }
+async function heatAiCmd(heard) { if (HEATP.ai) { say('Computer: still working on the last one'); return; } HEATP.ai = true; HEATP.aiN++; const t0 = performance.now(); say('Computer: thinking about "' + heard + '"');
+  try { const L = heatAiList(), schema = { type: 'object', additionalProperties: false, required: ['command'], properties: { command: { type: 'string', enum: [...L, 'none'] } } };
+    const sys = 'You are the flight computer of a space fighter. The pilot spoke a cockpit command that the fixed grammar did not match. Pick the one phrase from the list that means what the pilot asked for, or "none" if no phrase fits or the request is unclear. Never guess at a weapon or flight-ending action. Radiators out dumps heat; coast cuts the engines and drifts.';
+    const out = await aiCall(sys, [{ role: 'user', content: 'Pilot said: "' + heard + '"' }], schema, 60, 'computer command');
+    const c = out && out.command, s = ((performance.now() - t0) / 1000).toFixed(1);
+    if (!c || c === 'none') { log('VOICE AI CMD: "' + heard + '" -> none (' + s + ' s)'); say('Computer: no command matched "' + heard + '"'); sound.cue('vcmiss'); return; }
+    log('VOICE AI CMD: "' + heard + '" -> ' + c + ' (' + s + ' s)'); const m = vcRun([c], 'Claude read "' + heard + '"'); if (m && !m.refuse) say('Computer: ' + c); }
+  finally { HEATP.ai = false; } }
+{ const f = vcRun; vcRun = function (alts, why) { const r = f(alts, why); const a0 = alts && alts[0] ? String(alts[0]).trim() : '';
+    if (!r && HF_WAKE.test(a0) && typeof aiReady === 'function' && aiReady()) { const rest = a0.replace(HF_WAKE, '').trim(); if (rest && rest.split(' ').length <= 12) heatAiCmd(rest); } return r; }; }
+
+GUIDE.push(['Radiators out / in', '7', '', 'RADIATORS switch right of the gunsight, or say "Computer, dump radiators" / "retract radiators"'],
+  ['Coast (engines cold)', '8', '', 'COAST switch right of the gunsight, or say "Computer, coast" / "coast off". Throttle trims, boost ends it']);
+if (Q.has('debug')) window.__heat = { EW, S, H: EW_SIG.heat, COAST, heatStep, radSet, coastSet, heatDraw, heatPanel, heatAiList, R: () => ewRanges(), aiCmd: heatAiCmd, rad: () => gidon.userData.rad && [gidon.userData.rad.open.visible, gidon.userData.rad.fold.visible] };
 
 // ===== 12_zzlive.js =====
 // ===== BRIEF AS A FILE, AND THE LIVE NOTEBOOK (build BL, 12 Dec 2026) =====
@@ -6355,8 +6493,8 @@ function startAudio() { if (sound.ctx) { sound.ctx.resume(); return; } try {
     else if (n === 'laneIn') tone(120, 1600, 1.6, 0.12, 'sawtooth'); else if (n === 'laneOut') tone(1400, 100, 1.4, 0.12, 'sawtooth'); };
   sound.chirp = (kind, str) => { const f = kind === 'S' ? 2300 : kind === 'W' ? 1900 : 2900; tone(f, f * 1.08, 0.07, 0.015 + 0.05 * str); };
   sound.update = (dt) => { const t = C.currentTime, sp = Math.min(1, (S.lane ? 520 : S.vel.length()) / 520);
-    rg.gain.setTargetAtTime(paused ? 0 : 0.12 + 0.2 * S.thr + (S.boosting ? 0.25 : 0), t, 0.2); rlp.frequency.setTargetAtTime(140 + 220 * S.thr + (S.boosting ? 300 : 0), t, 0.2);
-    tg.gain.setTargetAtTime(paused ? 0 : 0.02 + 0.05 * S.thr, t, 0.2); tur.frequency.setTargetAtTime(70 + 90 * S.thr + (S.boosting ? 60 : 0), t, 0.2);
+    rg.gain.setTargetAtTime(paused ? 0 : (S.coast ? 0.05 : 0.12) + 0.2 * (S.coast ? 0 : S.thr) + (S.boosting ? 0.25 : 0), t, 0.2); rlp.frequency.setTargetAtTime(140 + 220 * (S.coast ? 0 : S.thr) + (S.boosting ? 300 : 0), t, 0.2);
+    tg.gain.setTargetAtTime(paused ? 0 : 0.02 + 0.05 * (S.coast ? 0 : S.thr), t, 0.2); tur.frequency.setTargetAtTime(70 + 90 * (S.coast ? 0 : S.thr) + (S.boosting ? 60 : 0), t, 0.2);
     wg.gain.setTargetAtTime(paused ? 0 : 0.03 * S.cruise, t, 0.3); whine.frequency.setTargetAtTime(300 + 900 * S.cruise, t, 0.3);
     rsg.gain.setTargetAtTime(paused ? 0 : (S.lane ? 0.35 : 0.04 * sp), t, 0.3); };
   // ----- fighter bay ambience (7 Dec 2026). The bay holds air, so it carries sound: a hall echo over air handling, the PA, cart motors, clanks and tools.
@@ -6699,7 +6837,7 @@ function frameBody() {
   station.userData.drum.rotation.x = (clockT * DRUM_SPIN) % (Math.PI * 2);   // the habitat drum turns for 1 g at its hull
   for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;
   for (const gt of gates) for (let i = 0; i < gt.userData.lights.length; i++) gt.userData.lights[i].material.opacity = ((clockT * 3 - i * 0.25) % 3) < 0.5 ? 1 : 0.25;
-  const thrG = S.boosting ? 1.4 : 0.35 + S.thr * 0.8; for (const gl of gidon.userData.glows) { gl.material.opacity = Math.min(1, thrG); gl.scale.setScalar(2 + thrG * 1.4); }
+  const thrG = S.boosting ? 1.4 : S.coast ? 0.04 : 0.35 + S.thr * 0.8;   /* BR: cold engines while coasting */ for (const gl of gidon.userData.glows) { gl.material.opacity = Math.min(1, thrG); gl.scale.setScalar(2 + thrG * 1.4); }
   // cameras: cockpit, outside view, or free look on screen
   if (!vr && !SHOT) { if (extView) { head.position.set(0, 5.5, 26); head.rotation.set(-0.12, 0, 0); camera.rotation.set(0, 0, 0); cockpit.visible = false; }
     else { head.position.copy(EYE); head.rotation.set(0, 0, 0); camera.rotation.set(lookPitch, lookYaw, 0, 'YXZ'); cockpit.visible = true; } }
