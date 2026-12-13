@@ -85,7 +85,7 @@ function frameBody() {
   station.userData.drum.rotation.x = (clockT * DRUM_SPIN) % (Math.PI * 2);   // the habitat drum turns for 1 g at its hull
   for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;
   for (const gt of gates) for (let i = 0; i < gt.userData.lights.length; i++) gt.userData.lights[i].material.opacity = ((clockT * 3 - i * 0.25) % 3) < 0.5 ? 1 : 0.25;
-  const thrG = S.boosting ? 1.4 : 0.35 + S.thr * 0.8; for (const gl of gidon.userData.glows) { gl.material.opacity = Math.min(1, thrG); gl.scale.setScalar(2 + thrG * 1.4); }
+  const thrG = S.boosting ? 1.4 : S.coast ? 0.04 : 0.35 + S.thr * 0.8;   /* BR: cold engines while coasting */ for (const gl of gidon.userData.glows) { gl.material.opacity = Math.min(1, thrG); gl.scale.setScalar(2 + thrG * 1.4); }
   // cameras: cockpit, outside view, or free look on screen
   if (!vr && !SHOT) { if (extView) { head.position.set(0, 5.5, 26); head.rotation.set(-0.12, 0, 0); camera.rotation.set(0, 0, 0); cockpit.visible = false; }
     else { head.position.copy(EYE); head.rotation.set(0, 0, 0); camera.rotation.set(lookPitch, lookYaw, 0, 'YXZ'); cockpit.visible = true; } }

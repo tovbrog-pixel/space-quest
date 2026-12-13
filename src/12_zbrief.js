@@ -3,13 +3,13 @@
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM, BN, BO, BP and BQ, 13 Dec 2026)
+DESIGN BRIEF (written by the designer for builds BM to BR, 13 Dec 2026; BM to BQ never flew, so BR carries all their test items)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
 - World: Shilo Station (spinning drum, fighter bay with pads 1-5), battleship Yehoshua (refit bay), cruiser Yoav, frigate Benayahu, three Zevulun haulers on lane one, Kinor patrol flight, Midianite Orev raiders who come through gate three. The EW and stealth mechanics pay homage to F-117A Stealth Fighter: emissions, radar echo, heat and flash give you away (the WAKE meter).
 - Voice: Whisper runs in the page. The fixed grammar handles cockpit commands; the live AI (this API key) voices Shilo Control, ships, the wingman Shofar Two, instructor, raid commander and you. Tov is Shofar One. He speaks hands-free: "Computer, ..." for the cockpit, a station name for the radio. Game code decides every clearance and order; the AI only picks from the game's lists.
-- Combat design has not started. Gun, signature, wingman (AI_TAC) and raid numbers are first pass and expected to change.
+- Combat design has not started. Heat, radar cross-section, gun, signature, wingman (AI_TAC) and raid numbers are first pass and expected to change.
 
 2. What the last flights showed
 - 12 Dec, build BL (39 min, Fast replies on): 103 phrases heard, 23 ignored, Whisper median 1.6 s. Median 32 fps (lowest tenth 21). 115 AI calls, $0.72; Haiku replies 2.0-2.3 s. 23 of 37 Shofar Two replies played at once from the stock answers; the rest gave first words in 2.1-5.2 s. Formation: 134 of 149 samples within 6 m and 6 degrees. He rejoined from 11.6 km. First general order flown ("scout gate 3", 13 plan looks, all keep). One hesitation join. The mic was asked for twice at load and never again. brief.md was read and the live log written.
@@ -29,7 +29,15 @@ DESIGN BRIEF (written by the designer for builds BM, BN, BO, BP and BQ, 13 Dec 2
 - Combat design has not started.
 - The live notebook has not carried a designer note in flight yet (Tov has to write "flying now" in the thread first).
 
-4. What build BM is testing: watch for these and report on each
+4. New in BR: heat, radiators, coast and radar cross-section (Tov asked 13 Dec after comparing the stealth play with F-117A: space has no terrain or altitude, so he wanted more for the pilot to manage)
+- HEAT (0-100 %) now builds and drains. It rises with throttle, boost (+3 %/s), cruise, the flight computer's sideways pushes in hard turns, and cold-gas trim; it drains through the radiators, slowly folded (time constant 150 s) and fast deployed (25 s). Steady assist flight settles near 18 % at 35 % throttle and 54 % at full throttle; one full boost adds about 20 %. At 80 % the computer warns; at 97 % boost locks until heat is under 80 %. Log lines: "heat: N%, gain, radiators, mode, speed, IR seen" every 20 s, "heat: high", "heat: limit, boost locked", "radiators: out/in", "coast: on/off at N m/s".
+- Hull heat adds IR on top of the engine plume (half the heat level); radiators out add more IR (glow) and multiply radar return by 1.35. So radiators out is a trade: cool fast, but louder for the time they are out.
+- COAST: a third flight mode beside assist on and off. Engines go cold (no plume, quiet engine sound), velocity is held, the stick turns the ship on gyros at 70 % rate, the throttle becomes a cold-gas trim (5 m/s2, about 2 % heat per 3 s of trim). Boost, the ASSIST tile, intercept, cruise, the lane and docking end it and the previous assist setting returns. Intended play: burn far from sensors, coast cold through the defence line, radiators out only when nobody is looking.
+- Radar cross-section for Tov's Gidon (EW_RCS): the share of a radar's range at which it finds him, by the face he shows it: nose 0.3, tail 0.8, side 1.0, dead broadside (within 6 deg) up to 1.3, top 1.15, belly 1.1, blended between faces. Both radar types now use it; a Doppler radar also loses him in its notch (0.25). Change from BQ: a Doppler radar used to see him at full range from any angle, and a pulsed radar's nose-on dip was narrower. The WAKE meter's cause line now names the face the nearest radar sees, for example "ECHO: BROADSIDE".
+- Controls: HEAT plate right of the gunsight with RADIATORS and COAST touch switches; keys 7 and 8; voice "Computer, coast / coast off / go cold / engines on", "Computer, dump (deploy, open) radiators", "retract (close, fold, stow) radiators", "heat status". Any other "Computer, ..." phrase the grammar misses goes to the AI, which picks a fixed cockpit phrase or none (log "VOICE AI CMD: heard -> phrase (N s)"); end flight, restart and confirm are never offered.
+- Watch and report: how often Tov coasts and for how long, heat at each warning, whether the boost lock surprised him, every "VOICE AI CMD" line (right pick or wrong?), how often a raider found him by IR or RDR while coasting, and which faces the raiders saw him from. Also report every phrase about heat, radiators or coast that missed. Only Tov can judge the feel; collect his notes on it.
+
+5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
 - Other new wingman words: "land at Shilo", "commence landing", "proceed home" (rtb); "guns only" (log "guns only, missile orders refused", then "missile refused" if Tov orders one) and "missiles free"; "cease fire", "hold fire" (back to formation); an order's second half now counts even when it arrives before he has launched; "the Shofar Two" is heard as his name.
 - Notes to Claude: a note that carries on after a pause now joins the note (8 s window) before any station's talk window can take it. The talk window is 12 s (was 20) and the wingman's stock answers no longer open one. Count "carries on the talk with" lines and say how many were plainly Tov talking to himself or finishing a note. A snapshot taken within 90 s before a note is named in the note line ("[snapshot ...]").
@@ -48,6 +56,6 @@ DESIGN BRIEF (written by the designer for builds BM, BN, BO, BP and BQ, 13 Dec 2
 - General orders: one flown so far. Judge each "WINGMAN plan" move against the picture.
 - Notes to Claude: every DESIGNER NOTE needs a reply in your review.
 
-5. How to report
+6. How to report
 - Lead with faults and anything that surprised you, each with the log line or number it rests on. Then answers to Tov's notes. Then recommendations ranked by how much they would improve the next flight. Say plainly when the log cannot tell you (anything visual or audible).
 - Your review is read after the flight by the designer instance that makes the build changes, so name log lines, numbers and feature names exactly.`;
