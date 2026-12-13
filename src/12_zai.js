@@ -80,7 +80,7 @@ Rules:
 // ----- the live picture -----
 function aiState() { const L = []; const t = (f, d = '') => { try { return f(); } catch (e) { return d; } };
   L.push('Flight time: ' + t(() => Math.round(clockT / 60) + ' min', '?'));
-  L.push('Player: ' + t(() => S.dead ? 'shot down, respawning' : S.docked ? (S.dockAt === 'yeh' ? 'docked in Yehoshua refit bay' : 'docked in Shilo fighter bay, pad ' + PAD_WORD[BAY.my]) : insideBay(S.pos, 0) ? 'inside Shilo fighter bay, flying' :
+  L.push('Player: ' + t(() => S.dead ? 'shot down, respawning' : S.docked ? (S.dockAt === 'yeh' ? 'docked in Yehoshua refit bay' : S.dockAt === 'rng' ? 'docked at Gilgal range station, pad one' : 'docked in Shilo fighter bay, pad ' + PAD_WORD[BAY.my]) : insideBay(S.pos, 0) ? 'inside Shilo fighter bay, flying' :
     'flying, ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(1) + ' km from Shilo, ' + Math.round(S.vel.length()) + ' m/s', '?'));
   L.push('Player docking clearance at Shilo: ' + t(() => BAY.cleared ? 'cleared, pad ' + PAD_WORD[BAY.my] : 'none', '?'));
   L.push('Player target: ' + t(() => target ? known(target).name : 'none', 'none') + '. Shields ' + t(() => Math.round(S.shield * 100) + '%', '?'));

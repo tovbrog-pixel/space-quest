@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
   await p.goto('file://' + path.join(__dirname, '..', 'dist', 'index.html') + '?q=0&debug'); await p.waitForFunction(() => document.getElementById('menu').style.display === 'flex', null, { timeout: 200000 });
   await p.click('#fly'); await p.waitForTimeout(1500);
   const r = await p.evaluate(() => __yeh.run(`(() => { const out = {}, ok = {}; const step = (s, fn) => { for (let i = 0; i < s * 30; i++) { updateWar(1 / 30); clockT += 1 / 30; if (fn && fn()) return true; } return false; };
-    const others = () => ENTS.filter(e => !e.dead && !e.gone && e.obj.visible && !EWT.ents.includes(e) && !(typeof PW !== 'undefined' && e === PW.e) && e.obj.position.distanceTo(S.pos) < 30000).map(e => (e.contact && e.contact.name) || e.kind);
+    const others = () => ENTS.filter(e => !e.dead && !e.gone && e.kind !== 'station' && e.obj.visible && !EWT.ents.includes(e) && !(typeof PW !== 'undefined' && e === PW.e) && e.obj.position.distanceTo(S.pos) < 30000).map(e => (e.contact && e.contact.name) || e.kind);
     TAC.wing = false; TAC.practice = false; TAC.pil = 'veteran';
     // T1, live
     ewtStart('t1'); out.t1 = __tac.state(); out.t1others = others(); ok.where = out.t1.shilo > 340000 && Math.abs(out.t1.d - 40000) < 3000 && out.t1others.length === 0 && out.t1.ents.length === 1 && out.t1.ents[0][4] === 0.9;

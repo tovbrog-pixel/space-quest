@@ -3,7 +3,7 @@
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM to BS, 13 Dec 2026; BM to BU never flew, so BS carries all their test items. BS is BU, which is BR plus the tactical range, plus orbits, a flyable moon and flyable rings)
+DESIGN BRIEF (written by the designer for builds BM to BV, 13 Dec 2026; BM to BS never flew, so BV carries all their test items. BV is BS (BR plus the tactical range, orbits, a flyable moon and flyable rings) plus Gilgal range station)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -53,6 +53,15 @@ DESIGN BRIEF (written by the designer for builds BM to BS, 13 Dec 2026; BM to BU
 - The stations' radio now knows the time of day at Shilo, sunrise and sunset times, and whether Tov is in the rings or near the moon.
 - Watch and report: every SKY line with the flight time; frame rate at the moon and in the rings against the flight's median (the moon's surface shader and up to 2,400 rock instances are new costs); every ring rock strike and what Tov was doing; any jolt or swing when he enters or leaves a ride-along zone; whether he found the rings and the moon and how long the trip took; any rocks or ring sheet seen near Shilo, a gate or a range. Only Tov can say how the moon, the rocks, the night side and the turning stars look, so ask in your review.
 - Not built yet: the heat and EW terms for sun, shadow and background (Gilad's lit and dark disc, ring returns, sun glare). That is build BT. Darkness does not yet hide him from any sensor; note any raider that found him by sight while he was in shadow.
+
+4d. New in BV: Gilgal range station (Tov asked 13 Dec for a range control he can talk to, range systems spread out, defences to protect the range, range aircraft for some scenarios, and a base with hangars for long exercises)
+- Gilgal sits 340 km from Shilo, 20 km short of the tactical start point, hangar mouth facing into the box. Request docking (comms, or "Range Control, request docking"): the door rises, pad one clamps him, the range crew rearms, refuels and repairs, then "request departure". Log lines "Gilgal: ...".
+- Range Control is a live AI station (voice "Range Control" or "Range", hands-free too). It picks one action from the game's list (t1-t6, again, end, dock, depart, status) with pilots, damage and wingman settings. Log "AI TALK Range Control: heard -> action". Without a key, plain phrases still work ("Range, request waves").
+- Fly into the area (45 km of Gilgal) and Range Control calls once. An exercise picked inside the area starts where he is and keeps his hull, missiles and heat; picked from elsewhere it moves him as in BU. Docked, it is refused.
+- Eight defence batteries (four round Gilgal, four at the box corners) fire only on real intruders, never on exercise craft. Four instrumentation masts; Range Control calls "Splash ..." on each exercise kill.
+- T5 Aggressor: a range Gidon with simulated rounds; ten hits either way is a kill; nobody is hurt. T6 Escort: an unarmed range tug crosses 24 km; two raiders go for it at once, two more at 90 s; his rounds on the tug never land.
+- Intruder probes: every 20-30 min of free time near Gilgal, two real raiders come in (never during an exercise). Log "Gilgal: intruder probe".
+- Watch and report: every Range Control exchange (right action? settings right?), docking times and services at Gilgal, whether fly-in starts feel right, every TACTICAL RESULT (T5 hits given and taken, T6 outcome), every probe and who killed it, and any battery engaging an exercise craft (there should be none).
 
 5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
