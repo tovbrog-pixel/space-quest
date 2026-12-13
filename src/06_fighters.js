@@ -33,7 +33,7 @@ function buildGidon(o = {}) {
   // The cockpit opening keeps its old size and height, so the interior in 09_cockpit.js still fits.
   /* Build BO (Tov, 12 Dec 23:19 local, from stills: "Go with this design"): engines pulled in and shrouded, booms cut to 3.5 m, missiles recessed in the pods; radiators can be drawn folded (o.fold). o.v2 === false gives the BN shape */
   const V2 = o.v2 !== false, NX = V2 ? 1.2 : 1.6, TIP = V2 ? 3.5 : 5.4, BR = V2 ? 0.8 : 1, SY = V2 ? 1.0 : 1.15, CX = TIP - 0.15;
-  const k = new Kit(), grp = new THREE.Group(), loft = secs => facetLoft(secs), hullLoft = secs => facetLoft(secs, o.pit);   /* only the main fuselage keeps the old winding on your own ship: the cockpit sits inside it. Nacelles, spine and pods face outward like everyone else's, so you see them from your seat. */
+  const k = new Kit(), kMain = k, RADK = o.live ? { open: new Kit(), fold: new Kit() } : null, grp = new THREE.Group(), loft = secs => facetLoft(secs), hullLoft = secs => facetLoft(secs, o.pit);   /* only the main fuselage keeps the old winding on your own ship: the cockpit sits inside it. Nacelles, spine and pods face outward like everyone else's, so you see them from your seat. */
   const FUS = [[-7.9, 0.1, 0.05, 0.1, -0.3, 0.03], [-6.7, 0.5, 0.26, 0.3, -0.22, 0.12], [-5.1, 0.92, 0.5, 0.48, -0.1, 0.24], [-3.6, 1.14, 0.78, 0.6, 0.0, 0.32],
     [-1.0, 1.24, 0.88, 0.7, 0.04, 0.36], [1.4, 1.28, 0.9, 0.74, 0.06, 0.38], [4.6, 1.12, 0.8, 0.62, 0.08, 0.34], [6.9, 0.78, 0.52, 0.42, 0.1, 0.22]];
   { const secs = FUS.map(([z, w, top, bot, y, c]) => ({ z, w, top, bot, y, c }));
@@ -79,12 +79,14 @@ function buildGidon(o = {}) {
     { const gx = o.pit ? 0.95 : 0.8; k.add('gunDark', bbox(0.32, 0.28, 1.4, 0.05), [s * gx, -0.52, -3.4]); k.add('gunDark', cylZ(0.07, 0.09, 2.2, 8), [s * gx, -0.52, -5.1]); }
     // fins canted out on the nacelles, ventral strakes
     /* BM refit: fins and strakes are gone. Four square radiator panels stand in an X on the engine pods, dull red with engine heat */
-    if (o.fold) for (const a of [0.78, -0.78]) { const R = [nx, 0, 0], rot = [0, 0, -s * a - (a < 0 ? Math.PI : 0) * 0]; const yy = a > 0 ? [0.68, 0.76] : [-0.76, -0.68];   /* folded: each panel lies flat against its pod */
-      k.add('radiator', profile([[4.5, yy[0]], [7.0, yy[0]], [7.0, yy[1]], [4.5, yy[1]]], 0.95, 0.0), R, rot); k.add('gunDark', profile([[4.4, yy[0] - 0.02], [4.56, yy[0] - 0.02], [4.56, yy[1] + 0.02], [4.4, yy[1] + 0.02]], 1.0, 0.0), R, rot); }
+    /* BR: your own ship builds both shapes, each its own group, and HEAT (11_xew.js) shows one: folded or out. Its panels glow with hull heat (MATS.radLive) */
+    for (const fold of o.live ? [true, false] : [!!o.fold]) { const k = o.live ? RADK[fold ? 'fold' : 'open'] : kMain, RM = o.live ? 'radLive' : 'radiator';
+    if (fold) for (const a of [0.78, -0.78]) { const R = [nx, 0, 0], rot = [0, 0, -s * a - (a < 0 ? Math.PI : 0) * 0]; const yy = a > 0 ? [0.68, 0.76] : [-0.76, -0.68];   /* folded: each panel lies flat against its pod */
+      k.add(RM, profile([[4.5, yy[0]], [7.0, yy[0]], [7.0, yy[1]], [4.5, yy[1]]], 0.95, 0.0), R, rot); k.add('gunDark', profile([[4.4, yy[0] - 0.02], [4.56, yy[0] - 0.02], [4.56, yy[1] + 0.02], [4.4, yy[1] + 0.02]], 1.0, 0.0), R, rot); }
     else for (const [y0, y1, rz] of [[0.55, 2.35, -s * 0.78], [-0.5, -1.85, s * 0.78]]) { const R = [nx, 0, 0], rot = [0, 0, rz];
-      k.add('radiator', profile([[4.5, y0], [7.0, y0], [7.0, y1], [4.5, y1]], 0.07, 0.0), R, rot);
+      k.add(RM, profile([[4.5, y0], [7.0, y0], [7.0, y1], [4.5, y1]], 0.07, 0.0), R, rot);
       for (const [z0, z1] of [[4.4, 4.56], [5.68, 5.82], [6.94, 7.1]]) k.add('gunDark', profile([[z0, y0], [z1, y0], [z1, y1], [z0, y1]], 0.13, 0.0), R, rot);
-      k.add('gunDark', profile([[4.4, y1], [7.1, y1], [7.1, y1 + Math.sign(y1) * 0.1], [4.4, y1 + Math.sign(y1) * 0.1]], 0.13, 0.0), R, rot); }
+      k.add('gunDark', profile([[4.4, y1], [7.1, y1], [7.1, y1 + Math.sign(y1) * 0.1], [4.4, y1 + Math.sign(y1) * 0.1]], 0.13, 0.0), R, rot); } }
     /* thruster blocks: four small nozzles each, at the nose flank and above and below the boom tip */
     for (const [bx, by, bz] of [[s * (o.pit ? 0.9 : 0.74), -0.1, -5.5], [s * CX, -0.36 - 0.07 * CX + 0.38, 4.7], [s * CX, -0.36 - 0.07 * CX - 0.38, 4.7]]) { k.add('gunDark', bbox(0.3, 0.26, 0.4, 0.04), [bx, by, bz]);
       for (const dz of [-0.26, 0.26]) k.add('nozzle', cylZ(0.07, 0.05, 0.14, 8), [bx, by, bz + dz], dz > 0 ? [0, Math.PI, 0] : [0, 0, 0]);
@@ -152,6 +154,7 @@ function buildGidon(o = {}) {
     k.add('black', new THREE.SphereGeometry(0.176, 12, 6, Math.PI * 1.16, Math.PI * 0.68, Math.PI * 0.34, Math.PI * 0.24), [0, 1.25, -2.12]);
     k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]); }
   grp.add(k.build());
+  if (RADK) { if (!MATS.radLive) MATS.radLive = M.radiator.clone(); grp.userData.rad = { open: RADK.open.build(), fold: RADK.fold.build() }; grp.add(grp.userData.rad.open, grp.userData.rad.fold); grp.userData.rad.open.visible = false; }
   // markings: Hebrew name and hull number on the nacelles, Menashe roundels on the wings, kill marks under the canopy
   const nm = hullTex(o.name || 'גדעון', o.en || 'GIDON', o.num || '41', { color: '#dfe3e6' });
   decal(nm, 2.6, 0.41, [NX + 0.67, 0.05, 3.2], [0, Math.PI / 2, 0], grp); decal(nm, 2.6, 0.41, [-NX - 0.67, 0.05, 3.2], [0, -Math.PI / 2, 0], grp);

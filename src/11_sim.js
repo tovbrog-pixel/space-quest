@@ -1,6 +1,6 @@
 // ---------- simulation: flight model, input, traffic, lane, collisions, targeting, radio ----------
 const S = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: new THREE.Vector3(), w: new THREE.Vector3(), thr: 0.35, spd: 0, boost: 1, boosting: false,
-  cruise: 0, cruiseOn: false, lane: null, emcon: true, jam: false, decoys: 6, shield: 1, armor: 1, assist: true };
+  cruise: 0, cruiseOn: false, lane: null, emcon: true, jam: false, decoys: 6, shield: 1, armor: 1, assist: true, coast: false, coastWas: true, coastThr: 0, trim: 0, rcsA: 0 };
 const START = [
   { id: 'off', name: 'Off Shilo Station', pos: [300, 250, 3800], look: [0, 0, 0], thr: 0.3 },
   { id: 'arm', name: 'Benayahu at the docking arm', pos: [2350, -560, 420], look: [2162, -768, 0], thr: 0.1 },
@@ -31,7 +31,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Tab', 'Space'].inc
 function toggleEmcon() { if (S.docked || insideBay(S.pos, 0)) { say('No emissions in the bay: radar stays off'); return; } S.emcon = !S.emcon; say(S.emcon ? 'Emissions control: passive' : 'Emissions control: active, your radar is on'); sound.cue('radar'); lockCalls(); }
 function toggleJam() { if (S.docked || insideBay(S.pos, 0)) { say('No emissions in the bay: jammer stays off'); return; } S.jam = !S.jam; say(S.jam ? 'Jammer on' : 'Jammer off'); sound.cue('jam'); }
 const ASSIST_CAP = 700;
-function toggleAssist() { if (S.assist && (S.match || S.cruiseOn || S.lane || BAY.phase || S.docked)) { say('Flight assist stays on while the autopilot, cruise or docking has the ship'); return; }
+function toggleAssist() { if (S.coast) { coastSet(false, 'assist switch'); return; } if (S.assist && (S.match || S.cruiseOn || S.lane || BAY.phase || S.docked)) { say('Flight assist stays on while the autopilot, cruise or docking has the ship'); return; }
   S.assist = !S.assist; sound.cue('radar'); say(S.assist ? 'Flight assist on. The ship flies where it points.' : 'Flight assist off. You coast. Burn against your path to slow.'); }
 function toggleList() { listAct({ tab: (LISTV.tab + 1) % LIST_TABS.length }); }   /* the list is a fixed screen now and always lit; its key and button step through its groups */
 function toggleCaps() { capsOn = !capsOn; say(capsOn ? 'Captions on' : 'Captions off'); setCaption(capWho, capText); const cb = $('capsbox'); if (cb) cb.checked = capsOn; }
@@ -329,6 +329,9 @@ function setCaption(who, text) { capWho = who; capText = text; const el = $('cap
 function wrap(g, t, x, y, w, lh) { const words = t.split(' '); let line = ''; for (const wd of words) { const tst = line ? line + ' ' + wd : wd; if (g.measureText(tst).width > w) { g.fillText(line, x, y); y += lh; line = wd; } else line = tst; } if (line) g.fillText(line, x, y); }
 let msg = '', msgT = 0; function say(t) { msg = t; msgT = 4; }
 // ----- flight -----
+const _pv = new THREE.Vector3(), _dv = new THREE.Vector3();
+// COAST numbers (build BR, first pass): gyro turn rate share, and the cold-gas trim's push in m/s2
+const COAST = { gyro: 0.7, trimA: 5 };
 const _f = new THREE.Vector3(), _u = new THREE.Vector3(), _r = new THREE.Vector3(), _w = new THREE.Vector3(), _sp = new THREE.Vector3();
 const input = { pitch: 0, roll: 0, yaw: 0 }, FOLLOW_SIGN = [1, 1];
 let collideT = 0, laneMsg = 0, zoneT = 0;
@@ -346,6 +349,9 @@ function flight(dt) {
   // match speed: hold the throttle at the target's speed until the pilot moves the throttle, drops the target or goes to cruise
   if (S.match) { if (thrD !== 0 || thrAbs !== null || !target || target !== S.matchT || S.cruiseOn || S.lane) { S.match = false; say('Intercept off'); }
     else { const e = target.ent || target.obj.userData.ent, v = S.follow ? S.followSpd : e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05 && S.vel.length() < v - 8) boost = true;   /* boost only until the wanted speed is reached. It used to stay lit for any speed over 262, which sent the ship in at 500 m/s whatever the autopilot asked for and carried it through the slot. */ } }
+  // COAST (build BR): engines cold, the stick turns the ship on gyros, the throttle becomes a cold-gas trim along the nose. Boost ends the coast with a burn.
+  S.trim = 0; if (S.coast) { if (boost && !(typeof heatLocked === 'function' && heatLocked())) coastSet(false, 'boost'); else { boost = false; S.trim = thrAbs !== null ? (Math.abs(thrAbs - S.coastThr) > 0.08 ? clamp((thrAbs - S.coastThr) * 4, -1, 1) : 0) : thrD; S.thr = thrAbs !== null ? S.thr : S.coastKeep; } }
+  if (boost && typeof heatLocked === 'function' && heatLocked()) boost = false;   /* BR: no boost at the heat limit */
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
   if (S.lane) { S.assist = true; // carried along the lane
@@ -354,7 +360,7 @@ function flight(dt) {
     const along = S.pos.clone().sub(LANE_S).dot(LANE_D); _sp.copy(LANE_S).addScaledVector(LANE_D, along); S.pos.lerp(_sp, 1 - Math.exp(-dt * 1.5));
     if (along > LANE_LEN * 0.97) { S.lane = null; S.spd = 400; say('Lane exit. Gilad below.'); radioId('laneOut'); sound.cue('laneOut'); }
     return; }
-  const rateP = 1.15, rateY = 0.55, rateR = 2.3, cruiseLimit = S.cruise > 0.5 ? 0.35 : 1;
+  const rateP = 1.15, rateY = 0.55, rateR = 2.3, cruiseLimit = S.cruise > 0.5 ? 0.35 : S.coast ? COAST.gyro : 1;
   _w.set(input.pitch * rateP * cruiseLimit, -input.yaw * rateY * cruiseLimit, -input.roll * rateR * cruiseLimit);
   S.w.lerp(_w, 1 - Math.exp(-dt * 5));
   _qq.setFromEuler(new THREE.Euler(S.w.x * dt, S.w.y * dt, S.w.z * dt, 'XYZ')); S.q.multiply(_qq).normalize();
@@ -366,13 +372,17 @@ function flight(dt) {
   // OFF: Newton. Your velocity stays as it is until you thrust. The throttle is thrust along the nose and nothing else; turning the nose does not turn your path.
   // To slow down, point back along your path and burn. A 700 m/s limit stands in for the fuel you do not have to manage.
   // The autopilot, cruise, the lane and docking all need the computer, so each of them switches assist back on.
+  if (S.coast && (S.match || S.cruiseOn || S.cruise > 0.01 || BAY.phase || S.docked)) coastSet(false, S.docked || BAY.phase ? 'docking' : S.match ? 'intercept' : 'cruise');
   if (!S.assist && (S.match || S.cruiseOn || S.cruise > 0.01 || BAY.phase || S.docked)) { S.assist = true; say('Flight assist on'); }
-  if (!S.assist) { S.vel.addScaledVector(_f, (S.boosting ? 120 : S.thr * 70) * dt); const v = S.vel.length(); if (v > ASSIST_CAP) S.vel.multiplyScalar(ASSIST_CAP / v); S.spd = Math.max(0, S.vel.dot(_f)); }
+  _pv.copy(S.vel); S.rcsA = 0;
+  if (S.coast) { if (S.trim) S.vel.addScaledVector(_f, S.trim * COAST.trimA * dt); S.spd = Math.max(0, S.vel.dot(_f)); }
+  else if (!S.assist) { S.vel.addScaledVector(_f, (S.boosting ? 120 : S.thr * 70) * dt); const v = S.vel.length(); if (v > ASSIST_CAP) S.vel.multiplyScalar(ASSIST_CAP / v); S.spd = Math.max(0, S.vel.dot(_f)); }
   else { S.spd += clamp(tgt - S.spd, -acc * dt * 1.4, acc * dt); S.vel.lerp(_f.multiplyScalar(S.spd), 1 - Math.exp(-dt * 2.2)); }     // flight model 2: mostly aircraft, a little drift
+  if (S.assist && !S.coast && dt > 0) { const sp = _pv.length(); _dv.copy(S.vel).sub(_pv); if (sp > 1) _dv.addScaledVector(_pv, -_dv.dot(_pv) / (sp * sp)); S.rcsA = _dv.length() / dt; }   /* BR: sideways push the flight computer made this frame, which warms the hull */
   S.pos.addScaledVector(S.vel, dt);
   // enter the lane through gate one, nose along the lane
   const rel = S.pos.clone().sub(LANE_S), ax = rel.dot(LANE_D), radial = rel.clone().addScaledVector(LANE_D, -ax).length();
-  if (Math.abs(ax) < 60 && radial < 140 && S.vel.dot(LANE_D) > S.vel.length() * 0.6 && S.vel.length() > 20) { S.lane = { t: 0 }; S.cruiseOn = false; say('Lane engaged. Hands off; the lane flies you.'); sound.cue('laneIn');
+  if (Math.abs(ax) < 60 && radial < 140 && S.vel.dot(LANE_D) > S.vel.length() * 0.6 && S.vel.length() > 20) { S.lane = { t: 0 }; S.cruiseOn = false; if (S.coast) coastSet(false, 'lane'); say('Lane engaged. Hands off; the lane flies you.'); sound.cue('laneIn');
     radioId('laneIn'); }
   // collisions
   collideT -= dt; for (const so of SOLIDS) { if (!so.o.visible) continue; if (dockHeld(so.o)) continue; /* on the pad the bay has you */ const lp = so.o.worldToLocal(S.pos.clone().add(world.position)); const d = so.sd(lp);

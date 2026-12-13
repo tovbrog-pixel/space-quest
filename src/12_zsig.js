@@ -16,14 +16,14 @@ function sigX(d, x0, w) { return x0 + w * clamp(Math.log(Math.max(d, SIG_MIN) / 
 // what makes the widest part of your wake, in words, for the meter's bottom line and the flight log
 function sigWhy(R, echo = 0) { const boost = S.boosting || S.cruiseOn || !!S.lane, top = Math.max(R.heard, R.ir, R.eo);
   if (R.heard && top === R.heard) return S.jam ? 'JAMMER ON AIR' : 'RADAR ACTIVE';
-  if (echo > top) return 'RADAR ECHO';
+  if (echo > top) return SIG.face ? 'ECHO: ' + SIG.face : 'RADAR ECHO';
   if (top === R.eo) return 'GUN FLASH';
   return boost ? 'BOOST HEAT' : S.thr > 0.35 ? 'THROTTLE HEAT' : 'QUIET'; }
 // raiders the receiver hears, nearest first, as distances in metres
 function sigRaiders() { const seen = new Set(), L = []; for (const m of EW.em || []) { if (!m.hostile || m.jam || seen.has(m.c)) continue; seen.add(m.c); if (m.d < SIG_MAX) L.push(m.d); } return L.sort((a, b) => a - b); }
 // ECHO: the nearest raider whose radar the receiver hears, and how far that radar paints you at your present aspect (ewOwn's RDR test)
 function sigEcho() { let best = null, bd = SIG_MAX; for (const m of EW.em || []) { const e = m.c.ent; if (!m.hostile || m.jam || !e || e.dead || e.gone || e.dark || m.c.dark || m.d >= bd) continue; bd = m.d; best = e; }
-  if (!best) return 0; return ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(best); }
+  if (!best) { SIG.face = ''; return 0; } SIG.face = ewFace(_ewa.copy(best.obj.position).sub(S.pos).normalize()); return ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(best); }   /* BR: which face of your ship that radar sees */
 function sigDraw() { const g = sigG, W = 256, H = 256, R = ewRanges(), rd = sigRaiders(), dock = S.docked || S.dead, near = rd.length ? rd[0] : Infinity;
   const echo = sigEcho(), rows = [['EMIT', R.heard], ['ECHO', echo], ['HEAT', R.ir], ['FLASH', R.eo]], reach = dock ? 0 : Math.max(R.heard, echo, R.ir, R.eo), why = dock ? (S.dead ? '' : 'IN BAY') : sigWhy(R, echo);
   const key = [dock, rows.map(r => Math.round(r[1] / 50)).join(','), rd.map(d => Math.round(d / 100)).join(','), why].join('|'); if (key === SIG.key) return; SIG.key = key;
