@@ -1,9 +1,9 @@
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU and BS) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS and BT) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM to BV, 13 Dec 2026; BM to BS never flew, so BV carries all their test items. BV is BS (BR plus the tactical range, orbits, a flyable moon and flyable rings) plus Gilgal range station)
+DESIGN BRIEF (written by the designer for builds BM to BT, 13 Dec 2026; BM to BV never flew, so BT carries all their test items. BT is BV (BS plus Gilgal range station) plus backdrop clutter for every enemy sensor)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -52,7 +52,7 @@ DESIGN BRIEF (written by the designer for builds BM to BV, 13 Dec 2026; BM to BS
 - The rings now start at 215 km from Gilad's centre (were 160 km) so Shilo's inclined orbit passes inside them; they span 215-340 km. In the ring plane (300 m either side) a rock field builds round him within 2 km: 2-14 m rocks with a few 25-60 m boulders, thicker where the painted ring is bright, none in its two gaps. Rocks are solid and a strike costs shield and armour by closing speed (log "ring rock strike: N m/s, rock M m"); above 400 m/s in dense ring the cockpit warns "Ring debris. Slow down." Within 8 km of the ring plane his ship rides with the ring, which otherwise sweeps past at about 300 m/s. Log: "SKY you entered/left the ring rocks at N km from Gilad, K rocks round you, V m/s".
 - The stations' radio now knows the time of day at Shilo, sunrise and sunset times, and whether Tov is in the rings or near the moon.
 - Watch and report: every SKY line with the flight time; frame rate at the moon and in the rings against the flight's median (the moon's surface shader and up to 2,400 rock instances are new costs); every ring rock strike and what Tov was doing; any jolt or swing when he enters or leaves a ride-along zone; whether he found the rings and the moon and how long the trip took; any rocks or ring sheet seen near Shilo, a gate or a range. Only Tov can say how the moon, the rocks, the night side and the turning stars look, so ask in your review.
-- Not built yet: the heat and EW terms for sun, shadow and background (Gilad's lit and dark disc, ring returns, sun glare). That is build BT. Darkness does not yet hide him from any sensor; note any raider that found him by sight while he was in shadow.
+- The sensor terms for sun, shadow and background are in BT (section 4e).
 
 4d. New in BV: Gilgal range station (Tov asked 13 Dec for a range control he can talk to, range systems spread out, defences to protect the range, range aircraft for some scenarios, and a base with hangars for long exercises)
 - Gilgal sits 340 km from Shilo, 20 km short of the tactical start point, hangar mouth facing into the box. Request docking (comms, or "Range Control, request docking"): the door rises, pad one clamps him, the range crew rearms, refuels and repairs, then "request departure". Log lines "Gilgal: ...".
@@ -62,6 +62,17 @@ DESIGN BRIEF (written by the designer for builds BM to BV, 13 Dec 2026; BM to BS
 - T5 Aggressor: a range Gidon with simulated rounds; ten hits either way is a kill; nobody is hurt. T6 Escort: an unarmed range tug crosses 24 km; two raiders go for it at once, two more at 90 s; his rounds on the tug never land.
 - Intruder probes: every 20-30 min of free time near Gilgal, two real raiders come in (never during an exercise). Log "Gilgal: intruder probe".
 - Watch and report: every Range Control exchange (right action? settings right?), docking times and services at Gilgal, whether fly-in starts feel right, every TACTICAL RESULT (T5 hits given and taken, T6 outcome), every probe and who killed it, and any battery engaging an exercise craft (there should be none).
+
+4e. New in BT: backdrop clutter (Tov approved 13 Dec: every enemy sensor checks what lies behind him along its line of sight, so he picks a backdrop to suit the threat, the way F-117A pilots picked valleys)
+- Each raider's own radar, heat and sight ranges are multiplied by factors for what it sees behind him (EW_BG in 11_xewbg.js, first pass; ?nobg turns it all off). Backdrops: SPACE, GILAD DAY, GILAD NIGHT, GILAD DUSK, MOON DAY or NIGHT, RINGS, SUN.
+- Radar: Gilad behind him cuts a pulsed radar to 0.45 of its range and a Doppler radar to 0.9 (Doppler still sorts him from the ground by speed; its notch still applies). The moon: 0.6 and 0.95. Rings: down to 0.5 where they are thick. Sun within 5 degrees: 0.6. Among the ring rocks himself: down to 0.4 more. Near home (20 km of Shilo or Yehoshua): 0.85, and raiders hear his emissions at 0.7 of the range.
+- Heat: within 4 degrees of the sun a heat sensor is blind, fully back by 12 degrees. A lit planet or moon behind him: 0.6. A dark one: 1.25 (his plume pops). Rings 0.85 at their thickest. Near home 0.75 (station lights).
+- Sight (EO, his resting glint; gun and missile flashes ignore the backdrop but not the sun): sunlit hull against space 1.0, against a lit body 0.5, against a dark body 1.2; hull in Gilad's shadow against space 0.35, against a lit body 0.9 (silhouette), against a dark body 0.25. Rocks round him and home cut it further.
+- His hull sheds heat 40 % faster in Gilad's shadow.
+- His own EO/IR gun head is blind to a raider within 6 degrees of the sun unless Gilad or the moon covers it (log "EO/IR: sun glare").
+- The WAKE meter shows the nearest raider's backdrop by its title and draws its bars with that raider's factors.
+- Log lines: "EW backdrop: NAME found you by RDR/IR/EO against KEY at N m (radar xA, heat xB, sight xC)" and "... lost you against KEY", with +ROCKS and +HOME tags; at flight end "EW backdrop: raider-seconds holding you by backdrop".
+- Watch and report: count finds and losses by backdrop; whether Tov used the sun, Gilad's shadow or the rings on purpose (his words or his flight path); whether raids near Shilo feel easier (home and Gilad factors both cut raider radar there); whether the EW training cases and tactical runs still play fair; every sun glare line from his gun head. Combat design has not started, so say which factor looks too strong or too weak, with the lines that show it.
 
 5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.

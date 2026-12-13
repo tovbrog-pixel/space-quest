@@ -3260,6 +3260,68 @@ if (Q.has('debug')) window.__ew = { EW, EWT, start: id => ewtStart(id), set: (m,
   near: d => EWT.ents.forEach((e, i) => { if (e.drone) return; const p = S.pos.clone().add(new THREE.Vector3((i - 0.5) * 120, 0, -d).applyQuaternion(S.q)); e.obj.position.copy(p); ewtAim(e.obj, p, S.pos); e.obj.updateMatrixWorld(true); e.vel.set(0, 0, -1).applyQuaternion(e.obj.quaternion).multiplyScalar(e.spd); }), missile: () => ewtMissile(), t: () => EWT.t, save: () => voiceSave('test', true), place: (i, x, z) => { const e = EWT.ents[i]; const p = S.pos.clone().add(new THREE.Vector3(x, 0, z).applyQuaternion(S.q)); e.obj.position.copy(p); e.loop = ewtRing(p, 600, EWT.f, EWT.rt); e.obj.updateMatrixWorld(true); }, asp: () => EWT.ents.map(e => +ewAspect(e).toFixed(2)), spd: () => Math.round(S.vel.length()), wp: () => { S.pos.copy(EWT.wp.obj.position); }, heardL: () => (EW.heardL || []).map(e => e.contact.name), seenL: () => (EW.seenL || []).map(e => e.contact.name + ':' + e._ewK), skip: s => { EWT.t += s; },
   s: () => ({ jam: S.jam, mode: EW.mode, band: EW.band, sig: EW.sig, link: EW.link, gunE: S.gunE, pos: S.pos.toArray().map(Math.round) }) };
 
+// ===== 11_xewbg.js =====
+// ===== BACKDROP CLUTTER (build BT, 13 Dec 2026) =====
+// Tov approved on 13 Dec: every enemy sensor checks what sits behind you along its line of sight, and each kind of background helps some sensors
+// and hurts others, so the pilot picks a backdrop to suit the threat, the way F-117A pilots picked valleys. Needs BS's moving sun, Gilad's shadow,
+// the moon and the rings. All numbers sit in EW_BG and are first pass: combat design has not started. ?nobg turns the whole layer off.
+// Radar: Gilad's ground return swamps a pulsed radar looking down at you; a Doppler radar still sees you if you move along its line of sight.
+//   Ring returns fill the picture; inside the ring rocks you hide in them. A radar pointed near the sun hears its noise. The fleet's own radars,
+//   link and radio crowd the band near Shilo and Yehoshua.
+// Heat and sight: an IR or EO sensor looking within a few degrees of the sun is blind. A lit planet or moon behind you hides your heat and your
+//   hull; a dark one makes your plume pop and hides your hull unless the sun is on it. In Gilad's shadow your hull is dark (and cools faster:
+//   12_zzheat.js). Station lights and glints near home give false targets.
+const EW_BG = { on: !Q.has('nobg'),
+  rdr: { groundPulse: 0.45, groundDoppler: 0.9, moonPulse: 0.6, moonDoppler: 0.95, ring: 0.5, sunDeg: 5, sun: 0.6, inRing: 0.6, home: 0.85 },
+  ir: { sun0: 4, sun1: 12, lit: 0.6, dark: 1.25, ring: 0.85, home: 0.75 },
+  // EO base sighting by backdrop and whether the sun is on your hull: [sunlit hull, dark hull]. Gun and missile flash ignore the backdrop, but not the sun.
+  eo: { space: [1, 0.35], lit: [0.5, 0.9], dark: [1.2, 0.25], ring: [0.7, 0.4], inRing: 0.5, home: 0.7 },
+  hear: { home: 0.7 }, homeR: 20000, heatShade: 0.4 };
+const _bgu = new THREE.Vector3(), _bgo = new THREE.Vector3(), _bgp = new THREE.Vector3();
+// how far along the ray from p in direction u it meets a sphere, or Infinity
+function bgSphere(p, u, c, R) { _bgo.copy(p).sub(c); const b = _bgo.dot(u), cc = _bgo.lengthSq() - R * R, disc = b * b - cc; if (disc < 0) return Infinity; const t = -b - Math.sqrt(disc); return t > 0 ? t : Infinity; }
+// what lies behind you seen from point v (a sensor), and the share of each sensor's range that leaves. kind: 'pulse', 'doppler' or null
+function ewBgFrom(v, kind) { const B = { key: 'SPACE', r: 1, i: 1, o: 1, f: 1, h: 1, dens: 0 };
+  if (!EW_BG.on || S.docked) return B; const G = EW_BG, u = _bgu.copy(S.pos).sub(v); if (u.lengthSq() < 1) return B; u.normalize();
+  const tp = bgSphere(S.pos, u, PC, PR * 1.03), tm = bgSphere(S.pos, u, ORB.moon, MOON_R); let body = null, lit = 0;
+  if (tp < Infinity || tm < Infinity) { const isP = tp <= tm, t = isP ? tp : tm, c = isP ? PC : ORB.moon; _bgp.copy(S.pos).addScaledVector(u, t).sub(c).normalize();
+    lit = _bgp.dot(SUN); body = isP ? 'GILAD' : 'MOON'; B.key = body + (lit > 0.05 ? ' DAY' : lit < -0.05 ? ' NIGHT' : ' DUSK'); B.tBody = t; }
+  // rings: the ring plane between you and anything behind you
+  const ax = ORB.axis, den = u.dot(ax); if (Math.abs(den) > 1e-4) { const t = _bgo.copy(PC).sub(S.pos).dot(ax) / den;
+    if (t > 0 && t < (B.tBody ?? Infinity)) { const r = _bgp.copy(S.pos).addScaledVector(u, t).distanceTo(PC), dn = ringDens(r); if (dn > 0.05) { B.key = 'RINGS'; B.dens = dn; } } }
+  const ship = ORB.lit > 0.5 ? 0 : 1;   /* index into the EO table: is the sun on your hull */
+  if (B.key === 'RINGS') { B.r = 1 - G.rdr.ring * B.dens; B.i = 1 - (1 - G.ir.ring) * B.dens; B.o = G.eo.ring[ship]; }
+  else if (body) { const day = lit > 0.05 ? 1 : lit < -0.05 ? 0 : 0.5;
+    B.r = body === 'GILAD' ? (kind === 'pulse' ? G.rdr.groundPulse : kind === 'doppler' ? G.rdr.groundDoppler : 1) : (kind === 'pulse' ? G.rdr.moonPulse : kind === 'doppler' ? G.rdr.moonDoppler : 1);
+    B.i = day * G.ir.lit + (1 - day) * G.ir.dark; B.o = day * G.eo.lit[ship] + (1 - day) * G.eo.dark[ship]; }
+  else { const sa = u.angleTo(SUN) / D2R; B.o = G.eo.space[ship];
+    if (sa < G.ir.sun1) { const gl = clamp((sa - G.ir.sun0) / (G.ir.sun1 - G.ir.sun0), 0, 1); B.i *= gl; B.o *= gl; B.f = gl; if (gl < 1) B.key = 'SUN'; }
+    if (sa < G.rdr.sunDeg) { B.r *= G.rdr.sun; B.key = 'SUN'; } }
+  // where you are: among the ring rocks, or in the busy band near home
+  if (typeof RING !== 'undefined' && RING.dens > 0 && Math.abs(RING.h) < RING.H + 200) { B.r *= 1 - G.rdr.inRing * RING.dens; B.o *= 1 - G.eo.inRing * RING.dens; B.inRing = true; }
+  if (S.pos.length() < G.homeR || S.pos.distanceTo(yehoshua.position) < G.homeR) { B.r *= G.rdr.home; B.i *= G.ir.home; B.o *= G.eo.home; B.h *= G.hear.home; B.home = true; }
+  return B; }
+// per raider, refreshed five times a second
+function ewBg(e) { const c = e._bg; if (c && Math.abs(clockT - c.t) < 0.2 && c.ok === EW_BG.on) return c;
+  const B = ewBgFrom(e.obj.position, e.contact ? ewRadarKind(e.contact) : null); B.t = clockT; B.ok = EW_BG.on; e._bg = B; return B; }
+const bgTag = B => B.key + (B.inRing ? ' +ROCKS' : '') + (B.home ? ' +HOME' : '');
+// ranges as a raider with this backdrop uses them
+function ewRangesBg(B) { const R = ewRanges(), W = EW_SIG.km; return { heard: R.heard * B.h, ir: R.ir * B.i, eo: (W.eo0 * B.o + W.eo1 * EW.sig.eo) * B.f }; }
+// a raider's own sensors now read the backdrop (replaces ewOwn in 11_xew.js; the wingman's jam-blind wrapper in 12_zcrew.js wraps this one)
+ewOwn = function (e) { if (S.dead) return null; const d = e.obj.position.distanceTo(S.pos);
+  if (clockT - (e.aggro ?? -99) < 20) return 'HIT'; const B = ewBg(e);
+  if (!e.dark && !(e.contact && e.contact.dark) && d < (ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(e) * B.r)) return 'RDR';
+  const R = ewRangesBg(B); if (d < R.ir) return 'IR'; if (d < R.eo) return 'EO'; if (d < R.heard) return 'HEARD'; return null; };
+// debrief lines: which backdrop a raider saw you against when it found you, and when it lost you; seconds tracked per backdrop
+const BGLOG = { secs: {}, acc: 0 };
+{ const f = ewUpdate; ewUpdate = function (dt) { f(dt); if (!EW.on || paused || !EW_BG.on) return; if ((BGLOG.acc += dt) < 0.25) return; BGLOG.acc = 0;
+    for (const e of ENTS) { if (e.fac !== 'mid' || e.kind !== 'fighter' || e.dead || e.gone || e.drone) { e._bgK = undefined; continue; }
+      const k = e._ewK && e._ewK !== 'HEARD' ? e._ewK : null, B = ewBg(e), tag = bgTag(B);
+      if (k && (k === 'RDR' || k === 'IR' || k === 'EO')) BGLOG.secs[tag] = (BGLOG.secs[tag] || 0) + 0.25;
+      if (e._bgK !== undefined && !!k !== !!e._bgK) log('EW backdrop: ' + e.contact.name + (k ? ' found you by ' + k : ' lost you') + ' against ' + tag + ' at ' + Math.round(e.obj.position.distanceTo(S.pos)) + ' m (radar x' + B.r.toFixed(2) + ', heat x' + B.i.toFixed(2) + ', sight x' + B.o.toFixed(2) + ')');
+      e._bgK = k; } }; }
+function bgSummary() { const s = Object.entries(BGLOG.secs).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + Math.round(v) + ' s'); return s.length ? 'EW backdrop: raider-seconds holding you by backdrop: ' + s.join(', ') : ''; }
+
 // ===== 11_xinstr.js =====
 // ===== EW INSTRUCTOR (build AO, 9 Dec 2026) =====
 // Tov, 9 Dec: a reactive instructor that guides you through an EW scenario. When you do the wrong thing it says what that affects, in numbers,
@@ -5562,12 +5624,12 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
 if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => aiRefill(), talk: t => aiTalk(t), opts: () => aiShiloOptions().list.map(o => o.label), radio: () => ({ q: radioQ.map(x => x.text || x.id), cur: radioCur && (radioCur.text || radioCur.id) }) };
 
 // ===== 12_zbrief.js =====
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU and BS) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS and BT) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM to BV, 13 Dec 2026; BM to BS never flew, so BV carries all their test items. BV is BS (BR plus the tactical range, orbits, a flyable moon and flyable rings) plus Gilgal range station)
+DESIGN BRIEF (written by the designer for builds BM to BT, 13 Dec 2026; BM to BV never flew, so BT carries all their test items. BT is BV (BS plus Gilgal range station) plus backdrop clutter for every enemy sensor)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -5616,7 +5678,7 @@ DESIGN BRIEF (written by the designer for builds BM to BV, 13 Dec 2026; BM to BS
 - The rings now start at 215 km from Gilad's centre (were 160 km) so Shilo's inclined orbit passes inside them; they span 215-340 km. In the ring plane (300 m either side) a rock field builds round him within 2 km: 2-14 m rocks with a few 25-60 m boulders, thicker where the painted ring is bright, none in its two gaps. Rocks are solid and a strike costs shield and armour by closing speed (log "ring rock strike: N m/s, rock M m"); above 400 m/s in dense ring the cockpit warns "Ring debris. Slow down." Within 8 km of the ring plane his ship rides with the ring, which otherwise sweeps past at about 300 m/s. Log: "SKY you entered/left the ring rocks at N km from Gilad, K rocks round you, V m/s".
 - The stations' radio now knows the time of day at Shilo, sunrise and sunset times, and whether Tov is in the rings or near the moon.
 - Watch and report: every SKY line with the flight time; frame rate at the moon and in the rings against the flight's median (the moon's surface shader and up to 2,400 rock instances are new costs); every ring rock strike and what Tov was doing; any jolt or swing when he enters or leaves a ride-along zone; whether he found the rings and the moon and how long the trip took; any rocks or ring sheet seen near Shilo, a gate or a range. Only Tov can say how the moon, the rocks, the night side and the turning stars look, so ask in your review.
-- Not built yet: the heat and EW terms for sun, shadow and background (Gilad's lit and dark disc, ring returns, sun glare). That is build BT. Darkness does not yet hide him from any sensor; note any raider that found him by sight while he was in shadow.
+- The sensor terms for sun, shadow and background are in BT (section 4e).
 
 4d. New in BV: Gilgal range station (Tov asked 13 Dec for a range control he can talk to, range systems spread out, defences to protect the range, range aircraft for some scenarios, and a base with hangars for long exercises)
 - Gilgal sits 340 km from Shilo, 20 km short of the tactical start point, hangar mouth facing into the box. Request docking (comms, or "Range Control, request docking"): the door rises, pad one clamps him, the range crew rearms, refuels and repairs, then "request departure". Log lines "Gilgal: ...".
@@ -5626,6 +5688,17 @@ DESIGN BRIEF (written by the designer for builds BM to BV, 13 Dec 2026; BM to BS
 - T5 Aggressor: a range Gidon with simulated rounds; ten hits either way is a kill; nobody is hurt. T6 Escort: an unarmed range tug crosses 24 km; two raiders go for it at once, two more at 90 s; his rounds on the tug never land.
 - Intruder probes: every 20-30 min of free time near Gilgal, two real raiders come in (never during an exercise). Log "Gilgal: intruder probe".
 - Watch and report: every Range Control exchange (right action? settings right?), docking times and services at Gilgal, whether fly-in starts feel right, every TACTICAL RESULT (T5 hits given and taken, T6 outcome), every probe and who killed it, and any battery engaging an exercise craft (there should be none).
+
+4e. New in BT: backdrop clutter (Tov approved 13 Dec: every enemy sensor checks what lies behind him along its line of sight, so he picks a backdrop to suit the threat, the way F-117A pilots picked valleys)
+- Each raider's own radar, heat and sight ranges are multiplied by factors for what it sees behind him (EW_BG in 11_xewbg.js, first pass; ?nobg turns it all off). Backdrops: SPACE, GILAD DAY, GILAD NIGHT, GILAD DUSK, MOON DAY or NIGHT, RINGS, SUN.
+- Radar: Gilad behind him cuts a pulsed radar to 0.45 of its range and a Doppler radar to 0.9 (Doppler still sorts him from the ground by speed; its notch still applies). The moon: 0.6 and 0.95. Rings: down to 0.5 where they are thick. Sun within 5 degrees: 0.6. Among the ring rocks himself: down to 0.4 more. Near home (20 km of Shilo or Yehoshua): 0.85, and raiders hear his emissions at 0.7 of the range.
+- Heat: within 4 degrees of the sun a heat sensor is blind, fully back by 12 degrees. A lit planet or moon behind him: 0.6. A dark one: 1.25 (his plume pops). Rings 0.85 at their thickest. Near home 0.75 (station lights).
+- Sight (EO, his resting glint; gun and missile flashes ignore the backdrop but not the sun): sunlit hull against space 1.0, against a lit body 0.5, against a dark body 1.2; hull in Gilad's shadow against space 0.35, against a lit body 0.9 (silhouette), against a dark body 0.25. Rocks round him and home cut it further.
+- His hull sheds heat 40 % faster in Gilad's shadow.
+- His own EO/IR gun head is blind to a raider within 6 degrees of the sun unless Gilad or the moon covers it (log "EO/IR: sun glare").
+- The WAKE meter shows the nearest raider's backdrop by its title and draws its bars with that raider's factors.
+- Log lines: "EW backdrop: NAME found you by RDR/IR/EO against KEY at N m (radar xA, heat xB, sight xC)" and "... lost you against KEY", with +ROCKS and +HOME tags; at flight end "EW backdrop: raider-seconds holding you by backdrop".
+- Watch and report: count finds and losses by backdrop; whether Tov used the sun, Gilad's shadow or the rings on purpose (his words or his flight path); whether raids near Shilo feel easier (home and Gilad factors both cut raider radar there); whether the EW training cases and tactical runs still play fair; every sun glare line from his gun head. Combat design has not started, so say which factor looks too strong or too weak, with the lines that show it.
 
 5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
@@ -6563,14 +6636,20 @@ function sigWhy(R, echo = 0) { const boost = S.boosting || S.cruiseOn || !!S.lan
   return boost ? 'BOOST HEAT' : S.thr > 0.35 ? 'THROTTLE HEAT' : 'QUIET'; }
 // raiders the receiver hears, nearest first, as distances in metres
 function sigRaiders() { const seen = new Set(), L = []; for (const m of EW.em || []) { if (!m.hostile || m.jam || seen.has(m.c)) continue; seen.add(m.c); if (m.d < SIG_MAX) L.push(m.d); } return L.sort((a, b) => a - b); }
+// BT: the backdrop the nearest raider the receiver hears sees you against, and the ranges it uses with it (ewBg in 11_xewbg.js)
+function sigBg() { let best = null, bd = SIG_MAX; for (const m of EW.em || []) { const e = m.c.ent; if (!m.hostile || m.jam || !e || e.dead || e.gone || m.d >= bd) continue; bd = m.d; best = e; }
+  SIG.bg = best ? ewBg(best) : null; return SIG.bg; }
+const sigR = () => { const B = sigBg(); return B ? ewRangesBg(B) : ewRanges(); };
 // ECHO: the nearest raider whose radar the receiver hears, and how far that radar paints you at your present aspect (ewOwn's RDR test)
 function sigEcho() { let best = null, bd = SIG_MAX; for (const m of EW.em || []) { const e = m.c.ent; if (!m.hostile || m.jam || !e || e.dead || e.gone || e.dark || m.c.dark || m.d >= bd) continue; bd = m.d; best = e; }
-  if (!best) { SIG.face = ''; return 0; } SIG.face = ewFace(_ewa.copy(best.obj.position).sub(S.pos).normalize()); return ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(best); }   /* BR: which face of your ship that radar sees */
-function sigDraw() { const g = sigG, W = 256, H = 256, R = ewRanges(), rd = sigRaiders(), dock = S.docked || S.dead, near = rd.length ? rd[0] : Infinity;
+  if (!best) { SIG.face = ''; return 0; } SIG.face = ewFace(_ewa.copy(best.obj.position).sub(S.pos).normalize()); return ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(best) * ewBg(best).r; }   /* BR: which face of your ship that radar sees */
+function sigDraw() { const g = sigG, W = 256, H = 256, R = sigR(), rd = sigRaiders(), dock = S.docked || S.dead, near = rd.length ? rd[0] : Infinity;
   const echo = sigEcho(), rows = [['EMIT', R.heard], ['ECHO', echo], ['HEAT', R.ir], ['FLASH', R.eo]], reach = dock ? 0 : Math.max(R.heard, echo, R.ir, R.eo), why = dock ? (S.dead ? '' : 'IN BAY') : sigWhy(R, echo);
-  const key = [dock, rows.map(r => Math.round(r[1] / 50)).join(','), rd.map(d => Math.round(d / 100)).join(','), why].join('|'); if (key === SIG.key) return; SIG.key = key;
+  const bgK = !dock && SIG.bg ? SIG.bg.key : '';
+  const key = [dock, bgK, rows.map(r => Math.round(r[1] / 50)).join(','), rd.map(d => Math.round(d / 100)).join(','), why].join('|'); if (key === SIG.key) return; SIG.key = key;
   g.clearRect(0, 0, W, H); g.fillStyle = '#0a141c'; g.fillRect(0, 0, W, H); g.strokeStyle = '#6fc8ff'; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
   const inside = !dock && reach > near; g.textAlign = 'left'; g.font = '700 26px Oxanium, sans-serif'; g.fillStyle = DIM; g.fillText('WAKE', 14, 36);
+  if (bgK) { g.font = '600 14px Oxanium, sans-serif'; g.fillStyle = bgK === 'SPACE' ? DIM : '#9fe0a0'; g.fillText(bgK, 92, 34); g.font = '700 26px Oxanium, sans-serif'; }   /* BT: what the nearest raider sees behind you */
   g.textAlign = 'right'; g.font = '700 30px Oxanium, sans-serif'; g.fillStyle = dock ? DIM : inside ? RD : reach > 10000 ? AM : '#9fe0a0';
   g.fillText(dock ? '--' : (reach < 9950 ? (reach / 1000).toFixed(1) : Math.round(reach / 1000)) + ' KM', W - 14, 38);
   // the scale: grid lines and their labels
@@ -6592,13 +6671,13 @@ function sigDraw() { const g = sigG, W = 256, H = 256, R = ewRanges(), rd = sigR
   sigT.needsUpdate = true; }
 // eight times a second; the flight log gets a line when the cause of the widest wake changes and holds for two seconds
 function sigUpdate(dt) { if ((SIG.acc += dt) < 0.125) return; SIG.acc = 0; if (!EW.on) return; sigDraw();
-  const R = ewRanges(), echo = sigEcho(), why = S.docked || S.dead ? '' : sigWhy(R, echo), reach = Math.max(R.heard, echo, R.ir, R.eo);
+  const R = sigR(), echo = sigEcho(), why = S.docked || S.dead ? '' : sigWhy(R, echo), reach = Math.max(R.heard, echo, R.ir, R.eo);
   if (why !== SIG.why) { SIG.why = why; SIG.whyT = clockT; SIG.logged = false; }
   else if (!SIG.logged && clockT - SIG.whyT > 2 && why) { SIG.logged = true; log('wake: ' + (reach / 1000).toFixed(1) + ' km, ' + why.toLowerCase()); } SIG.reach = reach; }
 { const f = updateWar; updateWar = function (dt) { f(dt); if (!paused) sigUpdate(dt); }; }
 sigDraw();
 GUIDE.push(['Wake meter', '', '', 'Above the GUNS plate: how far raiders hear your radar or jammer, paint you on radar, see your heat and your gun flash. Red ticks are raiders.']);
-if (Q.has('debug')) window.__sig = { SIG, sigDraw, sigPanel, sigRaiders, sigEcho, sigWhy: () => sigWhy(ewRanges(), sigEcho()), R: () => ewRanges(), EW_SIG };
+if (Q.has('debug')) window.__sig = { SIG, sigDraw, sigPanel, sigRaiders, sigEcho, sigWhy: () => sigWhy(ewRanges(), sigEcho()), R: () => sigR(), EW_SIG };
 
 // ===== 12_zzclip.js =====
 // ---------- BM: wall clips in the log (in-game Claude's recommendation after the BL flight; Tov's note: "a fighter flew through a wall") ----------
@@ -6635,7 +6714,7 @@ const pct = v => Math.round(v * 100) + ' percent';
 function heatStep(dt) { const H = EW_SIG.heat; EW.radT = clamp(EW.radT + (EW.rad ? 1 : -1) * dt / H.radMove, 0, 1); if (S.dead) return;
   let g = 0; if (!S.docked) { if (!S.coast) g += H.thr * clamp(S.thr, 0, 1); if (S.boosting) g += H.boost; if (S.cruise > 0.5) g += H.cruise; if (S.lane) g += H.lane;
     g += Math.min(H.rcsMax, H.rcs * (S.rcsA || 0)); g += H.trim * Math.abs(S.trim || 0); }
-  const k = S.docked ? 1 / H.tauBay : (1 - EW.radT) / H.tauIn + EW.radT / H.tauOut; EW.heatG = g;
+  const k = (S.docked ? 1 / H.tauBay : (1 - EW.radT) / H.tauIn + EW.radT / H.tauOut) * (S.docked || !EW_BG.on ? 1 : 1 + EW_BG.heatShade * (1 - ORB.lit)); EW.heatG = g;   /* BT: the hull sheds heat faster in Gilad's shadow */
   EW.heat = clamp(EW.heat + (g - EW.heat * k) * dt, 0, 1);
   if (!EW.heatWarn && EW.heat >= H.warn) { EW.heatWarn = true; sound.cue('diag'); say('Heat high, ' + pct(EW.heat) + '. Radiators out, or ease off the throttle.'); log('heat: high, ' + pct(EW.heat) + ', radiators ' + (EW.rad ? 'out' : 'in')); }
   else if (EW.heatWarn && EW.heat < H.warn - 0.1) EW.heatWarn = false;
@@ -6970,6 +7049,15 @@ if (Q.has('debug')) window.__rng = { RB, rClear, rDepart, rInside, rngApply, rng
   approach: (d = 600) => { rSim(new THREE.Vector3(0, 0, -RB.hz - d), S.pos); S.q.copy(RB.DQ).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)); S.vel.set(0, 0, 0); S.thr = 0; S.spd = 0; },
   overPad: (h = 8) => { rSim(RB.pad.clone().setY(RB.floor + h), S.pos); S.q.copy(RB.DQ); S.vel.set(0, 0, 0); S.thr = 0; S.spd = 0; },
   state: () => ({ cleared: RB.cleared, phase: RB.phase, door: +RB.door.toFixed(2), docked: S.docked, at: S.dockAt, inside: rInside(0), local: rLocal(S.pos).toArray().map(Math.round), msl: S.msl, armor: S.armor, svc: !!CREW.svc, svcAt: CREW.svcAt && CREW.svcAt.id }) };
+
+// ===== 12_zzsky.js =====
+// ===== BT: the sun blinds your own EO/IR head too, and the backdrop summary goes in the log =====
+// Attacking out of the sun works both ways: a raider within a few degrees of the sun, seen from your seat, drops out of the gun head's view.
+{ const f = gunSees; gunSees = function (c, lim) { const k = f(c, lim); if (!k || !EW_BG.on) return k; const rel = gunRel(c, _gn1); if (rel.lengthSq() < 1) return k;
+    const a = rel.normalize().angleTo(SUN) / D2R; if (a >= EW_BG.ir.sun0 + 2) return k;
+    if (bgSphere(S.pos, rel, PC, PR * 1.03) < Infinity || bgSphere(S.pos, rel, ORB.moon, MOON_R) < Infinity) return k;   /* Gilad or the moon covers the sun */
+    if (clockT - (GUN.glareT || -99) > 10) { GUN.glareT = clockT; log('EO/IR: sun glare, ' + known(c).name + ' ' + a.toFixed(1) + ' deg from the sun'); } return ''; }; }
+{ let last = ''; const f = endFlight; endFlight = function () { const s = bgSummary(); if (s && s !== last) { last = s; log(s); } return f.apply(this, arguments); }; }
 
 // ===== 13_audio.js =====
 // ---------- sound: engine, boost, cruise, lane, recorded radio voices placed by direction, a light radio filter, scope tones ----------

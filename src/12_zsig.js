@@ -21,14 +21,20 @@ function sigWhy(R, echo = 0) { const boost = S.boosting || S.cruiseOn || !!S.lan
   return boost ? 'BOOST HEAT' : S.thr > 0.35 ? 'THROTTLE HEAT' : 'QUIET'; }
 // raiders the receiver hears, nearest first, as distances in metres
 function sigRaiders() { const seen = new Set(), L = []; for (const m of EW.em || []) { if (!m.hostile || m.jam || seen.has(m.c)) continue; seen.add(m.c); if (m.d < SIG_MAX) L.push(m.d); } return L.sort((a, b) => a - b); }
+// BT: the backdrop the nearest raider the receiver hears sees you against, and the ranges it uses with it (ewBg in 11_xewbg.js)
+function sigBg() { let best = null, bd = SIG_MAX; for (const m of EW.em || []) { const e = m.c.ent; if (!m.hostile || m.jam || !e || e.dead || e.gone || m.d >= bd) continue; bd = m.d; best = e; }
+  SIG.bg = best ? ewBg(best) : null; return SIG.bg; }
+const sigR = () => { const B = sigBg(); return B ? ewRangesBg(B) : ewRanges(); };
 // ECHO: the nearest raider whose radar the receiver hears, and how far that radar paints you at your present aspect (ewOwn's RDR test)
 function sigEcho() { let best = null, bd = SIG_MAX; for (const m of EW.em || []) { const e = m.c.ent; if (!m.hostile || m.jam || !e || e.dead || e.gone || e.dark || m.c.dark || m.d >= bd) continue; bd = m.d; best = e; }
-  if (!best) { SIG.face = ''; return 0; } SIG.face = ewFace(_ewa.copy(best.obj.position).sub(S.pos).normalize()); return ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(best); }   /* BR: which face of your ship that radar sees */
-function sigDraw() { const g = sigG, W = 256, H = 256, R = ewRanges(), rd = sigRaiders(), dock = S.docked || S.dead, near = rd.length ? rd[0] : Infinity;
+  if (!best) { SIG.face = ''; return 0; } SIG.face = ewFace(_ewa.copy(best.obj.position).sub(S.pos).normalize()); return ewPow('S') > 0 ? ewBurn('S') : EW_RADAR * ewAspect(best) * ewBg(best).r; }   /* BR: which face of your ship that radar sees */
+function sigDraw() { const g = sigG, W = 256, H = 256, R = sigR(), rd = sigRaiders(), dock = S.docked || S.dead, near = rd.length ? rd[0] : Infinity;
   const echo = sigEcho(), rows = [['EMIT', R.heard], ['ECHO', echo], ['HEAT', R.ir], ['FLASH', R.eo]], reach = dock ? 0 : Math.max(R.heard, echo, R.ir, R.eo), why = dock ? (S.dead ? '' : 'IN BAY') : sigWhy(R, echo);
-  const key = [dock, rows.map(r => Math.round(r[1] / 50)).join(','), rd.map(d => Math.round(d / 100)).join(','), why].join('|'); if (key === SIG.key) return; SIG.key = key;
+  const bgK = !dock && SIG.bg ? SIG.bg.key : '';
+  const key = [dock, bgK, rows.map(r => Math.round(r[1] / 50)).join(','), rd.map(d => Math.round(d / 100)).join(','), why].join('|'); if (key === SIG.key) return; SIG.key = key;
   g.clearRect(0, 0, W, H); g.fillStyle = '#0a141c'; g.fillRect(0, 0, W, H); g.strokeStyle = '#6fc8ff'; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
   const inside = !dock && reach > near; g.textAlign = 'left'; g.font = '700 26px Oxanium, sans-serif'; g.fillStyle = DIM; g.fillText('WAKE', 14, 36);
+  if (bgK) { g.font = '600 14px Oxanium, sans-serif'; g.fillStyle = bgK === 'SPACE' ? DIM : '#9fe0a0'; g.fillText(bgK, 92, 34); g.font = '700 26px Oxanium, sans-serif'; }   /* BT: what the nearest raider sees behind you */
   g.textAlign = 'right'; g.font = '700 30px Oxanium, sans-serif'; g.fillStyle = dock ? DIM : inside ? RD : reach > 10000 ? AM : '#9fe0a0';
   g.fillText(dock ? '--' : (reach < 9950 ? (reach / 1000).toFixed(1) : Math.round(reach / 1000)) + ' KM', W - 14, 38);
   // the scale: grid lines and their labels
@@ -50,10 +56,10 @@ function sigDraw() { const g = sigG, W = 256, H = 256, R = ewRanges(), rd = sigR
   sigT.needsUpdate = true; }
 // eight times a second; the flight log gets a line when the cause of the widest wake changes and holds for two seconds
 function sigUpdate(dt) { if ((SIG.acc += dt) < 0.125) return; SIG.acc = 0; if (!EW.on) return; sigDraw();
-  const R = ewRanges(), echo = sigEcho(), why = S.docked || S.dead ? '' : sigWhy(R, echo), reach = Math.max(R.heard, echo, R.ir, R.eo);
+  const R = sigR(), echo = sigEcho(), why = S.docked || S.dead ? '' : sigWhy(R, echo), reach = Math.max(R.heard, echo, R.ir, R.eo);
   if (why !== SIG.why) { SIG.why = why; SIG.whyT = clockT; SIG.logged = false; }
   else if (!SIG.logged && clockT - SIG.whyT > 2 && why) { SIG.logged = true; log('wake: ' + (reach / 1000).toFixed(1) + ' km, ' + why.toLowerCase()); } SIG.reach = reach; }
 { const f = updateWar; updateWar = function (dt) { f(dt); if (!paused) sigUpdate(dt); }; }
 sigDraw();
 GUIDE.push(['Wake meter', '', '', 'Above the GUNS plate: how far raiders hear your radar or jammer, paint you on radar, see your heat and your gun flash. Red ticks are raiders.']);
-if (Q.has('debug')) window.__sig = { SIG, sigDraw, sigPanel, sigRaiders, sigEcho, sigWhy: () => sigWhy(ewRanges(), sigEcho()), R: () => ewRanges(), EW_SIG };
+if (Q.has('debug')) window.__sig = { SIG, sigDraw, sigPanel, sigRaiders, sigEcho, sigWhy: () => sigWhy(ewRanges(), sigEcho()), R: () => sigR(), EW_SIG };

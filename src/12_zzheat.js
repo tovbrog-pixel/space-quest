@@ -14,7 +14,7 @@ const pct = v => Math.round(v * 100) + ' percent';
 function heatStep(dt) { const H = EW_SIG.heat; EW.radT = clamp(EW.radT + (EW.rad ? 1 : -1) * dt / H.radMove, 0, 1); if (S.dead) return;
   let g = 0; if (!S.docked) { if (!S.coast) g += H.thr * clamp(S.thr, 0, 1); if (S.boosting) g += H.boost; if (S.cruise > 0.5) g += H.cruise; if (S.lane) g += H.lane;
     g += Math.min(H.rcsMax, H.rcs * (S.rcsA || 0)); g += H.trim * Math.abs(S.trim || 0); }
-  const k = S.docked ? 1 / H.tauBay : (1 - EW.radT) / H.tauIn + EW.radT / H.tauOut; EW.heatG = g;
+  const k = (S.docked ? 1 / H.tauBay : (1 - EW.radT) / H.tauIn + EW.radT / H.tauOut) * (S.docked || !EW_BG.on ? 1 : 1 + EW_BG.heatShade * (1 - ORB.lit)); EW.heatG = g;   /* BT: the hull sheds heat faster in Gilad's shadow */
   EW.heat = clamp(EW.heat + (g - EW.heat * k) * dt, 0, 1);
   if (!EW.heatWarn && EW.heat >= H.warn) { EW.heatWarn = true; sound.cue('diag'); say('Heat high, ' + pct(EW.heat) + '. Radiators out, or ease off the throttle.'); log('heat: high, ' + pct(EW.heat) + ', radiators ' + (EW.rad ? 'out' : 'in')); }
   else if (EW.heatWarn && EW.heat < H.warn - 0.1) EW.heatWarn = false;
