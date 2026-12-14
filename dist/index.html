@@ -3935,7 +3935,7 @@ function rwrMute() { RWR.mute = clockT + 20; say('Warning sound muted for 20 sec
 const TRK = { t: -99, rows: [] };
 function tracks() { if (clockT - TRK.t < 0.1 && TRK.rows.length) return TRK.rows; TRK.t = clockT; const radar = !S.emcon, link = fleetLink(), rows = TRK.rows = []; _lq.copy(S.q).invert();
   for (const c of CONTACTS) { if (!c.obj.visible) continue; let p = (c.obj === station ? station.localToWorld(BAY.c.clone()) : worldPos(c.obj, new THREE.Vector3())).sub(craft.position), d = p.length();   /* Shilo shows at her fighter bay (build BD: docked, the plot put her hub 1.4 km away) */ if (d > 60000) continue;
-    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
+    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000 && rdrHolds(c, p, d);   /* build BW: pulsed loses targets in clutter, Doppler in its notch (12_zzradar.js) */
     let src = null, rp = p, id = sq;
     let lnk = link && fleetSees(c.obj), lage = 0;   // the fleet's radars hold this contact and pass it to you
     let lp = null; if (EW.on && link) { const lt = ewLinkTrack(c, p, lnk && EW.link === 'up'); lnk = !!lt; if (lt && lt.age > 0) { lage = lt.age; lp = lt.p; } }   /* link jammed (11_xew.js): the last linked position, ageing */
@@ -3997,7 +3997,7 @@ function drawScreens() {
     { g.font = '600 18px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
       for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 20)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
     const link = fleetLink(); g.textAlign = 'center';   /* the screen is round: titles sit centred at the top and bottom, inside the disc */
-    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W / 2, 66);
+    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE ' + (RDR.mode === 'doppler' ? 'DOPPLER' : 'PULSED'), W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : '') + (S.emcon ? '  ' + (RDR.mode === 'doppler' ? 'DOP' : 'PLS') + ' SET' : ''), W / 2, 66);
     g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = EW.link === 'up' ? '#9fe0a0' : EW.link === 'lost' ? RD : AM; g.fillText(ewLinkText(), W / 2, 458); if (ftab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
   drawEW();   /* the left screen: the EW panel (12_ew_panel.js) since build AK, 8 Dec 2026. Fleet status moved to the WING tab of the traffic list. */
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
@@ -4031,7 +4031,9 @@ function drawScreens() {
     g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px Oxanium"; // the first three tiles are touch buttons in the headset (12_point.js): radar on or off, radar range, jammer
     [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? (EW.mode === 'spot' ? 'SPOT ' + EW.band : 'BARRAGE') : 'OFF', S.jam], ['ASSIST', S.coast ? 'COAST' : S.assist ? 'ON' : 'OFF', !S.assist || S.coast], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
-      if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24); }); g.lineWidth = 1;
+      if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24);
+      if (i === 0) { const dop = RDR.mode === 'doppler'; g.fillStyle = 'rgba(255,190,90,0.12)'; g.fillRect(x + 104, y - 18, 46, 44); g.strokeStyle = '#ffbe5a'; g.lineWidth = 2; g.strokeRect(x + 104, y - 18, 46, 44); g.lineWidth = btn ? 2 : 1;   /* build BW: the radar mode switch, a box of its own on the RADAR tile */
+        g.font = "700 15px Oxanium"; g.fillStyle = dop ? AM : CY; g.textAlign = 'center'; g.fillText(dop ? 'DOP' : 'PLS', x + 127, y + 2); g.font = "600 11px Oxanium"; g.fillStyle = DIM; g.fillText('MODE', x + 127, y + 18); g.textAlign = 'left'; g.font = "700 18px Oxanium"; } }); g.lineWidth = 1;
     t.needsUpdate = true; }
   if (CREW.diag) { drawDiag(); drawDiagList(); }
 }
@@ -4338,7 +4340,7 @@ function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === rwrM) return ewRwrAt(u.x, u.y);   /* a strobe jams its band; the MUTE button on the strip below mutes (build AK) */
   if (m === SCR.nav.m) return ewPanelAt(u.x, u.y);   /* the EW panel's mode and band buttons */
   if (m === SCR.tgt.m) return { key: 'tgt', act: stepRearCam };
-  if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 38) / 68); return x > 330 && x < 506 && i >= 0 && i <= 3 && (y - 38) % 68 < 56 ? { key: 'stat' + i, act: [toggleEmcon, stepRadarRange, toggleJam, toggleAssist][i] } : null; }
+  if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 38) / 68); return x > 330 && x < 506 && i >= 0 && i <= 3 && (y - 38) % 68 < 56 ? { key: 'stat' + i, act: i === 0 && x > 440 ? () => rdrSet(null, 'switch') : [toggleEmcon, stepRadarRange, toggleJam, toggleAssist][i], ...(i === 0 && x > 440 ? { key: 'rdrmode' } : {}) } : null; }   /* build BW: the PLS / DOP box on the RADAR tile switches the radar mode */
   return null; }
 // called once per hand per frame from the headset input loop; returns true while that hand is on a panel
 function ptTouch(ctrl, h) { ctrl.localToWorld(PT.tip.set(0, 0, -FINGER)); let best = null;
@@ -5624,12 +5626,12 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
 if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => aiRefill(), talk: t => aiTalk(t), opts: () => aiShiloOptions().list.map(o => o.label), radio: () => ({ q: radioQ.map(x => x.text || x.id), cur: radioCur && (radioCur.text || radioCur.id) }) };
 
 // ===== 12_zbrief.js =====
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS and BT) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT and BW) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM to BT, 13 Dec 2026; BM to BV never flew, so BT carries all their test items. BT is BV (BS plus Gilgal range station) plus backdrop clutter for every enemy sensor)
+DESIGN BRIEF (written by the designer for builds BM to BW, 14 Dec 2026; BM to BT never flew, so BW carries all their test items. BW is BT (BV plus backdrop clutter for every enemy sensor) plus a PULSED / DOPPLER switch on Tov's own radar)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -5699,6 +5701,14 @@ DESIGN BRIEF (written by the designer for builds BM to BT, 13 Dec 2026; BM to BV
 - The WAKE meter shows the nearest raider's backdrop by its title and draws its bars with that raider's factors.
 - Log lines: "EW backdrop: NAME found you by RDR/IR/EO against KEY at N m (radar xA, heat xB, sight xC)" and "... lost you against KEY", with +ROCKS and +HOME tags; at flight end "EW backdrop: raider-seconds holding you by backdrop".
 - Watch and report: count finds and losses by backdrop; whether Tov used the sun, Gilad's shadow or the rings on purpose (his words or his flight path); whether raids near Shilo feel easier (home and Gilad factors both cut raider radar there); whether the EW training cases and tactical runs still play fair; every sun glare line from his gun head. Combat design has not started, so say which factor looks too strong or too weak, with the lines that show it.
+
+4f. New in BW: Tov's radar has a PULSED / DOPPLER switch (Tov asked 14 Dec whether he should be able to switch, and said yes to the proposal)
+- His radar reaches 40 km. PULSED ranges every target, parked and slow craft included, but loses targets against what lies behind them as he sees them: Gilad 0.45 of range, the moon 0.6, thick rings down to 0.5, the sun within 5 degrees 0.6. DOPPLER keeps 0.9 against Gilad and 0.95 against the moon, but a target moving under 25 m/s along his line of sight (beaming him, or parked) fades to a quarter range, fully back by 45 m/s. These are BT's EW_BG.rdr factors and the raiders' own notch rule, read from his side. Near Shilo or Yehoshua both modes take 0.85; a target among the ring rocks loses up to 0.6 more. Ships bigger than a fighter count 2.5 times.
+- A contact his radar holds stays held until it is 15 % beyond the range, and coasts 3 s after that. One that drops goes to the link, eyes inside 4 km, or a bearing strobe.
+- Raider receivers tell the modes apart. A regular or veteran raider attacking him from 6 to 25 km out with his radar on reads it once per mode: against Doppler it cranks onto his beam, closing at about 18 m/s, for up to 20 s; against pulsed it slides across to put Gilad behind itself as he sees it, for up to 25 s, if Gilad looks wider than 8 degrees and the raider is within 70 degrees of it. Then it presses in. Rookies do not.
+- Switch: the PLS / DOP box on the right of the RADAR tile (status screen), Shift+E, voice "Computer, radar Doppler", "radar pulsed", "switch to pulsed", "Doppler mode", "doppler radar on" (also turns the radar on), "radar mode" (flips it), "radar status". The plot title reads RADAR ACTIVE PULSED or DOPPLER. The mode holds while passive and across restarts; the first flight starts in PULSED.
+- Log lines: "RADAR mode: X (switch / key / voice)", "RADAR: lost NAME at N km, Doppler notch, V m/s along your line" or "..., GILAD clutter, pulsed x0.45", "RADAR: NAME back at N km", "EW: NAME reads your X radar at N km: cranking onto your beam / sliding across to put Gilad behind it", "EW: NAME presses in", and at flight end "RADAR summary".
+- Watch and report: how often and when he switched, and whether the switch suited the backdrop; count losses by reason; whether raiders' cranks and dives worked on him (how long they stayed off his scope); whether a gun radar cue failed because the mode lost the target; and which number looks too strong or too weak.
 
 5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
@@ -6060,9 +6070,9 @@ Rules:
 async function aiTalkIns(heard, unclear) { if (AI.talkBusy) return; AI.talkBusy = true; say('To the instructor: ' + heard);
   try { const sys = AI_WORLD + `
 Your job now: you are the EW instructor flying with the pilot on a training flight. He just asked you something. Answer like a calm instructor in one to three short spoken sentences, with numbers where they help. Use only the facts and rules below and in the picture.
-EW rules of this sim: bands S (search radar), T (track / fire control), L (data link), M (missile seeker). Spot jamming puts full power on one band; barrage spreads a quarter on each, so burn-through doubles. Burn-through (inside it the victim sees through your noise): search ${EW_BT.S} m, track ${EW_BT.T} m, seeker ${EW_BT.M} m. A raider's radar finds you out to ${EW_RADAR / 1000} km when not jammed; Doppler radars (Orev) lose you when you fly across their line of sight (the notch), pulsed radars (Orev-B, Zevach) see you best nose-on. Hostile receivers hear your radar out to ${EW_HEAR.radar / 1000} km and your jammer out to ${EW_HEAR.jam / 1000} km, a bearing only; two raiders hearing you cross bearings into a fix. Linked raiders share what any one of them sees (a cue); jamming their link breaks that. Your heat (throttle, boost) and flash (guns, lights) give you away at close range. EMCON means your radar is off.
+EW rules of this sim: bands S (search radar), T (track / fire control), L (data link), M (missile seeker). Spot jamming puts full power on one band; barrage spreads a quarter on each, so burn-through doubles. Burn-through (inside it the victim sees through your noise): search ${EW_BT.S} m, track ${EW_BT.T} m, seeker ${EW_BT.M} m. A raider's radar finds you out to ${EW_RADAR / 1000} km when not jammed; Doppler radars (Orev) lose you when you fly across their line of sight (the notch), pulsed radars (Orev-B, Zevach) see you best nose-on. Hostile receivers hear your radar out to ${EW_HEAR.radar / 1000} km and your jammer out to ${EW_HEAR.jam / 1000} km, a bearing only; two raiders hearing you cross bearings into a fix. Linked raiders share what any one of them sees (a cue); jamming their link breaks that. Your heat (throttle, boost) and flash (guns, lights) give you away at close range. EMCON means your radar is off. The pilot's own radar (40 km) has two modes he switches: PULSED ranges everything, parked and slow craft included, but Gilad behind a target cuts it to 0.45 of its range, the moon 0.6, thick rings 0.5, the sun 0.6; DOPPLER keeps 0.9 against Gilad but drops to a quarter range on any target moving under 25 m/s along his line of sight (beaming him or sitting still). Raider receivers tell the modes apart: regular and veteran raiders crank onto his beam against Doppler and slide in front of Gilad against pulsed.
 Do not use the response JSON for anything but the spoken answer; action is always "none".` + AI_UNCLEAR.replace('Shofar One, say again', 'Say again?');
-    const R = ewRanges(), ins = 'Training: ' + (EWT.id ? ewtName(EWT.id) : 'none') + '. Instructor last said: ' + (INS.text || 'nothing') + '. Faults so far: ' + (INS.faults.slice(-5).map(f => f.f).join(', ') || 'none') + '.\nPilot EW: radar ' + (S.emcon ? 'off (EMCON)' : 'on') + ', jammer ' + (S.jam ? EW.mode + (EW.mode === 'spot' ? ' ' + EW.band : '') : 'off') + ', throttle ' + Math.round(S.thr * 100) + '%' + (S.boosting ? ', boosting' : '') + '. Hull heat ' + Math.round(EW.heat * 100) + '%, radiators ' + (EW.rad ? 'out' : 'in') + (S.coast ? ', coasting with engines cold' : '') + '. Own signature now: heat ' + (R.ir / 1000).toFixed(1) + ' km, flash ' + (R.eo / 1000).toFixed(1) + ' km, heard ' + (R.heard / 1000).toFixed(1) + ' km.\nWho has him: ' + ((EW.seenL || []).map(x => x.name + ' by ' + x.how).join(', ') || (EW.seenLast && clockT - EW.seenLast.t < 30 ? 'lately ' + EW.seenLast.name + ' by ' + EW.seenLast.how : 'nobody')) + '.';
+    const R = ewRanges(), ins = 'Training: ' + (EWT.id ? ewtName(EWT.id) : 'none') + '. Instructor last said: ' + (INS.text || 'nothing') + '. Faults so far: ' + (INS.faults.slice(-5).map(f => f.f).join(', ') || 'none') + '.\nPilot EW: radar ' + (S.emcon ? 'off (EMCON)' : 'on') + ', radar mode ' + RDR_NAME[RDR.mode] + ', jammer ' + (S.jam ? EW.mode + (EW.mode === 'spot' ? ' ' + EW.band : '') : 'off') + ', throttle ' + Math.round(S.thr * 100) + '%' + (S.boosting ? ', boosting' : '') + '. Hull heat ' + Math.round(EW.heat * 100) + '%, radiators ' + (EW.rad ? 'out' : 'in') + (S.coast ? ', coasting with engines cold' : '') + '. Own signature now: heat ' + (R.ir / 1000).toFixed(1) + ' km, flash ' + (R.eo / 1000).toFixed(1) + ' km, heard ' + (R.heard / 1000).toFixed(1) + ' km.\nWho has him: ' + ((EW.seenL || []).map(x => x.name + ' by ' + x.how).join(', ') || (EW.seenLast && clockT - EW.seenLast.t < 30 ? 'lately ' + EW.seenLast.name + ' by ' + EW.seenLast.how : 'nobody')) + '.';
     const user = 'Live picture now:\n' + aiState() + '\n' + ins + '\nContacts from the pilot: ' + aiContacts() + '\n\nThe pilot ' + (unclear ? 'said (these words matched no command and speech recognition may have garbled them; ask him naturally what he meant, or leave reply empty if he plainly is not talking to you)' : 'asked') + ': "' + heard.replace(/"/g, "'") + '"';
     const out = await aiCall(sys, [...(AI.histS.ins || []).slice(-6), { role: 'user', content: user }], AI_ACT_SCHEMA, 900, 'instructor');
     if (!out) { insSpeak('Say again?', 'step'); return; } if (!out.reply) { log('AI TALK instructor: "' + heard + '" -> no answer'); return; }
@@ -6854,6 +6864,105 @@ if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { const g = n
   try { navigator.permissions.query({ name: 'microphone' }).then(p => { log('mic permission: ' + p.state); p.onchange = () => { let vr = false; try { vr = renderer.xr.isPresenting; } catch (e) {} log('mic permission changed to ' + p.state + (vr ? ' (headset session on)' : '')); }; }).catch(() => {}); } catch (e) {}
   let seen = null, st = ''; setInterval(() => { const t = VOICE.stream && VOICE.stream.getAudioTracks()[0]; if (!t) return; const now = t.readyState + (t.muted ? ', silent' : '');
     if (t !== seen) { seen = t; st = now; return; } if (now !== st) { st = now; log('microphone track is now ' + now + ' (' + (t.label || 'unnamed') + ')'); } }, 1000); }
+
+// ===== 12_zzradar.js =====
+// ===== YOUR RADAR: PULSED OR DOPPLER (build BW, 14 Dec 2026) =====
+// Tov asked on 14 Dec whether he should be able to switch his own radar between pulsed and Doppler, and said yes to the proposal:
+// - PULSED: ranges every target, slow and parked ones included, but loses them against Gilad's ground, the moon, the rings and the sun.
+// - DOPPLER: sorts movers out of the ground return, so Gilad barely hurts it, but drops anything whose speed along your line of sight is under
+//   25 m/s (the notch), the same rule the raiders' Orev Doppler radars use on you. A raider that beams you, or sits still, fades to a quarter range.
+// - Enemy receivers tell the two apart. A regular or veteran raider attacking you from beyond 6 km reads your mode: against Doppler it cranks onto
+//   your beam for up to 20 s; against pulsed it slides across so Gilad sits behind it as you see it, for up to 25 s. Then it presses in.
+// The backdrop factors are BT's (EW_BG.rdr in 11_xewbg.js), read from your side: the ray runs from you through the target and on. First-pass numbers.
+// Switch: the small PLS / DOP box on the RADAR tile (status screen), Shift+E, or voice "Computer, radar Doppler" / "radar pulsed" / "radar mode".
+// The mode holds while the radar is passive and across restarts. Log lines start "RADAR". ?noew turns it off with the rest of EW.
+const RDR = { mode: 'pulse', secs: { pulse: 0, doppler: 0 }, acc: 0, st: new Map(), h: new Map(), v: new Map(), c: new Map(), lost: { clutter: 0, notch: 0 }, sw: 0, crank: 0, dive: 0, sayT: -99 };
+const RDR_K = { range: 40000, coast: 3, big: 2.5, notchFloor: 0.25, notchSpan: 20, inRing: 0.6, ringH: 500,
+  tac: { xp: 0.5, near: 6000, crank: 20, dive: 25, closing: 18, giladMin: 8, diveMax: 70 } };
+const RDR_NAME = { pulse: 'pulsed', doppler: 'Doppler' };
+const _ru = new THREE.Vector3(), _rt = new THREE.Vector3(), _rp = new THREE.Vector3();
+// the target's velocity in the fleet frame (the background a Doppler radar filters against): its own, or measured from its track
+function rdrVel(c, tp) { const e = c.ent || c.obj.userData.ent; if (e && e.vel && !e.dead) return e.vel;
+  let m = RDR.v.get(c); if (!m) { RDR.v.set(c, m = { p: tp.clone(), t: clockT, v: new THREE.Vector3() }); return m.v; }
+  if (clockT - m.t > 0.25) { m.v.copy(tp).sub(m.p).divideScalar(clockT - m.t); m.p.copy(tp); m.t = clockT; } return m.v; }
+// The share of your radar's range at which it holds this contact, with what cost it: { f, key (backdrop behind it), notch, vr }.
+// rel: the contact relative to you; d: its distance.
+function rdrFactor(c, rel, d) { const now = c && RDR.c.get(c); if (now && clockT - now.t < 0.2 && now.mode === RDR.mode) return now;
+  const R = { f: 1, key: 'SPACE', notch: false, vr: 0, t: clockT, mode: RDR.mode }; if (c) RDR.c.set(c, R); if (!EW.on || d < 1) return R;
+  const G = EW_BG.rdr, dop = RDR.mode === 'doppler', u = _ru.copy(rel).divideScalar(d), tp = _rt.copy(rel).add(S.pos), e = c && (c.ent || c.obj.userData.ent);
+  let f = 1;
+  if (EW_BG.on) { const tg = bgSphere(tp, u, PC, PR * 1.03), tm = bgSphere(tp, u, ORB.moon, MOON_R), tb = Math.min(tg, tm);
+    const ax = ORB.axis, den = u.dot(ax); let dens = 0;
+    if (Math.abs(den) > 1e-4) { const t = _rp.copy(PC).sub(tp).dot(ax) / den; if (t > 0 && t < tb) { dens = ringDens(_rp.copy(tp).addScaledVector(u, t).distanceTo(PC)); } }
+    if (dens > 0.05) { R.key = 'RINGS'; f = 1 - G.ring * dens; }
+    else if (tb < Infinity) { const gil = tg <= tm; R.key = gil ? 'GILAD' : 'MOON'; f = gil ? (dop ? G.groundDoppler : G.groundPulse) : (dop ? G.moonDoppler : G.moonPulse); }
+    else if (u.angleTo(SUN) / D2R < G.sunDeg) { R.key = 'SUN'; f = G.sun; }
+    // a target among the ring rocks hides in them; one near Shilo or Yehoshua hides in the busy band
+    { const h = _rp.copy(tp).sub(PC).dot(ax); if (Math.abs(h) < RDR_K.ringH) { const rd = ringDens(_rp.copy(tp).sub(PC).addScaledVector(ax, -h).length()); if (rd > 0.05) { f *= 1 - RDR_K.inRing * rd; R.key += ' +ROCKS'; } } }
+    if (tp.length() < EW_BG.homeR || tp.distanceTo(yehoshua.position) < EW_BG.homeR) { f *= G.home; R.key += ' +HOME'; } }
+  if (dop) { R.vr = Math.abs(rdrVel(c, tp).dot(u)); const k = clamp((R.vr - EW_NOTCH) / RDR_K.notchSpan, 0, 1); if (k < 1) R.notch = true; f *= RDR_K.notchFloor + (1 - RDR_K.notchFloor) * k; }
+  else if (c) rdrVel(c, tp);   /* keep the measured track warm, so a switch to Doppler reads a fresh speed */
+  const small = e ? e.kind === 'fighter' || !!e.drone : c.kind === 'F'; R.f = Math.min(1, f * (small ? 1 : RDR_K.big)); return R; }
+function rdrRange(c, rel, d) { return RDR_K.range * rdrFactor(c, rel, d).f; }
+// Does your radar hold this contact? One it holds keeps it until it falls 15 % further out, and the track coasts for 3 s after that
+// (a raider jinking through the notch edge would otherwise blink on and off several times a second).
+function rdrHolds(c, rel, d) { const last = RDR.h.get(c), held = last != null && clockT - last < RDR_K.coast;
+  if (d < rdrRange(c, rel, d) * (held ? 1.15 : 1)) { RDR.h.set(c, clockT); return true; } return held; }
+// ----- the switch -----
+function rdrSet(mode, why) { if (!mode) mode = RDR.mode === 'pulse' ? 'doppler' : 'pulse'; if (mode === RDR.mode) { say('Radar already ' + RDR_NAME[mode]); return; }
+  RDR.mode = mode; RDR.sw++; RDR.c.clear(); RDR.h.clear(); sound.cue('radar'); TRK.t = -99;
+  say('Radar mode: ' + RDR_NAME[mode] + (mode === 'doppler' ? '. Movers stand out of the ground; anything beaming you or sitting still fades.' : '. Ranges everything, but loses targets against Gilad, the rings and the sun.') + (S.emcon ? ' Radar is passive.' : ''));
+  log('RADAR mode: ' + RDR_NAME[mode] + (why ? ' (' + why + ')' : '') + ', radar ' + (S.emcon ? 'passive' : 'active')); }
+addEventListener('keydown', e => { if (e.code !== 'KeyE' || !e.shiftKey) return; e.stopImmediatePropagation(); if (e.repeat || comm.open || (typeof KB !== 'undefined' && KB.on)) return; rdrSet(null, 'key'); }, true);   /* plain E still turns the radar on and off */
+// ----- every quarter second: time in each mode, and hostiles that drop off or come back, with the reason -----
+{ const f = ewUpdate; ewUpdate = function (dt) { f(dt); if (!EW.on || paused) return; if ((RDR.acc += dt) < 0.25) return; RDR.acc = 0;
+    if (!S.emcon && !S.docked && !S.dead) RDR.secs[RDR.mode] += 0.25;
+    for (const c of CONTACTS) { const e = c.ent; if (!e || e.fac !== 'mid' || e.dead || e.gone || !c.obj.visible) { RDR.st.delete(c); continue; }
+      const rel = worldPos(c.obj, _rp).sub(craft.position), d = rel.length(); if (S.emcon || S.docked || d > RDR_K.range) { RDR.st.delete(c); continue; }
+      const F = rdrFactor(c, rel, d), held = rdrHolds(c, rel, d), was = RDR.st.get(c); RDR.st.set(c, held); if (was === undefined || was === held) continue;
+      const nm = c.name, why = F.notch && F.f < 0.9 ? 'Doppler notch, ' + Math.round(F.vr) + ' m/s along your line' : F.key.split(' ')[0] + ' clutter, ' + RDR_NAME[RDR.mode] + ' x' + F.f.toFixed(2);
+      if (!held) { RDR.lost[F.notch && RDR.mode === 'doppler' ? 'notch' : 'clutter']++;
+        log('RADAR: lost ' + nm + ' at ' + (d / 1000).toFixed(1) + ' km, ' + why + ' (' + RDR_NAME[RDR.mode] + ')');
+        if (clockT - RDR.sayT > 6 && d < 30000) { RDR.sayT = clockT; say('Radar lost ' + nm + (F.notch && RDR.mode === 'doppler' ? ' in the notch' : ' against ' + F.key.split(' ')[0].toLowerCase() + ' clutter')); } }
+      else log('RADAR: ' + nm + ' back at ' + (d / 1000).toFixed(1) + ' km (' + RDR_NAME[RDR.mode] + ', x' + F.f.toFixed(2) + ', ' + F.key + ')'); } }; }
+// ----- raiders read your mode off their receivers -----
+const _rk = new THREE.Vector3(), _rw = new THREE.Vector3(), _rg = new THREE.Vector3();
+function rdrTac(e, want, spd) { if (!EW.on || e.fac !== 'mid' || e.kind !== 'fighter' || e.drone || e.dead || !e.tgt || !e.tgt.isPlayer || e.st !== 'attack' || S.emcon || S.dead || S.docked) return null;
+  const P = e.obj.position, d = P.distanceTo(S.pos), T = RDR_K.tac; if (d < T.near || d > EW_HEAR.radar || raiderXp(e) < T.xp) return null;
+  const done = e._rdrDone || (e._rdrDone = {}); if (done[RDR.mode]) return null;
+  if (!e._rdrT || e._rdrT.mode !== RDR.mode) { e._rdrT = { mode: RDR.mode, t: clockT, said: false }; }
+  const K = e._rdrT; if (clockT - K.t > (RDR.mode === 'doppler' ? T.crank : T.dive)) { done[RDR.mode] = true; log('EW: ' + e.contact.name + ' presses in at ' + (d / 1000).toFixed(1) + ' km'); return null; }
+  const toYou = _rk.copy(S.pos).sub(P).divideScalar(d); let out = null, act = '';
+  if (RDR.mode === 'doppler') {   /* crank: put you on its beam, closing slowly enough to sit in your notch */
+    _rw.copy(want).addScaledVector(toYou, -want.dot(toYou)); if (_rw.lengthSq() < 1e-4) _rw.crossVectors(toYou, _rg.set(0, 1, 0)); _rw.normalize();
+    const s = clamp(T.closing / Math.max(spd || 150, 60), 0, 0.5); out = _rw.multiplyScalar(Math.sqrt(1 - s * s)).addScaledVector(toYou, s).normalize().clone(); act = 'cranking onto your beam'; }
+  else {   /* dive: slide across until Gilad sits behind it as you see it */
+    const pd = PC.distanceTo(S.pos), a = Math.asin(Math.min(1, PR / pd)) / D2R; if (a < T.giladMin) { done.pulse = true; return null; }
+    const g = _rg.copy(PC).sub(S.pos).divideScalar(pd), fromYou = _rw.copy(toYou).negate(), ang = fromYou.angleTo(g) / D2R;
+    if (ang > T.diveMax) { done.pulse = true; return null; }
+    if (ang < a * 0.7) return null;   /* already in front of the ground: fly in as normal */
+    out = _rw.copy(S.pos).addScaledVector(g, d * 0.9).sub(P).normalize().clone(); act = 'sliding across to put Gilad behind it'; }
+  if (!K.said) { K.said = true; RDR[RDR.mode === 'doppler' ? 'crank' : 'dive']++; log('EW: ' + e.contact.name + ' reads your ' + RDR_NAME[RDR.mode] + ' radar at ' + (d / 1000).toFixed(1) + ' km: ' + act); }
+  return out; }
+{ const f = flyFighter; flyFighter = function (e, dt, want, spd) { if (want) { const w = rdrTac(e, want, spd); if (w) want = w; } return f.call(this, e, dt, want, spd); }; }
+// a gun cue from your radar needs the radar to hold the target in this mode
+{ const f = gunRadarHas; gunRadarHas = function (c) { if (!f(c)) return false; const rel = worldPos(c.obj, _rp).sub(craft.position), d = rel.length(); return rdrHolds(c, rel, d); }; }
+// flight end: time in each mode and what each cost
+function rdrSummary() { const s = RDR.secs; if (!s.pulse && !s.doppler && !RDR.sw) return '';
+  return 'RADAR summary: active ' + Math.round(s.pulse) + ' s pulsed, ' + Math.round(s.doppler) + ' s Doppler; ' + RDR.sw + ' mode switches; hostiles lost ' + RDR.lost.clutter + ' times to clutter, ' + RDR.lost.notch + ' to the notch; raiders read your mode ' + RDR.crank + ' times cranking, ' + RDR.dive + ' times diving for Gilad'; }
+{ let last = ''; const f = endFlight; endFlight = function () { const s = rdrSummary(); if (s && s !== last) { last = s; log(s); } return f.apply(this, arguments); }; }
+// ----- voice: "Computer, radar Doppler", "switch to pulsed", "Doppler mode", "radar mode" (toggles), "what mode is the radar in" -----
+const RDR_DOP = '(?:doppler|dopler|doppla|dopple|doppel|dobbler|doppelr|toppler|dahpler)', RDR_PLS = '(?:pulsed|pulse|pulses|pulsing|pulsar|palsed|pulst)';
+const RDR_ON = m => { if (S.emcon && m) toggleEmcon(); };
+VC_CMDS.unshift(['EW', 'radar Doppler / pulsed', new RegExp('^(?:(?:set|switch|change|put|select|go|turn|make)(?: the)?(?: radar)?(?: mode)?(?: to| on| into)? |radar(?: mode)?(?: to)? |radar on )?(' + RDR_DOP + '|' + RDR_PLS + ')(?: radar)?(?: mode)?( on| active)?(?: please)?$'),
+    m => { const want = new RegExp('^' + RDR_DOP + '$').test(m[1]) ? 'doppler' : 'pulse'; if (want !== RDR.mode) rdrSet(want, 'voice'); else say('Radar already ' + RDR_NAME[want]); RDR_ON(!!m[2] || /radar on/.test(m.input)); }],
+  ['EW', 'radar mode (switch)', /^(?:radar mode|switch radar mode|toggle radar mode|change radar mode|flip radar mode|other radar mode|swap radar mode|radar mode switch)$/, () => rdrSet(null, 'voice')],
+  ['EW', 'radar status', /^(?:radar status|radar mode status|what(?: s| is) (?:the |my )?radar(?: mode)?(?: in| on| set to)?|which radar mode|radar report)$/, () => say('Radar ' + (S.emcon ? 'passive' : 'active') + ', ' + RDR_NAME[RDR.mode] + ' mode. ' + (S.emcon ? '' : 'Holding ' + tracks().filter(r => r.src === 'RDR' && r.grp === 1).length + ' hostiles.'))]);
+VC_FIXED.push('radar doppler', 'radar pulsed', 'radar mode', 'radar status');
+GUIDE.push(['Radar PULSED / DOPPLER', 'Shift+E', '', 'PLS / DOP box on the RADAR tile, or say "Computer, radar Doppler" / "radar pulsed". Pulsed loses targets against Gilad and the rings; Doppler loses anything beaming you or sitting still']);
+if (Q.has('debug')) window.__rdr = { RDR, RDR_K, rdrSet, rdrFactor, rdrRange, rdrHolds, rdrTac, rdrSummary, tracks: () => tracks().map(r => [r.c.name, r.src, Math.round(r.rng)]) };
+// the live AI's picture of the cockpit carries the radar state, so a station or Claude can answer "what mode am I in"
+{ const f = aiState; aiState = function () { let s = f.apply(this, arguments); try { s += '\nPlayer radar: ' + (S.emcon ? 'passive (EMCON)' : 'active') + ', ' + RDR_NAME[RDR.mode] + ' mode'; } catch (e) { } return s; }; }
 
 // ===== 12_zzrange.js =====
 // ===== GILGAL RANGE STATION (build BV, 13 Dec 2026) =====
