@@ -293,11 +293,12 @@ function updatePod(dt) {
   const j = pod.state === 'track' ? pod.fov * D2R * 0.012 : 0;
   _pd.copy(pod.loc).add(new THREE.Vector3((Math.random() - 0.5) * j, (Math.random() - 0.5) * j, 0)).normalize().applyQuaternion(S.q);
   podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
+const _pdT = new THREE.Vector3(), _pdC = new THREE.Vector3();   /* BX: the target camera's depth starts at 30% of the range to its target */
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
   if (pod.bay || (!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
   const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible], lv = leadRing.visible;
   hud.visible = bracket.visible = listPanel.visible = capPanel.visible = leadRing.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
-  renderer.setRenderTarget(podRT); renderer.render(scene, podCam); renderer.setRenderTarget(prev);
+  renderer.setRenderTarget(podRT); drawScene(podCam, { flat: true, noShadow: true, pod: pod.rear || !target ? 1 : target.obj.getWorldPosition(_pdT).distanceTo(podCam.getWorldPosition(_pdC)) }); renderer.setRenderTarget(prev);
   renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; [hud.visible, bracket.visible, listPanel.visible, capPanel.visible] = hv; leadRing.visible = lv; }
 // what you actually know about a contact: a dark ship stays unknown until your camera holds it close or it answers a challenge
 function known(c) { if (!c || !c.sq || c.sq.mode !== 'silent' || c.vox) return { name: c ? c.name : '', he: c ? c.he : '', cls: c ? c.cls : '', short: c ? c.name : '' };

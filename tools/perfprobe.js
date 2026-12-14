@@ -24,7 +24,7 @@ const SPOTS = {
 const PROBE = `(() => {
   const gl = renderer.getContext(), fin = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   const time = (fn, n = 3) => { fn(); fin(); const t = []; for (let i = 0; i < n; i++) { const t0 = performance.now(); fn(); fin(); t.push(performance.now() - t0); } t.sort((a, b) => a - b); return +t[n >> 1].toFixed(1); };
-  const R = () => renderer.render(scene, camera);
+  const R = () => (typeof drawScene === 'function' ? drawScene(camera) : renderer.render(scene, camera));   /* BX and later draw in depth passes */
   const out = {};
   out.draws = (R(), renderer.info.render.calls); out.tris = Math.round(renderer.info.render.triangles / 1000) + 'k';
   out.full = time(R);
@@ -38,7 +38,7 @@ const PROBE = `(() => {
   const label = o => { for (const k in names) if (names[k] === o) return k; return (o.name || o.type) + ':' + o.children.length; };
   const groups = [...world.children, ...scene.children.filter(o => o !== world)].filter(o => o.visible && (o.isMesh || o.isGroup || o.isPoints || o.isSprite || o.isInstancedMesh));
   const per = [];
-  for (const o of groups) { o.visible = false; R(); const d = out.draws - renderer.info.render.calls; const ms = time(R, 1); o.visible = true; per.push([label(o), +(out.full - ms).toFixed(1), d]); }
+  if (!window.__noGroups) for (const o of groups) { o.visible = false; R(); const d = out.draws - renderer.info.render.calls; const ms = time(R, 1); o.visible = true; per.push([label(o), +(out.full - ms).toFixed(1), d]); }
   per.sort((a, b) => b[1] - a[1]); out.groups = per.filter(x => x[1] > 0.5 || x[2] > 20).slice(0, 12);
   // transparent and additive draws: overdraw suspects
   let tr = 0, add = 0; scene.traverseVisible(o => { if (o.material && o.isMesh) { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m.transparent) tr++; if (m.blending === THREE.AdditiveBlending) add++; } }); out.transparentMeshes = tr; out.additive = add;
@@ -50,7 +50,7 @@ const PROBE = `(() => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: W, height: H } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + FILE + '?q=1&debug'); await p.waitForFunction(() => document.getElementById('menu').style.display === 'flex', null, { timeout: 300000 });
-  await p.click('#fly'); await p.waitForTimeout(2000);
+  await p.click('#fly'); await p.waitForTimeout(2000); if (process.env.NOGROUPS) await p.evaluate(() => { window.__noGroups = true; });
   await p.evaluate(() => __yeh.run(`renderer.setAnimationLoop(null); renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); window.__look = to => { const m = new THREE.Matrix4().lookAt(S.pos, to, new THREE.Vector3(0, 1, 0)); S.q.setFromRotationMatrix(m); S.vel.set(0, 0, 0); S.spd = 0; S.thr = 0; lookYaw = lookPitch = 0; }; 0`));
   const want = process.argv[4] ? process.argv[4].split(',') : Object.keys(SPOTS); const res = {};
   for (const s of want) {

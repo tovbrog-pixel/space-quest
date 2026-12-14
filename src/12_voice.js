@@ -190,7 +190,7 @@ function snapTake() {
   const W = SNAP.W, H = SNAP.H; if (!SNAP.rt) { SNAP.rt = new THREE.WebGLRenderTarget(W, H, { depthBuffer: true, samples: 4 }); SNAP.rt.texture.colorSpace = THREE.SRGBColorSpace; }
   snapEye(); SNAP.cam.position.copy(_snp); SNAP.cam.quaternion.copy(_snq); SNAP.cam.updateMatrixWorld(true);
   const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
-  renderer.setRenderTarget(SNAP.rt); renderer.render(scene, SNAP.cam); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(SNAP.rt, 0, 0, W, H, px); renderer.setRenderTarget(prev);
+  renderer.setRenderTarget(SNAP.rt); drawScene(SNAP.cam, { flat: true, noShadow: true }); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(SNAP.rt, 0, 0, W, H, px); renderer.setRenderTarget(prev);
   renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H);
   for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);   // the GPU's rows run bottom up
