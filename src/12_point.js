@@ -33,7 +33,7 @@ function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === rwrM) return ewRwrAt(u.x, u.y);   /* a strobe jams its band; the MUTE button on the strip below mutes (build AK) */
   if (m === SCR.nav.m) return ewPanelAt(u.x, u.y);   /* the EW panel's mode and band buttons */
   if (m === SCR.tgt.m) return { key: 'tgt', act: stepRearCam };
-  if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 38) / 68); return x > 330 && x < 506 && i >= 0 && i <= 3 && (y - 38) % 68 < 56 ? { key: 'stat' + i, act: [toggleEmcon, stepRadarRange, toggleJam, toggleAssist][i] } : null; }
+  if (m === SCR.stat.m) { const x = u.x * 512, y = (1 - u.y) * 410, i = Math.floor((y - 38) / 68); return x > 330 && x < 506 && i >= 0 && i <= 3 && (y - 38) % 68 < 56 ? { key: 'stat' + i, act: i === 0 && x > 440 ? () => rdrSet(null, 'switch') : [toggleEmcon, stepRadarRange, toggleJam, toggleAssist][i], ...(i === 0 && x > 440 ? { key: 'rdrmode' } : {}) } : null; }   /* build BW: the PLS / DOP box on the RADAR tile switches the radar mode */
   return null; }
 // called once per hand per frame from the headset input loop; returns true while that hand is on a panel
 function ptTouch(ctrl, h) { ctrl.localToWorld(PT.tip.set(0, 0, -FINGER)); let best = null;

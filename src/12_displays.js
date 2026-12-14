@@ -146,7 +146,7 @@ function rwrMute() { RWR.mute = clockT + 20; say('Warning sound muted for 20 sec
 const TRK = { t: -99, rows: [] };
 function tracks() { if (clockT - TRK.t < 0.1 && TRK.rows.length) return TRK.rows; TRK.t = clockT; const radar = !S.emcon, link = fleetLink(), rows = TRK.rows = []; _lq.copy(S.q).invert();
   for (const c of CONTACTS) { if (!c.obj.visible) continue; let p = (c.obj === station ? station.localToWorld(BAY.c.clone()) : worldPos(c.obj, new THREE.Vector3())).sub(craft.position), d = p.length();   /* Shilo shows at her fighter bay (build BD: docked, the plot put her hub 1.4 km away) */ if (d > 60000) continue;
-    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000;
+    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000 && rdrHolds(c, p, d);   /* build BW: pulsed loses targets in clutter, Doppler in its notch (12_zzradar.js) */
     let src = null, rp = p, id = sq;
     let lnk = link && fleetSees(c.obj), lage = 0;   // the fleet's radars hold this contact and pass it to you
     let lp = null; if (EW.on && link) { const lt = ewLinkTrack(c, p, lnk && EW.link === 'up'); lnk = !!lt; if (lt && lt.age > 0) { lage = lt.age; lp = lt.p; } }   /* link jammed (11_xew.js): the last linked position, ageing */
@@ -208,7 +208,7 @@ function drawScreens() {
     { g.font = '600 18px Exo2, sans-serif'; const put = []; labels.sort((a, b) => a.pri - b.pri);
       for (const L of labels) { const w = g.measureText(L.s).width, x0 = Math.min(L.x, W - w - 6); if (put.some(p => x0 < p.x + p.w + 6 && x0 + w + 6 > p.x && Math.abs(L.y - p.y) < 20)) continue; put.push({ x: x0, y: L.y, w }); g.fillStyle = L.col; g.fillText(L.s, x0, L.y); } }
     const link = fleetLink(); g.textAlign = 'center';   /* the screen is round: titles sit centred at the top and bottom, inside the disc */
-    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE', W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : ''), W / 2, 66);
+    g.font = "700 20px Oxanium, sans-serif"; g.fillStyle = S.emcon ? CY : AM; g.fillText(S.emcon ? 'RADAR PASSIVE' : 'RADAR ACTIVE ' + (RDR.mode === 'doppler' ? 'DOPPLER' : 'PULSED'), W / 2, 44); g.font = "700 17px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText((RNG / 1000) + ' KM' + (radarZ.mode === 'auto' ? '  AUTO' : '') + (S.emcon ? '  ' + (RDR.mode === 'doppler' ? 'DOP' : 'PLS') + ' SET' : ''), W / 2, 66);
     g.font = "700 18px Oxanium, sans-serif"; g.fillStyle = EW.link === 'up' ? '#9fe0a0' : EW.link === 'lost' ? RD : AM; g.fillText(ewLinkText(), W / 2, 458); if (ftab) { g.fillStyle = LISTV.tab === 1 ? RD : AM; g.fillText(LIST_TABS[LISTV.tab] + ' ONLY', W / 2, 481); } g.textAlign = 'left'; t.needsUpdate = true; }
   drawEW();   /* the left screen: the EW panel (12_ew_panel.js) since build AK, 8 Dec 2026. Fleet status moved to the WING tab of the traffic list. */
   { const { g, c, t } = SCR.tgt, W = c.width, H = c.height; g.clearRect(0, 0, W, H);      // overlay on the camera feed; the feed itself comes from the pod
@@ -242,7 +242,9 @@ function drawScreens() {
     g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px Oxanium"; // the first three tiles are touch buttons in the headset (12_point.js): radar on or off, radar range, jammer
     [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? (EW.mode === 'spot' ? 'SPOT ' + EW.band : 'BARRAGE') : 'OFF', S.jam], ['ASSIST', S.coast ? 'COAST' : S.assist ? 'ON' : 'OFF', !S.assist || S.coast], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
-      if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24); }); g.lineWidth = 1;
+      if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24);
+      if (i === 0) { const dop = RDR.mode === 'doppler'; g.fillStyle = 'rgba(255,190,90,0.12)'; g.fillRect(x + 104, y - 18, 46, 44); g.strokeStyle = '#ffbe5a'; g.lineWidth = 2; g.strokeRect(x + 104, y - 18, 46, 44); g.lineWidth = btn ? 2 : 1;   /* build BW: the radar mode switch, a box of its own on the RADAR tile */
+        g.font = "700 15px Oxanium"; g.fillStyle = dop ? AM : CY; g.textAlign = 'center'; g.fillText(dop ? 'DOP' : 'PLS', x + 127, y + 2); g.font = "600 11px Oxanium"; g.fillStyle = DIM; g.fillText('MODE', x + 127, y + 18); g.textAlign = 'left'; g.font = "700 18px Oxanium"; } }); g.lineWidth = 1;
     t.needsUpdate = true; }
   if (CREW.diag) { drawDiag(); drawDiagList(); }
 }

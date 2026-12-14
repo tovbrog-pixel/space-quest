@@ -1,9 +1,9 @@
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS and BT) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT and BW) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM to BT, 13 Dec 2026; BM to BV never flew, so BT carries all their test items. BT is BV (BS plus Gilgal range station) plus backdrop clutter for every enemy sensor)
+DESIGN BRIEF (written by the designer for builds BM to BW, 14 Dec 2026; BM to BT never flew, so BW carries all their test items. BW is BT (BV plus backdrop clutter for every enemy sensor) plus a PULSED / DOPPLER switch on Tov's own radar)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, usually at 75% VR resolution. He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -73,6 +73,14 @@ DESIGN BRIEF (written by the designer for builds BM to BT, 13 Dec 2026; BM to BV
 - The WAKE meter shows the nearest raider's backdrop by its title and draws its bars with that raider's factors.
 - Log lines: "EW backdrop: NAME found you by RDR/IR/EO against KEY at N m (radar xA, heat xB, sight xC)" and "... lost you against KEY", with +ROCKS and +HOME tags; at flight end "EW backdrop: raider-seconds holding you by backdrop".
 - Watch and report: count finds and losses by backdrop; whether Tov used the sun, Gilad's shadow or the rings on purpose (his words or his flight path); whether raids near Shilo feel easier (home and Gilad factors both cut raider radar there); whether the EW training cases and tactical runs still play fair; every sun glare line from his gun head. Combat design has not started, so say which factor looks too strong or too weak, with the lines that show it.
+
+4f. New in BW: Tov's radar has a PULSED / DOPPLER switch (Tov asked 14 Dec whether he should be able to switch, and said yes to the proposal)
+- His radar reaches 40 km. PULSED ranges every target, parked and slow craft included, but loses targets against what lies behind them as he sees them: Gilad 0.45 of range, the moon 0.6, thick rings down to 0.5, the sun within 5 degrees 0.6. DOPPLER keeps 0.9 against Gilad and 0.95 against the moon, but a target moving under 25 m/s along his line of sight (beaming him, or parked) fades to a quarter range, fully back by 45 m/s. These are BT's EW_BG.rdr factors and the raiders' own notch rule, read from his side. Near Shilo or Yehoshua both modes take 0.85; a target among the ring rocks loses up to 0.6 more. Ships bigger than a fighter count 2.5 times.
+- A contact his radar holds stays held until it is 15 % beyond the range, and coasts 3 s after that. One that drops goes to the link, eyes inside 4 km, or a bearing strobe.
+- Raider receivers tell the modes apart. A regular or veteran raider attacking him from 6 to 25 km out with his radar on reads it once per mode: against Doppler it cranks onto his beam, closing at about 18 m/s, for up to 20 s; against pulsed it slides across to put Gilad behind itself as he sees it, for up to 25 s, if Gilad looks wider than 8 degrees and the raider is within 70 degrees of it. Then it presses in. Rookies do not.
+- Switch: the PLS / DOP box on the right of the RADAR tile (status screen), Shift+E, voice "Computer, radar Doppler", "radar pulsed", "switch to pulsed", "Doppler mode", "doppler radar on" (also turns the radar on), "radar mode" (flips it), "radar status". The plot title reads RADAR ACTIVE PULSED or DOPPLER. The mode holds while passive and across restarts; the first flight starts in PULSED.
+- Log lines: "RADAR mode: X (switch / key / voice)", "RADAR: lost NAME at N km, Doppler notch, V m/s along your line" or "..., GILAD clutter, pulsed x0.45", "RADAR: NAME back at N km", "EW: NAME reads your X radar at N km: cranking onto your beam / sliding across to put Gilad behind it", "EW: NAME presses in", and at flight end "RADAR summary".
+- Watch and report: how often and when he switched, and whether the switch suited the backdrop; count losses by reason; whether raiders' cranks and dives worked on him (how long they stayed off his scope); whether a gun radar cue failed because the mode lost the target; and which number looks too strong or too weak.
 
 5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
