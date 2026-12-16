@@ -32,6 +32,17 @@ const pack = process.argv[2] || path.join(__dirname, '..', 'dist', 'Shofar voice
   console.log(JSON.stringify(stream));
   const warm = await p.waitForFunction(() => __yeh.run(`LOG.filter(l => /fixed acknowledgements made ahead/.test(l))[0] || ''`), null, { timeout: 400000 }).then(h => h.jsonValue()).catch(() => ''); console.log(warm);
   const two = await p.evaluate(() => __yeh.run(`(async () => { const t0 = performance.now(); const ps = kkStream('Two, kibalti. Taking station 50 metres, astern.', 'wing'); await ps[0]; return Math.round(performance.now() - t0); })()`)); console.log('cached first words of a wingman acknowledgement: ' + two + ' ms');
+  // BY: a line made ahead and asked for again at its turn shares one job; an exchange waits for its voices, then airs on Kokoro
+  const by = await p.evaluate(() => __yeh.run(`(async () => { const j0 = KK.job, s0 = KK.shared, t = 'Shilo Control, Yoav. Galley reports the bread came out right today.'; const a = kkSay(t, 'yoav'), b = kkSay(t, 'yoav'); const jobs = KK.job - j0, shared = KK.shared - s0; const [x, y] = await Promise.all([a, b]);
+    const gone = kkSay('Shilo Control, Benayahu. This line is dropped before it is made, twice over.', 'benayahu'); const forgot = kkForget('Shilo Control, Benayahu. This line is dropped before it is made, twice over.', 'benayahu'); const g = await gone;
+    radioQ.length = 0; radioCur = null; radioT = 0; ambT = 0; AI.buf.length = 0; const lines = [{ speaker: 'zev71', text: 'Shilo Control, seven-one. Hatch seal on bay two is weeping again.' }, { speaker: 'ctlA', text: 'Seven-one, Shilo Control. Tech is on the way with a fresh ring.' }];
+    const ex = { lines, raid: !!raid.active, t: clockT, kk: 'making', kkT: performance.now() }; AI.buf.push(ex); Promise.all(lines.map(l => kkSay(l.text, l.speaker))).then(ps => { ex.kk = ps.every(Boolean) ? 'ready' : 'fail'; ex.kkMs = performance.now() - ex.kkT; });
+    const R = Math.random, on0 = AI.on, key0 = AI.key; AI.on = true; AI.key = 'test-no-call'; AI.nextT = performance.now() + 1e9; AI.bad = false; Math.random = () => 0; const n0 = LOG.length; ambT = 0; updateAmbient(0.02); const early = AI.buf.includes(ex) ? 0 : 1; radioQ.length = 0; radioCur = null;
+    for (let i = 0; i < 6000 && ex.kk === 'making'; i++) await new Promise(r => setTimeout(r, 20));
+    ambT = 0; radioQ.length = 0; radioCur = null; radioT = 0; updateAmbient(0.02); Math.random = R; AI.on = on0; AI.key = key0;
+    for (let i = 0; i < 4000 && (radioQ.length || radioCur); i++) { updateRadio(0.02); await new Promise(r => setTimeout(r, 20)); }
+    const L = LOG.slice(n0).filter(l => /AI RADIO|AI chatter: exchange/.test(l)); return { jobs, shared, same: !!x && !!y && x.length === y.length, forgot, gone: g === null, early, kokoro: L.filter(l => /Kokoro, made/.test(l)).length, edge: L.filter(l => /Edge/.test(l)).length, L }; })()`));
+  console.log(JSON.stringify(by, null, 1)); const byOk = by.shared >= 1 && by.same && by.forgot >= 1 && by.gone && !by.early && by.kokoro === 2 && !by.edge;
   const blOk = cut.length >= 3 && /pieces/.test(stream[0]) && stream[1] >= 2 && stream[2] === stream[1] && stream[3] && !stream[4] && /made ahead/.test(warm) && two < 100;
-  const ok = blOk && st[0] === 'ready' && Object.values(res).every(r => r.sec > 0.8 && r.peak > 0.05) && /Kokoro, made in/.test(played || '') && !errs.length;
+  const ok = blOk && byOk && st[0] === 'ready' && Object.values(res).every(r => r.sec > 0.8 && r.peak > 0.05) && /Kokoro, made in/.test(played || '') && !errs.length;
   console.log(errs.join('\n')); console.log(ok ? 'PASS' : 'FAIL'); await b.close(); process.exit(ok ? 0 : 1); })();

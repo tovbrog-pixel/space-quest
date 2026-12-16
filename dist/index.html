@@ -5462,7 +5462,7 @@ Your job now: write background radio exchanges that the pilot overhears. Each ex
 Rules:
 - Match the live picture you are given. Only mention raiders when the picture says a raid is on; then the talk is tense and short. Ships that are docked talk about the berth, ships on the lane talk about the lane.
 - Never address Shofar One and never clear anyone to the fighter bay; the pilot's own calls are handled elsewhere.
-- Only the listed speakers have voices. A speaker names itself by its own callsign; Gilad Approach and other stations outside the list may be mentioned or called, but never speak.
+- Only the listed speakers have voices. A speaker names itself by its own callsign; Gilad Approach and other stations outside the list may be mentioned in passing, but never speak and are never called: every call goes to a listed speaker, who answers it.
 - Every exchange new: no line may repeat or closely paraphrase a line in the list of lines already heard. Vary speakers, topics and openings.`;
 // build BI (Tov 12 Dec: "If it isn't understood, can the AI respond naturally?"): every station asks back like a real radio operator
 // BL (Tov after the BK flight: "how come I can't have a conversation with any of the stations?", "maybe it should be more banter too"):
@@ -5530,7 +5530,8 @@ async function aiRefill() { const now = performance.now(); if (!aiReady() || AI.
       for (const ex of out.exchanges) { const lines = (ex.lines || []).filter(l => AI_SPK[l.speaker] && l.text && l.text.length < 260 && !seen.has(aiNorm(l.text))); if (!lines.length) continue;
         lines.forEach(l => { seen.add(aiNorm(l.text)); l.text = aiPin(l.speaker, l.text); }); AI.buf.push({ lines, raid: !!raid.active, t: clockT }); got++;
         /* BM (BL flight: chatter took a median 13.2 s to make at its turn, 12 lines fell back to Edge voices): the voice is made now, while the exchange waits its turn, and kept */
-        if (typeof KK !== 'undefined' && KK.state === 'ready') lines.forEach(l => { kkSay(l.text, l.speaker); }); }
+        if (typeof KK !== 'undefined' && KK.state === 'ready') { const ex = AI.buf[AI.buf.length - 1]; ex.kk = 'making'; ex.kkT = performance.now();
+          Promise.all(lines.map(l => kkSay(l.text, l.speaker))).then(ps => { ex.kk = ps.every(Boolean) ? 'ready' : 'fail'; ex.kkMs = performance.now() - ex.kkT; }); } }
       if (!got) { AI.nextT = performance.now() + 120000; log('AI chatter: nothing new in that batch, next try in 2 min'); } }
   } finally { AI.busy = false; } }
 function aiHeard(text) { AI.said.push(text); if (AI.said.length > 80) AI.said.splice(0, AI.said.length - 80); try { localStorage.setItem('shofarAiSaid', JSON.stringify(AI.said)); } catch (e) {} }
@@ -5547,19 +5548,23 @@ function aiLine(voice, text, first) { if (radioQ.length >= 12) return; const it 
 // BM (in-game Claude after the BL flight: Shilo Control spoke a line as "Gilad Approach"): a speaker who opens by naming a station that has no voice here gets its own callsign back
 const AI_NOVOICE = /\b(?:Gilad|Lane|Gate|Sector|Shilo) (?:Approach|Departure|Tower|Ground|Traffic|Centre|Center)\b/;
 function aiPin(sp, text) { const own = AI_SPK[sp]; if (!own) return text; const head = text.split(/[.!?]/)[0], m = AI_NOVOICE.exec(head);
-  if (!m || /\b(?:contact|call|for|to|with|from|switch to|over to)\s+$/i.test(head.slice(0, m.index)) || m.index === 0) return text;   /* "contact Gilad Approach" and a call addressed to it stay */
+  if (m && m.index === 0 && sp !== 'ctlA' && sp !== 'ctlB' && AI_SPK.ctlA) { log('AI chatter: call to "' + m[0] + '" by ' + own + ' sent to ' + AI_SPK.ctlA + ' (BY: no such station answers)'); return text.replace(m[0], AI_SPK.ctlA); }
+  if (!m || /\b(?:contact|call|for|to|with|from|switch to|over to)\s+$/i.test(head.slice(0, m.index)) || m.index === 0) return text;   /* "contact Gilad Approach" stays */
   log('AI chatter: "' + m[0] + '" spoken by ' + own + ' changed to its own callsign'); return text.replace(m[0], own); }
+const AI_KKHOLD = 90;
 function aiQueue(lines) { for (const l of lines) aiLine(l.speaker, l.text); }
 { const f = updateAmbient; updateAmbient = function (dt) {
     if (aiReady() && !AI.bad && !TUT.on) { if (AI.buf.length < 2) aiRefill();
       // a chatter batch written before a raid started (or ended) no longer fits the picture
-      AI.buf = AI.buf.filter(x => x.raid === !!raid.active && clockT - x.t < 600);
-      if (ambT - dt <= 0 && !radioQ.length && !radioCur && AI.buf.length && Math.random() < 0.8) { ambT = 28 + Math.random() * 30; aiQueue(AI.buf.shift().lines); return; } }
+      AI.buf = AI.buf.filter(x => { const keep = x.raid === !!raid.active && clockT - x.t < 600; if (!keep && x.kk === 'making' && typeof kkForget === 'function') x.lines.forEach(l => kkForget(l.text, l.speaker)); return keep; });
+      /* BY: an exchange goes on the air once all its voices are made (or after AI_KKHOLD s, when the Edge voices take it); until then the recorded chatter carries on */
+      if (ambT - dt <= 0 && !radioQ.length && !radioCur && AI.buf.length) { const now = performance.now(), i = AI.buf.findIndex(x => x.kk !== 'making' || now - x.kkT > AI_KKHOLD * 1000);
+        if (i >= 0 && Math.random() < 0.8) { const ex = AI.buf.splice(i, 1)[0]; ambT = 28 + Math.random() * 30; if (ex.kk) log('AI chatter: exchange of ' + ex.lines.length + ' lines on the air, voices ' + (ex.kk === 'ready' ? 'made in ' + (ex.kkMs / 1000).toFixed(1) + ' s' : ex.kk === 'making' ? 'not made in ' + AI_KKHOLD + ' s' : 'failed')); aiQueue(ex.lines); return; } } }
     f(dt); }; }
 // ----- speaking a line: the radio queue's turn order, an Edge voice, squelch either side -----
-function aiSpeak(n) { n.spoken = true; if (n.first && AI.conv) AI.conv.t = performance.now() + Math.min(8000, n.text.length * 60);   /* the talk window opens when the answer ends */ let v = AI.voices[n.voice]; if (n.retried && window.speechSynthesis) v = speechSynthesis.getVoices().find(x => x.localService && /^en/i.test(x.lang)) || v;   /* BK: an online voice that never started gets one try on a voice built into Windows */ else aiHeard(n.text);
+function aiSpeak(n) { n.spoken = true; if (n.first && AI.conv) AI.conv.t = performance.now() + Math.min(8000, n.text.length * 60);   /* the talk window opens when the answer ends */ let v = AI.voices[n.voice]; if ((n.retried || (AI.badVoice && AI.badVoice[n.voice])) && window.speechSynthesis) v = speechSynthesis.getVoices().find(x => x.localService && /^en/i.test(x.lang)) || v;   /* BK: an online voice that never started gets one try on a voice built into Windows */ else aiHeard(n.text);
   if (n.pcm && sound.ctx) { const d = sound.playPcm(n.pcm, n.voice); if (d) { radioT = d + 0.2; log('AI RADIO ' + n.who + ' (Kokoro, ' + (n.more ? 'first words' : 'made') + ' in ' + (((n.kkDone || performance.now()) - n.kkT) / 1000).toFixed(1) + ' s' + (n.more && n.more.length ? ', ' + (n.more.length + 1) + ' pieces' : '') + '): ' + n.text); return; } }
-  log('AI RADIO ' + n.who + (n.kk ? ' (Edge, Kokoro ' + n.kk + ')' : '') + ': ' + n.text);
+  if (!n.retried) log('AI RADIO ' + n.who + (n.kk ? ' (Edge, Kokoro ' + n.kk + ')' : '') + ': ' + n.text);   /* BY: the second try of a line is no longer logged as a second line */
   if (!window.speechSynthesis || !v) { radioT = 2.2 + n.text.length / 15; return; }
   const u = new SpeechSynthesisUtterance(aiCadence(aiSpoken(n.text))); u.voice = v; u.lang = v.lang; u.rate = 1.04; u.pitch = 1; u.volume = 1;
   n.u = u; n.t0 = performance.now(); n.started = false; radioT = 99;
@@ -5568,13 +5573,13 @@ function aiSpeak(n) { n.spoken = true; if (n.first && AI.conv) AI.conv.t = perfo
   if (speechSynthesis.paused) speechSynthesis.resume(); speechSynthesis.speak(u); }
 { const f = updateRadio; updateRadio = function (dt) {
     const nx = radioQ[0]; if (!radioCur && nx && nx.tts && !nx.pcm && typeof INS !== 'undefined' && INS.cur) return;   // the instructor is talking on Edge's voice: an Edge line waits its turn
-    if (!radioCur && nx && nx.kk === 'wait' && performance.now() - nx.kkT < 12000) return;
+    if (!radioCur && nx && nx.kk === 'wait') { nx.kkTurn ||= performance.now(); if (performance.now() - nx.kkTurn < 12000 && performance.now() - nx.kkT < 30000) return; }   /* BY: the wait is counted from the line's own turn; lines two and three of an exchange used to arrive with theirs spent */
     { const c = radioCur; if (c && c.tts && c.spoken && c.pcm && c.more && c.moreI < c.more.length && radioT - dt < 0.22) { const m = c.more[c.moreI];   /* the next piece of a reply follows the one on the air */
         if (m.done) { c.moreI++; c.moreW = 0; const d = m.pcm ? sound.playPcm(m.pcm, c.voice) : 0; radioT = d ? d + 0.1 + dt : 0.22 + dt; }
         else if ((c.moreW = (c.moreW || 0) + dt) > 8) { log('AI RADIO: the rest of that reply was not made in 8 s; dropped'); c.moreI = c.more.length; } else radioT = 0.22 + dt; } }   // a Kokoro line still being made holds the radio up to 12 s, then Edge speaks it
     f(dt);
     const n = radioCur; if (n && n.tts) { if (!n.spoken) { if (heard[heard.length - 1] === 'undefined silent') heard[heard.length - 1] = 'AI ' + n.voice; aiSpeak(n); }
-      else if (n.u) { const age = performance.now() - n.t0; if (!n.started && age > 2500 && !n.retried) { n.retried = true; AI.stalls = (AI.stalls || 0) + 1; log('AI RADIO voice did not start in 2.5 s; trying a Windows voice'); n.u = null; speechSynthesis.cancel(); n.spoken = false; }
+      else if (n.u) { const age = performance.now() - n.t0; if (!n.started && age > 2500 && !n.retried) { n.retried = true; AI.stalls = (AI.stalls || 0) + 1; (AI.badVoice ||= {})[n.voice] = true; log('AI RADIO ' + n.who + ': voice did not start in 2.5 s; a Windows voice speaks this line and this station for the rest of the flight'); n.u = null; speechSynthesis.cancel(); n.spoken = false; }
       else if ((!n.started && age > 4000) || age > 6000 + n.text.length * 110) { log('AI RADIO voice stalled (' + (n.started ? 'no end' : 'never started') + '); line skipped'); n.u = null; speechSynthesis.cancel(); radioT = 0.1; } } } }; }
 // the instructor waits while a chatter line is speaking (both use the browser's one speech queue)
 { const f = insNext; insNext = function () { if (radioCur && radioCur.tts && radioCur.u) return; return f.apply(this, arguments); }; }
@@ -5628,12 +5633,12 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
 if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => aiRefill(), talk: t => aiTalk(t), opts: () => aiShiloOptions().list.map(o => o.label), radio: () => ({ q: radioQ.map(x => x.text || x.id), cur: radioCur && (radioCur.text || radioCur.id) }) };
 
 // ===== 12_zbrief.js =====
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT, BW and BX) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT, BW, BX and BY) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM to BX, 14 Dec 2026; BM to BW never flew, so BX carries all their test items. BX is BW (BT plus a PULSED / DOPPLER switch on Tov's own radar) plus frame-rate work: depth drawn in passes, an 88% VR resolution choice, slower shadows when docked, and GPU time in the log)
+DESIGN BRIEF (written by the designer for builds BM to BY, 15 Dec 2026; BM to BX never flew in the headset, so BY carries all their test items. BX is BW (BT plus a PULSED / DOPPLER switch on Tov's own radar) plus frame-rate work: depth drawn in passes, an 88% VR resolution choice, slower shadows when docked, and GPU time in the log)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, at 100% VR resolution since 10 Dec (BX adds an 88% choice that matches the Quest 3S panel). He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -5719,6 +5724,11 @@ DESIGN BRIEF (written by the designer for builds BM to BX, 14 Dec 2026; BM to BW
 - Sun shadows are redrawn about 15 times a second when docked or under 20 m/s; every frame otherwise.
 - Log lines: "GPU timer: offered / not offered" at load; every 5 s performance line now ends with "GPU N ms (slowest tenth M)" where the browser offers the timer, and "depth in passes near N m" or "depth merged near 0.03 m".
 - Watch and report: median and lowest-tenth fps for the whole flight and for each place (open space, Shilo bay, Yehoshua pad, raid, moon, range), next to BL's numbers above; GPU ms in the same places; the VR resolution he flew; and anything he says about flicker on distant hulls, a hull or panel drawn in front of something it should be behind, or his own ship's parts vanishing or cutting through clamps. The log cannot show those, so collect his words and snapshots.
+4h. New in BY: radio voice fixes after BX's first flight (15 Dec, 15 minutes on the laptop screen with no headset and no microphone, so nothing in VR, voice, the wingman or his notes has been measured since BL)
+- That flight held 60 frames a second on the screen with the graphics card at a median 8.8 ms, reached the ring rocks at 232 km from Gilad (887 rocks round him), and cost $0.30 for 26 calls.
+- 24 of its 30 live chatter lines fell back to the Edge voice. Cause: a line whose voice was made ahead was queued a second time at its turn, and an exchange went on the air before its voices were made. Now a piece being made is shared, an exchange waits for its voices (up to 90 s) while recorded chatter carries on, and each line's wait counts from its own turn. Log: "AI chatter: exchange of N lines on the air, voices made in S s". Count the "(Edge, Kokoro wait)" lines against the "(Kokoro, made in" lines.
+- A station whose online Edge voice fails to start keeps a Windows voice for the rest of the flight, and its line is logged once.
+- A call addressed to Gilad Approach, or to any station with no voice, now goes to Shilo Control. The wall-clip checker skips craft within 260 m of their own pad.
 
 5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
@@ -6419,7 +6429,7 @@ if (Q.has('debug')) window.__hf = { HF, HF_VAD, wake: t => hfWake(t), echo: t =>
 // The engine: Kokoro 82M (int8 ONNX) on onnxruntime-web, single thread, in a worker so the frame rate holds while it speaks; espeak-ng (wasm) turns the
 // words into phonemes, with the same hand-written Hebrew phonemes as the recorded lines. Everything comes from one file, Shofar voices.pack (110 MB, built
 // by tools/voicepack.py), picked once on the start page and kept in the browser's storage, like the Whisper model.
-const KK = { state: 'none', workers: [], q: [], err: '', job: 0, cb: {}, ms: [], meta: null, cache: new Map(), hits: 0, warm: [], warmN: 0, warmDone: 0 };
+const KK = { state: 'none', workers: [], q: [], err: '', job: 0, cb: {}, ms: [], meta: null, cache: new Map(), pend: new Map(), shared: 0, hits: 0, warm: [], warmN: 0, warmDone: 0 };
 const KK_WORKER = `
 let ORT, phon, sess, V, vocab, ipa, pat, meta;
 const PUNCT = /(\\s*[;:,.!?\\u2014\\u2026"()]+\\s*)+/g;
@@ -6458,7 +6468,7 @@ function kkParse(buf) { const u = new Uint8Array(buf), magic = new TextDecoder()
 const KK_N = 2;
 async function kkStart(buf, from) { KK.state = 'loading'; KK.err = ''; kkStatus();
   try { const { hdr, part } = kkParse(buf); KK.meta = hdr.voices; if (hdr.v < 4) throw new Error('old voice pack, build it again');
-    (KK.workers || []).forEach(x => x.w.terminate()); KK.workers = []; KK.q = []; KK.cb = {}; let up = 0;
+    (KK.workers || []).forEach(x => x.w.terminate()); KK.workers = []; KK.q = []; KK.cb = {}; KK.pend.clear(); let up = 0;
     const src = URL.createObjectURL(new Blob([part('ort'), '\n', part('phon'), '\n', KK_WORKER], { type: 'text/javascript' }));   /* one classic worker holding all three scripts: from file:// the browser refuses module workers, import() and importScripts of blob URLs */
     for (let i = 0; i < KK_N; i++) { const w = new Worker(src), x = { w, busy: false, ok: false }; KK.workers.push(x);
       w.onmessage = e => { const d = e.data;
@@ -6477,10 +6487,16 @@ function kkNext() { const W = KK.workers || [], many = W.filter(x => x.ok).lengt
   for (let i = 0; i < W.length; i++) { const x = W[i]; if (!x.ok || x.busy || !KK.q.length) continue;
     let k = KK.q.findIndex(y => y.first); if (k < 0 && !(many && i === 0)) { k = KK.q.findIndex(y => !y.warm); if (k < 0) k = 0; } if (k < 0) continue;
     const j = KK.q.splice(k, 1)[0]; x.busy = true; x.w.postMessage({ kind: 'say', job: j.job, text: j.text, spk: j.spk }); } }
+/* BY (BX screen flight: 24 of 30 chatter lines fell back to the Edge voice): a line made ahead and then asked for again at its turn was queued a second time,
+   so every chatter line cost the engine double. A piece still being made is now shared (KK.pend), and a reply that asks for one moves it to the front. */
 function kkPiece(text, spk, first) { const key = spk + '|' + text, hit = KK.cache.get(key); if (hit) { KK.hits++; return Promise.resolve(hit); }
-  return new Promise(res0 => { const job = ++KK.job, res = p => { if (p) { KK.cache.set(key, p); if (KK.cache.size > 400) KK.cache.delete(KK.cache.keys().next().value); } res0(p); };
+  const pd = KK.pend.get(key); if (pd) { KK.shared++; if (first && first !== 'warm') { const k = KK.q.indexOf(pd.j); if (k >= 0) { KK.q.splice(k, 1); pd.j.first = true; pd.j.warm = false; const i = KK.q.findIndex(y => !y.first); KK.q.splice(i < 0 ? KK.q.length : i, 0, pd.j); kkNext(); } }
+    else if (!first && pd.j.warm) { const k = KK.q.indexOf(pd.j); if (k >= 0) { KK.q.splice(k, 1); pd.j.warm = false; const i = KK.q.findIndex(y => y.warm); KK.q.splice(i < 0 ? KK.q.length : i, 0, pd.j); } } return pd.p; }
+  let jRef = null; const pr = new Promise(res0 => { const job = ++KK.job, res = p => { KK.pend.delete(key); if (p) { KK.cache.set(key, p); if (KK.cache.size > 400) KK.cache.delete(KK.cache.keys().next().value); } res0(p); };
   KK.cb[job] = d => { if (d.err) { log('kokoro voices: ' + d.err); res(null); return; } KK.ms.push(d.ms); if (KK.ms.length > 30) KK.ms.shift(); res(d.pcm); };
-  const j = { job, text, spk }; if (first === 'warm') { j.warm = true; KK.q.push(j); } else if (first) { const k = KK.q.findIndex(y => !y.first); j.first = true; KK.q.splice(k < 0 ? KK.q.length : k, 0, j); } else { const k = KK.q.findIndex(y => y.warm); KK.q.splice(k < 0 ? KK.q.length : k, 0, j); } kkNext(); }); }
+  const j = { job, text, spk, key, res }; jRef = j; if (first === 'warm') { j.warm = true; KK.q.push(j); } else if (first) { const k = KK.q.findIndex(y => !y.first); j.first = true; KK.q.splice(k < 0 ? KK.q.length : k, 0, j); } else { const k = KK.q.findIndex(y => y.warm); KK.q.splice(k < 0 ? KK.q.length : k, 0, j); } }); KK.pend.set(key, { p: pr, j: jRef }); kkNext(); return pr; }
+// chatter that will never be aired (its batch was dropped): its pieces still waiting in the queue are taken out
+function kkForget(text, spk) { spk = kkSpk(spk); let n = 0; for (let i = KK.q.length - 1; i >= 0; i--) { const j = KK.q[i]; if (j.spk === spk && !j.first && !j.warm && text.includes(j.text)) { KK.q.splice(i, 1); delete KK.cb[j.job]; j.res(null); n++; } } return n; }
 const kkSpk = spk => (KK.meta && !KK.meta[spk] && KK_ALIAS[spk]) ? KK_ALIAS[spk] : spk;
 // a reply is cut at sentence ends and at commas into short pieces (10 letters or more), each made on its own, so the first words can go on the air
 // while the rest is still being made
@@ -6712,7 +6728,7 @@ function clipScan() { if (paused || CLIP.n >= CLIP.max || !S || S.dead) return; 
       out.push('CLIP ' + (++CLIP.n) + ': ' + name + ' is ' + Math.round(-d) + ' m inside ' + clipName(so) + ', ' + (P.distanceTo(S.pos) / 1000).toFixed(1) + ' km from you (' + what + ')'); } };
   for (const e of ENTS) { if (e.kind !== 'fighter' || e.dead || e.gone || e.down || !e.obj.visible || e.isPlayer) continue;
     test(e.contact ? e.contact.name : 'a fighter', e.obj.position, e.pw ? 'wingman, order ' + PW.order : e.bay ? 'on a bay lane' : e.flt ? 'flight phase ' + e.flt.phase : e.fac === 'mid' ? 'raider, ' + e.st : e.st || 'fighter', 'f' + ENTS.indexOf(e)); }
-  for (const c of LIFE.craft) { if (!c.path || c.dead || !c.obj.visible) continue; test(c.contact.name, c.pos, 'shuttle, ' + (c.note || 'under way'), 's' + c.contact.name); }
+  for (const c of LIFE.craft) { if (!c.path || c.dead || !c.obj.visible) continue; if ([c.pad, c.to].some(k => PADS[k] && c.pos.distanceTo(PADS[k].p) < 260)) continue;   /* BY: pads sit inside the station's coarse collision boxes (BX flight: false line for a lighter at the tank farm) */ test(c.contact.name, c.pos, 'shuttle, ' + (c.note || 'under way'), 's' + c.contact.name); }
   for (const l of out) log(l); if (CLIP.n >= CLIP.max) log('CLIP: ' + CLIP.max + ' lines written, no more this flight'); return out; }
 setInterval(clipScan, CLIP.every * 1000);
 if (Q.has('debug')) window.__clip = { CLIP, scan: () => clipScan() };

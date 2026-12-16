@@ -1,9 +1,9 @@
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT, BW and BX) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT, BW, BX and BY) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for builds BM to BX, 14 Dec 2026; BM to BW never flew, so BX carries all their test items. BX is BW (BT plus a PULSED / DOPPLER switch on Tov's own radar) plus frame-rate work: depth drawn in passes, an 88% VR resolution choice, slower shadows when docked, and GPU time in the log)
+DESIGN BRIEF (written by the designer for builds BM to BY, 15 Dec 2026; BM to BX never flew in the headset, so BY carries all their test items. BX is BW (BT plus a PULSED / DOPPLER switch on Tov's own radar) plus frame-rate work: depth drawn in passes, an 88% VR resolution choice, slower shadows when docked, and GPU time in the log)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, at 100% VR resolution since 10 Dec (BX adds an 88% choice that matches the Quest 3S panel). He is the only pilot; every flight is a test flight with a test card on the cockpit glass.
@@ -89,6 +89,11 @@ DESIGN BRIEF (written by the designer for builds BM to BX, 14 Dec 2026; BM to BW
 - Sun shadows are redrawn about 15 times a second when docked or under 20 m/s; every frame otherwise.
 - Log lines: "GPU timer: offered / not offered" at load; every 5 s performance line now ends with "GPU N ms (slowest tenth M)" where the browser offers the timer, and "depth in passes near N m" or "depth merged near 0.03 m".
 - Watch and report: median and lowest-tenth fps for the whole flight and for each place (open space, Shilo bay, Yehoshua pad, raid, moon, range), next to BL's numbers above; GPU ms in the same places; the VR resolution he flew; and anything he says about flicker on distant hulls, a hull or panel drawn in front of something it should be behind, or his own ship's parts vanishing or cutting through clamps. The log cannot show those, so collect his words and snapshots.
+4h. New in BY: radio voice fixes after BX's first flight (15 Dec, 15 minutes on the laptop screen with no headset and no microphone, so nothing in VR, voice, the wingman or his notes has been measured since BL)
+- That flight held 60 frames a second on the screen with the graphics card at a median 8.8 ms, reached the ring rocks at 232 km from Gilad (887 rocks round him), and cost $0.30 for 26 calls.
+- 24 of its 30 live chatter lines fell back to the Edge voice. Cause: a line whose voice was made ahead was queued a second time at its turn, and an exchange went on the air before its voices were made. Now a piece being made is shared, an exchange waits for its voices (up to 90 s) while recorded chatter carries on, and each line's wait counts from its own turn. Log: "AI chatter: exchange of N lines on the air, voices made in S s". Count the "(Edge, Kokoro wait)" lines against the "(Kokoro, made in" lines.
+- A station whose online Edge voice fails to start keeps a Windows voice for the rest of the flight, and its line is logged once.
+- A call addressed to Gilad Approach, or to any station with no voice, now goes to Shilo Control. The wall-clip checker skips craft within 260 m of their own pad.
 
 5. Still to test from builds BM to BQ (never flown): watch for these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.

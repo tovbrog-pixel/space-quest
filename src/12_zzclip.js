@@ -10,7 +10,7 @@ function clipScan() { if (paused || CLIP.n >= CLIP.max || !S || S.dead) return; 
       out.push('CLIP ' + (++CLIP.n) + ': ' + name + ' is ' + Math.round(-d) + ' m inside ' + clipName(so) + ', ' + (P.distanceTo(S.pos) / 1000).toFixed(1) + ' km from you (' + what + ')'); } };
   for (const e of ENTS) { if (e.kind !== 'fighter' || e.dead || e.gone || e.down || !e.obj.visible || e.isPlayer) continue;
     test(e.contact ? e.contact.name : 'a fighter', e.obj.position, e.pw ? 'wingman, order ' + PW.order : e.bay ? 'on a bay lane' : e.flt ? 'flight phase ' + e.flt.phase : e.fac === 'mid' ? 'raider, ' + e.st : e.st || 'fighter', 'f' + ENTS.indexOf(e)); }
-  for (const c of LIFE.craft) { if (!c.path || c.dead || !c.obj.visible) continue; test(c.contact.name, c.pos, 'shuttle, ' + (c.note || 'under way'), 's' + c.contact.name); }
+  for (const c of LIFE.craft) { if (!c.path || c.dead || !c.obj.visible) continue; if ([c.pad, c.to].some(k => PADS[k] && c.pos.distanceTo(PADS[k].p) < 260)) continue;   /* BY: pads sit inside the station's coarse collision boxes (BX flight: false line for a lighter at the tank farm) */ test(c.contact.name, c.pos, 'shuttle, ' + (c.note || 'under way'), 's' + c.contact.name); }
   for (const l of out) log(l); if (CLIP.n >= CLIP.max) log('CLIP: ' + CLIP.max + ' lines written, no more this flight'); return out; }
 setInterval(clipScan, CLIP.every * 1000);
 if (Q.has('debug')) window.__clip = { CLIP, scan: () => clipScan() };
