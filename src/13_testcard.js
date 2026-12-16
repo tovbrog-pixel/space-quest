@@ -33,8 +33,9 @@ const TC_W = 768, TC_H = 1024, TC_HEAD = 100, TC_ROW = 74, TC_BTN = 562, TC_THR 
 const tcC = document.createElement('canvas'); tcC.width = TC_W; tcC.height = TC_H; const tcG = tcC.getContext('2d'), tcT = new THREE.CanvasTexture(tcC); tcT.colorSpace = THREE.SRGBColorSpace;
 const tcPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.373), new THREE.MeshBasicMaterial({ map: tcT, transparent: true, depthWrite: false, toneMapped: false }));
 tcPanel.position.set(0.38, 1.235, -2.5); tcPanel.rotation.set(-0.15, -0.62, 0); tcPanel.scale.setScalar(0.8); tcPanel.renderOrder = 6; cockpit.add(tcPanel);
+tcPanel.visible = false;   /* Build BZ (Tov, 15 Dec 2026: "Let's remove the test list"): the card is never shown, ticks nothing in the log and writes no result line. The CHASE drone and THREAT drill it carried are on the TRAIN menu and on voice. */
 const _tcLog = log, tcNow = () => performance.now() / 1000;   /* clockT is not yet defined while the card first draws at load */
-function tcMark(id, v) { if (TC.s[id] === v || !TC.rows.some(r => r[0] === id)) return;   /* a hook may report a row this card no longer carries */ TC.s[id] = v; _tcLog('test card: ' + TC.rows.find(r => r[0] === id)[1] + ' ' + ['cleared', 'TICKED', 'FAULT'][v]); }
+function tcMark(id, v) { if (TC.s[id] === v || !TC.rows.some(r => r[0] === id)) return;   /* a hook may report a row this card no longer carries */ TC.s[id] = v; }
 function tcSet(id) { if (!TC.s[id]) tcMark(id, 1); }
 function tcHoldP() { return TC.hold ? clamp((tcNow() - TC.hold.t) / TC_HOLD, 0, 1) : 0; }
 // Each frame: the hold survives while a hand stays on the same row with its trigger held or its finger still pressed in. It steps the mark once the ring closes.
@@ -45,7 +46,7 @@ function tcClr() { let m = 1e9; for (const so of SOLIDS) if (so.o.visible) m = M
 function tcPerf(p) { return p ? p.ms.toFixed(1) + ' ms ' + p.draws + ' d' : '...'; }
 function tcDetail(id) { if (id === 'fnrow') return TC.fn.size + '/' + FN.length; if (id === 'tiles') return TC.st.size + '/4'; if (id === 'tabs') return (TC.lt ? 'TAB ' : '') + (TC.lp ? 'PAGE' : '');
   if (id === 'gkill' && TC.gk) return TC.gk + ' S'; if (id === 'perf') return TC.fpsN ? Math.round(TC.fpsSum / TC.fpsN) + ' FPS, ' + TC.miss + ' MISSED' : '...'; if (id === 'brake' && !S.assist) return Math.round(S.vel.length()) + ' M/S'; return ''; }
-function tcDraw() { const hv = Object.values(PT.hover), hov = hv.map(k => k && /^tc\d/.test(k) ? +k.slice(2) : -1).find(i => i >= 0) ?? -1, hh = hv.includes('tcH'), hp = hv.includes('tcP'), rows = TC.pages[TC.page][1];
+function tcDraw() { if (!tcPanel.visible) return; const hv = Object.values(PT.hover), hov = hv.map(k => k && /^tc\d/.test(k) ? +k.slice(2) : -1).find(i => i >= 0) ?? -1, hh = hv.includes('tcH'), hp = hv.includes('tcP'), rows = TC.pages[TC.page][1];
   const hc = hv.map(k => k && /^tcC\d/.test(k) ? +k.slice(3) : -1).find(i => i >= 0) ?? -1, key = (tcNow() - TC.thrT < 12) + '' + hv.includes('tcT') + TC.page + rows.map(r => (TC.s[r[0]] || 0) + tcDetail(r[0]) + (TC.c[r[0]] || '')).join('|') + hov + hc + hh + hp + hv.includes('tcB') + TC.min + TC.cid + tcEwStatus(TC.page).join('|') + (VOICE.rec ? 'r' + VOICE.about + ((tcNow() * 2) | 0) % 2 : '') + (TC.hold ? 'h' + TC.hold.i + Math.round(tcHoldP() * 12) : ''); if (key === TC.key) return; TC.key = key;
   const g = tcG, bh = TC.min ? TC_HEAD : TC_H; g.clearRect(0, 0, TC_W, TC_H); g.fillStyle = 'rgba(6,14,20,0.55)'; g.fillRect(0, 0, TC_W, bh); g.strokeStyle = hh ? '#ffffff' : '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, TC_W - 4, bh - 4);
   const done = TC.rows.filter(r => TC.s[r[0]] === 1).length, bad = TC.rows.filter(r => TC.s[r[0]] === 2).length; g.textAlign = 'left';
@@ -89,8 +90,8 @@ function tcEwStatus(p) { const id0 = TC.pages[p][3]; if (!id0) return ['', '']; 
 // Four seconds later a dummy missile is fired at you from about 6 km. The klaxon sounds for its six seconds of flight, and it burns out about 2 km short of you. The raider is real and will shoot.
 function tcThreat() { const live = () => ENTS.find(x => x.fac === 'mid' && !x.dead && x.kind === 'fighter'); let e = live(); if (!e) { spawnRaid(); e = live(); } if (!e) { say('No raider available to stage'); return; }
   TC.thrT = tcNow(); e.tgt = PLAYER; e.obj.position.copy(S.pos).add(new THREE.Vector3(0, 0, -1500).applyQuaternion(S.q)); e.obj.lookAt(S.pos); e.obj.rotateY(Math.PI); e.obj.updateMatrixWorld(true);
-  say('Threat staged: raider locking on. Dummy missile in four seconds'); _tcLog('test card: THREAT staged');
-  setTimeout(() => { const from = S.pos.clone().add(new THREE.Vector3(2500, 600, -5400).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai'); homers[homers.length - 1].life = 6; _tcLog('test card: dummy missile fired'); }, 4000); TC.key = ''; tcDraw(); }
+  say('Threat staged: raider locking on. Dummy missile in four seconds'); _tcLog('drill: THREAT staged');
+  setTimeout(() => { const from = S.pos.clone().add(new THREE.Vector3(2500, 600, -5400).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai'); homers[homers.length - 1].life = 6; _tcLog('drill: dummy missile fired'); }, 4000); TC.key = ''; tcDraw(); }
 // CHASE (page 2): a target drone at about your speed (800 m dead ahead until build BE; random spot from BF, see tcChaseSpot) (Tov's note of 7 Dec 2026: practice chasing, closing and shooting
 // without the fleet shooting it first). The fleet leaves drones alone and they never shoot back. It weaves, gently at first and harder each minute, and paces you:
 // it speeds up when you close inside 700 m and eases off past 1.5 km. From build BC it also flies random manoeuvres (tcDroneJink). Press CHASE again for a fresh drone; a kill logs the gun kill time and pays nothing.
@@ -108,7 +109,7 @@ function tcChase() { tcDroneOff(); const o = buildOrev(); world.add(o); const sp
   o.quaternion.setFromEuler(new THREE.Euler((Math.random() - 0.5) * Math.PI, Math.random() * Math.PI * 2, (Math.random() - 0.5) * Math.PI, 'YXZ')); o.updateMatrixWorld(true);
   e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(sp);
   TCD.d = { o, ct, e, t: 0, sp }; target = ct; TC.thrT = tcNow(); const km = (at.rng / 1000).toFixed(1);
-  say('Target drone ' + km + ' km, ' + at.clk + " o'clock" + at.hl + '. Find it. Guns.'); _tcLog('test card: CHASE staged, target drone ' + Math.round(at.rng) + ' m at ' + at.clk + " o'clock" + at.hl + ', ' + Math.round(sp) + ' m/s'); TC.key = ''; tcDraw(); }
+  say('Target drone ' + km + ' km, ' + at.clk + " o'clock" + at.hl + '. Find it. Guns.'); _tcLog('drill: CHASE staged, target drone ' + Math.round(at.rng) + ' m at ' + at.clk + " o'clock" + at.hl + ', ' + Math.round(sp) + ' m/s'); TC.key = ''; tcDraw(); }
 // Random manoeuvres (Tov's BA flight, 11 Dec 2026): every 2 to 5 s the drone picks a break, jink, climb, dive, roll, burst or brake at random, 1.2 to 3 s long,
 // turning at 20 to 40 deg/s at first and up to 60 deg/s after two minutes. The log counts them when the drone goes down.
 const TCD_MOVES = ['break', 'jink', 'climb', 'dive', 'roll', 'burst', 'brake'];
@@ -119,7 +120,7 @@ function tcDroneJink(d, dt, A) { if (d.t < (d.next ?? 2.5)) return; const r = (a
   else if (k === 'climb') m.pitch = w; else if (k === 'dive') m.pitch = -w; else if (k === 'roll') { m.roll = sg() * 2.5; m.yaw = sg() * w * 0.4; }
   else if (k === 'burst') m.dv = 70; else m.dv = -60;
   d.m = m; d.n = (d.n || 0) + 1; d.next = m.end + r(1, 2.5) * (1.3 - Math.min(0.5, A)); }
-function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcLog('test card: CHASE drone down after ' + d.t.toFixed(1) + ' s, ' + (d.n || 0) + ' random manoeuvres'); TCD.d = null; return; }
+function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcLog('drill: CHASE drone down after ' + d.t.toFixed(1) + ' s, ' + (d.n || 0) + ' random manoeuvres'); TCD.d = null; return; }
   d.t += dt; const A = 0.25 + Math.min(0.6, d.t / 100), dist = d.o.position.distanceTo(S.pos), want = clamp(S.vel.length() + (dist < 700 ? 30 : dist > 1500 ? -40 : 0), 100, 300);
   tcDroneJink(d, dt, A); const m = d.m, on = m && d.t < m.end ? Math.sin(Math.PI * (d.t - m.t0) / (m.end - m.t0)) : 0;   /* each manoeuvre eases in and out */
   d.sp += clamp(want + (on ? m.dv * on : 0) - d.sp, -dt * 40, dt * 40); d.o.rotateY((A * 0.5 * Math.sin(d.t * Math.PI / 3) + (on ? m.yaw * on : 0)) * dt); d.o.rotateX((A * 0.3 * Math.sin(d.t * Math.PI / 4.5) + (on ? m.pitch * on : 0)) * dt);
@@ -152,7 +153,7 @@ function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcL
 log = function (m) { _tcLog(m); { const v = /^VOICE (\d+) on (.+): [\d.]+ s/.exec(m), r = v && TC.rows.find(x => x[1] === v[2]); if (r) { TC.c[r[0]] = ((TC.c[r[0]] || '') + ' VOICE ' + v[1]).trim(); TC.key = ''; tcSet('rowrec'); } } if (/^flight record saved to folder/.test(m)) tcSet('recdir'); if (/^ground crew done/.test(m)) tcSet('crew'); if (/^missile (hit|missed)/.test(m)) tcSet('mslres');
   { const f = /, VR, .* at (\d+) per s, (\d+) gaps over/.exec(m); if (f) { TC.fpsSum = (TC.fpsSum || 0) + +f[1]; TC.fpsN = (TC.fpsN || 0) + 1; TC.miss = (TC.miss || 0) + +f[2]; } }   /* FRAME RATE row: mean frames a second in the headset and the gaps over 25 ms */ { const k = /^gun kill: .* in ([\d.]+) s from first hit/.exec(m); if (k) { TC.gk = k[1]; tcSet('gkill'); } } const p = /^frame ([\d.]+) ms cpu, (\d+) draws/.exec(m); if (p && (/, VR/.test(m) || Q.has('debug'))) { const k = raid.active ? 'raid' : 'quiet', ms = +p[1];
     if (!TC[k] || ms > TC[k].ms) TC[k] = { ms, draws: +p[2] }; if (TC.quiet && TC.raid) tcSet('perf'); }
-  if (m === 'session ended') _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid) + (Object.keys(TC.c).length ? '; COMMENTS: ' + TC.rows.filter(r => TC.c[r[0]]).map(r => r[1] + ' = "' + TC.c[r[0]] + '"').join('; ') : '')); };
+  if (m === 'session ended' && tcPanel.visible) _tcLog('test card result: ' + TC.rows.map(r => r[1] + ' = ' + ['open', 'ok', 'FAULT'][TC.s[r[0]] || 0]).join('; ') + '; quiet ' + tcPerf(TC.quiet) + '; raid ' + tcPerf(TC.raid) + (Object.keys(TC.c).length ? '; COMMENTS: ' + TC.rows.filter(r => TC.c[r[0]]).map(r => r[1] + ' = "' + TC.c[r[0]] + '"').join('; ') : '')); };
 const _tcn = new THREE.Vector3();
 function tcUpdate(dt) { const v = S.vel.length(); tcHoldStep(); tcDroneStep(dt);
   if (EW.sig.ir > 0.7) TC.irHi = true; if (TC.irHi && EW.sig.ir < 0.35) tcSet('sigbar'); if (EWT.id === 'ew3' && (EW.em || []).some(m => m.letter === 'J')) tcSet('e3J');

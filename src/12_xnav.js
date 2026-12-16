@@ -50,7 +50,7 @@ function updatePips() { for (const P of PIPS) { const on = !!P.on(); P.s.visible
 { const f = updateLife; updateLife = function (dt) { f(dt); updatePips(); }; }
 
 // ----- the EW range vector: Shilo Control gives it; Range Control welcomes you when you are 20 km from the range setter -----
-function navRange() { navSet('EW RANGE', () => RNG.C, 20000, () => { radioId('v_onrange'); say('On the EW range. Pick a case on the test card RANGE pages.'); }); say('Vector to the EW range on your glass, ' + Math.round(RNG.C.distanceTo(S.pos) / 1000) + ' km. Cruise is approved.'); return 'v_vector'; }
+function navRange() { navSet('EW RANGE', () => RNG.C, 20000, () => { radioId('v_onrange'); say('On the EW range. Pick a case on the TRAIN menu.'); }); say('Vector to the EW range on your glass, ' + Math.round(RNG.C.distanceTo(S.pos) / 1000) + ' km. Cruise is approved.'); return 'v_vector'; }
 function navCancel() { navClear('cancelled'); say('Vector cleared'); return 'v_cancel'; }
 { const f = commOptions; commOptions = function () { const o = f(); if (!/^SHILO CONTROL$/.test(o.who)) return o; const X = (label, p, r) => ({ label, p, r });
     return { who: o.who, list: [...o.list, NAV.cur && NAV.cur.name === 'EW RANGE' ? X('Cancel vector', 'p_vcancel', navCancel) : X('Request vector to the range', 'p_vector', navRange)] }; }; }

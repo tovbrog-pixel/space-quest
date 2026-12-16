@@ -33,6 +33,7 @@ function trnToggle(v) { TRN.open = v ?? !TRN.open; trnPanel.visible = TRN.open; 
 function trnAct(k) { if (k === 'close') { trnToggle(false); return; }
   if (k === 'ins') { INS.on = !INS.on; try { localStorage.setItem('shofarIns', INS.on ? '1' : '0'); } catch (e) {} if ($('insbox')) $('insbox').checked = INS.on; say('EW instructor ' + (INS.on ? 'on' : 'off')); log('EW instructor ' + (INS.on ? 'on' : 'off') + ' (cockpit)'); if (!INS.on) insEnd('switched off'); else if (EWT.id) insStart(EWT.id); TRN.key = ''; trnDraw(); return; }
   if (k === 'end') { trnToggle(false); if (!EWT.id) { say('No training flight running'); return; } const far = S.pos.distanceTo(RNG.C) < 60000; ewtEnd('ended from the cockpit'); if (far) { reset(); say('Training ended. Back off Shilo.'); } else say('Training ended'); return; }
+  if (k === 'dchase' || k === 'dthreat') { trnToggle(false); log('drill picked in the cockpit: ' + k.slice(1)); if (k === 'dchase') tcChase(); else tcThreat(); return; }   /* the two drills that lived on the test card until build BZ; their buttons are laid out in 12_xtrain_tac.js */
   trnToggle(false); log('training picked in the cockpit: ' + k); ewtStart(k); }
 FN.push(['TRAIN', () => trnToggle(), () => TRN.open]); fnKey = ''; fnDraw();   /* the seventh button on the dash strip under the scope */
 { const f = ptTargets; ptTargets = function () { const L = f(); if (trnPanel.visible) { trnDraw(); L.unshift(trnPanel); } return L; }; }

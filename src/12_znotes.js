@@ -44,13 +44,13 @@ if (Q.has('debug')) window.__notes = { NOTES, save: (t, id) => noteSave(id || 97
 // and when the flight ends one call writes "DESIGNER REVIEW" into the log before the record is saved. The AI reads only what the log holds
 // (numbers and words); it has no view of the picture in the headset.
 AI_SPK.claude = 'Claude'; AI_VPREF.claude = ['Andrew', 'Brian', 'Guy']; KK_ALIAS.claude = 'yoav';
-const NOTE_KEEP = /fps|VOICE (MISS|REFUSED|CMD|HF)|note text|DESIGNER NOTE|INSTRUCTOR|guns|[Rr]aid|RAID CMD|WINGMAN|wake:|canopy|AI TALK|stalled|fail|error|dock|test card|hands-free|whisper|kokoro|session|XR|haptic|shot down|kill|missile|EW |jam|SEEN|RADIO /;
+const NOTE_KEEP = /fps|VOICE (MISS|REFUSED|CMD|HF)|note text|DESIGNER NOTE|INSTRUCTOR|guns|[Rr]aid|RAID CMD|WINGMAN|wake:|canopy|AI TALK|stalled|fail|error|dock|drill: |hands-free|whisper|kokoro|session|XR|haptic|shot down|kill|missile|EW |jam|SEEN|RADIO /;
 /* BM (in-game Claude, BL review: the digest kept 226 of 1880 lines, newest only, so the build's test lines from early in the flight were lost):
    test lines are always kept (up to 60% of the space), the rest fills with the newest other lines, and a count block made from the whole log leads. */
 const NOTE_TEST = /WINGMAN (rejoin|plan|unable|status)|DESIGNER (NOTE|LIVE NOTE|ANSWER)|VOICE (MISS|REFUSED)|live notebook|design brief|mic request|joined to the held|kokoro voices|live AI radio|CLIP|blast door|SNAP|note text|guns total|raid pilots|AI totals|ignored \(no wake/;
 function noteStats() { const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; }, p10 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 10)] : null;
   const num = (re, i = 1) => LOG.map(l => re.exec(l)).filter(Boolean).map(m => +m[i]), cnt = re => LOG.filter(l => re.test(l)).length;
-  const fps = num(/(\d+(?:\.\d+)?) fps/), form = LOG.map(l => /WINGMAN formation: (\d+) m off his slot, attitude (\d+) deg/.exec(l)).filter(Boolean), made = num(/\(Kokoro, made in ([\d.]+) s/), first = num(/\(Kokoro, first words in ([\d.]+) s/);
+  const fps = num(/, VR, .* frames at (\d+) per s/), form = LOG.map(l => /WINGMAN formation: (\d+) m off his slot, attitude (\d+) deg/.exec(l)).filter(Boolean), made = num(/\(Kokoro, made in ([\d.]+) s/), first = num(/\(Kokoro, first words in ([\d.]+) s/);
   const f1 = x => x == null ? 'none' : (+x).toFixed(1);
   return ['Counts from the whole log (' + LOG.length + ' lines):',
     ' fps samples ' + fps.length + ', median ' + f1(med(fps)) + ', lowest tenth ' + f1(p10(fps)),

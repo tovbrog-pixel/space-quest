@@ -31,13 +31,6 @@ function vcTarget(c, how) { if (!c) { say('No ' + how + ' on the list'); return;
 function vcNearest(grp) { const rows = tracks().filter(r => r.grp === grp && r.c.plan !== 'gate').sort((a, b) => a.rng - b.rng); return rows[0] ? rows[0].c : null; }
 function vcByName(name) { let best = null, bd = 1e9; for (const r of tracks()) { const n = known(r.c).name.toLowerCase(); if (!n) continue; const d = vcLev(name, n); if (d < bd) { bd = d; best = r.c; } }
   return best && bd <= Math.max(2, Math.floor(name.length * 0.35)) ? best : null; }
-function vcRowOf(n) { const rows = TC.pages[TC.page][1], r = rows[n - 1]; if (!r) { say('No row ' + n + ' on this card page'); return null; }
-  const ew = TC.pages[TC.page][3]; if (ew && !tcPageFlown(ew)) { say('Start ' + (TC_RNG[ew] ? 'a range case' : ew.toUpperCase().replace('EW', 'EW ')) + ' first: say start, or touch START on the card'); return null; } return r; }
-function vcArm(what, text) { VC.arm = what; VC.armT = performance.now(); say(text + ': say confirm, or cancel'); }
-function vcConfirm() { const a = VC.arm; VC.arm = null; if (!a || performance.now() - VC.armT > 8000) { say('Nothing to confirm'); return; }
-  if (a === 'end') { FREC.endArm = performance.now() / 1000; endFlight(); } else if (a === 'restart') { openComm(false); reset(); say('Restarted'); } else if (a === 'endtrn') trnAct('end'); }
-function vcClose() { if (TRN.open) { TRN.brief = null; trnToggle(false); } else if (KB.on) kbClose(true); else if (comm.open) openComm(false); else if (guideOn) toggleGuide(false); else say('Nothing open to close'); }
-function vcNote(text) { if (!KB.on) kbOpen(); KB.text = text.toUpperCase().slice(0, 140); KB.dirty = true; KB.fresh = false; kbSave(); }
 function vcGuide(page) { VCG.page = page; if (guideOn) drawGuide(); else toggleGuide(true); if (!renderer.xr.isPresenting && page === 'voice') say('Voice command list: in the headset GUIDE card'); }
 function vcRadar(km) { const i = RSTEPS.indexOf(km * 1000); if (i < 0) { say('Radar ranges: 2, 5, 10, 20 or 40'); return; } radarZ.mode = 'fixed'; radarZ.i = i; say('Radar range: ' + km + ' km'); }
 function vcRear(m) { if (!m) { stepRearCam(); return; } if (m === 'on' || m === 'off' || m === 'auto') { rearCam.mode = m; say('Rear camera: ' + m.toUpperCase()); } }
@@ -48,7 +41,6 @@ const VC_CMDS = [
   ['FLIGHT', 'return to Shilo', /^(return|go|head|fly|take me) (back )?(to )?(shilo|shiloh|sheila|home|base)$|^return home$/, () => { const c = vgPick(null, 'shilo'); if (!c) { say('Shilo is not on the list'); return; } listSelect(c, true); if (!S.match) toggleMatch(); else say('Heading for Shilo'); }],
   ['EW', 'clear warning', /^clear( the)? (rwr|warning|warnings|radar warning|radar warning receiver|receiver)$/, () => { RWR.mute = clockT + 20; RWR.seen = new Map(); RWR.newT = clockT; say('Warning cleared: sound muted for 20 seconds, new-contact beeps reset'); }],
   ['COMMS', 'request clearance', /^request (docking |landing |departure )?clearance$/, m => vgComm(m[1] ? (m[1].trim() === 'departure' ? 'departure' : 'docking') : S.docked ? 'departure' : 'docking')],
-  ['CARD', 'select card row', /^((select|track|target|pick|open|choose) )?card row (\d+)$/, m => { const r = vcRowOf(+m[3]); if (!r) return; kbOpen(r[1]); say('Row ' + m[3] + ' selected. Hold X to record a note on it.'); }],
   ['EW', 'jammer off', /^(jammer|jam|jamming|jammers) off$/, () => ewSet('off', null, 'voice')],
   ['EW', 'spot jam', /^(spot|spot jam|jam spot|jammer on|jammer spot|spot jammer)$/, () => ewSet('spot', null, 'voice')],
   ['EW', 'barrage', /^(jam )?barrage( jam| jammer)?$|^jammer barrage$/, () => ewSet('barrage', null, 'voice')],
@@ -81,12 +73,9 @@ const VC_CMDS = [
   ['TRAINING', 'instructor on / off', /^instructor (on|off)$/, m => { if (INS.on !== (m[1] === 'on')) trnAct('ins'); else say('EW instructor already ' + m[1]); }],
   ['TRAINING', 'end training', /^(end|stop) training$/, () => trnAct('end')],
   ['TRAINING', 'close (whatever is open)', /^(close|close menu|close training|close it)$/, () => vcClose()],
-  ['CARD', 'start (the card\'s START)', /^(start|start card|start case|start ew)$/, () => { const b = TC.pages[TC.page][2]; if (!b || typeof b[2] !== 'function') { say('This card page has no START'); return; } b[2](); TC.thrT = tcNow(); TC.key = ''; tcDraw(); }],
-  ['CARD', 'card page', /^(card page|next card|card next page|next card page)$/, () => { TC.page = (TC.page + 1) % TC.pages.length; TC.min = false; TC.key = ''; tcDraw(); say('Card page ' + (TC.page + 1)); }],
-  ['CARD', 'minimise card / show card', /^(minimise|hide|show|open) (the )?card$/, m => { TC.min = m[1] === 'minimise' || m[1] === 'hide'; TC.key = ''; tcDraw(); }],
-  ['CARD', 'row 4 tick / fault / clear', /^row (\d) (done|tick|ticked|check|checked|ok|good|pass|passed|fault|faulty|failed|fail|clear|cleared)$/, m => { const r = vcRowOf(+m[1]); if (!r) return;
-      const v = /fault|fail/.test(m[2]) ? 2 : /clear/.test(m[2]) ? 0 : 1; tcMark(r[0], v); TC.key = ''; tcDraw(); say('Row ' + m[1] + ' ' + ['cleared', 'ticked', 'fault'][v]); }],
-  ['CARD', 'record row 4 (X ends it)', /^record row (\d)$/, m => { const r = vcRowOf(+m[1]); if (r) VC.row = r[1]; }],
+  // Build BZ (Tov, 15 Dec 2026: "Let's remove the test list"): the card's phrases are gone; its two drills are called by name here and sit on the TRAIN menu.
+  ['TRAINING', 'target drone (a drone to chase)', /^(target|chase|launch|start|new|fresh) (a |the )?((target|chase) )?drone$|^(start )?(the )?drone chase$/, () => tcChase()],
+  ['TRAINING', 'threat drill (lock and dummy missile)', /^((stage|start|run) (a |the )?threat( drill)?|threat drill)$/, () => tcThreat()],
   ['RECORDS', 'snapshot', /^(snapshot|snap|take snapshot|take a snapshot|picture|take a picture)$/, () => { snapHold(true); setTimeout(() => snapHold(false), 700); }],
   ['RECORDS', 'note (then your words)', /^(take )?(a )?note (.+)$/, m => vcNote(m[3])],
   ['RECORDS', 'keyboard', /^(keyboard|open keyboard|note pad|notepad)$/, () => noteToggle()],
@@ -153,7 +142,7 @@ function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s, ship }
     case 'fly': case 'back': return A(v, 'TRAINING', () => { if (!TRN.open || !TRN.brief) { say('No brief open'); return; } const id = TRN.brief; TRN.brief = null; if (v === 'back') { TRN.key = ''; trnDraw(); return; } trnToggle(false); log('training picked in the cockpit: ' + id); ewtStart(id); });
     case 'restart': return A('restart', 'SEAT', () => vcArm('restart', 'Restart')); case 'recentre': return A('recentre seat', 'SEAT', () => { recenter(); say('Seat recentred'); });
     case 'close': return A('close', 'TRAINING', vcClose); case 'mute': return A('mute warning', 'EW', rwrMute);
-    case 'start': return A('start', 'CARD', () => { const b = TC.pages[TC.page][2]; if (!b || typeof b[2] !== 'function') { say('This card page has no START'); return; } b[2](); TC.thrT = tcNow(); TC.key = ''; tcDraw(); });
+    case 'start': return no();   /* the card's START went with the test list (BZ) */
     case 'stop': case 'activate': return R(v === 'stop' ? 'Stop what? Say stop jammer or stop radar' : 'Activate what? Say activate jammer or activate radar');
     default: return null; } }
   if (VG_CON.has(o)) { const named = !!VG_SHIP[o], what = named ? o[0].toUpperCase() + o.slice(1) : (adj || 'nearest') + ' ' + o;   /* a contact word */
@@ -189,12 +178,10 @@ function vgRun(P) { const { verb: v, adj, obj: o, band, num: n, state: s, ship }
     case 'guide': if (on === 'off') return A('close guide', 'DISPLAYS', () => toggleGuide(false)); return !v || on === 'on' ? A('guide', 'DISPLAYS', () => vcGuide('controls')) : no();
     case 'captions': if (v && !on && v !== 'set') return no(); return A('captions ' + (on || 'toggle'), 'DISPLAYS', () => vgState(on, capsOn, toggleCaps));
     case 'camera': if (v && !on && v !== 'set') return no(); return A('rear camera ' + (on || 'next'), 'DISPLAYS', () => vcRear(on));
-    case 'card': if (v === 'next' || v === 'previous') return A(v + ' card page', 'CARD', () => { TC.page = (TC.page + (v === 'next' ? 1 : TC.pages.length - 1)) % TC.pages.length; TC.min = false; TC.key = ''; tcDraw(); say('Card page ' + (TC.page + 1)); });
-      if (v === 'start') return vgRun({ verb: 'start' }); if (on) return A((on === 'on' ? 'show' : 'hide') + ' card', 'CARD', () => { TC.min = on === 'off'; TC.key = ''; tcDraw(); }); return no();
+    case 'card': return no();
     case 'row': if (!n) return no();
       if (v === 'track' || v === 'target' || v === 'select') return A('track row ' + n, 'LIST', () => { if (LISTV.tab === 4) { say('Show a list group first: the WING tab has no rows to track'); return; } vcTarget(LIST_ROWS[n - 1], 'row ' + n); });
-      if (v === 'tick' || v === 'fault') return A(v + ' row ' + n, 'CARD', () => { const r = vcRowOf(n); if (!r) return; const val = v === 'fault' ? 2 : 1; tcMark(r[0], val); TC.key = ''; tcDraw(); say('Row ' + n + ' ' + (val === 2 ? 'fault' : 'ticked')); });
-      if (v === 'record') return A('record row ' + n, 'CARD', () => { const r = vcRowOf(n); if (r) VC.row = r[1]; }); return no();
+      return no();
     case 'note': case 'keyboard': if (on === 'off') return A('close keyboard', 'RECORDS', () => kbClose(true)); return !v || on === 'on' ? A('keyboard', 'RECORDS', () => { if (!KB.on) noteToggle(); }) : no();
     case 'snapshot': return v ? no() : A('snapshot', 'RECORDS', () => { snapHold(true); setTimeout(() => snapHold(false), 700); });
     case 'training': if (v === 'end' || v === 'stop') return A('end training', 'TRAINING', () => vcArm('endtrn', 'End training'));
@@ -210,7 +197,7 @@ function vgRepeat() { const l = VG.last; if (!l) { say('Nothing to repeat'); ret
 const VC_FIXED = ['jammer off', 'spot jam', 'barrage', 'jam search', 'jam track', 'jam link', 'jam seeker', 'emcon on', 'emcon off', 'radar on', 'radar off', 'mute warning', 'comms', 'close comms',
   'target nearest hostile', 'target nearest friendly', 'select shilo', 'select yehoshua', 'find shilo', 'find yehoshua', 'next friendly', 'drop target', 'show all', 'show hostile', 'show friendly', 'show unknown', 'show wing', 'next page', 'previous page', 'traffic list',
   'radar auto', 'rear camera', 'rear camera off', 'captions', 'guide', 'close guide', 'what can i say', 'skip', 'training', 'fly', 'back', 'instructor on', 'instructor off', 'end training', 'close',
-  'start', 'card page', 'minimise card', 'show card', 'snapshot', 'keyboard', 'end flight', 'recentre seat', 'restart', 'confirm', 'cancel'];
+  'target drone', 'threat drill', 'snapshot', 'keyboard', 'end flight', 'recentre seat', 'restart', 'confirm', 'cancel'];
 const VC_BIAS = () => [...VC_FIXED, ...VG_VERB, ...VG_CTRL, ...VG_SYS, ...VG_CON, ...VG_ADJ, ...VG_JAM, ...VG_COMMS];
 // Try every alternative the recogniser offered, best first: an exact pattern, then a comms option, then a near miss on a fixed phrase.
 function vcMatch(alts) {
@@ -276,7 +263,7 @@ const VCG = { page: 'controls' };
       ['EXAMPLES', 'track nearest threat  /  jam locking fighter  /  radar passive  /  set radar range 20  /  activate link jammer  /  stop radar  /  tick row 4  /  request docking  /  select Yehoshua  /  find Shilo  /  start EW 2  /  show threats  /  end flight, then confirm']];
     let y = 196; for (const [h, txt] of sec) { g.fillStyle = AM; g.font = '700 24px Oxanium, sans-serif'; g.fillText(h, 36, y); y += 32; g.fillStyle = TXT; g.font = '500 23px Oxanium, sans-serif';
       let line = ''; for (const w of txt.split(' ')) { const tryL = line ? line + ' ' + w : w; if (g.measureText(tryL).width > W - 100) { g.fillText(line, 52, y); y += 29; line = w; } else line = tryL; } if (line) g.fillText(line, 52, y); y += 40; }
-    g.fillStyle = DIM; g.font = '500 22px Oxanium, sans-serif'; g.fillText('The fixed phrases of build AR still work, such as "mute warning" and "card page".', 36, Math.min(y + 4, 1000));
+    g.fillStyle = DIM; g.font = '500 22px Oxanium, sans-serif'; g.fillText('The fixed phrases of build AR still work, such as "mute warning" and "target drone".', 36, Math.min(y + 4, 1000));
     guideT.needsUpdate = true; }; }
 { const f = toggleGuide; toggleGuide = function (v) { const was = guideOn; f(v); if (was && !guideOn) VCG.page = 'controls'; }; }
 if (Q.has('debug')) window.__vc = { VC, norm: vcNorm, match: a => { const m = vcMatch([].concat(a)); return m && m.label; }, run: a => { const m = vcRun([].concat(a), 'test'); return m && m.label; },

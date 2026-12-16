@@ -68,7 +68,7 @@ const INS_SCRIPTS = {
       ['EW one. Two raiders patrol ahead with radars off. They can only find you by your heat, your gun flash, or your emissions. Radar passive, jammer off, throttle thirty percent.', () => S.emcon && !S.jam && S.thr <= 0.35, 'Radar passive, jammer off, throttle 30%'],
       ['Good. Hold that. Fly to the green waypoint, and watch the IR bar on your left screen. Its number is how close a raider must come to see your heat.', () => EWT.wp && insD(EWT.wp.ent || { obj: EWT.wp.obj }) < 6500, 'Fly to the waypoint; watch the IR bar'],
       ['You are crossing their patrol line now. Keep the throttle low and stay off the trigger.', () => EWT.done, 'Crossing the patrol line: low throttle, no guns'] ],
-    faults: INS_DARK, done: () => EWT.spotted ? 'Waypoint reached, but they saw you. Touch start on the card to fly it again.' : 'Waypoint reached unseen. Low heat, no emissions, no flash. That is the lesson.' },
+    faults: INS_DARK, done: () => EWT.spotted ? 'Waypoint reached, but they saw you. Pick it on TRAIN to fly it again.' : 'Waypoint reached unseen. Low heat, no emissions, no flash. That is the lesson.' },
   ew4: { steps: [
       ['EW four, setup one. A pulsed and a Doppler raider sit together, far ahead, sharing what they see. Keep your nose on them. For the last two kilometres to the waypoint, slow below twenty-five metres a second.', () => S.emcon && !S.jam, 'Radar passive. Nose on them. Slow near the end'],
       ['The Doppler raider can reach you from here. Slow down now, under twenty-five metres a second.', () => insD(EWT.d4) < 12500 && S.vel.length() < 25, 'Slow under 25 m/s', () => insD(EWT.d4) < 13500],
@@ -120,7 +120,7 @@ function insUpdate(dt) { insDraw(); if (!INS.id || paused) return; if (EWT.id !=
   if (EWT.done && !INS.doneSaid && (INS.id !== 'ew4' || EWT.ph === 2)) { INS.doneSaid = true; const t = sc.done(); if (t) insSpeak(t, 'good'); }
   if (!EWT.spotted) INS.spotSaid = false;
   if (EWT.spotted && !INS.spotSaid) { INS.spotSaid = true; const why = { IR: 'Your engine heat gave you away.', EO: 'Your gun flash gave you away.', HEARD: 'Your emissions gave you away.', FIX: 'Two of them crossed bearings on your emissions.', RDR: 'Radar found you: check your aspect and your speed.', CUE: 'One of them saw you and passed it over their link.', HIT: 'You fired on them.' }[EWT.spotted] || '';
-    insSpeak('They have you. ' + why + ' Turn away, cut your throttle, and fly it again from the card.', 'fault'); insFault('spotted', 'Spotted: ' + why); } }
+    insSpeak('They have you. ' + why + ' Turn away, cut your throttle, and fly it again from the TRAIN menu.', 'fault'); insFault('spotted', 'Spotted: ' + why); } }
 function insFault(f, text) { const last = LOG.length ? LOG[LOG.length - 1].split('  ')[0] : ''; INS.faults.push({ at: last, id: INS.id, f, text: text.replace(/(\d+)\.0\b/g, '$1') }); }
 function insEnd(why) { if (!INS.id) return; log('INSTRUCTOR: ' + INS.id + ' script ended (' + why + '), ' + INS.faults.filter(f => f.id === INS.id).length + ' faults'); INS.id = null; INS.spotSaid = false; insDraw(); }
 // the debrief: every fault this session with its time, in the log and as debrief.txt in the flight record
