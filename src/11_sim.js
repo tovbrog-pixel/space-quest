@@ -392,10 +392,11 @@ function flight(dt) {
       if (vn < -3) crash(-vn, S.pos.clone().addScaledVector(g, -10), 1);   // damage grows with how hard you hit: see crash()
       if (collideT < 0) { sound.cue('bump'); collideT = 2; if (so.o === station && !(callT.bump > clockT)) { callT.bump = clockT + 60; radioId('bump'); } } } }
   // ship to ship: every craft is a ball of its own radius. Both take damage by closing speed; the lighter one takes more of it and is thrown further.
-  if (!S.docked && !S.dead) for (const e of ENTS) { if (e.dead || e.down || e.gone || !e.obj.visible || e.kind === 'station' || e.kind === 'capital') continue; const n = _sp.copy(S.pos).sub(e.obj.position), d = n.length(), R = e.r + 7; if (d >= R || d < 0.01) continue;
+  if (!S.docked && !S.dead) for (const e of ENTS) { if (e.dead || e.down || e.gone || !e.obj.visible || e.kind === 'station' || e.kind === 'capital') continue; const n = _sp.copy(S.pos).sub(e.obj.position); if (e.kind === 'fighter' && e.vel) n.addScaledVector(e.vel, -dt);   /* BZ: you have already moved this frame and the fighters have not, so a craft flying beside you at 500 m/s was tested 15 to 25 m behind where it is. Test it where its own step will put it. */
+    const d = n.length(), R = e.r + 7; if (d >= R || d < 0.01) continue;
     n.divideScalar(d); const big = e.kind === 'fighter' || e.kind === 'shuttle' ? 0.5 : 1, vr = _w.copy(S.vel).sub(e.vel || _w.set(0, 0, 0)).dot(n); S.pos.addScaledVector(n, (R - d) * big); if (big < 1) e.obj.position.addScaledVector(n, -(R - d) * 0.5);
     if (vr < 0) { S.vel.addScaledVector(n, -vr * (0.6 + big * 0.8)); if (big < 1 && e.vel) e.vel.addScaledVector(n, vr * 0.7); S.spd = S.vel.length();
-      if (vr < -3) { const at = S.pos.clone().addScaledVector(n, -7); crash(-vr, at, big * 2, known(e.contact || { name: 'a ship' }).name); if (big < 1) hurt(e, crashDmg(-vr), 'collision', at); else if (e.hl) hurt(e, crashDmg(-vr) * 0.3, 'collision', at); sound.cue('bump'); } } }
+      if (vr < -3) { const at = S.pos.clone().addScaledVector(n, -7); crash(-vr, at, big * 2, known(e.contact || { name: 'a ship' }).name); if (big < 1 && !e.pw) hurt(e, crashDmg(-vr), 'collision', at);   /* BZ: contact with the lead no longer destroys Shofar Two */ else if (e.hl) hurt(e, crashDmg(-vr) * 0.3, 'collision', at); sound.cue('bump'); } } }
   const pd = S.pos.distanceTo(PC) - PR; if (pd < 4000) { const n = S.pos.clone().sub(PC).normalize(); S.pos.copy(PC).addScaledVector(n, PR + 4000); const vn = S.vel.dot(n); if (vn < 0) S.vel.addScaledVector(n, -vn); if (collideT < 0) { say('Atmosphere warning. Pull up.'); collideT = 3; } }
   S.shield = Math.min(1, S.shield + dt * 0.02);
   // traffic zone call when you fly in close

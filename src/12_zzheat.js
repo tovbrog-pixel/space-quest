@@ -61,7 +61,7 @@ heatDraw();
     if (y >= 192) return { key: 'heatcoast', enter: () => { HEATP.key = ''; }, act: () => coastSet(!S.coast, 'switch') }; return null; } return f(hit); }; }
 // every frame: the plate, your own radiators (folded or out, glowing with heat), and a heat line in the flight log every 20 s
 { const f = updateWar; updateWar = function (dt) { f(dt); if (paused) return; if ((HEATP.acc += dt) >= 0.2) { HEATP.acc = 0; heatDraw(); }
-    const r = gidon.userData.rad; if (r) { const out = EW.radT > 0.5; r.open.visible = out; r.fold.visible = !out; }
+    radPose(gidon.userData.rad, EW.radT);
     if (MATS.radLive) MATS.radLive.emissiveIntensity = 0.12 + 1.6 * EW.heat;
     if (!S.docked && !S.dead && clockT - HEATP.logT > 20) { HEATP.logT = clockT; const R = ewRanges(); log('heat: ' + Math.round(EW.heat * 100) + '%, gain ' + (EW.heatG || 0).toFixed(4) + '/s, radiators ' + (EW.rad ? 'out' : 'in') + ', ' + (S.coast ? 'coast' : S.assist ? 'assist on' : 'assist off') + ', ' + Math.round(S.vel.length()) + ' m/s, IR seen ' + (R.ir / 1000).toFixed(1) + ' km'); } }; }
 // the wake meter names hull heat and radiators as the cause when they make the widest part of the IR

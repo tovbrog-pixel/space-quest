@@ -46,7 +46,7 @@ const EW_SIG = {
   // gain per second: thr * throttle (not while coasting), boost, cruise, the flight computer's sideways push (m/s2 * rcs, capped), and cold-gas trim.
   // drain per second: heat / tau; tau is long with radiators folded and short with them out; fast in a bay. Heat adds hull IR on top of the engine plume.
   // Radiators out glow (IR) and catch radar (ECHO x radEcho). At lock the boost is locked out until heat falls to unlock.
-  heat: { thr: 0.004, boost: 0.03, cruise: 0.006, lane: 0.002, rcs: 0.00004, rcsMax: 0.015, trim: 0.006, tauIn: 150, tauOut: 25, tauBay: 10, ir: 0.5, radIr: 0.15, radIrHeat: 0.25, radEcho: 1.35, radMove: 2, warn: 0.8, lock: 0.97, unlock: 0.8 } };                                                 // metres: a raider hears your radar, or your jammer, inside these
+  heat: { thr: 0.004, boost: 0.03, cruise: 0.006, lane: 0.002, rcs: 0.00004, rcsMax: 0.015, trim: 0.006, tauIn: 150, tauOut: 25, tauBay: 10, ir: 0.5, radIr: 0.15, radIrHeat: 0.25, radEcho: 1.35, radMove: 3.5, warn: 0.8, lock: 0.97, unlock: 0.8 } };                                                 // metres: a raider hears your radar, or your jammer, inside these
 function ewSignature(dt) { const sg = EW.sig, W = EW_SIG, boost = S.boosting || S.cruiseOn || !!S.lane;
   const irWant = S.dead || S.docked || S.coast ? 0 : clamp(W.ir.base + W.ir.thr * clamp(S.thr, 0, 1) + (boost ? W.ir.boost : 0), 0, 1);   /* BR: a coasting ship's engines are cold: no plume at all */
   EW.ir += (irWant - EW.ir) * Math.min(1, dt / (irWant > EW.ir ? W.ir.rise : W.ir.fall)); heatStep(dt);
