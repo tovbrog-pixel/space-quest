@@ -26,6 +26,42 @@ function dpClear() { let c = 1e9; for (const so of SOLIDS) if (so.o.visible) c =
 // a perspective matrix keeps its field of view; only the two depth terms change
 function dpNF(cam, n, f) { const e = cam.projectionMatrix.elements; e[10] = -(f + n) / (f - n); e[14] = -2 * f * n / (f - n); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
 function dpSetCam(cam, vr, n, f) { if (vr) { const ac = renderer.xr.getCamera(); dpNF(ac, n, f); for (const c of ac.cameras) dpNF(c, n, f); } else dpNF(cam, n, f); }
+// ===== BZ: far views of ships and stations =====
+// BY headset flight (15 Dec 2026): with the fleet in view from 280 km the game drew all 1,296 meshes of it for each eye, 2,200 to 3,100 draws and a million
+// triangles, most of them smaller than a pixel: 21 to 23 frames a second for 12 minutes, against 34 flying the other way. From this build every ship,
+// station and gate is drawn by how big it looks (LOD.px pixels to a radian, about a Quest 3S eye at 100%):
+//   under LOD.pt pixels across: one faint point in a shared point cloud (a fighter beyond about 10 km)
+//   a hull of LOD.big metres or more, under LOD.imp pixels across and over LOD.impMin away: a flat picture of it, drawn from where you are and
+//     redrawn in turn every LOD.fresh seconds (Shilo beyond about 80 km, Yehoshua beyond about 33 km)
+//   anything else: the full model, as before.
+// The target camera and snapshots always draw the full models. ?nolod in the address switches this off, for comparison.
+const LOD = { on: !Q.has('nolod'), px: 1200, pt: 2.5, imp: 100, impMin: 3e4, big: 100, fresh: 1.5, size: 256, info: new WeakMap(), imps: new Map(), hid: new Set(), live: new Set(), n: [0, 0, 0], cam: new THREE.PerspectiveCamera(10, 1, 1, 10), max: 512, clear: new THREE.Color() };
+{ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LOD.max * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(LOD.max * 3), 3)); g.setDrawRange(0, 0);
+  LOD.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 2.5, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  LOD.pts.frustumCulled = false; LOD.pts.visible = false; LOD.pts.userData.lod = true; world.add(LOD.pts); }
+const _ldv = new THREE.Vector3(), _ldb = new THREE.Box3(), _ldb2 = new THREE.Box3(), _lds = new THREE.Sphere(), _ldc = new THREE.Vector3();
+function lodInfo(o) { let i = LOD.info.get(o); if (!i) { o.updateWorldMatrix(true, true); _ldb.makeEmpty(); o.traverse(x => { if (x.isMesh && x.geometry && !x.material.transparent) { if (!x.geometry.boundingBox) x.geometry.computeBoundingBox(); _ldb.union(_ldb2.copy(x.geometry.boundingBox).applyMatrix4(x.matrixWorld)); } });   /* opaque hull only: glows and beams would swell the size */
+    if (_ldb.isEmpty()) _ldb.setFromObject(o); _ldb.getBoundingSphere(_lds); i = { r: Math.max(1, _lds.radius), c: o.worldToLocal(_lds.center.clone()) }; LOD.info.set(o, i); } return i; }
+function lodImp(o) { let m = LOD.imps.get(o); if (!m) { const rt = new THREE.WebGLRenderTarget(LOD.size, LOD.size, { type: THREE.HalfFloatType, samples: 4, depthBuffer: true });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rt.texture, transparent: true, premultipliedAlpha: true, depthWrite: false })); q.visible = false; q.frustumCulled = false; q.userData.lod = true; world.add(q);
+    m = { rt, q, t: -1e9, ok: false }; LOD.imps.set(o, m); } return m; }
+// draw one hull alone into its picture, from where you are
+function lodShoot(o, m, wc, r, d, kids, lights) { const xr = renderer.xr, prev = renderer.getRenderTarget(), xe = xr.enabled, bg = scene.background, ac = renderer.autoClear, a0 = renderer.getClearAlpha(); renderer.getClearColor(LOD.clear);
+  for (const k of kids) k.visible = lights(k) || k === o; world.visible = true;
+  const c = LOD.cam; c.position.set(0, 0, 0); c.up.set(0, 1, 0).applyQuaternion(S.q); c.lookAt(_ldv.copy(wc).sub(S.pos));   /* the scene is drawn with you at its origin */ c.fov = 2 * Math.atan(1.12 * r / d) * 180 / Math.PI; c.near = Math.max(5, d - 1.4 * r); c.far = d + 1.4 * r; c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+  try { xr.enabled = false; scene.background = null; renderer.setRenderTarget(m.rt); renderer.setClearColor(0x000000, 0); renderer.autoClear = true; renderer.render(scene, c); }
+  finally { renderer.setRenderTarget(prev); renderer.setClearColor(LOD.clear, a0); renderer.autoClear = ac; xr.enabled = xe; scene.background = bg; }
+  m.q.position.copy(wc); m.q.quaternion.copy(c.quaternion); m.q.scale.setScalar(2 * 1.12 * r); m.q.updateMatrixWorld(true); m.t = clockT; m.rt0 = performance.now(); m.ok = true; }
+// decide, for this frame, what is a point, what is a picture and what is drawn whole
+const _ldSeen = new Set();
+function lodPlan(kids, was, lights, sky) { LOD.hid.clear(); LOD.live.clear(); _ldSeen.clear(); let np = 0, ni = 0, stale = null; const P = LOD.pts.geometry.attributes.position, C = LOD.pts.geometry.attributes.color, now = performance.now();
+  const each = o => { if (!o || o.parent !== world || !o.visible || _ldSeen.has(o) || o === gidon) return; _ldSeen.add(o); const i = lodInfo(o), wc = _ldc.copy(i.c).multiply(o.scale).applyQuaternion(o.quaternion).add(o.position), d = wc.distanceTo(S.pos), px = 2 * i.r / d * LOD.px;   /* wc in the world group's own frame, as S.pos is */
+    if (px < LOD.pt) { LOD.hid.add(o); const f = 0.5 * (px / LOD.pt) ** 2;   /* a hull that fills a fraction of one pixel gives that fraction of its light */ if (f > 0.02 && np < LOD.max) { P.setXYZ(np, wc.x, wc.y, wc.z); C.setXYZ(np, f, f, f * 1.05); np++; } return; }
+    if (i.r >= LOD.big && px < LOD.imp && d > LOD.impMin) { const m = lodImp(o); ni++; if (!stale || m.t < stale.m.t) stale = { o, m, wc: wc.clone(), r: i.r, d };
+      if (m.ok) { LOD.hid.add(o); LOD.live.add(m.q); sky.add(m.q); } } };
+  for (const c of CONTACTS) each(c.obj); for (const e of ENTS) each(e.obj); for (const so of SOLIDS) each(so.o); for (const g of gates) each(g);
+  if (stale && (!stale.m.ok || now - stale.m.rt0 > LOD.fresh * 1000)) lodShoot(stale.o, stale.m, stale.wc, stale.r, stale.d, kids, lights);   /* one picture a frame at most, the oldest first */
+  P.needsUpdate = true; C.needsUpdate = true; LOD.pts.geometry.setDrawRange(0, np); if (np) LOD.live.add(LOD.pts); LOD.n = [np, LOD.live.size - (np ? 1 : 0), ni]; }
 function drawScene(cam, opt = {}) {
   if (!DEPTH.on) { renderer.render(scene, cam); return; }
   if (pitLight.parent === scene) pitLight.position.set(0, 1.75, -2.6).add(cockpit.position).applyQuaternion(craft.quaternion).add(craft.position);
@@ -45,7 +81,8 @@ function drawScene(cam, opt = {}) {
   if (!opt.noShadow && (DEPTH.sh++ % DEPTH.shadowEvery) === 0) { const prev = renderer.getRenderTarget(), xe = xr.enabled; xr.enabled = false; renderer.setRenderTarget(DP_RT); scene.background = null;
     renderer.shadowMap.needsUpdate = true; renderer.render(scene, DP_SHCAM); renderer.setRenderTarget(prev); xr.enabled = xe; scene.background = bg; }
   if (vr) { xr.cameraAutoUpdate = false; xr.updateCamera(cam); }
-  const lights = o => o.isLight || o === world, show = test => { for (let i = 0; i < kids.length; i++) kids[i].visible = was[i] && test(kids[i]); world.visible = true; };
+  const lights = o => o.isLight || o === world, lod = LOD.on && !opt.pod && !opt.flat, show = test => { for (let i = 0; i < kids.length; i++) { const k = kids[i]; k.visible = k.userData.lod ? lod && LOD.live.has(k) && test(k) : was[i] && test(k) && !(lod && LOD.hid.has(k)); } world.visible = true; };
+  if (lod) lodPlan(kids, was, lights, sky); else if (LOD.on) LOD.n = [0, 0, 0];
   const isWorld = o => o.parent === world, extra = o => o.parent === scene && !lights(o) && o !== sunSprite;
   let calls = 0, tris = 0; const pass = (test, n, f, clearAll) => { show(test); dpSetCam(cam, vr, n, f); renderer.autoClear = clearAll; if (!clearAll) renderer.clearDepth(); renderer.render(scene, cam); scene.background = null; calls += renderer.info.render.calls; tris += renderer.info.render.triangles; };
   try {
