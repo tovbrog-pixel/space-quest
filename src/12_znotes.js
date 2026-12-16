@@ -6,7 +6,7 @@
 //  - A call that opens with "Claude" is a designer note: "DESIGNER NOTE n: ...", on the X press or hands-free, short or long. No answer on the radio,
 //    a soft cue and "Noted for Claude" on the caption. At the end of the flight the log lists all of them together under "DESIGNER NOTES".
 const NOTES = { list: [], q: [], busy: false };
-const NOTE_TO = /^(?:hey |ok |okay )?(?:claude|claud|clawed|clawd|claw it|claw|clod|clot|klaud|klod|clyde|flaw|cloud)\b[\s,.:!-]*/i;   /* BK flight: Whisper wrote "Claw it" and "Flaw" */
+const NOTE_TO = /^(?:hey |ok |okay )?(?:claude|claud|clawed|clawd|claw it|claw|clod|clot|klaud|klod|clyde|clide|clade|flawd|flawed|flaw|cloud|quad|quod|glod)\b[\s,.:!-]*/i;   /* BK flight: Whisper wrote "Claw it" and "Flaw" */
 const noteSnap = () => NOTES.snap && clockT - NOTES.snap.t < 90 ? ' [snapshot ' + NOTES.snap.name + ', taken ' + Math.round(clockT - NOTES.snap.t) + ' s earlier]' : '';   /* BM: a note made soon after a snapshot names the picture, so the review can say which file to open */
 function noteSave(id, text, how) { const t = text.replace(NOTE_TO, '').trim(); if (!t) { say('Claude is listening: say your note'); return; } if (typeof AI !== 'undefined') AI.conv = null;   /* a note ends any talk with a station */
   NOTES.list.push({ id, t: t + noteSnap(), at: Math.round(clockT) }); log('DESIGNER NOTE ' + id + ' (' + how + '): ' + t + noteSnap()); say('Noted for Claude'); sound.cue('vcok');
@@ -35,6 +35,9 @@ function noteDone(j) { const t = j.out.join(' ').replace(/\s+/g, ' ').trim(); if
 { const f = setCaption; setCaption = function (who, text) { if (text && !(radioCur && radioCur.tts) && text !== NOTES.lastCap) { NOTES.lastCap = text; log('RADIO ' + (who || '?') + ': ' + text); } else if (!text) NOTES.lastCap = ''; return f.apply(this, arguments); }; }
 // the flight's notes for Claude, together at the end of the log
 { const f = log; log = function (m) { { const sm = /^SNAP \d+: (\S+)/.exec(String(m)); if (sm) NOTES.snap = { name: sm[1], t: clockT }; }
+    /* BZ (BY flight: two headset sessions in one page, and only the first got its notes block and review): each new headset session is reviewed afresh. Long phrases said with no wake word are kept for the recommendations file, in case they were notes. */
+    if (/^session opened after/.test(String(m)) && (NOTES.reviewed || NOTES.done)) { NOTES.reviewed = false; NOTES.done = false; NOTES.session = (NOTES.session || 1) + 1; }
+    { const ig = /^VOICE HF \d+ ignored \(no wake word\): "(.+)"$/.exec(String(m)); if (ig && ig[1].split(/\s+/).length >= 8) (NOTES.heard = NOTES.heard || []).push({ at: Math.round(clockT), t: ig[1] }); }
     if ((m === 'session ended' || /^flight ended from the cockpit/.test(m)) && NOTES.list.length && !NOTES.done) { NOTES.done = true;
       f('DESIGNER NOTES (' + NOTES.list.length + '):\n' + NOTES.list.map((n, i) => '  ' + (i + 1) + '. [' + Math.floor(n.at / 60) + ':' + String(n.at % 60).padStart(2, '0') + '] ' + n.t).join('\n')); }
     return f.apply(this, arguments); }; }
@@ -97,11 +100,12 @@ async function noteReview() { if (NOTES.reviewed || !aiReady() || AI.bad || cloc
 if (window.__notes) Object.assign(window.__notes, { digest: () => noteDigest(), review: () => noteReview(), ask: (t, id) => noteAsk(id || 975, t) });
 // BL (Tov, 12 Dec: "a separate doc with just the recommendations as part of the whole log"): the saved zip holds recommendations.txt beside log.txt.
 // It carries the in-game Claude's recommendations and Tov's own notes to Claude, and nothing else; the debrief's pick list is built from it.
-function noteRecFile() { const R = NOTES.recs || [], N = NOTES.list; if (!R.length && !N.length) return null; const L = [];
+function noteRecFile() { const R = NOTES.recs || [], N = NOTES.list, H = NOTES.heard || []; if (!R.length && !N.length && !H.length) return null; const L = [];
   L.push('SHOFAR: RECOMMENDATIONS FROM THE IN-GAME CLAUDE', 'Build: ' + document.title, 'Saved: ' + new Date().toString(), 'Flight time: ' + Math.round(clockT / 60) + ' min', 'Written by the AI from the flight log alone; it saw no picture.', '');
   if (R.length) R.forEach((r, i) => L.push((i + 1) + '. [' + r.priority + '] ' + r.title, '   Evidence: ' + r.evidence, '   Fix: ' + r.fix, ''));
   else L.push(NOTES.reviewed ? '(The review gave no recommendations: ' + (AI.lastErr || 'no answer') + ')' : '(No review was written: it needs the live AI key and a flight over 60 s.)', '');
   if (N.length) { L.push('YOUR NOTES TO CLAUDE THIS FLIGHT'); N.forEach((n, i) => L.push((i + 1) + '. [' + Math.floor(n.at / 60) + ':' + String(n.at % 60).padStart(2, '0') + '] ' + n.t)); }
+  if (H.length) { L.push('', 'SAID WITH NO WAKE WORD (8 words or more, kept in case they were notes)'); H.forEach((n, i) => L.push((i + 1) + '. [' + Math.floor(n.at / 60) + ':' + String(n.at % 60).padStart(2, '0') + '] ' + n.t)); }
   return L.join('\r\n'); }
 voiceZipBlob = function (lines, clips) { const enc = t => new TextEncoder().encode(t), files = [{ name: 'log.txt', data: enc(lines.join('\r\n')) }], r = noteRecFile(); if (r) files.push({ name: 'recommendations.txt', data: enc(r) });
   return zipFiles([...files, ...clips.map(c => ({ name: c.name, data: c.blob }))]); };
