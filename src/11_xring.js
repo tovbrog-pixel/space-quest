@@ -3,10 +3,16 @@
 // The ring turns through Shilo's frame at about 300 m/s (Shilo's orbit), so inside the ring layer your ship rides with the ring, the way it rides with the moon.
 // Rocks are solid: a strike costs shield and armour by closing speed (crash() in 11_sim.js). Numbers are first pass.
 const RING = { C: 200, H: 300, R: 2000, MAX: 2400, cell: '', rocks: [], carry: 0, h: 1e9, r: 0, dens: 0, prevAng: null, warnT: 0, hitT: 0, n: 0 };
-{ const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, seed0 = SEED; SEED = 77;
-  for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), k = 0.72 + 0.5 * rnd(); p.setXYZ(i, v.x * k, v.y * k * 0.8, v.z * k); }
-  g.computeVertexNormals(); RING.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x8c8274, roughness: 0.95, metalness: 0, flatShading: true }), RING.MAX);
-  RING.mesh.count = 0; RING.mesh.frustumCulled = false;   /* stays visible at count 0, so the shader warm-up compiles it before the flight */ world.add(RING.mesh); SEED = seed0; }   /* the rest of the build draws from the same random stream */
+// BZ (Tov, BY flight: "ring rocks look jagged, smooth them"): the rock was a 80-face ball with every corner of every face pushed its own random way, so faces tore apart
+// into shards. It is now a 320-face ball shaped by one smooth lump function, with smooth shading: a worn potato. Size and the strike radius are unchanged.
+{ const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, nrm = g.attributes.normal, S3 = Math.sin;
+  const lump = v => 0.86 + 0.15 * S3(3.1 * v.x + 1.3) * S3(2.7 * v.y + 0.4) + 0.11 * S3(4.3 * v.z + 2.1) * S3(3.7 * v.x) + 0.05 * S3(7 * v.y + 5 * v.z), at = (v, o) => { const k = lump(v); return o.set(v.x * k, v.y * k * 0.8, v.z * k); };
+  const v = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); t1.set(v.y, -v.x, 0); if (t1.lengthSq() < 0.01) t1.set(0, v.z, -v.y); t1.normalize(); t2.crossVectors(v, t1);
+    at(v, a); at(b.copy(v).addScaledVector(t1, 0.02).normalize(), b); at(c.copy(v).addScaledVector(t2, 0.02).normalize(), c); b.sub(a); c.sub(a); b.cross(c).normalize(); if (b.dot(v) < 0) b.negate();
+    p.setXYZ(i, a.x, a.y, a.z); nrm.setXYZ(i, b.x, b.y, b.z); }
+  RING.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x8c8274, roughness: 0.95, metalness: 0 }), RING.MAX);
+  RING.mesh.count = 0; RING.mesh.frustumCulled = false;   /* stays visible at count 0, so the shader warm-up compiles it before the flight */ world.add(RING.mesh); }
 const _rq = new THREE.Quaternion(), _rqi = new THREE.Quaternion(), _rl = new THREE.Vector3(), _rv = new THREE.Vector3(), _rm = new THREE.Matrix4(), _rs = new THREE.Vector3(), _rr = new THREE.Quaternion(), _re = new THREE.Euler();
 const rHash = (a, b, c, s) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 // how thick the ring is at a radius from Gilad's centre, 0 to 1: the same bands and gaps the painted ring shows

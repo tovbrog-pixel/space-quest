@@ -36,6 +36,8 @@ function drawDockCue(g) { if (!BAY.cleared || S.docked || BAY.phase) return; con
   if (p && Math.abs(p[0] - 512) < 430 && Math.abs(p[1] - 512) < 430) { g.beginPath(); g.moveTo(p[0], p[1] - 22); g.lineTo(p[0] + 22, p[1]); g.lineTo(p[0], p[1] + 22); g.lineTo(p[0] - 22, p[1]); g.closePath(); g.stroke(); g.font = "700 24px Oxanium, sans-serif"; g.fillText(inB ? 'PAD ' + (BAY.my + 1) : 'BAY PAD ' + (BAY.my + 1), p[0], p[1] - 32); }
   else { let ax = dc.x, ay = -dc.y; if (Math.hypot(ax, ay) < 1e-3) ay = 1; const a = Math.atan2(ay, ax), px = 512 + Math.cos(a) * 360, py = 512 + Math.sin(a) * 360; g.translate(px, py); g.rotate(a); g.beginPath(); g.moveTo(26, 0); g.lineTo(-10, -18); g.lineTo(-2, 0); g.lineTo(-10, 18); g.closePath(); g.fill(); g.setTransform(1, 0, 0, 1, 0, 0); }
   const ty = p && Math.abs(p[0] - 512) < 430 && Math.abs(p[1] - 512) < 380 ? p[1] + 56 : 600; g.font = "600 26px Oxanium, sans-serif"; g.fillText((d < 1000 ? Math.round(d) + ' M' : (d / 1000).toFixed(1) + ' KM') + '   ' + Math.round(v) + ' M/S' + (v <= lim ? '' : '   SLOW TO ' + lim), p && ty !== 600 ? p[0] : 512, ty); g.restore(); }   /* the numbers sit under the diamond; with the diamond off the glass, under the boresight */
+function tgtHome() { if (!target) return false; const e = target.ent || target.obj.userData.ent, big = target.obj === station || (e && (e.kind === 'station' || e.kind === 'capital')); if (!big) return false;
+  return target.obj === station ? !!(S.docked || bayZone(S.pos)) && S.pos.distanceTo(BAY.c) < 400 : typeof yInside === 'function' && !!yInside(0, S.pos); }
 function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 3; g.font = "600 30px Oxanium, sans-serif"; g.textAlign = 'center';
   // boresight
   if (!gunDocking()) { g.beginPath(); g.moveTo(492, 512); g.lineTo(504, 512); g.moveTo(520, 512); g.lineTo(532, 512); g.moveTo(512, 492); g.lineTo(512, 504); g.moveTo(512, 520); g.lineTo(512, 532); g.stroke(); }   /* no boresight cross from docking clearance on (build BD) */
@@ -83,13 +85,14 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
       g.font = "600 17px Oxanium, sans-serif"; g.fillText(sgn > 0 ? 'PATH' : 'BRAKE', 0, 36); g.restore(); } g.strokeStyle = '#7fd0ff'; g.fillStyle = '#7fd0ff'; g.lineWidth = 2; }
   if (mode) g.fillText(mode, 512, 336);
   // target box and readout
-  if (target) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv); _hq.copy(S.q).invert();
+  const tHome = tgtHome();   /* BZ: in a bay with that bay's own ship selected (BY flight, Tov: "why is that tracking reticle on"): no readout, no arrow, no missile line */
+  if (target && !tHome) { const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv); _hq.copy(S.q).invert();
     const dc = tp.clone().sub(craft.position).applyQuaternion(_hq).normalize(); const p = hudPt(dc);
     g.font = "600 24px Oxanium, sans-serif"; g.fillText(known(target).name.toUpperCase() + '   ' + (rng > 2000 ? (rng / 1000).toFixed(1) + ' KM' : Math.round(rng) + ' M'), 512, 236);   /* the three text lines sit above the pitch ladder. They used to sit below it, where the centre scope hid them from the seat. */
     if (!p || Math.abs(p[0] - 512) > 470 || Math.abs(p[1] - 512) > 470) { const a = Math.atan2(-dc.y, dc.x); g.save(); g.translate(512 + Math.cos(a) * 200, 512 + Math.sin(a) * 200); g.rotate(a); g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-10, 12); g.closePath(); g.fill(); g.restore(); } }
   if (RWR.lvl >= 2 && !S.dead) { const m3 = RWR.lvl === 3; if (!m3 || (clockT * 5 | 0) % 2 === 0) { g.font = "700 " + (m3 ? 44 : 30) + "px Oxanium, sans-serif"; g.fillStyle = m3 ? '#ff3b30' : '#ffb347'; g.fillText(m3 ? 'MISSILE' : 'GUNS ON YOU', 512, 150); } g.fillStyle = '#7fd0ff'; }
   // missile status under the target readout: the pilot has to be able to see why a missile will or will not go
-  if (target && !S.docked && !S.dead) { const te = target.ent || target.obj.userData.ent, foe = te && !te.dead && (te.fac === 'mid' || S.rogue) && te.kind !== 'station', ok = foe && missileTarget(); g.font = "700 24px Oxanium, sans-serif"; let t, col = '#7fd0ff';
+  if (target && !tHome && !S.docked && !S.dead) { const te = target.ent || target.obj.userData.ent, foe = te && !te.dead && (te.fac === 'mid' || S.rogue) && te.kind !== 'station', ok = foe && missileTarget(); g.font = "700 24px Oxanium, sans-serif"; let t, col = '#7fd0ff';
     if (!foe) { t = 'MSL ' + (S.msl ?? 0) + '   SAFE: NOT A HOSTILE'; col = 'rgba(127,208,255,0.55)'; } else if (!(S.msl > 0)) { t = 'MSL 0   REARM AT SHILO'; col = '#ffb347'; }
     else if (!ok) { t = 'MSL ' + S.msl + '   NO LOCK: NOSE ON TARGET, INSIDE 9 KM'; col = '#ffb347'; }
     else if (S.lock < 1) { t = 'MSL ' + S.msl + '   LOCKING'; col = '#ffb347'; g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(412, 284, 200, 12); g.fillStyle = col; g.fillRect(412, 284, 200 * S.lock, 12); }
