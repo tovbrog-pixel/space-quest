@@ -82,17 +82,20 @@ const planetMat = new THREE.ShaderMaterial({
       // equator, clearer dry belts near 25 deg, a stormy front near 50 deg, more cloud over the winter pole. Storms: four systems from JS (SKYWX), each
       // twisting the cloud into spiral arms round a clear eye, thicker cloud, and lightning in the eyewall on the night side.
       vec3 q = vO; float ba = uT*0.00015*(1.0 - 4.0*q.y*q.y), cb = cos(ba), sb = sin(ba); q = vec3(cb*q.x - sb*q.z, q.y, sb*q.x + cb*q.z);
-      float sto = 0.0, eye = 0.0, bolt = 0.0, arm = 0.0;
+      float sto = 0.0, eye = 0.0, bolt = 0.0, core = 0.0, arm = 0.0;
       for (int i = 0; i < 4; i++) { float st = uStormS[i]; vec4 sm = uStorm[i]; float r = 1.0 - dot(vO, sm.xyz);
         if (st > 0.0 && r < sm.w) { float u = sqrt(r/sm.w), a = st*8.0*(1.0-u)*(1.0-u)*(sm.y > 0.0 ? 1.0 : -1.0), ca = cos(a);
           q = q*ca + cross(sm.xyz, q)*sin(a) + sm.xyz*dot(sm.xyz, q)*(1.0-ca);
           vec3 t1 = normalize(cross(sm.xyz, vec3(0.0, 0.0, 1.0))), t2 = cross(sm.xyz, t1); float ph = atan(dot(vO, t2), dot(vO, t1));
           arm = max(arm, st*smoothstep(1.0, 0.5, u)*(0.5 + 0.5*sin(2.0*ph + (sm.y > 0.0 ? 1.0 : -1.0)*16.0*u)));   // two spiral arms
           sto = max(sto, st*smoothstep(1.0, 0.35, u)); eye = max(eye, st*smoothstep(0.11, 0.05, u));
-          { /* CG: lightning is small patches of cloud lit from inside. In CD-CF a whole ring of the storm flashed at once, and neighbouring rings one after another: Tov's "white circle on the dark side that flashed and expanded in three stages" (Tour flight, 18 Dec). */
-            vec2 lc = vec2(ph*2.5464791, u*9.0), li = floor(lc), lf = lc - li; float lh = hash3(vec3(li, float(i)*7.0 + floor(uT*4.0)));
-            vec2 lo = vec2(hash3(vec3(li.yx, 3.0 + float(i))), hash3(vec3(li, 9.0 + float(i))))*0.5 + 0.25;
-            bolt = max(bolt, st*smoothstep(0.08,0.16,u)*smoothstep(0.55,0.3,u)*step(0.965, lh)*smoothstep(0.3, 0.0, length(lf - lo))*(0.5 + 0.5*fract(lh*37.0))); } } }
+          { /* CG: lightning. In CD-CF a whole ring of the storm flashed at once, and neighbouring rings one after another: Tov's "white circle on the dark side that flashed
+               and expanded in three stages" (Tour flight, 18 Dec). CG2 follows the orbit photographs he sent the same day: each flash is a white-hot core a few km wide inside a
+               blue-white glow that lights the cloud round it, several flicker at once in a storm's rain bands, and each one strikes twice inside a third of a second. */
+            vec2 lc = vec2(ph*1.5915494, u*5.0), li = floor(lc), lf = lc - li; float slot = floor(uT*3.0), lh = hash3(vec3(li, float(i)*7.0 + slot));
+            vec2 lo = vec2(hash3(vec3(li.yx, 3.0 + float(i) + slot)), hash3(vec3(li, 9.0 + float(i) + slot)))*0.36 + 0.32; float ld = length(lf - lo)*(0.5 + 1.0*vnoise(vO*260.0 + 3.0)), lg = smoothstep(0.3, 0.0, ld);
+            float lm = st*smoothstep(0.08,0.16,u)*smoothstep(0.75,0.4,u)*step(0.84, lh)*(0.45 + 0.55*fract(lh*37.0));
+            bolt = max(bolt, lm*lg*lg); core = max(core, lm*smoothstep(0.07, 0.0, ld)); } } }
       vec3 cp = q*vec3(4.0, 5.5, 4.0) + vec3(uT*0.002, 0.0, 0.0);
       float winter = max(sg, 0.0)/0.03*smoothstep(0.68, 0.9, lat);
       float c0 = 0.5 - 0.08*smoothstep(0.2, 0.0, lat) + 0.07*exp(-pow((lat-0.42)/0.11, 2.0)) - 0.03*exp(-pow((lat-0.75)/0.08, 2.0)) - 0.025*winter - 0.12*sto - 0.3*arm + 0.12*(sto - arm);
@@ -106,6 +109,11 @@ const planetMat = new THREE.ShaderMaterial({
       float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 60.0)*(1.0-land)*(1.0-cl)*0.6;
       col = col*max(ndl,0.0)*1.25*rs + spec*rs*lit;
       float night = (1.0 - smoothstep(-0.15, 0.05, ndl));
+      if (night > 0.0) {   /* CG2: thunderstorms away from the four big systems flash too, wherever the cloud is thick, about one cell in 60 at any moment */
+        if (cl > 0.55) { vec3 gc = vO*46.0, gi = floor(gc), gf = gc - gi; float gs = floor(uT*3.0 + hash3(gi)*3.0), gh = hash3(gi + gs*0.37 + 5.0);
+          if (gh > 0.976) { float gd = length(gf - (h3(gi + gs)*0.36 + 0.32))*(0.5 + 1.0*vnoise(vO*260.0 + 3.0)), gg = smoothstep(0.3, 0.0, gd), gm = smoothstep(0.55, 0.8, cl)*(0.4 + 0.6*fract(gh*91.0)); bolt = max(bolt, gm*gg*gg); core = max(core, gm*smoothstep(0.06, 0.0, gd)); } }
+        float lfz = fract(uT*3.0), env = max(exp(-lfz*10.0), 0.75*exp(-abs(lfz - 0.5)*16.0));   /* the strike and its restrike */
+        bolt *= env*(0.55 + 0.45*fbm(cp*14.0)); core *= env; }
       float city = (1.0-ice)*(1.0-cl*0.85)*cityL.x*settle;
       // CD (Tov 18 Dec, highways at night, "Yes, please"): faint lit threads that wind between the cities in the settled regions. Each is the 0.5 contour
       // of a one-octave noise, drawn about 1.5 pixels wide at any range and faded out when the planet is too far for a thread to read
@@ -113,7 +121,7 @@ const planetMat = new THREE.ShaderMaterial({
       if (night > 0.0 && land*(1.0-ice)*(1.0-cl) > 0.0 && h > 0.33 && wpx < 0.03) { float reg = smoothstep(0.55, 0.75, vnoise(vO*14.0+7.0))*smoothstep(0.33, 0.45, h)*land*(1.0-ice)*(1.0-cl);
         if (reg > 0.0) { float r1 = vnoise(vO*vec3(9.0,13.0,9.0)+3.0) - 0.5, r2 = vnoise(vO*vec3(13.0,8.0,11.0)+11.0) - 0.5;
           hw = max(1.0 - smoothstep(0.0, 1.2*wpx, abs(r1)), 1.0 - smoothstep(0.0, 1.2*wpx, abs(r2))) * smoothstep(0.03, 0.008, wpx) * reg; } }
-      col += (mix(vec3(1.0,0.74,0.36), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + vec3(0.55,0.65,1.0)*bolt*cl*night*0.9;
+      col += (mix(vec3(1.0,0.74,0.36), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + (vec3(0.42,0.52,1.0)*bolt*1.1 + vec3(0.9,0.94,1.0)*core*2.4)*(0.2 + 0.8*cl)*night;
       col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       col += vec3(0.22,0.42,0.8)*fr*smoothstep(-0.25,0.35,ndl)*0.5;
