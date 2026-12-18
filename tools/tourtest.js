@@ -1,6 +1,6 @@
 // The guided tour (src/14_ztour.js): checks every stop's path and runs the whole tour headless. Run after any change to the route or to the places it visits.
 // node tools/tourtest.js   (build first: node tools/build.js)
-// 1 clearance: on Shilo's legs the path stays clear of every hull; on the moon's legs it stays above the ground; Gilad's leg stays above the planet
+// 1 clearance: on Shilo's legs the path stays clear of every hull; on the moon's legs it stays above the ground; Yerushalayim's leg stays above the planet
 // 2 a full run at 15 steps a second with drawing switched off: every stop starts and ends, the fight ends with both raiders down, nothing errors
 const { chromium } = require('playwright'); const path = require('path');
 (async () => { const b = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -17,7 +17,7 @@ const { chromium } = require('playwright'); const path = require('path');
   let total = 0; for (const c of clr) { total += c.T;
     if (c.frame === 'fleet' && c.id !== 'hangar' && c.id !== 'home') ok(c.hull > 15, `${c.id}: ${c.T} s, nearest hull ${c.hull} m`);
     else if (c.frame === 'moon') ok(c.moon > 100, `${c.id}: ${c.T} s, lowest ${c.moon} m over the ground`);
-    else if (c.frame === 'gilad') ok(c.gil > 3600, `${c.id}: ${c.T} s, lowest ${(c.gil / 1000).toFixed(1)} km over Gilad`);
+    else if (c.frame === 'gilad') ok(c.gil > 3600, `${c.id}: ${c.T} s, lowest ${(c.gil / 1000).toFixed(1)} km over Yerushalayim`);
     else console.log(`     ${c.id}: ${c.T} s`); }
   await p.click('#fly'); await p.waitForTimeout(300);
   await ev(`renderer.setAnimationLoop(null); clock.getDelta = () => 1 / 15; drawScene = () => {}; renderPod = () => {}; drawScreens = () => {}; drawList = () => {}; LOG.length = 0; tourBegin(); 0`);

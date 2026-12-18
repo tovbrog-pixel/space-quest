@@ -33,14 +33,16 @@ const planetMat = new THREE.ShaderMaterial({
       ground = mix(ground, vec3(0.05,0.07,0.035), smoothstep(0.55,0.75,fbm(vO*25.0+3.0))*0.6);
       // CD (Tov 18 Dec, "mountain ranges with snow caps?", "Yes"): ridged ranges on the highlands, grey rock on the crests and brown slopes below, snow
       // along the highest ridgelines; the snow line falls toward the poles and drops lower in each hemisphere's winter (sg)
-      float rg2 = 1.0 - abs(2.0*vnoise(vO*61.0+2.0) - 1.0), chain = 1.0 - abs(2.0*vnoise(vO*vec3(5.0,6.0,5.0)+21.0) - 1.0);
-      float mtn = smoothstep(0.8, 0.94, chain)*smoothstep(0.34, 0.4, h)*land;      // long chains that wind across the continents, clear of the coasts
-      float ridge = 0.0, rw = 1.0, ra = 0.55; vec3 rp = vO*28.0 + 5.0 + (rough-0.5)*0.6;   // ridged noise, four octaves: crests that branch into spurs
+      vec3 fwO = fwidth(vO);   // pixel footprint, taken here where every pixel runs it (the mountain and highway noise below only runs where needed)
+      float mtn = 0.0, ridge = 0.0;
+      if (land > 0.0) { float chain = 1.0 - abs(2.0*vnoise(vO*vec3(5.0,6.0,5.0)+21.0) - 1.0);
+        mtn = smoothstep(0.8, 0.94, chain)*smoothstep(0.34, 0.4, h)*land; }     // long chains that wind across the continents, clear of the coasts
+      if (mtn > 0.0) { float rw = 1.0, ra = 0.55; vec3 rp = vO*28.0 + 5.0 + (rough-0.5)*0.6;   // ridged noise, four octaves: crests that branch into spurs
       for (int i = 0; i < 4; i++) { float r = 1.0 - abs(2.0*vnoise(rp) - 1.0); r = pow(r, 8.0); ridge += r*rw*ra; rw = 0.5 + 0.5*r; rp = rp*2.17 + vec3(3.1, 7.7, 1.3); ra *= 0.62; }
-      ridge = clamp(ridge*1.4, 0.0, 1.0);
+      ridge = clamp(ridge*1.4, 0.0, 1.0); }
       ground = mix(ground, mix(vec3(0.07,0.06,0.05), vec3(0.31,0.30,0.29), smoothstep(0.1, 0.8, ridge))*(0.75+0.5*rough), mtn*0.9);
       float snowLine = 0.5 - 0.25*smoothstep(0.15, 0.8, lat) - 4.0*sg;
-      float snow = 0.9*smoothstep(snowLine, snowLine + 0.25, mtn*ridge + (rough-0.5)*0.06);
+      float snow = 0.8*smoothstep(snowLine, snowLine + 0.3, mtn*ridge + (rough-0.5)*0.06);
       // CB (Tov, CA flight: "ice caps for the planet"): a cap over each pole, on sea and land alike, with a ragged edge and loose pack ice on the sea below it
       // CD (Tov 18 Dec, of the CC cap: "Cap looks pretty big. Can we shrink it down some?"): edge moved 0.13 poleward, about half the area it had
       // CD (Tov 18 Dec: seasons, "Yes"): each cap creeps out in its winter and pulls back in its summer, the two poles opposite; uSeason is the north's
@@ -51,7 +53,7 @@ const planetMat = new THREE.ShaderMaterial({
       // CD (Tov 18 Dec, "on the day side? Do any of those show?"): by day a city shows as a faint grey-brown smudge on the ground, no lights, no roads
       float cityN = smoothstep(0.62,0.78, fbm(vO*60.0))*smoothstep(0.35,0.5,h)*land;
       alb = mix(alb, vec3(0.20,0.18,0.15)*(0.8+0.4*rough), cityN*0.5);
-      alb = mix(alb, vec3(0.80,0.83,0.87)*(0.85+0.25*rg2), snow*land);
+      alb = mix(alb, vec3(0.80,0.83,0.87)*(0.85+0.25*rough), snow*land);
       alb = mix(alb, vec3(0.74,0.80,0.86)*(0.82+0.3*rough), ice); land = max(land, ice);
       // CD weather (Tov 18 Dec, "Yes, for the whole planet"). No extra noise calls: the CC cloud noise is sampled through a moved and twisted point.
       // Bands: the tropics drift one way and the middle latitudes the other, and the pattern is stretched east-west. Climate: a cloudy belt at the
@@ -68,7 +70,7 @@ const planetMat = new THREE.ShaderMaterial({
           bolt = max(bolt, st*smoothstep(0.08,0.16,u)*smoothstep(0.55,0.3,u)*step(0.9, hash3(vec3(floor(uT*5.0), float(i), floor(u*6.0)))) ); } }
       vec3 cp = q*vec3(4.0, 5.5, 4.0) + vec3(uT*0.002, 0.0, 0.0);
       float winter = max(sg, 0.0)/0.03*smoothstep(0.68, 0.9, lat);
-      float c0 = 0.5 - 0.08*smoothstep(0.2, 0.0, lat) + 0.07*exp(-pow((lat-0.42)/0.11, 2.0)) - 0.05*exp(-pow((lat-0.75)/0.08, 2.0)) - 0.04*winter - 0.12*sto - 0.3*arm + 0.12*(sto - arm);
+      float c0 = 0.5 - 0.08*smoothstep(0.2, 0.0, lat) + 0.07*exp(-pow((lat-0.42)/0.11, 2.0)) - 0.03*exp(-pow((lat-0.75)/0.08, 2.0)) - 0.025*winter - 0.12*sto - 0.3*arm + 0.12*(sto - arm);
       float cl = smoothstep(c0, c0 + 0.35, fbm(cp + vec3(fbm(cp*2.0), fbm(cp*2.3+5.0), 0.0)*0.9)) * (0.8 + 0.15*sto) * (0.6 + 0.4*fbm(cp*6.0));
       cl *= 1.0 - 0.95*eye;
       float ndl = dot(n, uSun), lit = smoothstep(-0.05, 0.25, ndl);
@@ -82,9 +84,10 @@ const planetMat = new THREE.ShaderMaterial({
       float city = (1.0-ice)*(1.0-cl)*cityN;
       // CD (Tov 18 Dec, highways at night, "Yes, please"): faint lit threads that wind between the cities in the settled regions. Each is the 0.5 contour
       // of a one-octave noise, drawn about 1.5 pixels wide at any range and faded out when the planet is too far for a thread to read
-      float reg = smoothstep(0.55, 0.75, vnoise(vO*14.0+7.0))*smoothstep(0.33, 0.45, h)*land*(1.0-ice)*(1.0-cl);
-      float r1 = vnoise(vO*vec3(9.0,13.0,9.0)+3.0) - 0.5, r2 = vnoise(vO*vec3(13.0,8.0,11.0)+11.0) - 0.5, w1 = fwidth(r1), w2 = fwidth(r2);
-      float hw = max(1.0 - smoothstep(0.0, 1.2*w1, abs(r1)), 1.0 - smoothstep(0.0, 1.2*w2, abs(r2))) * smoothstep(0.03, 0.008, max(w1, w2)) * reg;
+      float hw = 0.0, wpx = length(fwO)*11.0;   // about how far the road noise changes across one pixel
+      if (night > 0.0 && land*(1.0-ice)*(1.0-cl) > 0.0 && h > 0.33 && wpx < 0.03) { float reg = smoothstep(0.55, 0.75, vnoise(vO*14.0+7.0))*smoothstep(0.33, 0.45, h)*land*(1.0-ice)*(1.0-cl);
+        if (reg > 0.0) { float r1 = vnoise(vO*vec3(9.0,13.0,9.0)+3.0) - 0.5, r2 = vnoise(vO*vec3(13.0,8.0,11.0)+11.0) - 0.5;
+          hw = max(1.0 - smoothstep(0.0, 1.2*wpx, abs(r1)), 1.0 - smoothstep(0.0, 1.2*wpx, abs(r2))) * smoothstep(0.03, 0.008, wpx) * reg; } }
       col += vec3(1.0,0.72,0.35)*(city*0.9 + hw*0.16)*night + vec3(0.55,0.65,1.0)*bolt*cl*night*1.4;
       col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);

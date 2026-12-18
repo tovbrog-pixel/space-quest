@@ -5,7 +5,7 @@
 //
 // TO CHANGE THE ROUTE: edit TOUR_STOPS below. Each stop is one leg:
 //   id, title          the name on the HUD while the leg runs
-//   frame              whose frame the points are in: 'fleet' (Shilo's frame, metres), 'gilad' (Gilad's centre), 'ring' (the ring's own frame,
+//   frame              whose frame the points are in: 'fleet' (Shilo's frame, metres), 'gilad' (Yerushalayim's centre), 'ring' (the ring's own frame,
 //                      z = 0 is the ring plane), 'moon' (the moon's own frame, turning with her), 'wreck' (centred on a derelict)
 //   pts()              the points of the path in that frame, worked out when the leg starts. The ship flies a smooth curve through them.
 //   v0, v1             speed at the start and the end of the leg, m/s. The leg lasts as long as the curve takes at those speeds.
@@ -14,7 +14,7 @@
 //   wing               the wingman's slot through the leg: [seconds, right, up, back, roll, orbit] in metres off your ship and radians.
 //                      roll spins him about his nose (2 * PI for an aileron roll); orbit swings his slot round your nose (2 * PI for a barrel roll round you).
 //   nose               optional: degrees the nose sits above (+) or below (-) the path, to frame a view
-//   up                 optional: which way is up in that frame for a point p (default: radial for Gilad and the moon, the ring's pole, else +y)
+//   up                 optional: which way is up in that frame for a point p (default: radial for Yerushalayim and the moon, the ring's pole, else +y)
 //   dur, step(dt)      a leg flown by its own code in place of a curve (the fight, the pad service): how long it lasts, and what moves each frame
 //   docked             true: the ship counts as clamped on its pad, so the pad crew services it (missiles, boost, hull) and the bill is charged
 //   a line in say may be a function that returns the text, read when the line comes up (the service bill)
@@ -37,7 +37,7 @@ const TOUR_STOPS = [
     wing: [[0, 48, 0, 0, 0, 0], [9, 48, 0, 0, 0, 0], [24, 30, 0, 6, 0, 0]] },
   { id: 'launch', title: 'SHILO STATION', frame: 'fleet', v0: 14, v1: 190,
     pts: () => [TRV(1360, -170, 126), TRV(1365, -168, 300), TRV(1450, -230, 700), TRV(1800, -420, 950), TRV(2350, -560, 700), TRV(2700, -520, 250)],
-    say: [[3, 'two', 'Two is with you. Clear of the bay.'], [7, 'n', 'Shilo Station orbits the planet Gilad. Freighters, tugs and shuttles work her docking ring all day long.']],
+    say: [[3, 'two', 'Two is with you. Clear of the bay.'], [7, 'n', 'Shilo Station orbits Yerushalayim, the capital world of the Judean system. Freighters, tugs and shuttles work her docking ring all day long.']],
     wing: [[0, 30, 0, 6, 0, 0], [8, 22, 0, 10, 0, 0]] },
   { id: 'fleet', title: 'THE FLEET AT SHILO', frame: 'fleet', v0: 190, v1: 230,
     pts: () => [TRV(2700, -520, 250), TRV(3250, -350, -300), TRV(3700, 150, -1500), TRV(3850, 900, -3300), TRV(3700, 1650, -4700), TRV(2600, 1700, -4870), TRV(1000, 1700, -4880),
@@ -45,19 +45,19 @@ const TOUR_STOPS = [
     say: [[2, 'n', 'Below you, the frigate Benayahu rides at the docking arm. Ahead and high is the battleship Yehoshua, eighteen hundred metres from bow to stern.'],
       [18, 'radio', 'y1'], [30, 'n', 'We fly down her side now. Her guns and her fighters guard the whole anchorage.'],
       [47, 'n', 'Next, the cruiser Yoav. Her torpedo tubes face out toward the lanes.'], [62, 'two', 'Two, moving to your left side.'],
-      [70, 'n', 'Turn your head and look back. Shilo and her fleet hang over Gilad and circle her once every ninety minutes.']],
+      [70, 'n', 'Turn your head and look back. Shilo and her fleet hang over Yerushalayim and circle her once every ninety minutes.']],
     wing: [[0, 22, 0, 10, 0, 0], [24, 22, 0, 10, 0, 0], [30, 14, 2, 8, 0, 0], [44, 14, 2, 8, 0, 0], [60, 0, -14, 16, 0, 0], [66, -24, 0, 10, 0, 0], [76, -24, 0, 10, 0, 0], [80, -24, 0, 10, 6.283, 0]] },
   { id: 'gilad', title: 'GILAD', frame: 'gilad', fade: true, v0: 2300, v1: 2300, nose: -16,
     pts: () => { const e1 = SUN.clone(), e2 = _trv1.crossVectors(SUN, ORB.axis).normalize().clone(), out = [];
       for (let k = 0; k <= 12; k++) { const th = (48 + k * 3.4) * D2R, alt = 24000 - 16000 * Math.sin(Math.min(1, k / 8) * Math.PI / 2); out.push(e1.clone().multiplyScalar(Math.cos(th)).addScaledVector(e2, Math.sin(th)).multiplyScalar(PR + alt)); } return out; },
-    say: [[2, 'n', 'Now we drop down to Gilad, two kilometres a second over her cloud tops. Her rings arch across the sky above you.'],
-      [20, 'two', 'Two, coming round you.'], [30, 'n', 'Ahead lies the line between day and night. Night on Gilad lasts forty minutes, and raiders hunt in the dark.']],
+    say: [[2, 'n', 'Now we drop down to Yerushalayim, two kilometres a second over her cloud tops. Her rings arch across the sky above you.'],
+      [20, 'two', 'Two, coming round you.'], [30, 'n', 'Ahead lies the line between day and night. Night on Yerushalayim lasts forty minutes, and raiders hunt in the dark.']],
     wing: [[0, 20, -2, 10, 0, 0], [19, 20, -2, 10, 0, 0], [21, 22, 0, 6, 0, 0], [29, 22, 0, 6, 0, 6.283], [33, 20, -2, 10, 0, 6.283]] },
   { id: 'rings', title: "GILAD'S RINGS", frame: 'ring', fade: true, v0: 200, v1: 170,
     pts: () => { const sp = SUN.clone().applyQuaternion(_trq1.copy(ring.quaternion).invert()), r = TOUR.ringR, ph = Math.atan2(sp.y, sp.x) + 0.6, out = [];
       const at = (s, z) => { const a = ph + s / r; return TRV(Math.cos(a) * r, Math.sin(a) * r, z); };
       for (const [s, z] of [[0, 2400], [900, 1500], [1800, 500], [2600, 160], [3400, 60], [4200, 20], [5000, -40], [5800, -10], [6400, 120], [7000, 600]]) out.push(at(s, z)); return out; },
-    say: [[2, 'n', "These are Gilad's rings, one hundred and twenty five kilometres of ice and rock. Shofar Two drops in behind us."],
+    say: [[2, 'n', "These are Yerushalayim's rings, one hundred and twenty five kilometres of ice and rock. Shofar Two drops in behind us."],
       [20, 'n', 'Every rock here can hurt a fighter. Pilots hide in the rings, because rock confuses radar.']],
     wing: [[0, 24, 0, 14, 0, 0], [10, 0, 6, 45, 0, 0], [26, 6, 6, 45, 0, 0], [32, 24, 0, 14, 0, 0]] },
   { id: 'mitzpe', title: 'THE MOON AND MITZPE BASE', frame: 'moon', fade: true, v0: 900, v1: 400,
@@ -96,7 +96,7 @@ const TOUR_STOPS = [
       [31, 'n', () => tourBill()], [40, 'n', 'Thank you for flying Shofar. Built by Tov Binyamin Brog.']],
     wing: [[0, 48, 0, 0, 0, 0]] }];
 TOUR.baseSide = 900;   // Mitzpe passes this far off to one side, m, so the guest sees it beside the nose
-TOUR.ringR = 252000;   // where in the ring the leg flies, m from Gilad's centre (a dense band)
+TOUR.ringR = 252000;   // where in the ring the leg flies, m from Yerushalayim's centre (a dense band)
 TOUR.riftA = mtRiftAngle(MT.B);   // the point of the Rift nearest Mitzpe
 
 if (TOUR.on) {
