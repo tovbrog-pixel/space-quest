@@ -78,7 +78,7 @@ function gunTrack(dt) {
 // ----- firing: the same rate and energy per bolt, now three stations in turn: wingtip cannons, chin guns, nose turret -----
 const GUN_MOUNTS = [[3.35, -0.6, -2.6], [-3.35, -0.6, -2.6], [0.95, -0.52, -6.3], [-0.95, -0.52, -6.3]];
 playerFire = function (dt, trigger) { gunTrack(dt); S.gunT -= dt; S.gunE = Math.min(1, S.gunE + dt * 0.22); for (const m of MUZZLES) m.material.opacity *= Math.exp(-dt * 26);
-  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= 0.1; S.kick = 1; buzz(1, 170, 0.55);
+  if (!trigger || S.gunT > 0 || S.gunE < 0.1 || S.dead || S.lane || S.docked) return; S.gunT = 0.22; S.gunE -= shopGunCost();   /* CC: less with the capacitor ring fitted */ S.kick = 1; buzz(1, 170, 0.55);
   const step = GUN.step = ((GUN.step ?? -1) + 1) % 3, aimW = _gn1.copy(GUN.aim).applyQuaternion(S.q), R = GUN.st === 'lock' && GUN.mode === 'gimbal' ? clamp(GUN.ld, 200, 3400) : (S.aimD || 700);
   const tgt = _gn2.copy(S.pos).addScaledVector(aimW, R);   /* every gun converges on one point: the lead point when the gimbals are on, else the fixed crossing range */
   const fire = (p, mi) => { const dir = tgt.clone().sub(p).normalize(); shoot('gun', p, dir, S.vel, 'player'); S.shots = (S.shots || 0) + 1; MUZZLES[mi].material.opacity = 1; GUN_TAL.shots[GUN.mode]++; GUN_TAL.b.shots++; GUN_TAL.b.mode = GUN.mode; GUN_TAL.lastT = clockT; };

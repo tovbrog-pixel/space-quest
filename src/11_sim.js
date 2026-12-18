@@ -367,7 +367,7 @@ function flight(dt) {
   // COAST (build BR): engines cold, the stick turns the ship on gyros, the throttle becomes a cold-gas trim along the nose. Boost ends the coast with a burn.
   S.trim = 0; if (S.coast) { if (boost && !(typeof heatLocked === 'function' && heatLocked())) coastSet(false, 'boost'); else { boost = false; S.trim = thrAbs !== null ? (Math.abs(thrAbs - S.coastThr) > 0.08 ? clamp((thrAbs - S.coastThr) * 4, -1, 1) : 0) : thrD; S.thr = thrAbs !== null ? S.thr : S.coastKeep; } }
   if (boost && typeof heatLocked === 'function' && heatLocked()) { boost = false; if (typeof boostDenied === 'function') boostDenied(); }   /* BR: no boost at the heat limit */
-  S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
+  S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / shopBoost() : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
   if (S.lane) { S.assist = true; // carried along the lane
     S.lane.t += dt; const sp = Math.min(3000, S.spd + dt * 600); S.spd = sp; _qq.setFromUnitVectors(FWD, LANE_D); S.q.slerp(_qq, 1 - Math.exp(-dt * 2.5));

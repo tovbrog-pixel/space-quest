@@ -23,7 +23,7 @@ function updateHomers(dt) {
     const live = T && !T.dead && !T.gone, tp = live ? T.obj.position : null; let boom = false;
     if (h.free > 0) h.free -= dt; if (live) { const dist = tp.distanceTo(h.p), tof = dist / Math.max(60, h.spd); _fhv.copy(tp).addScaledVector(T.vel || _fhw.set(0, 0, 0), tof * 0.9).sub(h.p).normalize();
       const ang = Math.acos(clamp(h.d.dot(_fhv), -1, 1)), k = h.free > 0 ? 0 : ang < 1e-4 ? 1 : Math.min(1, K.turn * dt / ang); h.d.lerp(_fhv, k).normalize();
-      if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurtCls = 'ki'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; hurtCls = 'ram'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
+      if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurtCls = 'ex'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; hurtCls = 'ram'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
     h.spd = Math.min(K.vmax, h.spd + K.acc * dt); h.p.addScaledVector(h.d, h.spd * dt);
     if (!boom && h.life <= 0 && h.owner === 'player') { say('Missile missed'); log('missile missed'); }
     if (boom || h.life <= 0) { if (boom) { flash(h.p, K.fuse * 5, 0xffb060, 0.9); flash(h.p, K.fuse * 2, 0xffffff, 0.3); spark(h.p, 40, K.fuse * 4, 0xff9a4a, 1.2); sound.cue('boom', h.p); }

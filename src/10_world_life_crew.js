@@ -85,8 +85,8 @@ function crewSite(dt) { const K = CS.crew; if (!K.carts.length) crewInit();
     if (c.kind === 'msl') { const st = c.stops[0]; if (c.t > 5) { railsOn(st.side); sound.cue('thunk', c.g.position.clone().applyMatrix4(CS.par.matrix)); c.stops.shift(); c.t = 0;
         if (c.stops.length) cartGo(c, [crewSpot(-8.5, 11), crewSpot(8.5, 11), c.stops[0].at]); else { sv.done.msl = true; c.task = 'wait'; } } }
     if (c.kind === 'fuel') { S.boost = Math.min(1, S.boost + dt / 8); if (c.t > 8) { S.boost = 1; sv.done.fuel = true; c.task = 'wait'; } }
-    if (c.kind === 'fix') { const need = S.armor < 0.999; if (need) { S.armor = Math.min(1, S.armor + dt / 14); if (Math.random() < dt * 9) spark(c.g.position.clone().add(_cw1.set(0.7, 3.4, -0.6).applyQuaternion(c.g.quaternion)).applyMatrix4(CS.par.matrix), 6, 4, 0xffe0a0, 0.4); }
-      if ((!need && c.t > 4) || S.armor >= 0.999 && c.t > 4) { sv.done.fix = true; c.task = 'wait'; } }
+    if (c.kind === 'fix') { const need = S.armor < 0.999 && !svcBroke(); if (need) { S.armor = Math.min(1, S.armor + dt / 14); if (Math.random() < dt * 9) spark(c.g.position.clone().add(_cw1.set(0.7, 3.4, -0.6).applyQuaternion(c.g.quaternion)).applyMatrix4(CS.par.matrix), 6, 4, 0xffe0a0, 0.4); }
+      if (!need && c.t > 4) { sv.done.fix = true; c.task = 'wait'; } }
     if (c.kind === 'diag') { if (!CREW.diag) diagStart(c); const d = CREW.diag; d.t += dt; diagScreen(c, d.t);
       const ok = Math.floor(Math.max(0, d.t - DIAG_RUN) / 0.65); if (ok > d.ok && ok <= 16) { d.ok = ok; sound.cue('diag'); }
       if (d.t > d.end) { sv.done.diag = true; c.task = 'wait'; say('Diagnostic complete: all systems go' + (S.armor < 0.999 ? ', hull repair still running' : '') + '.'); log('diagnostic complete: all systems go, hull ' + Math.round(S.armor * 100) + '%'); sound.cue('diagOk'); diagStop(); } } }
