@@ -27,7 +27,7 @@ function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === kbPanel) { const k = kbAt(u.x, u.y); return k ? { key: 'kb' + k.id, enter: kbDraw, act: () => kbPress(k) } : null; }
   if (m === endPanel) return { key: 'end', enter: endDraw, act: endFlight };
   if (m === fnPanel) { const i = clamp(Math.floor(u.x * FN.length), 0, FN.length - 1); return { key: 'fn' + i, fn: i, act: FN[i][1] }; }
-  if (m === guidePanel) return { key: 'guide', act: () => toggleGuide(false) };
+  if (m === guidePanel) return { key: 'guide', act: () => { if (typeof VCG !== 'undefined' && VCG.page === 'voice') { toggleGuide(false); return; } if (guidePg === 0) { guidePg = 1; drawGuide(); } else { guidePg = 0; toggleGuide(false); } } };   /* CA: a touch turns the page, then puts the card away */
   if (m === tutPanel) return { key: 'tut', act: () => tutSkip() };
   if (m === SCR.scope.m) { const p = plotAt(u.x, u.y); return p ? { key: 'plot' + CONTACTS.indexOf(p.c), enter: () => { PLOT.hov = p.c; }, act: () => listSelect(p.c) } : null; }   /* the tactical plot: touch a symbol to track that ship */
   if (m === rwrM) return ewRwrAt(u.x, u.y);   /* a strobe jams its band; the MUTE button on the strip below mutes (build AK) */

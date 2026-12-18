@@ -24,8 +24,8 @@ $('vrbtn').onclick = () => enterVR();
   $('voicebox').onchange = () => { VOICE.on = $('voicebox').checked; try { localStorage.setItem('shofarVoice', VOICE.on ? '1' : '0'); } catch (e) {} voiceStatus(); if (VOICE.on) voiceInit(); };
   try { if (localStorage.getItem('shofarVoice') !== '0' && !SHOT) { $('voicebox').checked = true; VOICE.on = true; voiceInit(); } } catch (e) {}   /* on unless you have unticked it */
   { const cb = document.createElement('label'); cb.innerHTML = '<input type="checkbox" id="vcbox"> Voice commands: the same X press (or P) also listens for a cockpit command, such as "jam track", "comms" or "show hostile". Needs voice notes on. In the headset, say "what can I say" for the list. <span id="vcstat" style="display:block"></span><button id="whload" style="margin:4px 0">Load Whisper model</button><span id="whstat" style="display:block"></span>'; cb.style.cssText = 'display:block;margin-top:8px;padding:6px 8px;border:1px solid #2f6f96;border-radius:4px'; vb.parentNode.insertBefore(cb, vb.nextSibling);
-    try { VC.on = localStorage.getItem('shofarVc') !== '0'; } catch (e) {} if (!VC_SR) VC.on = false; $('vcbox').checked = VC.on; $('vcbox').disabled = !VC_SR; vcStatus();
-    $('vcbox').onchange = () => { VC.on = $('vcbox').checked; try { localStorage.setItem('shofarVc', VC.on ? '1' : '0'); } catch (e) {} log('voice commands ' + (VC.on ? 'on' : 'off')); vcStatus(); }; }   /* build AR: on unless unticked */
+    VC.on = true;   /* CA (BZ flight, 17 Dec: the box was unticked at 59 s and the whole headset flight had no hands-free voice, no wingman and no transcripts): the box starts ticked on every page load; unticking lasts for that page only */ if (!VC_SR) VC.on = false; $('vcbox').checked = VC.on; $('vcbox').disabled = !VC_SR; vcStatus();
+    $('vcbox').onchange = () => { VC.on = $('vcbox').checked; try { localStorage.setItem('shofarVc', VC.on ? '1' : '0'); } catch (e) {} log('voice commands ' + (VC.on ? 'on' : 'OFF (start page box unticked): no hands-free voice, no radio by voice, no transcripts of notes')); vcStatus(); }; }   /* build AR: on unless unticked */
   miclInit();   /* build AU: headset mic light */
   $('whload').onclick = e => { e.preventDefault(); whPick(); }; whBoot();   /* build AV: Whisper voice commands */
   if (!SHOT) { const fr = document.createElement('div'); lb.parentNode.appendChild(fr); frecCheck(fr); }
@@ -50,7 +50,7 @@ async function enterVR() { if (renderer.xr.isPresenting || vrPending) return; if
     const sz = renderer.setSize, pr = renderer.setPixelRatio; renderer.setSize = () => {}; renderer.setPixelRatio = () => {};
     try { renderer.xr.setFoveation(1); renderer.xr.setFramebufferScaleFactor(vrRes); log('VR resolution ' + Math.round(vrRes * 100) + '% (about ' + Math.round(vrRes * vrRes * 100) + '% of the pixels)'); log('handing the session to three.js'); await renderer.xr.setSession(ses); } finally { renderer.setSize = sz; renderer.setPixelRatio = pr; }
     { const bl = ses.renderState.baseLayer || renderer.xr.getBaseLayer(), w = bl && (bl.framebufferWidth || bl.textureWidth), hh = bl && (bl.framebufferHeight || bl.textureHeight); log('headset display rate: ' + (ses.frameRate || 'not reported') + ' Hz' + (ses.supportedFrameRates ? ', offers ' + [...ses.supportedFrameRates].join(', ') : '') + '; foveation ' + (renderer.xr.getFoveation ? renderer.xr.getFoveation() : '?')); log('three.js took the session; headset buffer ' + (w ? w + ' x ' + hh : 'unknown') + ', page canvas ' + renderer.domElement.width + ' x ' + renderer.domElement.height); }
-    paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); audioCheck('at headset start'); log('controls: right stick pitch and yaw, left stick roll and throttle, pitch ' + (pitchInv ? 'inverted' : 'normal')); if ($('tutbox').checked) tutStart(); else if (TUT.on) tutQuit(); setTimeout(() => { if (renderer.xr.isPresenting) restartAudio('headset session running'); }, 2000); say('In VR. A recenters your seat.'); }
+    paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); if (typeof VC !== 'undefined' && VC_SR && !VC.on) { log('WARNING: voice commands are OFF at headset start'); setTimeout(() => say('Voice commands are off. Tick Voice commands on the start page to talk to the ship.'), 4000); } audioCheck('at headset start'); log('controls: right stick pitch and yaw, left stick roll and throttle, pitch ' + (pitchInv ? 'inverted' : 'normal')); if ($('tutbox').checked) tutStart(); else if (TUT.on) tutQuit(); setTimeout(() => { if (renderer.xr.isPresenting) restartAudio('headset session running'); }, 2000); say('In VR. A recenters your seat.'); }
   catch (e) { log('VR failed: ' + e.message); setStatus('The headset did not open (' + e.message + '). Press Enter VR to try again.'); }
   finally { vrPending = false; clearInterval(tick); } }
 // ---------- loop ----------
@@ -79,7 +79,11 @@ let listT0 = 0; const GAP = { last: 0, max: 0, long: 0, miss: 0, t0: 0 };
 function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
-  if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
+  if (!paused && !SHOT) { const tf = typeof tmcFactor === 'function' ? tmcFactor(dt) : 1;
+    if (tf === 1) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
+    else { /* CA time compression (12_zztime.js): you fly one real step, then coast the rest of the compressed time; the world runs the whole of it in steps of at most two frames */
+      const n = Math.min(4, tf), sdt = dt * tf / n; flight(dt); S.pos.addScaledVector(S.vel, dt * (tf - 1)); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateTutor(dt);
+      for (let i = 0; i < n; i++) { clockT += sdt; updateTraffic(sdt); updateWar(sdt); updateFleet(sdt); updateLife(sdt); } } }
   if (msgT > 0) msgT -= dt;
   placeWorld(); updatePlanet(clockT); updateRings(dt); skyLog(); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;
   station.userData.drum.rotation.x = (clockT * DRUM_SPIN) % (Math.PI * 2);   // the habitat drum turns for 1 g at its hull

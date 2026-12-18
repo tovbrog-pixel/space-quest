@@ -93,7 +93,7 @@ function aiState() { const L = []; const t = (f, d = '') => { try { return f(); 
 // ----- the call -----
 // BK (Tov 12 Dec: "we need to speed up voice reading and response"): with the Fast replies tick, the stations you talk to answer on the quickest model
 const AI_FAST = /^(?:Shilo Control|Shofar Two|instructor|Yehoshua|Benayahu|Yoav|Kinor|Zevulun.*)$/;
-async function aiCall(system, messages, schema, maxTok, why) { const model = AI.fast && AI_FAST.test(why) ? 'claude-haiku-5-5' : AI.model;
+async function aiCall(system, messages, schema, maxTok, why) { if (typeof TMC !== 'undefined' && TMC.f > 1 && /chatter|raid commander/.test(why)) return null;   /* CA: no chatter batches or raid plans while time is compressed */ const model = AI.fast && AI_FAST.test(why) ? 'claude-haiku-5-5' : AI.model;
   const body = { model, max_tokens: maxTok, system: Array.isArray(system) ? [{ type: 'text', text: system[0], cache_control: { type: 'ephemeral' } }, { type: 'text', text: system[1] }] : [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages,   /* BM: [stable, tail]: the stable part (designer brief and intent) is cached, so a second question inside five minutes pays a tenth for it */
     output_config: { effort: 'low', format: { type: 'json_schema', schema } } };
   const hdr = { 'content-type': 'application/json', 'x-api-key': AI.key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };

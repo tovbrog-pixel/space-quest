@@ -48,11 +48,13 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
     const hp = bow(Math.PI / 2 - 0.95, 0.03), hpts = [[-0.05, 0], [-0.035, -0.045], [0.035, -0.045], [0.05, 0]].map(([a, b]) => new THREE.Vector3(hp.x + a * 0.6, hp.y + b + a * 0.8, hp.z));   // grab handle, right of centre
     k.add('steel', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hpts), 16, 0.007, 6)); }
   cockpit.add(k.build(false));
-  // data plate on the left leg of the bow: brass, stamped in Hebrew and English, rubbed by years of gloves
+  // data plate, brass, stamped in Hebrew and English, rubbed by years of gloves
   { const t = canvasTex(256, 128, (g, W, H) => { g.fillStyle = '#8a744a'; g.fillRect(0, 0, W, H); SEED = 77; for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${rnd() < 0.5 ? '40,30,15' : '200,180,130'},${0.1 + rnd() * 0.2})`; g.beginPath(); const x = rnd() * W, y = rnd() * H; g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 8); g.stroke(); }
       g.strokeStyle = '#2a2114'; g.lineWidth = 3; g.strokeRect(5, 5, W - 10, H - 10); g.fillStyle = '#1e170c'; g.textAlign = 'center'; g.font = '700 30px "Noto Sans Hebrew", Oxanium, sans-serif'; g.fillText('גדעון 41  GIDON 41', W / 2, 44);
       g.font = '600 17px Oxanium, sans-serif'; g.fillText('SHILO YARD  מספנת שילה', W / 2, 74); g.fillText('FREE COMPANY REG. 041', W / 2, 100); for (const [x, y] of [[14, 14], [W - 14, 14], [14, H - 14], [W - 14, H - 14]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.7 })); m.position.copy(bow(Math.PI / 2 + 1.12, 0.03)); m.lookAt(EYE); cockpit.add(m); }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.7 })); /* CA (Tov, BZ flight 17 Dec: the gold name plate "should not be on the canopy"; "bolted to the panel right behind the throttle"): it lay on the left leg of the canopy bow. It now lies flat on the left console just aft of the throttle, with a bolt at each corner. */
+    m.position.set(-0.62, 0.8235, -2.0); m.rotation.set(-Math.PI / 2, 0, 0); cockpit.add(m);
+    for (const [bx, bz] of [[-0.049, -0.0215], [0.049, -0.0215], [-0.049, 0.0215], [0.049, 0.0215]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 6), steelMat); b.position.set(-0.62 + bx, 0.825, -2.0 + bz); cockpit.add(b); } }
   // the glass itself, made faintly visible from inside: a touch of tint where you look along it, fine scratches, and a glint that swings round as you turn toward the sun
   { const scr = canvasTex(1024, 512, (g, W, H) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); SEED = 91; g.lineWidth = 1; for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(255,255,255,${0.12 + rnd() * 0.5})`; const x = rnd() * W, y = rnd() * H, r = 20 + rnd() * 260, a0 = rnd() * 7; g.beginPath(); g.arc(x, y, r, a0, a0 + 0.04 + rnd() * 0.22); g.stroke(); } });
     scr.wrapS = scr.wrapT = THREE.RepeatWrapping;

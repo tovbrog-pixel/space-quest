@@ -22,7 +22,7 @@ const AI_TAC = {
     keepOut: 18,                               // the two hulls touch at 15 m between centres (11_sim.js ship to ship): he never comes inside keepOut of you
     escortR: 300, scoutR: 3000, stationMin: 20, stationMax: 5000, stackShare: 0.2, // "take station": distance limits in metres; "high" / "low" puts him this share of the distance above or below
     recall: 90 },                             // seconds after he is lost before Shilo sends another
-  raid: { every: 10, rallyR: 4000, rallyDone: 1500 } };   // commander re-plans every N s; regroup point within rallyR of their gate
+  raid: { every: 10, rallyR: 4000, rallyDone: 1500, farKm: 60 } };   // commander re-plans every N s; regroup point within rallyR of their gate
 // ----- 3. the wingman -----
 AI_SPK.wing = 'Shofar Two'; AI_VPREF.wing = ['Christopher', 'Eric', 'Guy', 'Davis'];
 const PW = { e: null, c: null, order: 'join', tgt: null, auto: false, lostT: -999, said: {}, holdAt: null, waitOut: false };
@@ -396,7 +396,10 @@ async function rcPlan() { if (RC.busy) return; RC.busy = true;
     log('RAID CMD ' + RC.n + ': ' + (out.intent || '') + ' [' + done.join('; ') + ']');
   } finally { RC.busy = false; } }
 function rcUpdate(dt) { if (!raid.active) { if (RC.plan) { RC.plan = null; } RC.t0 = 0; return; } if (!RC.t0) { RC.t0 = clockT; RC.t = 3; }
-  if (!aiReady() || AI.bad || paused) return; if ((RC.t -= dt) > 0) return; RC.t = AI_TAC.raid.every; rcPlan(); }
+  if (!aiReady() || AI.bad || paused) return; if ((RC.t -= dt) > 0) return; RC.t = AI_TAC.raid.every;
+  /* CA (BZ flight, 17 Dec: 40 commander plans, most of the flight's $0.66, for raids 50 to 250 km from Tov): with every raider beyond farKm of you the raid runs on the game's own raid code and the commander stays silent */
+  { let near = 1e12; for (const e of raid.list) if (!e.dead && !e.gone) near = Math.min(near, e.obj.position.distanceTo(S.pos)); if (near > AI_TAC.raid.farKm * 1000) { if (RC.farT0 !== RC.t0) { RC.farT0 = RC.t0; log('RAID CMD: commander silent, nearest raider ' + Math.round(near / 1000) + ' km from you (over ' + AI_TAC.raid.farKm + ' km)'); } RC.plan = null; return; } }
+  rcPlan(); }
 // a raider under orders: pick targets of the kind it was told, or fly to the rally point
 function rcFly(e, dt) { const c = e.cmd; if (!raid.list.includes(e) || e.st === 'flee' || e.dead || e.gone) return false;
   if (c.task === 'regroup') { const g = gates[2].position, P = e.obj.position, d = P.distanceTo(g); if (d < AI_TAC.raid.rallyDone) { e.tgt = null; e.calm = true; flyFighter(e, dt, _pw1.copy(g).sub(P).normalize().cross(_pw2.set(0, 1, 0)).normalize(), 180); return true; }

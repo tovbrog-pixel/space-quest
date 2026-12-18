@@ -82,18 +82,26 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(22000, 192, 96), new THREE.
   float crat(vec3 p){ vec3 i = floor(p), f = fract(p); float h = 0.0; for (int k = 0; k < 8; k++) { vec3 o = vec3(float(k&1), float((k>>1)&1), float((k>>2)&1));
       vec3 c = o + vec3(hash3(i+o), hash3(i+o+7.1), hash3(i+o+3.3)); float r = 0.18 + 0.3*hash3(i+o+1.9); float d = length(f - c) / r;
       h += (d < 1.0 ? (d*d - 1.0)*0.6 : 0.0) + smoothstep(1.3, 1.0, d)*smoothstep(0.8, 1.0, d)*0.35; } return h; }
-  float hgt(vec3 o, float lod){ float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + crat(o*31.0)*0.18;
+  // CA (BZ flight, 17 Dec: 19 to 20 frames a second at the moon with the graphics card at 25 to 28 ms and only 162 draws): the height was worked out three times a pixel
+  // to get the slope. It is now worked out once and the slope comes from the neighbouring pixels (screen derivatives); the night side is skipped.
+  float hgt(vec3 o, float lod, out float c31){ c31 = crat(o*31.0); float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + c31*0.18;
     if (lod > 0.01) h += lod*(crat(o*110.0)*0.07 + crat(o*380.0)*0.03 + vnoise(o*900.0)*0.02); return h; }
   void main(){
     #include <logdepthbuf_fragment>
+    vec3 n0 = normalize(vN); float day = dot(n0, uSun);
     float dist = length(cameraPosition - vW), lod = 1.0 - smoothstep(30000.0, 90000.0, dist);
-    vec3 n0 = normalize(vN), t1 = normalize(cross(n0, abs(n0.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0))), t2 = cross(n0, t1);
-    vec3 a1 = normalize(cross(vO, abs(vO.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0))), a2 = cross(vO, a1);
-    float e = mix(0.004, 0.0008, lod), h0 = hgt(vO, lod), hx = hgt(normalize(vO + a1*e), lod), hy = hgt(normalize(vO + a2*e), lod);
-    vec3 n = normalize(n0 - (t1*(hx - h0) + t2*(hy - h0)) / e * 0.012);
+    float c31, h0 = hgt(vO, lod, c31);
+    vec3 dpx = dFdx(vO), dpy = dFdy(vO); float dhx = dFdx(h0), dhy = dFdy(h0);
+    if (day < -0.08) { gl_FragColor = vec4(vec3(0.0035), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+      return; }
+    vec3 r1 = cross(dpy, vO), r2 = cross(vO, dpx); float det = dot(dpx, r1);
+    vec3 g = abs(det) > 1e-14 ? (dhx*r1 + dhy*r2) / det : vec3(0.0); float gl = length(g); if (gl > 60.0) g *= 60.0 / gl;
+    vec3 n = normalize(n0 - g * 0.012);
     float mare = smoothstep(0.52, 0.6, fbm(vO*2.2 + 5.0)); vec3 alb = mix(vec3(0.46,0.44,0.41), vec3(0.24,0.235,0.23), mare) * (0.8 + 0.35*fbm(vO*40.0));
-    alb += vec3(0.08) * smoothstep(0.1, 0.3, crat(vO*31.0));
-    float l = max(dot(n, uSun), 0.0) * smoothstep(-0.05, 0.1, dot(n0, uSun));
+    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31);
+    float l = max(dot(n, uSun), 0.0) * smoothstep(-0.05, 0.1, day);
     gl_FragColor = vec4(alb*l*1.6 + alb*0.012, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -135,7 +143,7 @@ function updatePlanet(t) { planetMat.uniforms.uT.value = t; planet.getWorldPosit
   { const d = S.pos.distanceTo(ORB.moon) - MOON_R; ORB.moonD = d;
     ORB.carry = 1 - THREE.MathUtils.smoothstep(d, 35000, 55000);   /* the moon passes 73 km from the tactical range and 98 km from the EW range: keep them out of the ride */
     if (ORB.prevMoon && ORB.carry > 0 && !S.docked) S.pos.addScaledVector(_mv.copy(ORB.moon).sub(ORB.prevMoon), ORB.carry);
-    if (d < 3000 && !S.docked) { _mn.copy(S.pos).sub(ORB.moon).normalize(); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + 3000); const vn = S.vel.dot(_mn); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
+    const fl = ORB.floor ?? 3000;   /* CA: 3,000 m everywhere but near the moon base (11_xzmoonbase.js) */ if (d < fl && !S.docked) { _mn.copy(S.pos).sub(ORB.moon).normalize(); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + fl); const vn = S.vel.dot(_mn); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
       if (t - ORB.warnT > 4) { ORB.warnT = t; say('Terrain. Pull up.'); } }
     ORB.lit = sunLitAt(S.pos); }
   ORB.prevMoon = (ORB.prevMoon || new THREE.Vector3()).copy(ORB.moon);

@@ -405,18 +405,26 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(22000, 192, 96), new THREE.
   float crat(vec3 p){ vec3 i = floor(p), f = fract(p); float h = 0.0; for (int k = 0; k < 8; k++) { vec3 o = vec3(float(k&1), float((k>>1)&1), float((k>>2)&1));
       vec3 c = o + vec3(hash3(i+o), hash3(i+o+7.1), hash3(i+o+3.3)); float r = 0.18 + 0.3*hash3(i+o+1.9); float d = length(f - c) / r;
       h += (d < 1.0 ? (d*d - 1.0)*0.6 : 0.0) + smoothstep(1.3, 1.0, d)*smoothstep(0.8, 1.0, d)*0.35; } return h; }
-  float hgt(vec3 o, float lod){ float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + crat(o*31.0)*0.18;
+  // CA (BZ flight, 17 Dec: 19 to 20 frames a second at the moon with the graphics card at 25 to 28 ms and only 162 draws): the height was worked out three times a pixel
+  // to get the slope. It is now worked out once and the slope comes from the neighbouring pixels (screen derivatives); the night side is skipped.
+  float hgt(vec3 o, float lod, out float c31){ c31 = crat(o*31.0); float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + c31*0.18;
     if (lod > 0.01) h += lod*(crat(o*110.0)*0.07 + crat(o*380.0)*0.03 + vnoise(o*900.0)*0.02); return h; }
   void main(){
     #include <logdepthbuf_fragment>
+    vec3 n0 = normalize(vN); float day = dot(n0, uSun);
     float dist = length(cameraPosition - vW), lod = 1.0 - smoothstep(30000.0, 90000.0, dist);
-    vec3 n0 = normalize(vN), t1 = normalize(cross(n0, abs(n0.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0))), t2 = cross(n0, t1);
-    vec3 a1 = normalize(cross(vO, abs(vO.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0))), a2 = cross(vO, a1);
-    float e = mix(0.004, 0.0008, lod), h0 = hgt(vO, lod), hx = hgt(normalize(vO + a1*e), lod), hy = hgt(normalize(vO + a2*e), lod);
-    vec3 n = normalize(n0 - (t1*(hx - h0) + t2*(hy - h0)) / e * 0.012);
+    float c31, h0 = hgt(vO, lod, c31);
+    vec3 dpx = dFdx(vO), dpy = dFdy(vO); float dhx = dFdx(h0), dhy = dFdy(h0);
+    if (day < -0.08) { gl_FragColor = vec4(vec3(0.0035), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+      return; }
+    vec3 r1 = cross(dpy, vO), r2 = cross(vO, dpx); float det = dot(dpx, r1);
+    vec3 g = abs(det) > 1e-14 ? (dhx*r1 + dhy*r2) / det : vec3(0.0); float gl = length(g); if (gl > 60.0) g *= 60.0 / gl;
+    vec3 n = normalize(n0 - g * 0.012);
     float mare = smoothstep(0.52, 0.6, fbm(vO*2.2 + 5.0)); vec3 alb = mix(vec3(0.46,0.44,0.41), vec3(0.24,0.235,0.23), mare) * (0.8 + 0.35*fbm(vO*40.0));
-    alb += vec3(0.08) * smoothstep(0.1, 0.3, crat(vO*31.0));
-    float l = max(dot(n, uSun), 0.0) * smoothstep(-0.05, 0.1, dot(n0, uSun));
+    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31);
+    float l = max(dot(n, uSun), 0.0) * smoothstep(-0.05, 0.1, day);
     gl_FragColor = vec4(alb*l*1.6 + alb*0.012, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -458,7 +466,7 @@ function updatePlanet(t) { planetMat.uniforms.uT.value = t; planet.getWorldPosit
   { const d = S.pos.distanceTo(ORB.moon) - MOON_R; ORB.moonD = d;
     ORB.carry = 1 - THREE.MathUtils.smoothstep(d, 35000, 55000);   /* the moon passes 73 km from the tactical range and 98 km from the EW range: keep them out of the ride */
     if (ORB.prevMoon && ORB.carry > 0 && !S.docked) S.pos.addScaledVector(_mv.copy(ORB.moon).sub(ORB.prevMoon), ORB.carry);
-    if (d < 3000 && !S.docked) { _mn.copy(S.pos).sub(ORB.moon).normalize(); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + 3000); const vn = S.vel.dot(_mn); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
+    const fl = ORB.floor ?? 3000;   /* CA: 3,000 m everywhere but near the moon base (11_xzmoonbase.js) */ if (d < fl && !S.docked) { _mn.copy(S.pos).sub(ORB.moon).normalize(); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + fl); const vn = S.vel.dot(_mn); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
       if (t - ORB.warnT > 4) { ORB.warnT = t; say('Terrain. Pull up.'); } }
     ORB.lit = sunLitAt(S.pos); }
   ORB.prevMoon = (ORB.prevMoon || new THREE.Vector3()).copy(ORB.moon);
@@ -1304,11 +1312,13 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
     const hp = bow(Math.PI / 2 - 0.95, 0.03), hpts = [[-0.05, 0], [-0.035, -0.045], [0.035, -0.045], [0.05, 0]].map(([a, b]) => new THREE.Vector3(hp.x + a * 0.6, hp.y + b + a * 0.8, hp.z));   // grab handle, right of centre
     k.add('steel', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hpts), 16, 0.007, 6)); }
   cockpit.add(k.build(false));
-  // data plate on the left leg of the bow: brass, stamped in Hebrew and English, rubbed by years of gloves
+  // data plate, brass, stamped in Hebrew and English, rubbed by years of gloves
   { const t = canvasTex(256, 128, (g, W, H) => { g.fillStyle = '#8a744a'; g.fillRect(0, 0, W, H); SEED = 77; for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${rnd() < 0.5 ? '40,30,15' : '200,180,130'},${0.1 + rnd() * 0.2})`; g.beginPath(); const x = rnd() * W, y = rnd() * H; g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 8); g.stroke(); }
       g.strokeStyle = '#2a2114'; g.lineWidth = 3; g.strokeRect(5, 5, W - 10, H - 10); g.fillStyle = '#1e170c'; g.textAlign = 'center'; g.font = '700 30px "Noto Sans Hebrew", Oxanium, sans-serif'; g.fillText('גדעון 41  GIDON 41', W / 2, 44);
       g.font = '600 17px Oxanium, sans-serif'; g.fillText('SHILO YARD  מספנת שילה', W / 2, 74); g.fillText('FREE COMPANY REG. 041', W / 2, 100); for (const [x, y] of [[14, 14], [W - 14, 14], [14, H - 14], [W - 14, H - 14]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.7 })); m.position.copy(bow(Math.PI / 2 + 1.12, 0.03)); m.lookAt(EYE); cockpit.add(m); }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.7 })); /* CA (Tov, BZ flight 17 Dec: the gold name plate "should not be on the canopy"; "bolted to the panel right behind the throttle"): it lay on the left leg of the canopy bow. It now lies flat on the left console just aft of the throttle, with a bolt at each corner. */
+    m.position.set(-0.62, 0.8235, -2.0); m.rotation.set(-Math.PI / 2, 0, 0); cockpit.add(m);
+    for (const [bx, bz] of [[-0.049, -0.0215], [0.049, -0.0215], [-0.049, 0.0215], [0.049, 0.0215]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 6), steelMat); b.position.set(-0.62 + bx, 0.825, -2.0 + bz); cockpit.add(b); } }
   // the glass itself, made faintly visible from inside: a touch of tint where you look along it, fine scratches, and a glint that swings round as you turn toward the sun
   { const scr = canvasTex(1024, 512, (g, W, H) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); SEED = 91; g.lineWidth = 1; for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(255,255,255,${0.12 + rnd() * 0.5})`; const x = rnd() * W, y = rnd() * H, r = 20 + rnd() * 260, a0 = rnd() * 7; g.beginPath(); g.arc(x, y, r, a0, a0 + 0.04 + rnd() * 0.22); g.stroke(); } });
     scr.wrapS = scr.wrapT = THREE.RepeatWrapping;
@@ -1930,17 +1940,32 @@ const GUIDE = [['Pitch and roll', 'Mouse, or up and down arrows; A D roll', 'Rig
   ['Throttle', 'W  S', 'Left stick', 'L grip and slide, or L stick'], ['Boost', 'Tab', 'Left trigger', 'L trigger'], ['Fire', 'Space', 'Right trigger', 'R trigger, wherever you point'], ['Press a panel', '', '', 'Point the right hand and press A, or touch with a fingertip'],
   ['Missile', 'Q or Enter', 'Right bumper', 'Click R stick'], ['Target', 'T, or click the ship', 'A', 'Touch a list row or a plot symbol'], ['Intercept the target', 'X', 'Y', 'INTERCEPT button'], ['Next friendly fighter', 'Y', 'Start', 'Touch its row on the traffic list'], ['Cruise engine', 'C', 'B', 'Click L stick'],
   ['Comms', 'B, then 1 to 4', 'X steps, A sends', 'COMMS button, then touch an option'], ['Radar on or off', 'E', 'D-pad left', 'Touch the RADAR tile, status screen'], ['Radar range', 'N', 'Click right stick', 'Touch the RANGE tile, status screen'], ['Jammer on or off', 'J', 'D-pad right', 'Touch the JAMMER tile'],
-  ['Traffic list group', 'L', 'D-pad up', 'Touch a tab on the list'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold X'], ['Voice command', 'Hold P, speak, let go', '', 'Hold X, speak. Say: what can I say'], ['Snapshot (hold, release)', 'I', '', 'Hold Y, let go'], ['End flight, save record', '', '', 'Touch END overhead, then CONFIRM'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'GUIDE button'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
+  ['Traffic list group', 'L', 'D-pad up', 'Touch a tab on the list'], ['Flight assist', 'U', '', 'Touch ASSIST tile on the status screen'], ['Voice note (hold)', 'P', '', 'Hold X'], ['Voice command', 'Hold P, speak, let go', '', 'Say "Computer" and the command, or hold X'], ['Snapshot (hold, release)', 'I', '', 'Hold Y, let go'], ['End flight, save record', '', '', 'Touch END overhead, then CONFIRM'], ['Rear camera', 'Z', 'Left bumper', 'REAR button, or touch target camera'], ['This guide', 'K', 'Back', 'GUIDE button'], ['Radio captions', 'G', 'D-pad down', 'CAPTIONS button under the scope'], ['Skip a check-ride step', 'O', '', 'Touch the task card'], ['Touch controls', '', '', 'Finger, or point and pull the trigger'],
   ['Look round', 'Hold right mouse button', '', 'Your head'], ['Mouse steering', 'M', '', ''], ['Outside view', 'F', '', ''], ['Recentre seat', '', '', 'Hold A'], ['Restart', 'R', '', 'Hold B'], ['Menu', 'Esc', '', '']];
+// CA (Tov, BZ flight 17 Dec: "controls panel is jammed up": "the text is vertically very tight. Maybe add a second page to the controls list and also organize the controls by category and function").
+// The card has two pages, each in named groups. Touch the card for the next page; a touch on the last page puts it away.
+GUIDE.push(['Time compression', '=', '', 'TIME button under the scope'], ['Radiators out or in', '', '', 'Touch the RADIATORS box by the HEAT bar'], ['Coast (engines cold)', '', '', 'Touch the COAST box by the HEAT bar'], ['Gun mode FIXED or GIMBAL', '6', '', 'Touch the GUNS plate'], ['Training menu', '', '', 'TRAIN button under the scope']);
+const GUIDE_PAGES = [['FLYING', ['Pitch and roll', 'Yaw', 'Throttle', 'Boost', 'Cruise engine', 'Flight assist', 'Time compression', 'Coast (engines cold)', 'Radiators out or in']],
+  ['WEAPONS AND TARGETS', ['Fire', 'Missile', 'Gun mode FIXED or GIMBAL', 'Target', 'Intercept the target', 'Next friendly fighter']],
+  ['SENSORS AND JAMMER', ['Radar on or off', 'Radar range', 'Jammer on or off', 'Traffic list group', 'Rear camera']],
+  ['RADIO AND VOICE', ['Comms', 'Voice command', 'Voice note (hold)', 'Radio captions']],
+  ['COCKPIT AND RECORDS', ['Press a panel', 'Touch controls', 'Snapshot (hold, release)', 'End flight, save record', 'Training menu', 'This guide', 'Skip a check-ride step', 'Look round', 'Mouse steering', 'Outside view', 'Recentre seat', 'Restart', 'Menu']]];
+const GUIDE_SPLIT = 2;   /* groups on page 1; the rest are on page 2 */
+let guidePg = 0;
 const GUIDE_DOCK = 'Docking at Shilo: target the station, open comms, send Request docking. Fly the green lights in under 100 m/s, then slow below 10 m/s over a pad. To leave, send Request departure and throttle up.';
 let guideOn = false, guideFit = 29;
 function drawGuide() { const g = guideG, W = 1024, vr = renderer.xr.isPresenting; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.55)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
   g.fillStyle = CY; g.font = "700 44px Oxanium, sans-serif"; g.textAlign = 'left'; g.fillText('CONTROLS', 36, 62); g.font = "500 26px Oxanium, sans-serif"; g.fillStyle = DIM; g.fillText(vr ? 'Headset   R right hand, L left hand' : 'Keyboard and mouse', 300, 60);
-  const rows = GUIDE.map(r => [r[0], vr ? r[3] : r[1]]).filter(r => r[1]); let y = 112; const dy = Math.min(44, 720 / rows.length);
+  const col = vr ? 3 : 1, groups = (guidePg ? GUIDE_PAGES.slice(GUIDE_SPLIT) : GUIDE_PAGES.slice(0, GUIDE_SPLIT)).map(([h, names]) => [h, names.map(n => GUIDE.find(r => r[0] === n)).filter(r => r && r[col]).map(r => [r[0], r[col]])]).filter(x => x[1].length);
+  g.textAlign = 'right'; g.fillStyle = AM; g.font = "700 26px Oxanium, sans-serif"; g.fillText('PAGE ' + (guidePg + 1) + ' OF 2', W - 36, 60); g.textAlign = 'left';
+  const nRows = groups.reduce((a, x) => a + x[1].length, 0); let y = 104; const dy = Math.min(46, ((guidePg ? 850 : 760) - groups.length * 62) / Math.max(1, nRows));
   /* each text is drawn in its own column and shrinks to fit it, so a long name can never run under the control beside it */
   const fit = (t, wgt, x, max) => { let fs = 29; g.font = wgt + ' ' + fs + 'px Oxanium, sans-serif'; while (g.measureText(t).width > max && fs > 18) { fs--; g.font = wgt + ' ' + fs + 'px Oxanium, sans-serif'; } g.fillText(t, x, y); return fs; }; guideFit = 29;
-  for (const [f, k] of rows) { g.fillStyle = TXT; guideFit = Math.min(guideFit, fit(f, 600, 36, 330)); g.fillStyle = AM; guideFit = Math.min(guideFit, fit(k, 500, 390, 600)); y += dy; }
-  g.fillStyle = DIM; g.font = "500 25px Oxanium, sans-serif"; let line = '', yy = Math.max(y + 16, 880); for (const w of GUIDE_DOCK.split(' ')) { if (g.measureText(line + w).width > W - 80) { g.fillText(line, 36, yy); yy += 32; line = ''; } line += w + ' '; } g.fillText(line, 36, yy);
+  for (const [h, rows] of groups) { y += 26; g.fillStyle = CY; g.font = "700 27px Oxanium, sans-serif"; g.fillText(h, 36, y); g.fillRect(36, y + 9, W - 72, 2); y += 36 + (dy - 30) * 0.5;
+    for (const [f, k] of rows) { g.fillStyle = TXT; guideFit = Math.min(guideFit, fit(f, 600, 52, 320)); g.fillStyle = AM; guideFit = Math.min(guideFit, fit(k, 500, 400, 590)); y += dy; } }
+  g.fillStyle = CY; g.font = "600 25px Oxanium, sans-serif"; g.fillText(guidePg ? 'Touch this card to put it away.' : 'Touch this card for page 2.', 36, 992);
+  if (guidePg) { guideT.needsUpdate = true; return; }
+  g.fillStyle = DIM; g.font = "500 25px Oxanium, sans-serif"; let line = '', yy = Math.max(y + 16, 870); for (const w of GUIDE_DOCK.split(' ')) { if (g.measureText(line + w).width > W - 80) { g.fillText(line, 36, yy); yy += 32; line = ''; } line += w + ' '; } g.fillText(line, 36, yy);
   guideT.needsUpdate = true; }
 function toggleGuide(v) { guideOn = v ?? !guideOn; const vr = renderer.xr.isPresenting; guidePanel.visible = guideOn && vr;
   if (guidePanel.visible) { // hang the card at the height of your eyes, 0.6 m ahead of where you are looking, wherever your head is
@@ -3798,6 +3823,75 @@ if (Q.has('debug')) window.__yeh = { YB, yInside, yClear, yDepart, site: SITE_YE
   overPad: (h = 8) => { const l = YB.pad.clone(); l.y = YB.floor + h; ySim(l, S.pos); S.q.copy(YB.DQ); S.vel.set(0, 0, 0); S.thr = 0; S.spd = 0; },
   state: () => ({ cleared: YB.cleared, phase: YB.phase, door: +YB.door.toFixed(2), docked: S.docked, at: S.dockAt, inside: yInside(0), local: yLocal(S.pos).toArray().map(Math.round), msl: S.msl, armor: S.armor, svc: !!CREW.svc, svcAt: CREW.svcAt && CREW.svcAt.id, carts: SITE_YEH.crew.carts.map(c => c.kind + ':' + c.task) }) };
 
+// ===== 11_xzmoonbase.js =====
+// ---------- CA: Mitzpe, a small base on the moon, with two shuttles (Tov, 17 Dec 2026: "add a small moon base with a couple of shuttles") ----------
+// The base sits on the moon's surface and turns and travels with it. Two shuttles fly circuits from its pads: straight up, out over the plain, round and back down.
+// Near the base the moon's "Terrain. Pull up." floor comes down from 3,000 m to MB.low m, so you can fly in over it. No landing, fuel or arms here yet (first pass).
+const MB = { dir: new THREE.Vector3(0.3, 0.25, 0.92).normalize(), low: 250, near: 3000, far: 12000, lap: 300, park: 45, shot: 40, obj: null, sh: [], q: new THREE.Quaternion(), p: new THREE.Vector3(), d: 1e9, said: false };
+function buildMoonBase() { const k = new Kit();
+  k.add('stnDark', new THREE.CylinderGeometry(330, 340, 6, 48), [0, 3, 0]);                                   // the apron
+  for (const x of [-120, 120]) { k.add('hangar', new THREE.CylinderGeometry(46, 46, 1.2, 32), [x, 6.6, 0]); k.add('hazard', new THREE.TorusGeometry(47, 1.6, 6, 40).rotateX(Math.PI / 2), [x, 7, 0]); }   // two pads
+  for (const [x, z, r] of [[0, -170, 70], [-150, -200, 46], [150, -200, 46], [0, 190, 54]]) { k.add('stn', new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), [x, 6, z]); k.add('stnRust', new THREE.CylinderGeometry(r + 2, r + 4, 5, 28), [x, 8, z]); }   // pressure domes
+  k.add('stn', box(22, 14, 150), [-75, 13, -185]); k.add('stn', box(22, 14, 150), [75, 13, -185]); k.add('stn', box(16, 12, 300), [0, 12, 10]);   // tubes between them
+  k.add('capHull', bbox(120, 36, 70, 4), [-235, 24, 60]); k.add('capDark', box(90, 26, 2), [-235, 20, 96]);                                           // shuttle hangar and its door
+  for (let i = 0; i < 4; i++) k.add('frtYel', new THREE.CylinderGeometry(14, 14, 44, 20), [215 + (i % 2) * 34, 28, 40 + (i >> 1) * 36]);            // tank farm
+  k.add('steel', new THREE.CylinderGeometry(2.5, 5, 170, 10), [250, 91, -110]); k.add('ord', new THREE.CylinderGeometry(26, 3, 9, 24, 1, true), [250, 150, -98], [0.9, 0, 0]);   // mast and dish
+  for (let i = 0; i < 6; i++) k.add('glass', box(60, 1, 24), [-60 + (i % 3) * 60, 2, 268 + (i >> 1) * 30], [-0.5, 0, 0]);                           // solar field
+  // --- CA, Tov 17 Dec: "I'm excited about the moon base. Put some cool stuff around it." ---
+  // a mass driver: a 1.6 km launch rail on trestles running north-east off the apron, climbing 9 degrees, with coil rings and a loading shed
+  { const A = 0.16, L = 1600, yaw = -0.6, at = (d, h = 0) => { const x = 420 + d * Math.cos(A), y = 14 + d * Math.sin(A) + h; return [x * Math.cos(yaw), y, x * Math.sin(yaw)]; };
+    k.add('capHull', box(L, 5, 9), at(L / 2), [0, -yaw, A]); k.add('steel', box(L, 1.2, 3), at(L / 2, 4), [0, -yaw, A]);
+    for (let d = 60; d < L; d += 110) { k.add('coil', new THREE.TorusGeometry(13, 1.8, 6, 18).rotateY(Math.PI / 2), at(d, 5), [0, -yaw, A]); const h = 14 + d * Math.sin(A); k.add('stnDark', box(4, h, 4), [at(d)[0], h / 2, at(d)[2]]); }
+    k.add('stn', bbox(110, 34, 60, 4), at(-40, 6), [0, -yaw, 0]); k.add('hazard', box(112, 4, 62), at(-40, -8), [0, -yaw, 0]); MB.rail = { at, L }; }
+  // three radio dishes on a rise to the west
+  for (const [x, z, r, t] of [[-760, -260, 70, 0.5], [-930, -60, 55, 0.9], [-700, 40, 55, 0.2]]) { k.add('stn', new THREE.CylinderGeometry(9, 14, 60, 12), [x, 30, z]); k.add('ord', new THREE.SphereGeometry(r, 28, 10, 0, Math.PI * 2, Math.PI * 0.72, Math.PI * 0.28), [x, 60 + r * 0.95, z], [t, 0.6, 0]); k.add('steel', new THREE.CylinderGeometry(1.2, 1.2, r * 0.9, 6), [x, 62 + r * 0.3, z], [t, 0.6, 0]); }
+  // an open-cast mine to the south: a stepped pit, a bucket excavator on its rim, a conveyor back to a refinery with two stacks
+  for (let i = 0; i < 4; i++) k.add('stnRust', new THREE.TorusGeometry(210 - i * 42, 20, 4, 36).rotateX(Math.PI / 2), [-80, 1 - i * 1.5, 900], [0, i * 0.3, 0], [1, 0.25, 1]);
+  k.add('stnDark', new THREE.CylinderGeometry(60, 60, 1, 24), [-80, 0.5, 900]);
+  k.add('frtYel', bbox(46, 22, 30, 3), [150, 16, 860]); k.add('frtYel', box(8, 8, 120), [110, 44, 880], [0.35, 0.9, 0]); k.add('steel', new THREE.TorusGeometry(26, 5, 6, 14), [62, 62, 918], [0, 0.9, 0]); k.add('stnDark', box(60, 6, 44), [150, 3, 860]);
+  k.add('steel', box(6, 3, 560), [70, 14, 590]); for (let z = 340; z < 860; z += 65) k.add('stnDark', box(3, 12, 3), [70, 6, z]);
+  k.add('capDark', bbox(120, 46, 80, 4), [70, 26, 300]); for (const x of [40, 100]) k.add('stnRust', new THREE.CylinderGeometry(7, 9, 130, 12), [x, 95, 285]);
+  // an old wreck half sunk in the dust to the east: the stern third of a hauler, there since before the base
+  k.add('orevDark', new THREE.CylinderGeometry(42, 50, 260, 14, 1, true), [820, 18, 420], [1.32, 0.5, 0.25]); k.add('orev', new THREE.CylinderGeometry(50, 30, 60, 14), [912, 40, 560], [1.32, 0.5, 0.25]);
+  for (let i = 0; i < 5; i++) k.add('orevDark', box(4, 70, 4), [760 + i * 26, 22, 330 + i * 30], [0.5 + i * 0.3, i, 0.4]);
+  // a perimeter road ring and the approach light masts
+  k.add('stnDark', new THREE.TorusGeometry(470, 7, 3, 64).rotateX(Math.PI / 2), [0, 0.6, 0], [0, 0, 0], [1, 0.12, 1]);
+  for (let i = 1; i <= 6; i++) for (const s of [-1, 1]) k.add('steel', new THREE.CylinderGeometry(1, 1.4, 22, 6), [s * 120, 11, 330 + i * 180]);
+  const g = k.build(true);
+  for (let i = 1; i <= 6; i++) for (const s of [-1, 1]) glow(0x70ff90, 14, [s * 120, 24, 330 + i * 180], g, 0.9);
+  for (const [x, z] of [[-760, -260], [-930, -60], [-700, 40]]) glow(0xff5040, 18, [x, 150, z], g, 0.8);
+  glow(0xffb060, 90, [70, 60, 300], g, 0.5); glow(0xff7030, 30, [40, 165, 285], g, 0.9); glow(0xff7030, 30, [100, 165, 285], g, 0.9); glow(0xfff0c0, 40, [150, 40, 860], g, 0.7); MB.wreck = glow(0x60ffd0, 22, [820, 60, 420], g, 0.0);
+  MB.pulse = glow(0x9fd8ff, 70, MB.rail.at(0, 6), g, 0); MB.rov = [];
+  for (let i = 0; i < 3; i++) { const rk = new Kit(); rk.add('frtYel', bbox(7, 3.4, 11, 0.6), [0, 3.4, 0]); rk.add('glass', bbox(5.6, 2, 3.4, 0.4), [0, 5.2, -3]); for (const [x, z] of [[-4, -4], [4, -4], [-4, 0], [4, 0], [-4, 4], [4, 4]]) rk.add('black', new THREE.CylinderGeometry(1.7, 1.7, 1.6, 10).rotateZ(Math.PI / 2), [x, 1.7, z]);
+    const r = rk.build(true); r.scale.setScalar(2); glow(0xfff4d0, 16, [0, 4, -7], r, 0.9); g.add(r); MB.rov.push(r); }
+  for (const x of [-120, 120]) for (let a = 0; a < 8; a++) glow(0x66ccff, 9, [x + Math.cos(a * Math.PI / 4) * 47, 9, Math.sin(a * Math.PI / 4) * 47], g, 0.9);
+  for (const [x, z] of [[0, -170], [-150, -200], [150, -200], [0, 190]]) glow(0xffd9a0, 60, [x, 30, z], g, 0.55);
+  MB.beacon = glow(0xff4030, 46, [250, 180, -110], g, 1); glow(0xffffff, 26, [-235, 46, 98], g, 0.8); return g; }
+{ const g = buildMoonBase(); world.add(g); MB.obj = g; MB.q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), MB.dir);
+  CONTACTS.push({ name: 'Mitzpe Base', he: 'מצפה', cls: 'Moon base with a mass driver, mine and dishes', obj: g, kind: 'S', emit: 0.4, sweep: 6, r: 900, plan: 'station', sq: { code: '0800', call: 'MITZPE BASE', type: 'Moon base', fac: 'Israelite' } });
+  for (let i = 0; i < 2; i++) { const o = buildShuttle('navy'); o.scale.setScalar(1.5); world.add(o); const s = i ? -1 : 1, x = s * 120;
+    const curve = new THREE.CatmullRomCurve3([[x, 12, 0], [x, 380, 0], [x + s * 900, 900, -600], [s * 4200, 1700, -2600], [s * 8200, 2200, 400], [s * 6200, 1900, 4200], [s * 1800, 1200, 3400], [x + s * 200, 520, 700], [x, 380, 0], [x, 12, 0]].map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.3);
+    const c = { name: 'Mitzpe shuttle ' + (i + 1), he: 'מעבורת', cls: 'Shuttle, 25 m', minor: true, sq: { code: String(5401 + i), call: 'MITZPE SHUTTLE ' + (i + 1), type: 'Shuttle', fac: 'Israelite' }, obj: o, kind: null, r: 16, plan: 'fighter' };
+    CONTACTS.push(c); MB.sh.push({ o, curve, t: i * MB.lap * 0.5, c, l: new THREE.Vector3(), l2: new THREE.Vector3(), q: new THREE.Quaternion() }); } }
+const _mb1 = new THREE.Vector3(), _mb2 = new THREE.Vector3(), _mbm = new THREE.Matrix4(), _mbq = new THREE.Quaternion(), _mbUp = new THREE.Vector3(0, 1, 0);
+function moonBaseUpdate(dt) { const g = MB.obj, mq = moon.quaternion;
+  MB.p.copy(MB.dir).multiplyScalar(MOON_R - 2).applyQuaternion(mq).add(moon.position); g.position.copy(MB.p); g.quaternion.copy(mq).multiply(MB.q);
+  MB.beacon.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.12;
+  // the mass driver throws a cargo pod every MB.shot s: a light runs up the rail in 2.5 s and flashes off the end; rovers drive the ring road and the mine track; the wreck's beacon ticks
+  { const ph = (clockT % MB.shot), u = ph / 2.5; if (u < 1) { const d = MB.rail.L * u * u; MB.pulse.position.set(...MB.rail.at(d, 6)); MB.pulse.material.opacity = 0.9; MB.pulse.scale.setScalar(50 + 90 * u); } else MB.pulse.material.opacity = Math.max(0, 0.9 - (u - 1) * 3);
+    if (ph < 0.1 && MB.d < 15000 && clockT - (MB.shotT || -99) > 5) { MB.shotT = clockT; if (!MB.shotSaid) { MB.shotSaid = true; log('MOON BASE: mass driver shot seen from ' + (MB.d / 1000).toFixed(1) + ' km'); } }
+    MB.rov.forEach((r, i) => { if (i < 2) { const a = clockT * 0.012 * (i ? -1 : 1) + i * 2; r.position.set(Math.cos(a) * 470, 1.5, Math.sin(a) * 470); r.rotation.y = -a + (i ? Math.PI : 0); } else { const t = (clockT * 0.02) % 2, z = 330 + (t < 1 ? t : 2 - t) * 500; r.position.set(40, 1.5, z); r.rotation.y = t < 1 ? Math.PI : 0; } });
+    MB.wreck.material.opacity = (clockT % 5) < 0.15 ? 0.9 : 0; }
+  for (const s of MB.sh) { s.t = (s.t + dt) % MB.lap; const fly = MB.lap - MB.park, u = s.t < fly ? s.t / fly : 1, e = u * u * (3 - 2 * u);   /* eased, so it lifts and settles slowly; parked on the pad for the rest of the lap */
+    s.curve.getPoint(e, s.l); s.curve.getPoint(Math.min(1, e + 0.004), s.l2); const dir = _mb1.copy(s.l2).sub(s.l); dir.y *= 0.25;
+    if (dir.lengthSq() > 1e-4 && e > 0.03 && e < 0.97) { _mbm.lookAt(_mb2.set(0, 0, 0), dir.normalize().negate(), _mbUp); _mbq.setFromRotationMatrix(_mbm); s.q.slerp(_mbq, Math.min(1, dt * 1.5)); }   /* nose (-z) along the track, kept near level */
+    s.o.position.copy(s.l).applyQuaternion(g.quaternion).add(g.position); s.o.quaternion.copy(g.quaternion).multiply(s.q); s.c.note = s.t >= fly ? 'On the pad at Mitzpe' : e < 0.5 ? 'Outbound from Mitzpe' : 'Returning to Mitzpe'; }
+  // the terrain floor comes down as you near the base
+  const up = _mb1.copy(S.pos).sub(moon.position), alt = up.length() - MOON_R; MB.d = S.pos.distanceTo(MB.p);
+  const ground = Math.sqrt(Math.max(0, MB.d * MB.d - alt * alt)); ORB.floor = MB.low + (3000 - MB.low) * THREE.MathUtils.smoothstep(ground, MB.near, MB.far);
+  if (MB.d < 20000 && !MB.said) { MB.said = true; log('MOON BASE: Mitzpe in sight, ' + (MB.d / 1000).toFixed(1) + ' km; terrain floor ' + Math.round(ORB.floor) + ' m here'); } if (MB.d > 40000) MB.said = false; }
+{ const f = updateRings; updateRings = function (dt) { f(dt); moonBaseUpdate(dt); }; }
+
 // ===== 12_displays.js =====
 // ---------- displays: projected flight display, radar, nav card, target readout, status, warning scope ----------
 const _hv = new THREE.Vector3(), _hq = new THREE.Quaternion();
@@ -4124,7 +4218,7 @@ function listAct(h, keep) { if (h.row) { listSelect(h.row, keep); return; } if (
   else LISTV.page = clamp(LISTV.page + h.page, 0, LISTV.pages - 1); sound.cue('radar'); drawList(); }
 function listRaid(on) { if (on && LISTV.tab === 0) { LISTV.tab = 1; LISTV.page = 0; LISTV.auto = true; } else if (!on && LISTV.auto) { LISTV.tab = 0; LISTV.page = 0; LISTV.auto = false; } if (listOn) drawList(); }
 function listGroup(r) { const e = r.c.ent || (r.c === ZEV.contact ? ZEV.ent : null); if (r.c.hostileShip || (e && e.fac === 'mid')) return 1; return !r.id || r.mismatch ? 3 : 2; }
-function intentOf(c) { const F = c.F; if (c.hostileShip) return 'Hostile, closing on Shilo'; if (c.life) return c.life.note; if (c.wing) return wingNote(c); if (c.flight) return 'Close patrol, ' + CONTACTS.find(x => x.obj === c.flight).name;
+function intentOf(c) { const F = c.F; if (c.hostileShip) return 'Hostile, closing on Shilo'; if (c.life) return c.life.note; if (c.note) return c.note; if (c.wing) return wingNote(c); if (c.flight) return 'Close patrol, ' + CONTACTS.find(x => x.obj === c.flight).name;
   if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
     laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
   if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
@@ -4350,7 +4444,7 @@ function ptWhat(hit) { const m = hit.object, u = hit.uv; if (!u) return null;
   if (m === kbPanel) { const k = kbAt(u.x, u.y); return k ? { key: 'kb' + k.id, enter: kbDraw, act: () => kbPress(k) } : null; }
   if (m === endPanel) return { key: 'end', enter: endDraw, act: endFlight };
   if (m === fnPanel) { const i = clamp(Math.floor(u.x * FN.length), 0, FN.length - 1); return { key: 'fn' + i, fn: i, act: FN[i][1] }; }
-  if (m === guidePanel) return { key: 'guide', act: () => toggleGuide(false) };
+  if (m === guidePanel) return { key: 'guide', act: () => { if (typeof VCG !== 'undefined' && VCG.page === 'voice') { toggleGuide(false); return; } if (guidePg === 0) { guidePg = 1; drawGuide(); } else { guidePg = 0; toggleGuide(false); } } };   /* CA: a touch turns the page, then puts the card away */
   if (m === tutPanel) return { key: 'tut', act: () => tutSkip() };
   if (m === SCR.scope.m) { const p = plotAt(u.x, u.y); return p ? { key: 'plot' + CONTACTS.indexOf(p.c), enter: () => { PLOT.hov = p.c; }, act: () => listSelect(p.c) } : null; }   /* the tactical plot: touch a symbol to track that ship */
   if (m === rwrM) return ewRwrAt(u.x, u.y);   /* a strobe jams its band; the MUTE button on the strip below mutes (build AK) */
@@ -4496,7 +4590,7 @@ async function saveDirPerm(ask) { const h = SAVEDIR.h; if (!h) return false; try
 async function saveDirWrite(blob, name, sub) { if (!SAVEDIR.h) return false; if (!SAVEDIR.ok && !(await saveDirPerm(false))) { log('flight record: no permission for folder ' + SAVEDIR.h.name + ', downloading instead'); return false; }
   try { const dir = sub ? await SAVEDIR.h.getDirectoryHandle(sub, { create: true }) : SAVEDIR.h, f = await dir.getFileHandle(name, { create: true }), w = await f.createWritable(); await w.write(blob); await w.close(); log('flight record saved to folder ' + SAVEDIR.h.name + (sub ? '\\' + sub : '') + ': ' + name); return true; }
   catch (e) { log('flight record: folder write failed (' + e.message + '), downloading instead'); return false; } }
-function saveDirShow() { const el = $('savedirst'); if (!el) return; el.textContent = !window.showDirectoryPicker ? 'This browser cannot pick a folder: records go to Downloads.' : !SAVEDIR.h ? 'Records go to Downloads. Pick a folder to save them there instead.' : SAVEDIR.ok ? 'Records save to: ' + SAVEDIR.h.name + (/^shofar$/i.test(SAVEDIR.h.name) ? '\\Flight records at the end of a flight, and ' + SAVEDIR.h.name + '\\Saved Logs when you click Save log' : '. Save log clicks go to its Saved Logs subfolder. Pick Downloads\\Shofar itself to get Shofar\\Saved Logs and Shofar\\Flight records') : 'Records save to: ' + SAVEDIR.h.name + ' (the browser will ask once more when you fly)'; }
+function saveDirShow() { const el = $('savedirst'); if (!el) return; el.textContent = !window.showDirectoryPicker ? 'This browser cannot pick a folder: records go to Downloads.' : !SAVEDIR.h ? 'Records go to Downloads. Pick a folder to save them there instead.' : SAVEDIR.ok ? 'Records save to: ' + SAVEDIR.h.name + (/^shofar$/i.test(SAVEDIR.h.name) ? '\\Flight records at the end of a flight, and ' + SAVEDIR.h.name + '\\Saved Logs when you click Save log' : '. Save log clicks go to its Saved Logs subfolder. Pick Downloads\\Shofar itself to get Shofar\\Saved Logs and Shofar\\Flight records') : 'Records save to: ' + SAVEDIR.h.name + ' (PERMISSION LAPSED: click Fly or Enter VR and answer the browser\'s question with Allow, or records go to plain Downloads)'; el.style.color = SAVEDIR.h && !SAVEDIR.ok ? '#ff8a7a' : ''; el.style.fontWeight = SAVEDIR.h && !SAVEDIR.ok ? '700' : ''; }
 { const lb = document.createElement('div'); lb.style.cssText = 'margin-top:8px'; lb.innerHTML = '<button id="savedirbtn">Flight record folder...</button> <span id="savedirst"></span>'; $('copylog').parentNode.parentNode.insertBefore(lb, $('copylog').parentNode);
   $('savedirbtn').onclick = async () => { if (!window.showDirectoryPicker) { saveDirShow(); return; } try { const h = await showDirectoryPicker({ id: 'shofar-records', mode: 'readwrite', startIn: 'downloads' }); SAVEDIR.h = h; await saveDirDb('readwrite', st => st.put(h, 'recdir')); await saveDirPerm(true); log('flight record folder set: ' + h.name); } catch (e) { if (e.name !== 'AbortError') log('flight record folder: ' + e.message); } };
   saveDirShow(); saveDirDb('readonly', st => st.get('recdir')).then(h => { if (h) { SAVEDIR.h = h; saveDirPerm(false); } }); }
@@ -4529,10 +4623,11 @@ async function frecCheck(where) { const all = await frecDo('flights', 'readonly'
   for (const f of all) { if (f.id === FREC.id) continue; if (f.saved || Date.now() - f.id > 30 * 864e5) { if (Date.now() - f.id > 30 * 864e5 || f.saved) frecForget(f.id); continue; }
     const d = new Date(f.id), box = document.createElement('div'); box.style.cssText = 'margin:8px 0;padding:8px 10px;border:2px solid #ffb347;border-radius:6px;color:#ffd98a;font-size:14px';
     box.innerHTML = 'Unsaved flight record from ' + d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + f.clips + ' voice clip' + (f.clips === 1 ? '' : 's') + '. ';
-    const sv = document.createElement('button'), dc = document.createElement('button'); sv.textContent = 'Save it to Downloads'; dc.textContent = 'Discard'; dc.style.marginLeft = '6px'; box.append(sv, dc); where.appendChild(box);
+    const sv = document.createElement('button'), dc = document.createElement('button'); sv.textContent = SAVEDIR.h ? 'Save it to ' + SAVEDIR.h.name : 'Save it to Downloads'; dc.textContent = 'Discard'; dc.style.marginLeft = '6px'; box.append(sv, dc); where.appendChild(box);
     // the file is built as soon as the offer appears, so the click can hand it straight to the browser while the click still counts as yours
     let ready = null; frecDo('clips', 'readonly', s => s.index('flight').getAll(IDBKeyRange.only(f.id))).then(clips => voiceZipBlob(f.log || [], clips || [])).then(b => { ready = b; });
-    sv.onclick = () => { if (!ready) { box.append(' Still preparing; touch Save again in a moment.'); return; } voiceDownload(ready, new Date(f.id), 'recovered'); frecForget(f.id); box.textContent = 'Saved to Downloads.'; };
+    sv.onclick = async () => { if (!ready) { box.append(' Still preparing; touch Save again in a moment.'); return; } if (SAVEDIR.h && !SAVEDIR.ok) await saveDirPerm(true);   /* CA (BZ flight: a recovered record went to plain Downloads because the folder permission had lapsed): this click renews the permission first */
+      const inDir = SAVEDIR.h && SAVEDIR.ok; voiceDownload(ready, new Date(f.id), 'recovered'); frecForget(f.id); box.textContent = inDir ? 'Saved to ' + SAVEDIR.h.name + (/^shofar$/i.test(SAVEDIR.h.name) ? '\\Flight records.' : '.') : 'Saved to Downloads.'; };
     dc.onclick = async () => { await frecForget(f.id); box.remove(); }; } }
 function voiceVis(state) { if (state === 'hidden') { voiceStop(); clearTimeout(FREC.hidT); FREC.hidT = setTimeout(() => { if (VOICE.clips.length > VOICE.saved) voiceSave('headset taken off'); }, 3000); } else clearTimeout(FREC.hidT); }
 function endFlight() { const now = performance.now() / 1000; if (now - FREC.endArm > 3) { FREC.endArm = now; endDraw(); say('Touch CONFIRM to end the flight and save the flight record'); return; }
@@ -5296,7 +5391,7 @@ async function vcLocalCheck(install) { if (!VC_SR || !VC_SR.available) return; t
     if (install && (a === 'downloadable' || a === 'downloading') && VC_SR.install) { log('voice commands: installing the on-device English speech model'); if (await VC_SR.install({ langs: ['en-US'], processLocally: true })) a = 'available'; }
     VC.local = a === 'available'; VC.localState = a; log('voice commands: on-device speech ' + a + (VC.local ? ', using it' : ', using the online service')); vcStatus(); } catch (e) { log('voice commands: on-device check failed: ' + e.message); } }
 vcLocalCheck(false); addEventListener('pointerdown', () => vcLocalCheck(true), { once: true });
-function vcStatus() { const el = $('vcstat'); if (!el) return; el.textContent = !VC_SR ? 'This browser has no speech recognition: voice commands are off. Use Edge or Chrome.' : !VC.on ? '' : VC.local ? 'Speech recognition: on this laptop (offline).' : 'Speech recognition: the browser\'s online service (needs internet).'; el.style.color = VC_SR ? '#9fe0a0' : '#ff8a7a'; }
+function vcStatus() { const el = $('vcstat'); if (!el) return; el.textContent = !VC_SR ? 'This browser has no speech recognition: voice commands are off. Use Edge or Chrome.' : !VC.on ? 'VOICE COMMANDS ARE OFF. No hands-free voice, no wingman or radio by voice, and voice notes get no transcript. Tick the box to turn them on.' : VC.local ? 'Speech recognition: on this laptop (offline).' : 'Speech recognition: the browser\'s online service (needs internet).'; el.style.color = VC_SR && VC.on ? '#9fe0a0' : '#ff8a7a'; el.style.fontWeight = VC_SR && !VC.on ? '700' : ''; }
 // ----- the VOICE page on the GUIDE card -----
 const VCG = { page: 'controls' };
 { const f = drawGuide; drawGuide = function () { if (VCG.page !== 'voice') { f(); return; } const g = guideG, W = 1024; g.clearRect(0, 0, W, W); g.fillStyle = 'rgba(6,12,18,0.85)'; g.fillRect(0, 0, W, W); g.strokeStyle = CY; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, W - 8);
@@ -5309,7 +5404,7 @@ const VCG = { page: 'controls' };
       let line = ''; for (const w of txt.split(' ')) { const tryL = line ? line + ' ' + w : w; if (g.measureText(tryL).width > W - 100) { g.fillText(line, 52, y); y += 29; line = w; } else line = tryL; } if (line) g.fillText(line, 52, y); y += 40; }
     g.fillStyle = DIM; g.font = '500 22px Oxanium, sans-serif'; g.fillText('The fixed phrases of build AR still work, such as "mute warning" and "target drone".', 36, Math.min(y + 4, 1000));
     guideT.needsUpdate = true; }; }
-{ const f = toggleGuide; toggleGuide = function (v) { const was = guideOn; f(v); if (was && !guideOn) VCG.page = 'controls'; }; }
+{ const f = toggleGuide; toggleGuide = function (v) { const was = guideOn; f(v); if (was && !guideOn) { VCG.page = 'controls'; guidePg = 0; } }; }
 if (Q.has('debug')) window.__vc = { VC, norm: vcNorm, match: a => { const m = vcMatch([].concat(a)); return m && m.label; }, run: a => { const m = vcRun([].concat(a), 'test'); return m && m.label; },
   finish: (alts, id) => { const r = {}; VC.rec = r; VC.done = false; VC.id = id || 99; VC.out[VC.id] = 'wait'; VC.segs = [[].concat(alts)]; vcFinish(r); return VC.out[VC.id]; }, hold: on => vcHold(on), st: () => ({ jam: S.jam, mode: EW.mode, band: EW.band, emcon: S.emcon, rr: [radarZ.mode, radarZ.i], tab: LISTV.tab, comm: comm.open, radio: radioQ.map(x => x.id), arm: VC.arm, held: VC.held, card: TC.s, msg, tgt: target && target.name, trn: [TRN.open, TRN.brief], ewt: EWT.id }), guide: () => { VCG.page = 'voice'; drawGuide(); return guideC.toDataURL('image/png'); } };
 
@@ -5502,7 +5597,7 @@ function aiState() { const L = []; const t = (f, d = '') => { try { return f(); 
 // ----- the call -----
 // BK (Tov 12 Dec: "we need to speed up voice reading and response"): with the Fast replies tick, the stations you talk to answer on the quickest model
 const AI_FAST = /^(?:Shilo Control|Shofar Two|instructor|Yehoshua|Benayahu|Yoav|Kinor|Zevulun.*)$/;
-async function aiCall(system, messages, schema, maxTok, why) { const model = AI.fast && AI_FAST.test(why) ? 'claude-haiku-5-5' : AI.model;
+async function aiCall(system, messages, schema, maxTok, why) { if (typeof TMC !== 'undefined' && TMC.f > 1 && /chatter|raid commander/.test(why)) return null;   /* CA: no chatter batches or raid plans while time is compressed */ const model = AI.fast && AI_FAST.test(why) ? 'claude-haiku-5-5' : AI.model;
   const body = { model, max_tokens: maxTok, system: Array.isArray(system) ? [{ type: 'text', text: system[0], cache_control: { type: 'ephemeral' } }, { type: 'text', text: system[1] }] : [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages,   /* BM: [stable, tail]: the stable part (designer brief and intent) is cached, so a second question inside five minutes pays a tenth for it */
     output_config: { effort: 'low', format: { type: 'json_schema', schema } } };
   const hdr = { 'content-type': 'application/json', 'x-api-key': AI.key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
@@ -5637,12 +5732,12 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
 if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => aiRefill(), talk: t => aiTalk(t), opts: () => aiShiloOptions().list.map(o => o.label), radio: () => ({ q: radioQ.map(x => x.text || x.id), cur: radioCur && (radioCur.text || radioCur.id) }) };
 
 // ===== 12_zbrief.js =====
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT, BW, BX, BY and BZ) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT, BW, BX, BY, BZ and CA) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for build BZ, 16 Dec 2026. BY flew in the headset on 15 Dec for 54 minutes: the first VR flight since BL, so it was the first test of everything from BM to BY. BZ is BY plus the fixes from that flight: far views of the fleet for frame rate, wingman station keeping, voice and log faults, radiators that slide, smooth ring rocks, and the test card removed)
+DESIGN BRIEF (written by the designer for build CA, 18 Dec 2026. BZ flew in the headset on 17 Dec for 34 minutes, out to the moon. CA is BZ plus the fixes from that flight, and what Tov asked for during and after it: time compression, Mitzpe moon base with shuttles, a mass driver, a mine and defences, the ship's name plate moved behind the throttle, and the CONTROLS card on two pages)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, at 100% VR resolution since 10 Dec (BX adds an 88% choice that matches the Quest 3S panel). He is the only pilot; every flight is a test flight. The test card that hung on the cockpit glass was removed in BZ at his request (15 Dec); its chase drone and threat drill are on the TRAIN menu and on voice.
@@ -5651,6 +5746,9 @@ DESIGN BRIEF (written by the designer for build BZ, 16 Dec 2026. BY flew in the 
 - Combat design has not started. Heat, radar cross-section, gun, signature, wingman (AI_TAC) and raid numbers are first pass and expected to change.
 
 2. What the last flights showed
+- 17 Dec, build BZ (headset, 34 min, 100% VR resolution). Median 34 fps (lowest tenth 27), GPU 7.8 ms, draws median 160 (BY: about 200 in open space and 2,200-3,100 with the fleet in view). Far views held 4-25 points and 12-14 pictures all flight and no fault showed, so the BZ fix for the fleet-in-view rate worked. First four minutes near Shilo 24-29 fps (GPU 11-15 ms); open space 33-37; at the moon, 45 km off its surface from 1675 s, 19-20 fps with GPU 25-28 ms at only 162 draws: the moon's surface shader was the cost.
+- BZ faults: the start-page voice box was unticked ("voice commands off" at 59 s), so there was no hands-free voice all flight, no wingman, and Tov's ten voice clips had no transcript ("I'm not getting through to Claude", "The voice commands are not working"). The page was closed without ending the flight, so no review was written and the record was recovered. Edge had lost its permission for the Shofar folder, so the record went to plain Downloads. The raid commander made 40 plans while Tov was 50-250 km from every raider ($0.661 for 62 calls). Controllers dropped six times between 1835 and 1888 s.
+- BZ notes from Tov (clips transcribed after the flight): "is there a way to speed up time?" and "I want the next build to have the time compression capability, maybe a button on the panel"; the CONTROLS text is vertically very tight; the gold name plate should be bolted to the panel right behind the throttle; when the camera tracks a target at long range the target should be scaled to that distance; "I do want to be able to fly across the surface of the moon". He reached the moon on the cruise engine (key C, 1,400 m/s).
 - 15 Dec, build BY (headset, 54 min in two VR sessions of one page load, 100% VR resolution, buffer 4160 x 2096). Tov's goal: 36 fps target, 30 fps floor. Medians: open space 34 fps (GPU 7 ms, about 200 draws; Link caps near 36); start near Shilo 31; docked on Shilo pad three 31; Yehoshua approach 32; Shilo final approach 23 (GPU 16 ms, worst 19 fps); Yehoshua pad 23 (GPU 15.9 ms). The biggest miss: from 2361 s, 280 km out and turned back toward Shilo, draws went from 206 to 2,200-3,100 with a million triangles and the rate sat at 21-23 fps for 12 minutes, because the whole fleet drew at full detail from any distance.
 - BY voice: 97 Kokoro lines and 0 Edge fallbacks (the BY fix worked). Cost $1.477 for 138 calls. Guns: 5 bursts, 10 shots, 0 hits; no drone chase.
 - BY wingman faults: shot down 2 s after a 22 m station order (he ran into Tov); "Collision with Shofar 2 at 38 m/s" after a join from a 20 m slot; he stuttered back and forth in a 20 m slot; on "join me" he appeared 6 km behind; "resume station", "break off return home" and radiator orders to him were missed.
@@ -5666,14 +5764,15 @@ DESIGN BRIEF (written by the designer for build BZ, 16 Dec 2026. BY flew in the 
 
 3. Open issues
 - Frame rate: Tov's goal is 36 fps as the target and 30 as the floor (the headset over Link gives 36 or 72). BY held 31-34 in open space and docked at Shilo, and fell to 21-23 on Shilo's approach, on Yehoshua's pad and with the fleet in view from far off. BZ's far views address the last of those; the approach and Yehoshua's pad are still open.
-- Moon: about 520 km from Gilad's centre against a top speed near 500 m/s, so the trip takes too long to be part of a flight. Moon base, moon orbit and gravity are approved ideas with no build yet.
+- Moon: reachable on the cruise engine (1,400 m/s) and now with time compression. CA puts Mitzpe base on it with defences. Landing, fuel, arms and training there, a moon orbit and gravity are approved ideas with no build yet. Promised for the build after CA: a larger moon with mountains and valleys Tov can fly along, with terrain made only where he looks, and the moon's orbit moved out to suit.
+- Target camera: Tov wants a tracked target at long range shown scaled to its distance (idea, no build yet).
 - Voice delay: pause wait 0.45 s, Whisper about 1.6 s, the AI 2-5 s for anything the fixed phrases miss, then Kokoro.
 - Wingman behaviour is still Tov's main interest: he wants to tell him anything and see a fitting move.
 - Fighter look: first refit is in BM; the raider Orev is unchanged.
 - XR session start time (37-61 s) and missing haptics, both unexplained.
 - Raiders are hard to hit with guns; whether that is good difficulty or a tracking fault is undecided.
 - Combat design has not started.
-- Not yet verified in the headset: BZ's far views (pictures of distant hulls drawn into small off-screen targets during a VR frame). ?nolod in the address turns them off.
+- Still open from BY and BZ: Shilo final approach and Yehoshua's pad at 23 fps; the first minutes near Shilo at 24-29 fps. The wingman fixes, new voice words and radiator slide of BZ are still unflown because voice was off.
 - The live notebook has not carried a designer note in flight yet (Tov has to write "flying now" in the thread first).
 
 4. New in BR: heat, radiators, coast and radar cross-section (Tov asked 13 Dec after comparing the stealth play with F-117A: space has no terrain or altitude, so he wanted more for the pilot to manage)
@@ -5754,6 +5853,19 @@ DESIGN BRIEF (written by the designer for build BZ, 16 Dec 2026. BY flew in the 
 - Ring rocks are smooth lumps of 320 faces (were 80-face shards). Report the fps in the rings next to BX's 60 on the screen; only Tov can say how they look.
 - The test card is gone from the glass. "target drone" and "threat drill" by voice, or CHASE DRONE and THREAT DRILL on the TRAIN menu, start the two drills; their log lines start "drill: ".
 
+4j. New in CA: fixes from the BZ flight and what Tov asked for (Tov, 17 Dec: "All five"; then the moon base, "Put some cool stuff around it", "The moon should be defended, as well")
+- Voice commands start ticked on every page load. If Tov unticks the box, the start page shows a red warning, the log says "voice commands OFF (start page box unticked)", and at headset start the log says "WARNING: voice commands are OFF at headset start" and the ship says so aloud. Report whether voice was on, and every clip without a transcript.
+- Flight record folder: when Edge's permission for the Shofar folder has lapsed, the start page says "PERMISSION LAPSED" in red and the save button asks for it again before saving. Report any "no permission for folder" line.
+- Raid commander: it makes no plan while every live raider is over 60 km from Tov (log "RAID CMD: commander silent, nearest raider N km from you (over 60 km)", once per raid). Report the number of raid commander calls and the flight's cost next to BZ's 40 and $0.661.
+- Moon surface shader: height is computed once per pixel and the slope comes from screen derivatives; the night side skips the work. In a software test a frame at 45 km fell from 591 to 493 ms. Report fps and GPU ms within 55 km of the moon next to BZ's 19-20 fps and 25-28 ms. Tov's floor is 30 fps. Only Tov can say whether the surface looks the same.
+- Time compression: TIME on the dash strip, the = key, or "Computer, time compression" steps 1x, 2x, 4x, 8x, 1x; "time compression four" and "normal time" also work. The world's clock, every ship, the orbits and his own travel run that much faster; his stick, the ship's turning, heat and the radio stay in real time. It drops to 1x by itself and says why: a hull or contact within 5 km, a raider within 40 km, the moon's surface within 12 km, ring rocks, a weapons warning, docking, a lane, the tutorial. While it runs, the live AI writes no chatter and no raid plans. Log lines start "TIME: ". Report each use, how long it ran, why it ended, and anything that misbehaved at 8x (ships overshooting, radio out of step).
+- Mitzpe base on the moon (contact "Mitzpe Base", code 0800): an apron with two pads, four pressure domes, a shuttle hangar, a tank farm, a mast with a dish, a solar field; a 1.6 km mass driver on trestles that throws a pod every 40 s (a light runs up the rail); three radio dishes; an open-cast mine with an excavator, a conveyor and a refinery; the stern of an old hauler half sunk in the dust with a ticking beacon; a ring road with three rovers; approach light masts. Two shuttles ("Mitzpe shuttle 1" and "2") fly circuits from the pads. Within 3 km of the base the moon's terrain floor comes down from 3,000 m to 250 m, so Tov can fly in over it; beyond 12 km it is 3,000 m again. No landing, fuel or arms there yet. Log lines start "MOON BASE: ".
+- Mitzpe's defences: four batteries on towers at the base's corners (twin energy mounts reach 4.5 km, point defence 1.5 km) and a guard pair of Gidons, Shomer 1 and 2, on a 4 km ring at 1,500 m. They engage Midianite craft only. While Tov is within 30 km of the base, two real raiders ("Intruder 1" and "2") come in from 16 km to probe it, first 4-7 minutes after he arrives and then every 15-25 minutes. Mitzpe Base hails him inside 20 km and calls each probe on the radio (scripted lines in a live voice; you cannot be asked questions as Mitzpe yet). Fighters and rounds inside the moon's ride-along zone are carried with the moon, as his own ship is. Report each probe, who killed the intruders, any battery or Shomer firing at Tov (there should be none), any fighter seen passing through the moon's surface, and whether his own rounds flew true near the moon.
+- The brass name plate (GIDON 41) lies flat on the left console behind the throttle with four bolts. The red END placard is unchanged.
+- CONTROLS card: two pages by category (page 1 FLYING, WEAPONS AND TARGETS; page 2 SENSORS AND JAMMER, RADIO AND VOICE, COCKPIT AND RECORDS). A touch on the card turns to page 2, a second touch puts it away. Report whether Tov read it without complaint.
+- Star field: Tov asked whether it should rotate; it already turns with Shilo's 90-minute orbit, and he said to leave it (17 Dec).
+- Not yet verified in the headset: everything in this section.
+
 5. Carried from builds BM to BQ (flown once, in BY): keep watching these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
 - Other new wingman words: "land at Shilo", "commence landing", "proceed home" (rtb); "guns only" (log "guns only, missile orders refused", then "missile refused" if Tov orders one) and "missiles free"; "cease fire", "hold fire" (back to formation); an order's second half now counts even when it arrives before he has launched; "the Shofar Two" is heard as his name.
@@ -5802,7 +5914,7 @@ const AI_TAC = {
     keepOut: 18,                               // the two hulls touch at 15 m between centres (11_sim.js ship to ship): he never comes inside keepOut of you
     escortR: 300, scoutR: 3000, stationMin: 20, stationMax: 5000, stackShare: 0.2, // "take station": distance limits in metres; "high" / "low" puts him this share of the distance above or below
     recall: 90 },                             // seconds after he is lost before Shilo sends another
-  raid: { every: 10, rallyR: 4000, rallyDone: 1500 } };   // commander re-plans every N s; regroup point within rallyR of their gate
+  raid: { every: 10, rallyR: 4000, rallyDone: 1500, farKm: 60 } };   // commander re-plans every N s; regroup point within rallyR of their gate
 // ----- 3. the wingman -----
 AI_SPK.wing = 'Shofar Two'; AI_VPREF.wing = ['Christopher', 'Eric', 'Guy', 'Davis'];
 const PW = { e: null, c: null, order: 'join', tgt: null, auto: false, lostT: -999, said: {}, holdAt: null, waitOut: false };
@@ -6176,7 +6288,10 @@ async function rcPlan() { if (RC.busy) return; RC.busy = true;
     log('RAID CMD ' + RC.n + ': ' + (out.intent || '') + ' [' + done.join('; ') + ']');
   } finally { RC.busy = false; } }
 function rcUpdate(dt) { if (!raid.active) { if (RC.plan) { RC.plan = null; } RC.t0 = 0; return; } if (!RC.t0) { RC.t0 = clockT; RC.t = 3; }
-  if (!aiReady() || AI.bad || paused) return; if ((RC.t -= dt) > 0) return; RC.t = AI_TAC.raid.every; rcPlan(); }
+  if (!aiReady() || AI.bad || paused) return; if ((RC.t -= dt) > 0) return; RC.t = AI_TAC.raid.every;
+  /* CA (BZ flight, 17 Dec: 40 commander plans, most of the flight's $0.66, for raids 50 to 250 km from Tov): with every raider beyond farKm of you the raid runs on the game's own raid code and the commander stays silent */
+  { let near = 1e12; for (const e of raid.list) if (!e.dead && !e.gone) near = Math.min(near, e.obj.position.distanceTo(S.pos)); if (near > AI_TAC.raid.farKm * 1000) { if (RC.farT0 !== RC.t0) { RC.farT0 = RC.t0; log('RAID CMD: commander silent, nearest raider ' + Math.round(near / 1000) + ' km from you (over ' + AI_TAC.raid.farKm + ' km)'); } RC.plan = null; return; } }
+  rcPlan(); }
 // a raider under orders: pick targets of the kind it was told, or fly to the rally point
 function rcFly(e, dt) { const c = e.cmd; if (!raid.list.includes(e) || e.st === 'flee' || e.dead || e.gone) return false;
   if (c.task === 'regroup') { const g = gates[2].position, P = e.obj.position, d = P.distanceTo(g); if (d < AI_TAC.raid.rallyDone) { e.tgt = null; e.calm = true; flyFighter(e, dt, _pw1.copy(g).sub(P).normalize().cross(_pw2.set(0, 1, 0)).normalize(), 180); return true; }
@@ -7239,6 +7354,84 @@ if (Q.has('debug')) window.__rng = { RB, rClear, rDepart, rInside, rngApply, rng
     if (clockT - (GUN.glareT || -99) > 10) { GUN.glareT = clockT; log('EO/IR: sun glare, ' + known(c).name + ' ' + a.toFixed(1) + ' deg from the sun'); } return ''; }; }
 { let last = ''; const f = endFlight; endFlight = function () { const s = bgSummary(); if (s && s !== last) { last = s; log(s); } return f.apply(this, arguments); }; }
 
+// ===== 12_zztime.js =====
+// ===== CA: TIME COMPRESSION (Tov, BZ flight 17 Dec: "is there a way to speed up time?", "I want the next build to have the time compression capability, maybe a button on the panel") =====
+// TIME on the dash strip (or the = key, or "Computer, time compression") steps 1x, 2x, 4x, 8x and back to 1x. The world's clock, every ship, the orbits and your own
+// travel run that much faster; your stick, the ship's turning, heat and the radio stay in real time, so the ship handles the same. It drops back to 1x by itself
+// when something needs you: a hull or ship within TMC.hull m, a raider within TMC.foe m, the moon's surface within TMC.moon m, ring rocks, a missile or guns warning,
+// docking, a lane, the tutorial. While it runs the live AI writes no chatter and no raid plans (their clocks would run 8 times as fast and so would the bill).
+const TMC = { f: 1, steps: [1, 2, 4, 8], hull: 5000, foe: 40000, moon: 12000, t: 0, used: 0 };
+function tmcBlock() { if (S.docked || S.dead) return 'docked'; if (S.lane) return 'in a lane'; if (typeof gunDocking === 'function' && gunDocking()) return 'docking';
+  if (typeof TUT !== 'undefined' && TUT.on) return 'the tutorial is running'; if (RWR.lvl >= 2) return 'weapons warning'; if (RING.n > 0 && Math.abs(RING.h) < RING.H + 500) return 'ring rocks';
+  if (ORB.moonD < TMC.moon) return 'the moon is ' + Math.round(ORB.moonD / 1000) + ' km below';
+  if (dpClear() < TMC.hull) return 'a hull within ' + TMC.hull / 1000 + ' km';
+  for (const c of CONTACTS) { const o = c.obj; if (!o || o.parent !== world || !o.visible || o === gidon) continue; const e = c.ent || o.userData.ent, d = o.position.distanceTo(S.pos); if (d < TMC.hull && !(e && e.pw)) return (c.name || 'a ship') + ' within ' + TMC.hull / 1000 + ' km'; if (e && e.fac === 'mid' && !e.dead && d < TMC.foe) return 'a raider within ' + TMC.foe / 1000 + ' km'; }
+  return ''; }
+function tmcSet(f, how) { const why = f > 1 ? tmcBlock() : ''; if (why) { say('Time compression unavailable: ' + why); log('TIME: refused (' + why + ')'); sound.cue('thunk'); return false; }
+  if (f === TMC.f) return true; TMC.f = f; log('TIME: ' + f + 'x (' + how + ')' + (f > 1 ? ', ' + Math.round(S.vel.length()) + ' m/s' : ', ' + Math.round(TMC.used) + ' s of flight saved so far')); say(f > 1 ? 'Time compression ' + f + ' times' : 'Time compression off'); sound.cue(f > 1 ? 'lock' : 'thunk'); if (typeof fnDraw === 'function') { fnKey = ''; fnDraw(); } return true; }
+function tmcCycle(how = 'switch') { const i = TMC.steps.indexOf(TMC.f); return tmcSet(TMC.steps[(i + 1) % TMC.steps.length], how); }
+// called once a frame by the main loop: the factor for this frame, back to 1 when something needs the pilot
+function tmcFactor(dt) { if (TMC.f === 1) return 1; if ((TMC.t -= dt) < 0) { TMC.t = 0.5; const why = tmcBlock(); if (why) { TMC.f = 1; log('TIME: back to 1x (' + why + ')'); say('Time compression off: ' + why); sound.cue('thunk'); fnKey = ''; fnDraw(); return 1; } } TMC.used += dt * (TMC.f - 1); return TMC.f; }
+FN.push(['TIME', () => tmcCycle(), () => TMC.f > 1, () => 'TIME ' + TMC.f + 'x']); fnKey = ''; fnDraw();
+addEventListener('keydown', e => { if (!e.repeat && e.code === 'Equal' && !paused && !(typeof comm !== 'undefined' && comm.open)) tmcCycle('key'); });
+VC_CMDS.push(['FLIGHT', 'time compression (2, 4 or 8 times) / normal time', /^(?:time compression|compress time|speed up time|time warp|faster time)(?: on| up)?$/, () => tmcCycle('voice')],
+  ['FLIGHT', 'time compression N times', /^(?:time compression|time|compress time|time warp)(?: to| times| by| at)? ?(two|four|eight|2|4|8)(?: times| x)?$/, m => tmcSet({ two: 2, four: 4, eight: 8 }[m[1]] || +m[1], 'voice')],
+  ['FLIGHT', 'normal time', /^(?:normal time|real time|time compression off|stop time compression|end time compression|time normal|slow time)$/, () => tmcSet(1, 'voice')]);
+if (Q.has('debug')) window.__tmc = TMC;
+
+// ===== 12_zzzmoondef.js =====
+// ===== CA: Mitzpe's defences (Tov, 18 Dec 2026: "The moon should be defended, as well") =====
+// Four defence batteries stand on towers round the base (the same turrets as the range's: twin energy mounts reach MD.reach.twin m, point defence MD.reach.pd m).
+// A guard pair of Gidons, Shomer 1 and 2, flies a ring MD.ring m out at MD.alt m. Both engage Midianite craft only; the game's own code decides every shot.
+// While you are within MD.near m of the base, two real raiders come in to probe it every 15 to 25 minutes (the first 4 to 7 minutes after you arrive).
+// Mitzpe Base greets you and calls each probe on the radio. First pass numbers.
+// Everything that flies near the moon rides with it, as your own ship does (the moon crosses Shilo's frame at about 600 m/s): fighters and rounds inside the
+// ride-along zone are carried by the moon's movement each frame, so a fight over the base works as it does anywhere else.
+const MD = { bats: [], guard: [], probe: { next: 0, list: [], n: 0 }, reach: { twin: 4500, pd: 1500 }, ring: 4000, alt: 1500, near: 30000, far: 70000, prev: null, engT: 0, hello: false, kills: 0, floor: 220 };
+AI_SPK.mitzpe = 'Mitzpe Base'; AI_VPREF.mitzpe = ['Christopher', 'Eric', 'Guy', 'Roger']; KK_ALIAS.mitzpe = 'yoav';
+function mdSay(text) { if (typeof aiLine === 'function') aiLine('mitzpe', text, true); else say(text); }
+const _md1 = new THREE.Vector3(), _md2 = new THREE.Vector3(), _mdd = new THREE.Vector3();
+function mdAt(x, y, z, out = new THREE.Vector3()) { return out.set(x, y, z).applyQuaternion(MB.obj.quaternion).add(MB.obj.position); }
+function mdRing(r, alt, out) { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; mdAt(Math.cos(a) * r, alt, Math.sin(a) * r, out[k]); } return out; }
+{ [[690, 690], [-690, 690], [-690, -690], [690, -690]].forEach(([x, z], i) => { const o = buildBattery(); world.add(o);
+    const c = { name: 'Mitzpe battery ' + (i + 1), he: 'סוללה', cls: 'Moon base defence battery (engages intruders only)', obj: o, kind: 'B', emit: 0.5, sweep: 2.6, r: 40, plan: 'mark', sq: { code: '081' + (i + 1), call: 'MITZPE BATTERY ' + (i + 1), type: 'Defence battery', fac: 'Israelite' } };
+    CONTACTS.push(c); MD.bats.push({ o, c, l: [x, 44, z], ent: addEnt(o, { fac: 'isr', kind: 'station', drone: true, shMax: 8000, hlMax: 30000, r: 30, contact: c }) }); });
+  for (let i = 0; i < 2; i++) { const g = buildGidon({ name: 'גדעון', num: String(81 + i), kills: false, emblem: 'navy' }); world.add(g);
+    const c = { name: 'Shomer ' + (i + 1), he: 'שומר', cls: 'Gidon fighter, 14 m (Mitzpe guard pair)', sq: { code: String(2081 + i), call: 'SHOMER ' + (i + 1), type: 'Fighter', fac: 'Israelite' }, obj: g, kind: 'F', emit: 0.25, sweep: 2.3, r: 9, plan: 'fighter', note: 'Guarding Mitzpe' };
+    CONTACTS.push(c); const e = makeFighter(g, 'isr', { contact: c, spd: 190, wp: i * 4 }); c.ent = e; e.md = true; e.loop = [...Array(8)].map(() => new THREE.Vector3()); MD.guard.push(e); } }
+function mdPlace() { for (const B of MD.bats) { mdAt(...B.l, B.o.position); B.o.quaternion.copy(MB.obj.quaternion); }
+  mdRing(MD.ring, MD.alt, MD.guard[0].loop); for (let k = 0; k < 8; k++) MD.guard[1].loop[k].copy(MD.guard[0].loop[k]);
+  for (const e of MD.probe.list) if (e.loop) mdRing(2500, 1200, e.loop); }
+// the ride: fighters and rounds inside the moon's ride-along zone move with it; nothing but your own ship may come below MD.floor m
+function mdCarry() { const M = ORB.moon; if (!MD.prev) { MD.prev = M.clone(); return; } _mdd.copy(M).sub(MD.prev); MD.prev.copy(M); if (_mdd.lengthSq() === 0) return;
+  const k = p => 1 - THREE.MathUtils.smoothstep(p.distanceTo(M) - MOON_R, 35000, 55000);
+  for (const e of ENTS) { if (e.kind !== 'fighter' || e.bay || e.down || !e.obj.visible) continue; const P = e.obj.position, c = k(P); if (c <= 0) continue; P.addScaledVector(_mdd, c);
+    const r = _md1.copy(P).sub(M), d = r.length(); if (d < MOON_R + MD.floor) { r.multiplyScalar(1 / d); P.copy(M).addScaledVector(r, MOON_R + MD.floor); const vn = e.vel.dot(r); if (vn < 0) e.vel.addScaledVector(r, -vn); } }
+  for (const b of bolts) { const c = k(b.p); if (c > 0) b.p.addScaledVector(_mdd, c); } }
+// the batteries: on any Midianite craft that is not part of an exercise
+function mdDefend(dt) { if (MB.d > 80000) return; const foes = ENTS.filter(e => e.fac === 'mid' && !e.dead && !e.gone && !e.drone && !e.range && e.obj.visible); if (!foes.length) return;
+  for (const B of MD.bats) for (const m of B.o.userData.mounts) { if ((m.t -= dt) > 0) continue; const base = _md2.set(...m.p).applyQuaternion(B.o.quaternion).add(B.o.position).clone(); let T = null, bd = MD.reach[m.kind];
+    for (const e of foes) { const d = e.obj.position.distanceTo(base); if (d < bd) { bd = d; T = e; } }
+    if (!T) { m.t = 0.5; continue; } const kd = m.kind === 'twin' ? 'beam' : 'pd', tof = bd / BOLT[kd].speed, err = m.kind === 'twin' ? 0.012 : 0.03;
+    const dir = T.obj.position.clone().addScaledVector(T.vel, tof).sub(base).normalize(); dir.x += (Math.random() - 0.5) * err; dir.y += (Math.random() - 0.5) * err; dir.normalize();
+    shoot(kd, base.clone().addScaledVector(dir, m.s * 3), dir, new THREE.Vector3(), B.ent); if (clockT - MD.engT > 10) { MD.engT = clockT; log('MOON BASE: ' + B.c.name + ' engaging ' + T.contact.name + ' at ' + Math.round(bd) + ' m'); }
+    if (m.kind === 'twin') { sound.cue('laser', base); m.t = 1.1; } else { m.b = (m.b + 1) % 14; m.t = m.b ? 0.07 : 0.9; } } }
+// the probes
+function mdProbe() { const P = MD.probe, near = MB.d < MD.near;
+  P.list = P.list.filter(e => { if (e.dead || e.gone || MB.d > MD.far) { if (!e.dead) { const i = ENTS.indexOf(e); if (i >= 0) ENTS.splice(i, 1); e.obj.visible = false; } const ci = CONTACTS.indexOf(e.contact); if (ci >= 0) CONTACTS.splice(ci, 1); if (target === e.contact) target = null; if (!e.dead) world.remove(e.obj); return false; } return true; });
+  if (!near) { P.next = 0; return; } if (!P.next) P.next = clockT + (240 + Math.random() * 180) * (MD.probeK || 1);
+  if (P.list.length || S.dead || S.docked || clockT < P.next || (typeof TUT !== 'undefined' && TUT.on)) return;
+  P.next = clockT + (900 + Math.random() * 600) * (MD.probeK || 1); P.n++; const a = Math.random() * Math.PI * 2, from = mdAt(Math.cos(a) * 16000, 3000, Math.sin(a) * 16000);
+  for (let i = 0; i < 2; i++) { const o = buildOrev(); world.add(o); o.position.copy(from).add(new THREE.Vector3(i * 300, i * 80, 0)); ewtAim(o, o.position, MB.obj.position); o.updateMatrixWorld(true);
+    const c = { name: 'Intruder ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'INTRUDER ' + (i + 1), type: 'Raider', fac: 'Midian' } }; CONTACTS.push(c);
+    const e = makeFighter(o, 'mid', { contact: c, spd: 220, st: 'patrol' }); c.ent = e; e.mdProbe = true; e.loop = mdRing(2500, 1200, [...Array(8)].map(() => new THREE.Vector3())); e.wp = i * 4; e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(e.spd); P.list.push(e); }
+  mdSay('All stations, Mitzpe Base. Two unknown contacts inbound, 16 kilometres, high. Batteries free, Shomer flight engaging. Shofar One, you are cleared to engage.'); log('MOON BASE: intruder probe ' + P.n + ', 2 raiders from 16 km; you are ' + (MB.d / 1000).toFixed(1) + ' km from Mitzpe'); }
+function mdHello() { if (MB.d < 20000 && !MD.hello && !S.docked) { MD.hello = true; mdSay('Shofar One, Mitzpe Base. We have you on the scope. Stay above 250 metres over the base. Batteries and Shomer flight are live against intruders only.'); log('MOON BASE: Mitzpe hailed you at ' + (MB.d / 1000).toFixed(1) + ' km'); } if (MB.d > 45000) MD.hello = false; }
+{ const f = moonBaseUpdate; moonBaseUpdate = function (dt) { f(dt); mdPlace(); if (!MD.placed) { MD.placed = true; MD.prev = null; MD.guard.forEach(e => { e.obj.position.copy(e.loop[e.wp]); ewtAim(e.obj, e.obj.position, e.loop[(e.wp + 1) % 8]); }); }   /* the guard pair starts on its ring */ mdCarry(); }; }
+{ const f = updateWar; updateWar = function (dt) { f(dt); if (paused) return; mdDefend(dt); mdHello(); mdProbe(); }; }
+{ const f = kill; kill = function (e, by) { const was = !e.dead, r = f.apply(this, arguments); if (was && e.mdProbe) { MD.kills++; const who = by === 'player' ? 'Shofar One' : 'the Mitzpe defences'; log('MOON BASE: ' + e.contact.name + ' destroyed by ' + who + ' (' + MD.kills + ' killed this flight)'); if (!MD.probe.list.some(x => x !== e && !x.dead)) mdSay('All stations, Mitzpe Base. Scope is clear. Good shooting.'); } return r; }; }
+if (Q.has('debug')) window.__md = MD;
+
 // ===== 13_audio.js =====
 // ---------- sound: engine, boost, cruise, lane, recorded radio voices placed by direction, a light radio filter, scope tones ----------
 // Over Link the headset plays through a Windows sound device of its own. A sound context opened before the headset session can stay tied to the PC speakers,
@@ -7694,8 +7887,8 @@ $('vrbtn').onclick = () => enterVR();
   $('voicebox').onchange = () => { VOICE.on = $('voicebox').checked; try { localStorage.setItem('shofarVoice', VOICE.on ? '1' : '0'); } catch (e) {} voiceStatus(); if (VOICE.on) voiceInit(); };
   try { if (localStorage.getItem('shofarVoice') !== '0' && !SHOT) { $('voicebox').checked = true; VOICE.on = true; voiceInit(); } } catch (e) {}   /* on unless you have unticked it */
   { const cb = document.createElement('label'); cb.innerHTML = '<input type="checkbox" id="vcbox"> Voice commands: the same X press (or P) also listens for a cockpit command, such as "jam track", "comms" or "show hostile". Needs voice notes on. In the headset, say "what can I say" for the list. <span id="vcstat" style="display:block"></span><button id="whload" style="margin:4px 0">Load Whisper model</button><span id="whstat" style="display:block"></span>'; cb.style.cssText = 'display:block;margin-top:8px;padding:6px 8px;border:1px solid #2f6f96;border-radius:4px'; vb.parentNode.insertBefore(cb, vb.nextSibling);
-    try { VC.on = localStorage.getItem('shofarVc') !== '0'; } catch (e) {} if (!VC_SR) VC.on = false; $('vcbox').checked = VC.on; $('vcbox').disabled = !VC_SR; vcStatus();
-    $('vcbox').onchange = () => { VC.on = $('vcbox').checked; try { localStorage.setItem('shofarVc', VC.on ? '1' : '0'); } catch (e) {} log('voice commands ' + (VC.on ? 'on' : 'off')); vcStatus(); }; }   /* build AR: on unless unticked */
+    VC.on = true;   /* CA (BZ flight, 17 Dec: the box was unticked at 59 s and the whole headset flight had no hands-free voice, no wingman and no transcripts): the box starts ticked on every page load; unticking lasts for that page only */ if (!VC_SR) VC.on = false; $('vcbox').checked = VC.on; $('vcbox').disabled = !VC_SR; vcStatus();
+    $('vcbox').onchange = () => { VC.on = $('vcbox').checked; try { localStorage.setItem('shofarVc', VC.on ? '1' : '0'); } catch (e) {} log('voice commands ' + (VC.on ? 'on' : 'OFF (start page box unticked): no hands-free voice, no radio by voice, no transcripts of notes')); vcStatus(); }; }   /* build AR: on unless unticked */
   miclInit();   /* build AU: headset mic light */
   $('whload').onclick = e => { e.preventDefault(); whPick(); }; whBoot();   /* build AV: Whisper voice commands */
   if (!SHOT) { const fr = document.createElement('div'); lb.parentNode.appendChild(fr); frecCheck(fr); }
@@ -7720,7 +7913,7 @@ async function enterVR() { if (renderer.xr.isPresenting || vrPending) return; if
     const sz = renderer.setSize, pr = renderer.setPixelRatio; renderer.setSize = () => {}; renderer.setPixelRatio = () => {};
     try { renderer.xr.setFoveation(1); renderer.xr.setFramebufferScaleFactor(vrRes); log('VR resolution ' + Math.round(vrRes * 100) + '% (about ' + Math.round(vrRes * vrRes * 100) + '% of the pixels)'); log('handing the session to three.js'); await renderer.xr.setSession(ses); } finally { renderer.setSize = sz; renderer.setPixelRatio = pr; }
     { const bl = ses.renderState.baseLayer || renderer.xr.getBaseLayer(), w = bl && (bl.framebufferWidth || bl.textureWidth), hh = bl && (bl.framebufferHeight || bl.textureHeight); log('headset display rate: ' + (ses.frameRate || 'not reported') + ' Hz' + (ses.supportedFrameRates ? ', offers ' + [...ses.supportedFrameRates].join(', ') : '') + '; foveation ' + (renderer.xr.getFoveation ? renderer.xr.getFoveation() : '?')); log('three.js took the session; headset buffer ' + (w ? w + ' x ' + hh : 'unknown') + ', page canvas ' + renderer.domElement.width + ' x ' + renderer.domElement.height); }
-    paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); audioCheck('at headset start'); log('controls: right stick pitch and yaw, left stick roll and throttle, pitch ' + (pitchInv ? 'inverted' : 'normal')); if ($('tutbox').checked) tutStart(); else if (TUT.on) tutQuit(); setTimeout(() => { if (renderer.xr.isPresenting) restartAudio('headset session running'); }, 2000); say('In VR. A recenters your seat.'); }
+    paused = false; showMenu(false); extView = false; setTimeout(recenter, 800); if (typeof VC !== 'undefined' && VC_SR && !VC.on) { log('WARNING: voice commands are OFF at headset start'); setTimeout(() => say('Voice commands are off. Tick Voice commands on the start page to talk to the ship.'), 4000); } audioCheck('at headset start'); log('controls: right stick pitch and yaw, left stick roll and throttle, pitch ' + (pitchInv ? 'inverted' : 'normal')); if ($('tutbox').checked) tutStart(); else if (TUT.on) tutQuit(); setTimeout(() => { if (renderer.xr.isPresenting) restartAudio('headset session running'); }, 2000); say('In VR. A recenters your seat.'); }
   catch (e) { log('VR failed: ' + e.message); setStatus('The headset did not open (' + e.message + '). Press Enter VR to try again.'); }
   finally { vrPending = false; clearInterval(tick); } }
 // ---------- loop ----------
@@ -7749,7 +7942,11 @@ let listT0 = 0; const GAP = { last: 0, max: 0, long: 0, miss: 0, t0: 0 };
 function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
-  if (!paused && !SHOT) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
+  if (!paused && !SHOT) { const tf = typeof tmcFactor === 'function' ? tmcFactor(dt) : 1;
+    if (tf === 1) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
+    else { /* CA time compression (12_zztime.js): you fly one real step, then coast the rest of the compressed time; the world runs the whole of it in steps of at most two frames */
+      const n = Math.min(4, tf), sdt = dt * tf / n; flight(dt); S.pos.addScaledVector(S.vel, dt * (tf - 1)); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateTutor(dt);
+      for (let i = 0; i < n; i++) { clockT += sdt; updateTraffic(sdt); updateWar(sdt); updateFleet(sdt); updateLife(sdt); } } }
   if (msgT > 0) msgT -= dt;
   placeWorld(); updatePlanet(clockT); updateRings(dt); skyLog(); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;
   station.userData.drum.rotation.x = (clockT * DRUM_SPIN) % (Math.PI * 2);   // the habitat drum turns for 1 g at its hull
