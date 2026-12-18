@@ -19,12 +19,20 @@ vec3 h3(vec3 c){ return vec3(hash3(c), hash3(c + 17.3), hash3(c + 41.7)); }
 vec2 cityLights(vec3 o, float px, bool lights){
   float L = 0.0, core = 0.0, near = 0.0; vec3 c0 = floor(o*7.0 - 0.5);
   for (int i = 0; i < 8; i++) { vec3 c = c0 + vec3(float(i & 1), float((i >> 1) & 1), float((i >> 2) & 1)), r = h3(c); if (r.x > 0.4) continue;
-    vec3 pt = normalize((c + 0.25 + 0.5*h3(c + 7.1))/7.0), dv = o - pt; float d = length(dv), sz = 0.004 + 0.012*r.y*r.y, w = max(sz, px);
-    float k = smoothstep(w*1.6, w*0.2, d)*min(1.0, sz/w + 0.35); core = max(core, k); near = max(near, smoothstep(0.075, 0.01, d)*(0.5 + 0.5*r.y));
-    if (lights) { vec3 t1 = normalize(cross(pt, vec3(0.31, 0.89, 0.33))), t2 = cross(pt, t1);
-      float N = 4.0 + floor(r.z*4.0), da = (fract((atan(dot(dv, t2), dot(dv, t1)))*N/6.2832 + r.y) - 0.5)*6.2832/N, rw = max(0.0005, px*0.8);
-      float road = smoothstep(rw, rw*0.3, d*abs(sin(da)))*smoothstep(sz*6.0 + 0.04, sz*1.5, d)*min(1.0, 0.0007/rw);
-      L += k*1.3 + exp(-d*d/(sz*sz*5.0))*0.22 + road*0.2; } }
+    /* CI (Tov, 18 Dec: "the cities look too uniform"): no two metros alike. Size follows a long tail (most are small, about one in eight is a giant), each core is
+       stretched along its own axis with a ragged edge, brightness varies, big metros carry two to four satellite districts, and roads leave at uneven angles, run to
+       different lengths and number from none (small towns) to eight. */
+    vec3 pt = normalize((c + 0.25 + 0.5*h3(c + 7.1))/7.0), dv = o - pt, r2 = h3(c + 23.9); float big = r.y*r.y*r.y, sz = 0.0025 + 0.02*big, w = max(sz, px);
+    vec3 t1 = normalize(cross(pt, vec3(0.31, 0.89, 0.33))), t2 = cross(pt, t1); float ax = r2.x*6.2832, x1 = dot(dv, t1), x2 = dot(dv, t2), ca = cos(ax), sa = sin(ax), el = 1.0 + 0.6*r2.y;
+    float d0 = length(dv), d = length(vec2((ca*x1 + sa*x2)/el, (ca*x2 - sa*x1)*el*0.8))*(0.7 + 0.6*vnoise(o*(260.0 + 500.0*r2.z) + c)), br = 0.45 + 0.75*r2.z + 0.5*big;
+    float k = smoothstep(w*1.6, w*0.2, d)*min(1.0, sz/w + 0.35)*min(1.0, br); near = max(near, smoothstep(0.03 + 0.09*r.y, 0.01, d0)*(0.3 + 0.7*r.y));
+    for (int m = 0; m < 4; m++) { if (float(m) > 1.0 + big*3.0 - 0.6 || big < 0.05) break; vec3 hs = h3(c + 31.0 + float(m)*3.7); vec3 sp = pt + (t1*(hs.x - 0.5) + t2*(hs.y - 0.5))*sz*(3.0 + 5.0*hs.z); float ss = sz*(0.2 + 0.35*hs.z), sw = max(ss, px);
+      k = max(k, smoothstep(sw*1.6, sw*0.2, length(o - sp)*(0.7 + 0.6*vnoise(o*700.0 + hs)))*min(1.0, ss/sw + 0.3)*(0.4 + 0.5*hs.x)); }
+    core = max(core, k);
+    if (lights) { float N = floor(r.z*3.0 + big*7.0 + step(0.02, big)*1.0), road = 0.0;
+      if (N > 0.5) { float an = atan(x2, x1)*N/6.2832 + r.y, ri = floor(an), rh = hash3(vec3(ri, c.x + c.y*3.0, c.z)), da = (an - ri - 0.5 - (rh - 0.5)*0.55)*6.2832/N, rw = max(0.0005, px*0.8);
+        road = smoothstep(rw, rw*0.3, d0*abs(sin(da)))*step(abs(da), 1.3)*smoothstep((sz*6.0 + 0.04)*(0.35 + 1.1*fract(rh*17.0)), sz*1.5, d0)*min(1.0, 0.0007/rw)*step(0.2, rh); }
+      L += k*1.3*br + exp(-d*d/(sz*sz*(5.0 - 2.5*big)))*0.22*br*(1.0 - 0.45*big) + road*0.2; } }
   if (lights) { for (int j = 0; j < 2; j++) { float sc = j == 0 ? 40.0 : 95.0; vec3 c = floor(o*sc), r = h3(c + float(j)*5.0);
       if (r.x < (j == 0 ? 0.22 : 0.14) + (j == 0 ? 0.6 : 0.45)*near) { vec3 pt = normalize((c + 0.2 + 0.6*h3(c + 3.3))/sc); float ts = (j == 0 ? 0.0012 : 0.0007)*(0.6 + r.y), w = max(ts, px*0.7);
         L += smoothstep(w, w*0.3, length(o - pt))*sqrt(min(1.0, ts/w))*(0.45 + 0.55*r.z)*(j == 0 ? 1.0 : 0.75); } } }
@@ -121,7 +129,7 @@ const planetMat = new THREE.ShaderMaterial({
       if (night > 0.0 && land*(1.0-ice)*(1.0-cl) > 0.0 && h > 0.33 && wpx < 0.03) { float reg = smoothstep(0.55, 0.75, vnoise(vO*14.0+7.0))*smoothstep(0.33, 0.45, h)*land*(1.0-ice)*(1.0-cl);
         if (reg > 0.0) { float r1 = vnoise(vO*vec3(9.0,13.0,9.0)+3.0) - 0.5, r2 = vnoise(vO*vec3(13.0,8.0,11.0)+11.0) - 0.5;
           hw = max(1.0 - smoothstep(0.0, 1.2*wpx, abs(r1)), 1.0 - smoothstep(0.0, 1.2*wpx, abs(r2))) * smoothstep(0.03, 0.008, wpx) * reg; } }
-      col += (mix(vec3(1.0,0.74,0.36), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + (vec3(0.42,0.52,1.0)*bolt*1.1 + vec3(0.9,0.94,1.0)*core*2.4)*(0.2 + 0.8*cl)*night;
+      col += (mix(mix(vec3(1.0,0.66,0.28), vec3(0.95,0.9,0.8), smoothstep(0.35, 0.7, vnoise(vO*23.0 + 40.0))), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + (vec3(0.42,0.52,1.0)*bolt*1.1 + vec3(0.9,0.94,1.0)*core*2.4)*(0.2 + 0.8*cl)*night;
       col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       col += vec3(0.22,0.42,0.8)*fr*smoothstep(-0.25,0.35,ndl)*0.5;
