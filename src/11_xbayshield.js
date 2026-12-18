@@ -30,4 +30,4 @@ function updateBayField(dt) { const t = LIFE.t; BAYF.mat.uniforms.t.value = t;
   BAYF.k = want ? Math.min(1, BAYF.k + dt / 1.2) : Math.max(0, BAYF.k - dt / 0.4);
   const flick = BAYF.k < 1 && BAYF.k > 0 ? (Math.random() < 0.5 ? 0.4 : 1) : 1;   // it stutters as it goes and comes
   BAYF.mat.uniforms.a.value = BAYF.k * flick; BAYF.m.visible = BAYF.k > 0.01; }
-{ const f = updateLife; updateLife = function (dt) { f(dt); updateBayField(dt); }; }
+{ const f = updateLife; updateLife = function (dt) { guard('life', f, dt); updateBayField(dt); }; }

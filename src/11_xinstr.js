@@ -127,7 +127,7 @@ function insEnd(why) { if (!INS.id) return; log('INSTRUCTOR: ' + INS.id + ' scri
 function insDebrief() { if (!INS.faults.length) return ''; const L = ['EW INSTRUCTOR DEBRIEF', '', ...INS.faults.map(f => f.at.padEnd(9) + ' ' + ewtName(f.id).split(':')[0].padEnd(8) + ' ' + f.f.padEnd(8) + ' ' + f.text)];
   const by = {}; for (const f of INS.faults) by[f.f] = (by[f.f] || 0) + 1; L.push('', 'Totals: ' + Object.entries(by).map(([k, n]) => k + ' ' + n).join(', ')); return L.join('\r\n'); }
 { const f = ewtStart; ewtStart = function (id) { const r = f.apply(this, arguments); insStart(id); return r; }; }
-{ const f = updateWar; updateWar = function (dt) { f(dt); insUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); insUpdate(dt); }; }
 { const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(m)) { const d = insDebrief(); if (d && !VOICE.clips.some(c => c.name === 'debrief.txt')) { f('INSTRUCTOR DEBRIEF: ' + INS.faults.length + ' faults; see debrief.txt'); VOICE.clips.push({ name: 'debrief.txt', blob: new Blob([d], { type: 'text/plain' }) }); } } return f.apply(this, arguments); }; }
 // ----- start page: instructor on or off, and the voice -----
 { const row = document.createElement('div'); row.style.cssText = 'margin-top:10px;font:14px Inter,sans-serif;color:#b8c7d6';

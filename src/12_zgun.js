@@ -127,7 +127,7 @@ gunPanelDraw();
 
 // ----- the gunsight shows the lock -----
 const GUN_RING = Math.tan(GUN_CONE) * 1.6 / 1.3 * 1024;   // the cone's radius on the glass, in canvas pixels (hudPt's projection)
-{ const f = drawHud; drawHud = function () { f(); const g = hudG; gunPanelDraw(); if (S.dead || S.docked) { hudT.needsUpdate = true; return; }
+{ const f = drawHud; drawHud = function () { guard('hud', f); const g = hudG; gunPanelDraw(); if (S.dead || S.docked) { hudT.needsUpdate = true; return; }
   if (gunDocking()) { g.save(); g.textAlign = 'center'; g.font = '700 20px Oxanium, sans-serif'; g.fillStyle = '#5a6c7a'; g.fillText('EO/IR OFF  DOCKING', 512, 512 + GUN_RING + 30); g.restore(); hudT.needsUpdate = true; return; }
   const gim = GUN.mode === 'gimbal', lock = GUN.st === 'lock', col = lock ? (GUN.on ? '#ff3b30' : '#5fe08a') : GUN.st === 'track' ? '#ffb347' : '#7fd0ff', blink = (clockT * 4 % 1) < 0.6;
   g.save(); g.textAlign = 'center';

@@ -140,8 +140,8 @@ if (TOUR.on) {
   // ----- the autopilot takes the place of the flight model -----
   { const f = flight; flight = function (dt) { if (!TOUR.on) return f(dt); tourTick(dt); }; }
   // and places the ship after the moon and the rings have moved this frame, so the path rides with them exactly
-  { const f = updateRings; updateRings = function (dt) { f(dt); if (TOUR.on) tourPlace(dt); }; }
-  { const f = drawHud; drawHud = function () { f(); if (TOUR.on) tourHud(); }; }
+  { const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); if (TOUR.on) tourPlace(dt); }; }
+  { const f = drawHud; drawHud = function () { guard('hud', f); if (TOUR.on) tourHud(); }; }
   // ring rocks: none within reach of the path, so no rock passes through the cockpit (rocks are rebuilt each time you cross a 200 m cell)
   { const f = ringBuild; ringBuild = function (ci, cj, ck) { f(ci, cj, ck); const P = TOUR.run && TOUR.leg && TOUR.leg.frame === 'ring' && TOUR.ringPath; if (!P) return; let n = 0;
       const cx = (ci + 0.5) * RING.C, cy = (cj + 0.5) * RING.C, near = P.filter(q => Math.abs(q.x - cx) < RING.R + 300 && Math.abs(q.y - cy) < RING.R + 300);

@@ -65,14 +65,14 @@ renderer.domElement.addEventListener('webglcontextrestored', async () => { log('
   try { bakeSky(); await warmShaders(); } catch (e) { log('rebuild failed: ' + e.message); }
   glBusy = false; clock.getDelta(); log('rebuild done ' + ((performance.now() - glLostAt) / 1000).toFixed(1) + ' s after the loss'); });
 let vrFrames = 0;
-const clock = new THREE.Clock(); let clockT = 0, scrT = 0, hudT0 = 0, perfT = 0, frames = 0, ftSum = 0, lastErr = '';
+const clock = new THREE.Clock(); let clockT = 0, scrT = 0, hudT0 = 0, perfT = 0, frames = 0, ftSum = 0;
 reset();
 function placeWorld() {
   world.position.copy(S.pos).negate(); craft.quaternion.copy(S.q); craft.position.set(0, 0, 0);
   sunSprite.position.copy(SUN).multiplyScalar(1.5e6);
   sunLight.position.copy(SUN).multiplyScalar(2000).add(shadowCenter); sunLight.target.position.copy(shadowCenter); }
 const shadowCenter = new THREE.Vector3();
-function frame() { if (glBusy) return; const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
+function frame() { if (glBusy) return; const t0 = performance.now(); faultTick(); try { frameBody(); if (FAULT.runs.size) { const r = FAULT.runs.get('frame'); if (r) r.ok = FAULT.frame; } } catch (e) { fault('frame', e); try { renderer.render(scene, camera); } catch (e2) {} }   /* CJ: each part of frameBody has its own guard (00_boot.js); this outer catch takes whatever is left */
   frames++; ftSum += performance.now() - t0;
   if (renderer.xr.isPresenting) { if (vrFrames++ < 3) log('VR frame ' + vrFrames + ': ' + (performance.now() - t0).toFixed(0) + ' ms, ' + renderer.info.programs.length + ' programs'); } else vrFrames = 0; }
 let listT0 = 0; const GAP = { last: 0, max: 0, long: 0, miss: 0, t0: 0 };
@@ -80,12 +80,12 @@ function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
   if (!paused && !SHOT) { const tf = typeof tmcFactor === 'function' ? tmcFactor(dt) : 1;
-    if (tf === 1) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
+    if (tf === 1) { clockT += dt; guard('flight', flight, dt); guard('traffic', updateTraffic, dt); guard('ambient', updateAmbient, rt); guard('radio', updateRadio, rt); guard('comm', updateComm, rt); guard('war', updateWar, dt); guard('fleet', updateFleet, dt); guard('life', updateLife, dt); guard('tutor', updateTutor, dt); }
     else { /* CA time compression (12_zztime.js): you fly one real step, then coast the rest of the compressed time; the world runs the whole of it in steps of at most two frames */
-      const n = Math.min(4, tf), sdt = dt * tf / n; flight(dt); gravCoast(dt * (tf - 1));   /* CC: straight, or along the orbit in free fall */ updateAmbient(rt); updateRadio(rt); updateComm(rt); updateTutor(dt);
-      for (let i = 0; i < n; i++) { clockT += sdt; updateTraffic(sdt); updateWar(sdt); updateFleet(sdt); updateLife(sdt); } } }
+      const n = Math.min(4, tf), sdt = dt * tf / n; guard('flight', flight, dt); guard('coast', gravCoast, dt * (tf - 1));   /* CC: straight, or along the orbit in free fall */ guard('ambient', updateAmbient, rt); guard('radio', updateRadio, rt); guard('comm', updateComm, rt); guard('tutor', updateTutor, dt);
+      for (let i = 0; i < n; i++) { clockT += sdt; guard('traffic', updateTraffic, sdt); guard('war', updateWar, sdt); guard('fleet', updateFleet, sdt); guard('life', updateLife, sdt); } } }
   if (msgT > 0) msgT -= dt;
-  placeWorld(); updatePlanet(clockT); updateRings(dt); skyLog(); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;
+  placeWorld(); guard('planet', updatePlanet, clockT); guard('rings', updateRings, dt); guard('skylog', skyLog); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;
   station.userData.drum.rotation.x = (clockT * DRUM_SPIN) % (Math.PI * 2);   // the habitat drum turns for 1 g at its hull
   for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;
   for (const gt of gates) for (let i = 0; i < gt.userData.lights.length; i++) gt.userData.lights[i].material.opacity = ((clockT * 3 - i * 0.25) % 3) < 0.5 ? 1 : 0.25;
@@ -98,14 +98,14 @@ function frameBody() {
   if (S.kick > 0.01) { S.kick *= Math.exp(-dt * 16); const a = S.kick * 0.004, t = performance.now() * 0.001; cockpit.position.set(Math.sin(t * 190) * a * 0.5, Math.sin(t * 143 + 1) * a * 0.6, a * 1.2 + Math.sin(t * 171) * a * 0.4); gidon.position.copy(cockpit.position); }
   else if (S.kick) { S.kick = 0; cockpit.position.set(0, 0, 0); gidon.position.set(0, 0, 0); }
   stick.rotation.set(-input.pitch * 0.3, 0, -input.roll * 0.3); throttle.rotation.x = 0.5 - S.thr * 1.0;
-  if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreens(); } if (listOn) { listT0 -= dt; if (listT0 < 0) { listT0 = 0.4; drawList(); } } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; drawHud(); } updateBracket(); }
-  sound.update(dt); sound.listen();
+  if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; guard('screens', drawScreens); } if (listOn) { listT0 -= dt; if (listT0 < 0) { listT0 = 0.4; guard('list', drawList); } } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; guard('hud', drawHud); } guard('bracket', updateBracket); }
+  guard('sound', () => { sound.update(dt); sound.listen(); });
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; K controls &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
-  updatePod(dt); renderPod(vr ? 3 : 2);
+  guard('pod', () => { updatePod(dt); renderPod(vr ? 3 : 2); });
   canopyStop(vr && !SHOT); snapPlace(); DEPTH.shadowEvery = S.docked || (S.vel.length() < 20 && (DEPTH.clr || 0) > 600) ? (vr ? 5 : 4) : 1;   /* CG: flying slowly within 600 m of a hull the shadow map is redrawn every frame, so shadows on Shilo's turning drum and on hulls you drift past no longer lag and snap (Tov's Tour flight, 18 Dec) */ void 0;   /* BX: shadows about 15 times a second when docked or slow */
-  gpuBegin(); drawScene(camera); gpuEnd();
+  gpuBegin(); try { drawScene(camera); } finally { gpuEnd(); }
   { const now = performance.now(), gap = now - (GAP.last || now); GAP.last = now; if (gap > GAP.max) GAP.max = gap; if (gap > (vr ? 20 : 34)) GAP.long++; if (gap > (vr ? 25 : 40)) GAP.miss++; }   /* miss: a gap of two display frames or more, a frame truly lost at 72 to 90 Hz; long alone also counts timing jitter */   /* time between frames: in the headset anything over 20 ms is a dropped frame, felt as stutter */
-  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms${gpuTake()}${DEPTH.on ? ', depth ' + (DEPTH.merged ? 'merged' : 'in passes') + ' near ' + DEPTH.nearW.toFixed(2) + ' m' : ', log depth'}${LOD.on ? ', far views ' + LOD.n[0] + ' points ' + LOD.n[1] + ' pictures' : ''}${typeof placeNow === 'function' ? ', place ' + placeNow() : ''}`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
+  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms${gpuTake()}${DEPTH.on ? ', depth ' + (DEPTH.merged ? 'merged' : 'in passes') + ' near ' + DEPTH.nearW.toFixed(2) + ' m' : ', log depth'}${LOD.on ? ', far views ' + LOD.n[0] + ' points ' + LOD.n[1] + ' pictures' : ''}${typeof placeNow === 'function' ? ', place ' + placeNow() : ''}${FAULT.total ? ', ' + FAULT.total + ' faults caught' : ''}`); FAULT.total = 0; perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
 const CONCEPT = Q.get('concept') || '', showGidon = CONCEPT === 'v2fold' ? buildGidon({ stores: 'ew', fold: true }) : CONCEPT === 'bn' ? buildGidon({ stores: 'ew', v2: false }) : CONCEPT ? buildGidonX({ fold: CONCEPT === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;

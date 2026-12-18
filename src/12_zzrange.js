@@ -186,7 +186,7 @@ function rProbe(dt) { const P = RB.probe; if (P.mode === 'off') return; const ne
     const c = { name: 'Intruder ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'INTRUDER ' + (i + 1), type: 'Raider', fac: 'Midian' } }; CONTACTS.push(c);
     const e = makeFighter(o, 'mid', { contact: c, spd: 220, st: 'patrol' }); c.ent = e; e.loop = ewtRing(RB.c.clone(), 2500, RNG.F, RNG.RT); e.wp = i * 4; e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(e.spd); P.list.push(e); }
   rSay('All stations, Range Control. Two unknown contacts inbound to Gilgal, bearing ' + Math.round(((brg / D2R) + 360) % 360) + ', 22 kilometres. Batteries free. Shofar One, you are cleared to engage.'); log('Gilgal: intruder probe of 2 raiders from 22 km (' + P.mode + ')'); }
-{ const f = updateWar; updateWar = function (dt) { f(dt); if (paused) return; rDefend(dt); rHello(); rProbe(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); if (paused) return; rDefend(dt); rHello(); rProbe(dt); }; }
 if (Q.has('debug')) window.__rng = { RB, rClear, rDepart, rInside, rngApply, rngState, site: SITE_RNG,
   approach: (d = 600) => { rSim(new THREE.Vector3(0, 0, -RB.hz - d), S.pos); S.q.copy(RB.DQ).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)); S.vel.set(0, 0, 0); S.thr = 0; S.spd = 0; },
   overPad: (h = 8) => { rSim(RB.pad.clone().setY(RB.floor + h), S.pos); S.q.copy(RB.DQ); S.vel.set(0, 0, 0); S.thr = 0; S.spd = 0; },

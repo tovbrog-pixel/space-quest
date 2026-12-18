@@ -64,4 +64,4 @@ function moonBaseUpdate(dt) { const g = MB.obj, mq = moon.quaternion;
   const up = _mb1.copy(S.pos).sub(moon.position), alt = up.length() - MOON_R; MB.d = S.pos.distanceTo(MB.p);
   /* CB: the ground is real now (04_planet.js), so the flat 3,000 m floor and its dip to 250 m over the base are gone; Mitzpe stands on a level plain 4 km across */
   if (MB.d < 20000 && !MB.said) { MB.said = true; log('MOON BASE: Mitzpe in sight, ' + (MB.d / 1000).toFixed(1) + ' km; you are ' + Math.round(ORB.moonD) + ' m over the ground'); } if (MB.d > 40000) MB.said = false; }
-{ const f = updateRings; updateRings = function (dt) { f(dt); moonBaseUpdate(dt); }; }
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); moonBaseUpdate(dt); }; }

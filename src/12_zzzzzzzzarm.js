@@ -32,11 +32,11 @@ function armSurged(who) { return ARM.on && (who.surgeT || 0) > clockT; }
 { const f = ewBurn; ewBurn = function (b) { const d = f(b); return armSurged(S) ? d * ARM.burn : d; }; }
 { const f = ewAspect; ewAspect = function (e) { const k = f(e); return armSurged(e) ? k * ARM.rdr : k; }; }
 // once a frame: the surge on your own systems comes on and goes off
-{ const f = updateRings; updateRings = function (dt) { f(dt); const on = armSurged(S); if (on === ARM.live) return; ARM.live = on;
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); const on = armSurged(S); if (on === ARM.live) return; ARM.live = on;
     if (on) { ARM.base = { range: RDR_K.range, hiss: RADIO_FX.hiss, crackle: RADIO_FX.crackle }; RDR_K.range *= ARM.rdr; RADIO_FX.hiss = ARM.hiss; RADIO_FX.crackle = ARM.crackle; }
     else if (ARM.base) { RDR_K.range = ARM.base.range; RADIO_FX.hiss = ARM.base.hiss; RADIO_FX.crackle = ARM.base.crackle; ARM.base = null; if (!S.dead) { say('Shield steady. Radar, jammer and radio back.'); log('SHIELD: surge over'); } } }; }
 // the status screen: a SURGE flag beside the shield bar while it lasts
-{ const f = drawHud; drawHud = function () { f(); if (!armSurged(S) || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = (clockT * 3 % 1) < 0.6 ? '#ff6b5a' : '#7a2018';
+{ const f = drawHud; drawHud = function () { guard('hud', f); if (!armSurged(S) || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = (clockT * 3 % 1) < 0.6 ? '#ff6b5a' : '#7a2018';
     g.fillText('SHIELD SURGE  RADAR / JAM / RADIO WEAK  ' + Math.ceil(S.surgeT - clockT) + ' s', 512, 236); g.restore(); hudT.needsUpdate = true; }; }
 { const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) { const T = ARM.tally, r = v => Math.round(v);
     f('ARMOUR: hits on you: ' + ['en', 'ki', 'ex', 'th'].map(k => ARM.names[k] + ' ' + T[k].n + ' (shield took ' + r(T[k].sh) + ', armour ' + r(T[k].hl) + ')').join(', ') + '; your hits: ' + ['en', 'ki', 'ex'].map(k => ARM.names[k] + ' ' + T.out[k]).join(', ') + '; shield surges: yours ' + T.surges + ', enemy ' + T.foeSurges); } return f(m); }; }

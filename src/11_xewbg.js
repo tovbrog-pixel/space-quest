@@ -51,7 +51,7 @@ ewOwn = function (e) { if (S.dead) return null; const d = e.obj.position.distanc
   const R = ewRangesBg(B); if (d < R.ir) return 'IR'; if (d < R.eo) return 'EO'; if (d < R.heard) return 'HEARD'; return null; };
 // debrief lines: which backdrop a raider saw you against when it found you, and when it lost you; seconds tracked per backdrop
 const BGLOG = { secs: {}, acc: 0 };
-{ const f = ewUpdate; ewUpdate = function (dt) { f(dt); if (!EW.on || paused || !EW_BG.on) return; if ((BGLOG.acc += dt) < 0.25) return; BGLOG.acc = 0;
+{ const f = ewUpdate; ewUpdate = function (dt) { guard('ew', f, dt); if (!EW.on || paused || !EW_BG.on) return; if ((BGLOG.acc += dt) < 0.25) return; BGLOG.acc = 0;
     for (const e of ENTS) { if (e.fac !== 'mid' || e.kind !== 'fighter' || e.dead || e.gone || e.drone) { e._bgK = undefined; continue; }
       const k = e._ewK && e._ewK !== 'HEARD' ? e._ewK : null, B = ewBg(e), tag = bgTag(B);
       if (k && (k === 'RDR' || k === 'IR' || k === 'EO')) BGLOG.secs[tag] = (BGLOG.secs[tag] || 0) + 0.25;

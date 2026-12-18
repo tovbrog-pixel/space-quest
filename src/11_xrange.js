@@ -112,7 +112,7 @@ function rngDefend(dt) { if (S.pos.distanceTo(RNG.C) > 60000) return; const foes
       const dir = T.obj.position.clone().addScaledVector(T.vel || _rgb.set(0, 0, 0), tof).sub(base).normalize(); dir.x += (dt * 997 % 1 - 0.5) * err; dir.y += (dt * 571 % 1 - 0.5) * err; dir.normalize();
       shoot(k, base.clone().addScaledVector(dir, m.s * 3), dir, new THREE.Vector3(), B.ent); if (!RNG.engT || clockT - RNG.engT > 10) { RNG.engT = clockT; log('EW range: ' + B.c.name + ' engaging ' + T.contact.name + ' at ' + Math.round(bd) + ' m'); ewNote('r7-eng'); }
       if (m.kind === 'twin') { sound.cue('laser', base); m.t = 1.1; } else { m.b = (m.b + 1) % 14; m.t = m.b ? 0.07 : 0.9; } } } }
-{ const f = updateWar; updateWar = function (dt) { f(dt); rngUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); rngUpdate(dt); }; }
 // a range kill by a battery ticks the card
 { const f = kill; kill = function (e, by) { const r = f.apply(this, arguments); if (EWT.id === 'r7' && EWT.ents.includes(e) && by !== 'player') { log('EW range: ' + e.contact.name + ' destroyed by the range defences'); ewNote('r7-kill'); } return r; }; }
 // ----- inert rounds: on a range case other than 7, nothing from the range hurts you. Collisions still do. -----

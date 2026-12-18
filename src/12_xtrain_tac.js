@@ -100,7 +100,7 @@ function tacUpdate(dt) { if (paused || !tacLive()) return; const R = TAC.run; if
   const left = EWT.ents.filter(e => !e.dead && !e.gone && !e.simOut).length;
   if (R.id === 't4') { if (!left && !TAC.nextWave && TAC.wave) { tacSay('Range Control: wave ' + TAC.wave + ' down. Your tally ' + R.kills + (TAC.wing ? ', Two ' + R.wingKills : '') + '. Next wave in six seconds.'); log('TACTICAL: wave ' + TAC.wave + ' cleared at ' + EWT.t.toFixed(0) + ' s'); TAC.nextWave = EWT.t + 6; } return; }
   if (!left && !R.done) { R.done = true; const t = clockT - R.t0; tacSay('Range Control: all targets down in ' + Math.round(t) + ' seconds. ' + (R.seenT == null ? 'They never saw you. ' : '') + 'AGAIN on the TRAIN panel flies it again.'); tacReport('all targets down'); } }
-{ const f = updateWar; updateWar = function (dt) { f(dt); tacUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); tacUpdate(dt); }; }
 // kills, hits and damage for the tally
 { const f = kill; kill = function (e, by) { const r = f.apply(this, arguments); if (tacLive() && TAC.run && e.tac && EWT.ents.includes(e)) { if (by === 'player') TAC.run.kills++; else TAC.run.wingKills++; log('TACTICAL: ' + e.contact.name + ' destroyed by ' + (by === 'player' ? 'you' : 'Shofar Two') + ' at ' + EWT.t.toFixed(0) + ' s'); } return r; }; }
 { const f = hurt; hurt = function (e, dmg, by, at) {

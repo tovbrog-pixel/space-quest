@@ -11,7 +11,7 @@ function placeStats() { const by = {}; let lowM = 1e9, lowB = 1e9;
     '; time compression: set ' + LOG.filter(l => /TIME: \d+x/.test(l)).length + ' times, refused ' + LOG.filter(l => /TIME: refused/.test(l)).length + ', dropped by the game ' + LOG.filter(l => /TIME: back to 1x/.test(l)).length + '; boost heat locks ' + LOG.filter(l => /BOOST: locked/.test(l)).length + '; terrain strikes ' + LOG.filter(l => /terrain strike/.test(l)).length + '; wingman flight plans ' + LOG.filter(l => /WINGMAN route: "/.test(l)).length);
   return out; }
 const CBS = { moonLow: 1e9, moonS: 0, baseNear: 1e9 };
-{ const f = updateRings; updateRings = function (dt) { f(dt); const d = ORB.moonD ?? 1e9; if (d < 60000 && !S.docked) { CBS.moonLow = Math.min(CBS.moonLow, d); CBS.moonS += dt; } if (MB.d < 60000) CBS.baseNear = Math.min(CBS.baseNear, MB.d); }; }
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); const d = ORB.moonD ?? 1e9; if (d < 60000 && !S.docked) { CBS.moonLow = Math.min(CBS.moonLow, d); CBS.moonS += dt; } if (MB.d < 60000) CBS.baseNear = Math.min(CBS.baseNear, MB.d); }; }
 // ----- a save by hand waits for the review that is being written (CA: the hand save 19 s after the flight left the review out of the zip) -----
 { const f = noteReview; noteReview = function () { const p = f.apply(this, arguments); NOTES.revP = p; p.finally(() => { if (NOTES.revP === p) NOTES.revP = null; }); return p; }; }
 { const f = voiceSave; voiceSave = async function (why, final, manual) { if (NOTES.revP) { say('Claude is still writing the review. The log saves when it is done, 60 s at most.'); log('flight record: save (' + why + ') waits for the review'); try { await Promise.race([NOTES.revP, new Promise(r => setTimeout(r, 60000))]); } catch (e) {} }
@@ -45,10 +45,10 @@ if (Q.has('debug')) window.__cb = { trkFind, trkKey, placeNow, placeStats, CBS }
 // ----- the range buoys take gun hits (CA: 258 shots at the radar buoy, "Am I hitting the target?"). They are armoured sensors: a hit sparks, rings and flashes the buoy, and is counted -----
 const BUOYHIT = { n: 0, by: {}, said: false, t: -99 };
 for (const b of RNG.buoys) b.flash = glow(0xfff2c0, 60, [0, 4, 0], b.o, 0);
-{ const f = updateWar, _bh = new THREE.Vector3(); updateWar = function (dt) {
+{ const f = updateWar, _bh = new THREE.Vector3(); updateWar = function (dt) { guard('buoys', () => {   /* CJ: a fault here cannot skip the war update below */
     for (const b of RNG.buoys) if (b.flash.material.opacity > 0) b.flash.material.opacity = Math.max(0, b.flash.material.opacity - dt * 3);
     if (S.pos.distanceTo(RNG.buoys[0].p) < 60000) for (let i = bolts.length - 1; i >= 0; i--) { const s = bolts[i]; if (s.owner !== 'player') continue; const len = s.v.length() * dt; _bh.copy(s.v).normalize();
       for (const b of RNG.buoys) { const t = segHit(s.p, _bh, len, b.o.position, 12); if (t < 0) continue; const at = s.p.clone().addScaledVector(_bh, t); spark(at, 10, 30, 0xffe0a0, 0.5); sound.cue('hitOut'); b.flash.material.opacity = 1; bolts.splice(i, 1);
         BUOYHIT.n++; BUOYHIT.by[b.c.name] = (BUOYHIT.by[b.c.name] || 0) + 1; if (clockT - BUOYHIT.t > 8) { BUOYHIT.t = clockT; log('RANGE: gun hits on buoys ' + BUOYHIT.n + ' this flight (' + Object.entries(BUOYHIT.by).map(([k, v]) => k + ' ' + v).join(', ') + '), last from ' + Math.round(S.pos.distanceTo(b.o.position)) + ' m'); }
         if (!BUOYHIT.said) { BUOYHIT.said = true; say('Hit on the ' + b.c.name.toLowerCase() + '. Buoys are armoured: they flash and ring, and take no damage.'); } break; } }
-    return f(dt); }; }
+    }); return guard('war', f, dt); }; }

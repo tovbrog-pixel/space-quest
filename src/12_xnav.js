@@ -47,7 +47,7 @@ const PIPS = [
 PIPS.find(P => P.ew).s.material.color.setHex(0x8fdcff);
 function updatePips() { for (const P of PIPS) { const on = !!P.on(); P.s.visible = on; if (!on) continue; P.at(P.s.position); const d = P.s.position.distanceTo(S.pos);
     if (d < 250) { P.s.visible = false; continue; } P.s.scale.setScalar(d * 0.06); } }   /* about 3.4 degrees across at any range */
-{ const f = updateLife; updateLife = function (dt) { f(dt); updatePips(); }; }
+{ const f = updateLife; updateLife = function (dt) { guard('life', f, dt); updatePips(); }; }
 
 // ----- the EW range vector: Shilo Control gives it; Range Control welcomes you when you are 20 km from the range setter -----
 function navRange() { navSet('EW RANGE', () => RNG.C, 20000, () => { radioId('v_onrange'); say('On the EW range. Pick a case on the TRAIN menu.'); }); say('Vector to the EW range on your glass, ' + Math.round(RNG.C.distanceTo(S.pos) / 1000) + ' km. Cruise is approved.'); return 'v_vector'; }

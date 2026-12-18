@@ -38,7 +38,7 @@ for (const id of SALV.charted) { const s = SALV.sites.find(x => x.id === id); if
 { const f = commOptions; commOptions = function () { const o = f(); if (!S.docked || !o || !o.list) return o; const c = shopCan(); if (!c.length) return o; const k = c[0], F = SHOP.fit[k];
     const x = { label: 'Workshop: fit ' + SALV_ITEMS[k][0] + ' as ' + F[0] + ' (' + F[2] + ' cr)', p: 'p_radio', r: 'r_radio', act: () => shopFit(k, 'comm') }; const list = o.list.slice(); list.push(x); while (list.length > 5) list.splice(1, 1); return { who: o.who, list }; }; }
 // credits on the glass for six seconds after they change, and always while docked
-{ const f = drawHud; drawHud = function () { f(); const show = clockT - SHOP.flashT < 6; if (!show || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '600 22px Oxanium, sans-serif'; g.fillStyle = '#ffd27a'; g.fillText(SHOP.flash, 512, 206); g.restore(); hudT.needsUpdate = true; }; }
+{ const f = drawHud; drawHud = function () { guard('hud', f); const show = clockT - SHOP.flashT < 6; if (!show || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '600 22px Oxanium, sans-serif'; g.fillStyle = '#ffd27a'; g.fillText(SHOP.flash, 512, 206); g.restore(); hudT.needsUpdate = true; }; }
 VC_CMDS.push(['SENSORS', 'fit upgrades (docked: the workshop fits recovered technology)', /^(?:fit|install)(?: the| all| my)? (?:upgrades?|technology|tech|salvage|everything)$/, () => shopFitAll('voice')],
   ['SENSORS', 'workshop (what is fitted, what can be)', /^(?:workshop|upgrades|what is fitted|workshop (?:report|status))$/, () => shopReport()]);
 if (Q.has('debug')) window.__shop = SHOP;

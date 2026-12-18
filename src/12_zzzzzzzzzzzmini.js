@@ -122,7 +122,7 @@ function miniEscort(dt) { const T = MINI.tug; if (!T || !MINI.esc || !pwUp() || 
   MINI.own = true; if (th && PW.order !== 'engage') { if (pwOrder('engage', th.contact.name, true)) { log('SALVAGE: Shofar Two engaging ' + th.contact.name + ', ' + Math.round(bd) + ' m from the tug'); aiLine('wing', 'Two, engaging ' + th.contact.name + ' off the tug.', true); } }
   else if (!th && PW.anchor !== T.c) { if (pwOrder('escort', 'salvage tug', true)) log('SALVAGE: Shofar Two back on the tug'); } MINI.own = false; }
 // ----- once a frame -----
-{ const f = updateRings; updateRings = function (dt) { f(dt); const sp = S.vel.length();
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); const sp = S.vel.length();
     for (const s of SALV.sites) { if (!s.obj.visible) continue; const d = s.p.distanceTo(S.pos); if (d > MINI.see + 600) continue; const hv = s.obj.userData.halves; s.obj.updateMatrix(); hv[0].updateMatrix(); hv[1].updateMatrix();
       for (const p of s.pts) { p.w3.copy(p.o.position).applyMatrix4(hv[p.half].matrix).applyMatrix4(s.obj.matrix); p.d = p.w3.distanceTo(S.pos); const hot = clockT - p.hot < 20;
         p.g.material.opacity = p.done ? 0 : p.hz === 'rad' ? (p.ph === 'vent' ? 1 : p.ph === 'warn' ? 0.5 + 0.5 * Math.sin(clockT * 20) : 0.25 + 0.12 * Math.sin(clockT * 2 + p.u)) : p.hz === 'arc' ? 0.15 + p.ch * 0.6 + (hot ? Math.random() * 0.25 : 0) : 0.28;

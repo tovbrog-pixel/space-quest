@@ -111,7 +111,7 @@ function ewtUpdate(dt) { if (EWT.pending !== null && EWT.pending !== undefined &
 // the EW 2 training missile: from about 7 km, 35 degrees right of your nose. The card's MISSILE button fires another.
 function ewtMissile() { const from = S.pos.clone().add(new THREE.Vector3(4000, 400, -5700).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai');
   EWT.msl = homers[homers.length - 1]; EWT.msl.life = 14; log('EW training: training missile fired at you from ' + Math.round(from.distanceTo(S.pos)) + ' m'); say('Missile launch, right of the nose. Jam the seeker: press 4, or touch the M cross.'); }
-{ const f = updateWar; updateWar = function (dt) { f(dt); ewtUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); ewtUpdate(dt); }; }
 { const f = reset; reset = function () { if (EWT.id && !EWT.busy) ewtEnd('reset'); return f.apply(this, arguments); }; }
 if (Q.has('debug')) window.__ew = { EW, EWT, start: id => ewtStart(id), set: (m, b) => ewSet(m, b, 'test'), radar: () => toggleEmcon(), knows: () => EWT.ents.map(e => [e.contact.name, ewKnows(e), e.tgt && e.tgt.isPlayer ? 'P' : '-', Math.round(e.obj.position.distanceTo(S.pos))]),
   em: () => (EW.em || []).map(m => [m.c.name, m.letter, m.lock, !!m.denied, Math.round(m.d)]), trk: () => tracks().map(r => [r.c.name, r.src, Math.round(r.age || 0)]), log: () => LOG.slice(-40), rwr: () => RWR.lvl, msl: () => homers.map(h => [h.kind, h.owner, !!h.tgt, Math.round(h.p.distanceTo(S.pos))]),

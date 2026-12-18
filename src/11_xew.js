@@ -149,7 +149,7 @@ function ewUpdate(dt) { if (!EW.on || paused) return; ewSignature(dt);
   for (const h of homers) if (h.tgt && h.tgt.isPlayer && h.owner !== 'player') { const d = h.p.distanceTo(S.pos); h.ewJ = ewJammed('M', d) ? (h.ewJ || 0) + 0.25 : 0;
     if (h.ewJ >= 1.5) { h.tgt = null; h.ewLost = true; say('Missile seeker jammed: it has lost you'); log('EW: missile seeker jammed at ' + Math.round(d) + ' m (' + EW.mode + ')'); ewNote('seeker', Math.round(d) + ' m'); }
     else if (ewPow('M') > 0) EW.burnM = clockT; } }
-{ const f = updateWar; updateWar = function (dt) { f(dt); ewUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); ewUpdate(dt); }; }
 // ----- SEEN: who has you and how (build AM). Tov, 8 Dec: "How do I know that I've been seen by somebody when I'm on EMCON?" -----
 // Each raider that finds you is listed in EW.seen with the way it found you. A CUE names the raider whose sensor found you.
 // The receiver's strip shows SEEN in place of CLEAR, the EW panel names who and how, and the first sighting after a quiet spell is spoken.
@@ -160,6 +160,6 @@ function ewSeen(e, k) { const src = k === 'CUE' ? ewCueSrc(e) : null, who = src 
   if (quiet && clockT - (EW.seenSay || -99) > 8 && !S.docked) { EW.seenSay = clockT; say('Seen: ' + who.contact.name + ' has you by ' + EW_HOW[how] + ' at ' + (d / 1000).toFixed(1) + ' km'); }
   if (quiet || EWT.ents.includes(e) || (e.tgt && e.tgt.isPlayer)) log('EW: seen by ' + who.contact.name + ' (' + how + ') at ' + Math.round(d) + ' m' + (src ? ', ' + e.contact.name + ' cued over their link' : '')); ewNote('seen', how); }
 function ewSeenList(heard) { const L = []; for (const e of ENTS) if (e.fac === 'mid' && e.kind === 'fighter' && !e.dead && !e.gone && !e.drone && e._ewK && (e._ewK === 'HEARD') === heard) L.push(e); return L; }
-{ const f = ewUpdate; ewUpdate = function (dt) { f(dt); if (EW.on) { EW.seenL = ewSeenList(false); EW.heardL = ewSeenList(true); } }; }
+{ const f = ewUpdate; ewUpdate = function (dt) { guard('ew', f, dt); if (EW.on) { EW.seenL = ewSeenList(false); EW.heardL = ewSeenList(true); } }; }
 // test-card and log hook: the card wraps this to tick its rows
 function ewNote(k, d) { }

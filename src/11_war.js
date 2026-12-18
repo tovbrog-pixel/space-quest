@@ -158,9 +158,9 @@ const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.V
 function segHit(p0, d, len, c, r) { _rel.copy(c).sub(p0); const t = clamp(_rel.dot(d), 0, len); return _rel.addScaledVector(d, -t).lengthSq() < r * r ? t : -1; }
 function updateWar(dt) {
   if (paused && !SHOT) return;
-  updateFlights(dt); updateDamage(dt);
-  for (const e of ENTS) if (e.kind === 'fighter') aiFighter(e, dt); else if (e.F) e.vel.copy(e.F.vel);
-  updateRaid(dt);
+  guard('flights', updateFlights, dt); guard('damage', updateDamage, dt);   /* CJ: own guards, so a fault in one fighter or flight cannot skip damage or the rest */
+  for (const e of ENTS) if (e.kind === 'fighter') guard('ai', aiFighter, e, dt); else if (e.F) e.vel.copy(e.F.vel);
+  guard('raid', updateRaid, dt);
   if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
   // bolts: move, test along the path, draw
   const counts = {}; for (const k in BOLT) counts[k] = 0;

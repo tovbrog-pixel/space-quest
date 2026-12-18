@@ -42,7 +42,7 @@ ORB.landing = () => !!MZ.phase || mzHere() || (MZ.cleared && MB.d < 3000 && (() 
 function mzLights() { const on = MZ.cleared || MZ.phase === 'settle', here = mzHere(), v = S.vel.length(), col = here || MZ.phase ? 0x30ff5a : v < 10 ? 0x30ff5a : v < 25 ? 0xffb347 : 0xff3020;
   MZ.lights.forEach((g, i) => { g.material.color.setHex(col); g.material.opacity = here ? 0.5 : on ? (((clockT * 6 + i) % 12) < 3 ? 1 : 0.35) : 0.12; }); MZ.strobe.material.opacity = on && (clockT % 1) < 0.12 ? 1 : 0; }
 // the pin runs straight after the base has moved for this frame, so the ship never trails the moon by a frame
-{ const f = moonBaseUpdate; moonBaseUpdate = function (dt) { f(dt); if (mzHere() || MZ.phase) mzDock(0); mzLights(); }; }
+{ const f = moonBaseUpdate; moonBaseUpdate = function (dt) { guard('moonbase', f, dt); if (mzHere() || MZ.phase) mzDock(0); mzLights(); }; }
 { const f = updateDock; updateDock = function (dt) { mzDock(dt); if (S.dockAt === 'mzp' || MZ.phase) return; f(dt); }; }
 { const f = dockHeld; dockHeld = function (o) { if (S.dockAt === 'mzp') return false; return f(o); }; }
 { const f = commOptions; commOptions = function () { const X = (label, p, r) => ({ label, p, r }), here = mzHere();

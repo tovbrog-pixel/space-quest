@@ -47,7 +47,7 @@ function rdrSet(mode, why) { if (!mode) mode = RDR.mode === 'pulse' ? 'doppler' 
   log('RADAR mode: ' + RDR_NAME[mode] + (why ? ' (' + why + ')' : '') + ', radar ' + (S.emcon ? 'passive' : 'active')); }
 addEventListener('keydown', e => { if (e.code !== 'KeyE' || !e.shiftKey) return; e.stopImmediatePropagation(); if (e.repeat || comm.open || (typeof KB !== 'undefined' && KB.on)) return; rdrSet(null, 'key'); }, true);   /* plain E still turns the radar on and off */
 // ----- every quarter second: time in each mode, and hostiles that drop off or come back, with the reason -----
-{ const f = ewUpdate; ewUpdate = function (dt) { f(dt); if (!EW.on || paused) return; if ((RDR.acc += dt) < 0.25) return; RDR.acc = 0;
+{ const f = ewUpdate; ewUpdate = function (dt) { guard('ew', f, dt); if (!EW.on || paused) return; if ((RDR.acc += dt) < 0.25) return; RDR.acc = 0;
     if (!S.emcon && !S.docked && !S.dead) RDR.secs[RDR.mode] += 0.25;
     for (const c of CONTACTS) { const e = c.ent; if (!e || e.fac !== 'mid' || e.dead || e.gone || !c.obj.visible) { RDR.st.delete(c); continue; }
       const rel = worldPos(c.obj, _rp).sub(craft.position), d = rel.length(); if (S.emcon || S.docked || d > RDR_K.range) { RDR.st.delete(c); continue; }

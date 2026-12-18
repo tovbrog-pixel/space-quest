@@ -71,7 +71,7 @@ function liftStep(dt) { const f = BAY.floor, near = S.pos.distanceTo(BAY.c) < LI
       else if (on) { L.y = py; want = py; } }
     if (L.y !== want) L.y += clamp(want - L.y, -LIFT.idle * dt, LIFT.idle * dt);
     L.g.position.y = f + L.y; } }
-{ const fn = updateLife; updateLife = function (dt) { fn(dt); liftStep(dt); }; }
+{ const fn = updateLife; updateLife = function (dt) { guard('life', fn, dt); liftStep(dt); }; }
 // the bay and the 150 m in front of its mouth: no hull push here; fighters are held inside the hollow instead
 function bayZone(p) { const { c, hx, hy, hz, wall: w } = BAY; return Math.abs(p.x - c.x) < hx - w && Math.abs(p.y - c.y) < hy - w && p.z - c.z > -hz + w && p.z - c.z < hz + 150; }
 function bayClamp(e) { const P = e.obj.position, { c, hx, hy, hz, wall: w } = BAY, mx = hx - w - 8, my = hy - w - 3;

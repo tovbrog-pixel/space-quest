@@ -86,6 +86,27 @@ const LOG = [];
 let PREV_LOG = ''; try { PREV_LOG = localStorage.getItem('shofarLog') || ''; } catch (e) {}
 function log(m) { const t = (performance.now() / 1000).toFixed(1); LOG.push(t + ' s  ' + m); try { localStorage.setItem('shofarLog', LOG.join('\n')); } catch (e) {} const el = $('vrlog'); if (el) el.textContent = LOG.slice(-80).join('\n'); }
 addEventListener('error', e => log('error: ' + e.message));
+// CJ: crash-proof frame loop. A fault inside one frame is caught, logged with where it happened, and the next frame still draws. Each part of the frame
+// (flight, traffic, war, damage, each fighter's AI, the screens, the HUD, the scene draw) runs under its own guard, so a fault in one never skips the others:
+// a display fault cannot cost a damage update. A fault that repeats every frame writes at most 5 lines per run, then one line when it clears.
+const FAULT = { frame: 0, total: 0, runs: new Map(), throwIn: '', once: false };
+function faultWhere(e) {   // stack frames as file:line in the source modules (build.js appends SHOFAR_SRC, the page line where each module starts)
+  const map = window.SHOFAR_SRC || [], out = [];
+  for (const ln of String((e && e.stack) || '').split('\n').slice(1)) { const m = ln.match(/^\s*at\s+(?:(\S+)\s+\()?.*?:(\d+):(\d+)\)?\s*$/) || ln.match(/^(\S*)@.*?:(\d+):(\d+)$/); if (!m) continue;
+    const line = +m[2]; let f = null; for (const x of map) { if (x[0] <= line) f = x; else break; } out.push((m[1] ? m[1] + ' ' : '') + (f ? f[1] + ':' + (line - f[0]) : 'page line ' + line)); if (out.length >= 4) break; }
+  return out.length ? ' | at ' + out.join(' < ') : ''; }
+function fault(name, e) { FAULT.total++; let r = FAULT.runs.get(name); if (!r) FAULT.runs.set(name, r = { frames: 0, lines: 0, seen: -1, ok: -1, msg: '' });
+  if (r.seen !== FAULT.frame) { r.seen = FAULT.frame; r.frames++; }
+  const msg = (e && e.message) || String(e); if (r.lines < 5) { r.lines++; r.msg = msg; log('Frame error (recovered) in ' + name + ': ' + msg + faultWhere(e) + (r.lines === 5 ? ' [5 lines; quiet until it clears]' : '')); } }
+function faultTick() {   // once a frame: a part that ran clean in the last frame, with no failure, ends its run (a part that did not run at all, such as the screens
+  // drawn 8 times a second, keeps its run open; a part called many times a frame, such as each fighter's AI, needs a whole frame with no failure)
+  for (const [name, r] of FAULT.runs) if (r.ok === FAULT.frame && r.seen !== FAULT.frame) { if (r.frames > 1 || r.lines > 1) log('Frame error cleared in ' + name + ' after ' + r.frames + ' frame' + (r.frames > 1 ? 's' : '')); FAULT.runs.delete(name); }
+  FAULT.frame++; }
+function guard(name, fn, a, b) { try { if (FAULT.throwIn === name) { if (FAULT.once) FAULT.throwIn = ''; throw new Error('test fault in ' + name); } const v = fn(a, b); if (FAULT.runs.size) { const r = FAULT.runs.get(name); if (r) r.ok = FAULT.frame; } return v; } catch (e) { fault(name, e); } }
+// test keys: Ctrl+Alt+F throws one fault in the screens; Ctrl+Alt+Shift+F starts or stops a fault in the screens on every frame
+addEventListener('keydown', e => { if (e.code !== 'KeyF' || !e.ctrlKey || !e.altKey || e.repeat) return; e.preventDefault();
+  if (e.shiftKey) { const on = FAULT.throwIn !== 'screens' || FAULT.once; FAULT.throwIn = on ? 'screens' : ''; FAULT.once = false; log('test fault: every frame in screens ' + (on ? 'started' : 'stopped')); }
+  else { FAULT.throwIn = 'screens'; FAULT.once = true; log('test fault: one frame in screens'); } });
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 let quality = +(Q.get('q') ?? (() => { try { return localStorage.getItem('shofarQ') ?? 1; } catch (e) { return 1; } })());
 const TEX = [512, 1024, 2048][quality] || 1024;
@@ -2775,9 +2796,9 @@ const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.V
 function segHit(p0, d, len, c, r) { _rel.copy(c).sub(p0); const t = clamp(_rel.dot(d), 0, len); return _rel.addScaledVector(d, -t).lengthSq() < r * r ? t : -1; }
 function updateWar(dt) {
   if (paused && !SHOT) return;
-  updateFlights(dt); updateDamage(dt);
-  for (const e of ENTS) if (e.kind === 'fighter') aiFighter(e, dt); else if (e.F) e.vel.copy(e.F.vel);
-  updateRaid(dt);
+  guard('flights', updateFlights, dt); guard('damage', updateDamage, dt);   /* CJ: own guards, so a fault in one fighter or flight cannot skip damage or the rest */
+  for (const e of ENTS) if (e.kind === 'fighter') guard('ai', aiFighter, e, dt); else if (e.F) e.vel.copy(e.F.vel);
+  guard('raid', updateRaid, dt);
   if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
   // bolts: move, test along the path, draw
   const counts = {}; for (const k in BOLT) counts[k] = 0;
@@ -3095,7 +3116,7 @@ function liftStep(dt) { const f = BAY.floor, near = S.pos.distanceTo(BAY.c) < LI
       else if (on) { L.y = py; want = py; } }
     if (L.y !== want) L.y += clamp(want - L.y, -LIFT.idle * dt, LIFT.idle * dt);
     L.g.position.y = f + L.y; } }
-{ const fn = updateLife; updateLife = function (dt) { fn(dt); liftStep(dt); }; }
+{ const fn = updateLife; updateLife = function (dt) { guard('life', fn, dt); liftStep(dt); }; }
 // the bay and the 150 m in front of its mouth: no hull push here; fighters are held inside the hollow instead
 function bayZone(p) { const { c, hx, hy, hz, wall: w } = BAY; return Math.abs(p.x - c.x) < hx - w && Math.abs(p.y - c.y) < hy - w && p.z - c.z > -hz + w && p.z - c.z < hz + 150; }
 function bayClamp(e) { const P = e.obj.position, { c, hx, hy, hz, wall: w } = BAY, mx = hx - w - 8, my = hy - w - 3;
@@ -3189,7 +3210,7 @@ function updateBayField(dt) { const t = LIFE.t; BAYF.mat.uniforms.t.value = t;
   BAYF.k = want ? Math.min(1, BAYF.k + dt / 1.2) : Math.max(0, BAYF.k - dt / 0.4);
   const flick = BAYF.k < 1 && BAYF.k > 0 ? (Math.random() < 0.5 ? 0.4 : 1) : 1;   // it stutters as it goes and comes
   BAYF.mat.uniforms.a.value = BAYF.k * flick; BAYF.m.visible = BAYF.k > 0.01; }
-{ const f = updateLife; updateLife = function (dt) { f(dt); updateBayField(dt); }; }
+{ const f = updateLife; updateLife = function (dt) { guard('life', f, dt); updateBayField(dt); }; }
 
 // ===== 11_xdamage.js =====
 // ---------- battle damage you can see ----------
@@ -3380,7 +3401,7 @@ function ewUpdate(dt) { if (!EW.on || paused) return; ewSignature(dt);
   for (const h of homers) if (h.tgt && h.tgt.isPlayer && h.owner !== 'player') { const d = h.p.distanceTo(S.pos); h.ewJ = ewJammed('M', d) ? (h.ewJ || 0) + 0.25 : 0;
     if (h.ewJ >= 1.5) { h.tgt = null; h.ewLost = true; say('Missile seeker jammed: it has lost you'); log('EW: missile seeker jammed at ' + Math.round(d) + ' m (' + EW.mode + ')'); ewNote('seeker', Math.round(d) + ' m'); }
     else if (ewPow('M') > 0) EW.burnM = clockT; } }
-{ const f = updateWar; updateWar = function (dt) { f(dt); ewUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); ewUpdate(dt); }; }
 // ----- SEEN: who has you and how (build AM). Tov, 8 Dec: "How do I know that I've been seen by somebody when I'm on EMCON?" -----
 // Each raider that finds you is listed in EW.seen with the way it found you. A CUE names the raider whose sensor found you.
 // The receiver's strip shows SEEN in place of CLEAR, the EW panel names who and how, and the first sighting after a quiet spell is spoken.
@@ -3391,7 +3412,7 @@ function ewSeen(e, k) { const src = k === 'CUE' ? ewCueSrc(e) : null, who = src 
   if (quiet && clockT - (EW.seenSay || -99) > 8 && !S.docked) { EW.seenSay = clockT; say('Seen: ' + who.contact.name + ' has you by ' + EW_HOW[how] + ' at ' + (d / 1000).toFixed(1) + ' km'); }
   if (quiet || EWT.ents.includes(e) || (e.tgt && e.tgt.isPlayer)) log('EW: seen by ' + who.contact.name + ' (' + how + ') at ' + Math.round(d) + ' m' + (src ? ', ' + e.contact.name + ' cued over their link' : '')); ewNote('seen', how); }
 function ewSeenList(heard) { const L = []; for (const e of ENTS) if (e.fac === 'mid' && e.kind === 'fighter' && !e.dead && !e.gone && !e.drone && e._ewK && (e._ewK === 'HEARD') === heard) L.push(e); return L; }
-{ const f = ewUpdate; ewUpdate = function (dt) { f(dt); if (EW.on) { EW.seenL = ewSeenList(false); EW.heardL = ewSeenList(true); } }; }
+{ const f = ewUpdate; ewUpdate = function (dt) { guard('ew', f, dt); if (EW.on) { EW.seenL = ewSeenList(false); EW.heardL = ewSeenList(true); } }; }
 // test-card and log hook: the card wraps this to tick its rows
 function ewNote(k, d) { }
 
@@ -3509,7 +3530,7 @@ function ewtUpdate(dt) { if (EWT.pending !== null && EWT.pending !== undefined &
 // the EW 2 training missile: from about 7 km, 35 degrees right of your nose. The card's MISSILE button fires another.
 function ewtMissile() { const from = S.pos.clone().add(new THREE.Vector3(4000, 400, -5700).applyQuaternion(S.q)); launch('smsl', from, S.pos.clone().sub(from).normalize(), new THREE.Vector3(), PLAYER, 'ai');
   EWT.msl = homers[homers.length - 1]; EWT.msl.life = 14; log('EW training: training missile fired at you from ' + Math.round(from.distanceTo(S.pos)) + ' m'); say('Missile launch, right of the nose. Jam the seeker: press 4, or touch the M cross.'); }
-{ const f = updateWar; updateWar = function (dt) { f(dt); ewtUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); ewtUpdate(dt); }; }
 { const f = reset; reset = function () { if (EWT.id && !EWT.busy) ewtEnd('reset'); return f.apply(this, arguments); }; }
 if (Q.has('debug')) window.__ew = { EW, EWT, start: id => ewtStart(id), set: (m, b) => ewSet(m, b, 'test'), radar: () => toggleEmcon(), knows: () => EWT.ents.map(e => [e.contact.name, ewKnows(e), e.tgt && e.tgt.isPlayer ? 'P' : '-', Math.round(e.obj.position.distanceTo(S.pos))]),
   em: () => (EW.em || []).map(m => [m.c.name, m.letter, m.lock, !!m.denied, Math.round(m.d)]), trk: () => tracks().map(r => [r.c.name, r.src, Math.round(r.age || 0)]), log: () => LOG.slice(-40), rwr: () => RWR.lvl, msl: () => homers.map(h => [h.kind, h.owner, !!h.tgt, Math.round(h.p.distanceTo(S.pos))]),
@@ -3571,7 +3592,7 @@ ewOwn = function (e) { if (S.dead) return null; const d = e.obj.position.distanc
   const R = ewRangesBg(B); if (d < R.ir) return 'IR'; if (d < R.eo) return 'EO'; if (d < R.heard) return 'HEARD'; return null; };
 // debrief lines: which backdrop a raider saw you against when it found you, and when it lost you; seconds tracked per backdrop
 const BGLOG = { secs: {}, acc: 0 };
-{ const f = ewUpdate; ewUpdate = function (dt) { f(dt); if (!EW.on || paused || !EW_BG.on) return; if ((BGLOG.acc += dt) < 0.25) return; BGLOG.acc = 0;
+{ const f = ewUpdate; ewUpdate = function (dt) { guard('ew', f, dt); if (!EW.on || paused || !EW_BG.on) return; if ((BGLOG.acc += dt) < 0.25) return; BGLOG.acc = 0;
     for (const e of ENTS) { if (e.fac !== 'mid' || e.kind !== 'fighter' || e.dead || e.gone || e.drone) { e._bgK = undefined; continue; }
       const k = e._ewK && e._ewK !== 'HEARD' ? e._ewK : null, B = ewBg(e), tag = bgTag(B);
       if (k && (k === 'RDR' || k === 'IR' || k === 'EO')) BGLOG.secs[tag] = (BGLOG.secs[tag] || 0) + 0.25;
@@ -3709,7 +3730,7 @@ function insEnd(why) { if (!INS.id) return; log('INSTRUCTOR: ' + INS.id + ' scri
 function insDebrief() { if (!INS.faults.length) return ''; const L = ['EW INSTRUCTOR DEBRIEF', '', ...INS.faults.map(f => f.at.padEnd(9) + ' ' + ewtName(f.id).split(':')[0].padEnd(8) + ' ' + f.f.padEnd(8) + ' ' + f.text)];
   const by = {}; for (const f of INS.faults) by[f.f] = (by[f.f] || 0) + 1; L.push('', 'Totals: ' + Object.entries(by).map(([k, n]) => k + ' ' + n).join(', ')); return L.join('\r\n'); }
 { const f = ewtStart; ewtStart = function (id) { const r = f.apply(this, arguments); insStart(id); return r; }; }
-{ const f = updateWar; updateWar = function (dt) { f(dt); insUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); insUpdate(dt); }; }
 { const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(m)) { const d = insDebrief(); if (d && !VOICE.clips.some(c => c.name === 'debrief.txt')) { f('INSTRUCTOR DEBRIEF: ' + INS.faults.length + ' faults; see debrief.txt'); VOICE.clips.push({ name: 'debrief.txt', blob: new Blob([d], { type: 'text/plain' }) }); } } return f.apply(this, arguments); }; }
 // ----- start page: instructor on or off, and the voice -----
 { const row = document.createElement('div'); row.style.cssText = 'margin-top:10px;font:14px Inter,sans-serif;color:#b8c7d6';
@@ -3839,7 +3860,7 @@ function rngDefend(dt) { if (S.pos.distanceTo(RNG.C) > 60000) return; const foes
       const dir = T.obj.position.clone().addScaledVector(T.vel || _rgb.set(0, 0, 0), tof).sub(base).normalize(); dir.x += (dt * 997 % 1 - 0.5) * err; dir.y += (dt * 571 % 1 - 0.5) * err; dir.normalize();
       shoot(k, base.clone().addScaledVector(dir, m.s * 3), dir, new THREE.Vector3(), B.ent); if (!RNG.engT || clockT - RNG.engT > 10) { RNG.engT = clockT; log('EW range: ' + B.c.name + ' engaging ' + T.contact.name + ' at ' + Math.round(bd) + ' m'); ewNote('r7-eng'); }
       if (m.kind === 'twin') { sound.cue('laser', base); m.t = 1.1; } else { m.b = (m.b + 1) % 14; m.t = m.b ? 0.07 : 0.9; } } } }
-{ const f = updateWar; updateWar = function (dt) { f(dt); rngUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); rngUpdate(dt); }; }
 // a range kill by a battery ticks the card
 { const f = kill; kill = function (e, by) { const r = f.apply(this, arguments); if (EWT.id === 'r7' && EWT.ents.includes(e) && by !== 'player') { log('EW range: ' + e.contact.name + ' destroyed by the range defences'); ewNote('r7-kill'); } return r; }; }
 // ----- inert rounds: on a range case other than 7, nothing from the range hurts you. Collisions still do. -----
@@ -4116,7 +4137,7 @@ function moonBaseUpdate(dt) { const g = MB.obj, mq = moon.quaternion;
   const up = _mb1.copy(S.pos).sub(moon.position), alt = up.length() - MOON_R; MB.d = S.pos.distanceTo(MB.p);
   /* CB: the ground is real now (04_planet.js), so the flat 3,000 m floor and its dip to 250 m over the base are gone; Mitzpe stands on a level plain 4 km across */
   if (MB.d < 20000 && !MB.said) { MB.said = true; log('MOON BASE: Mitzpe in sight, ' + (MB.d / 1000).toFixed(1) + ' km; you are ' + Math.round(ORB.moonD) + ' m over the ground'); } if (MB.d > 40000) MB.said = false; }
-{ const f = updateRings; updateRings = function (dt) { f(dt); moonBaseUpdate(dt); }; }
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); moonBaseUpdate(dt); }; }
 
 // ===== 12_displays.js =====
 // ---------- displays: projected flight display, radar, nav card, target readout, status, warning scope ----------
@@ -5006,7 +5027,7 @@ const PIPS = [
 PIPS.find(P => P.ew).s.material.color.setHex(0x8fdcff);
 function updatePips() { for (const P of PIPS) { const on = !!P.on(); P.s.visible = on; if (!on) continue; P.at(P.s.position); const d = P.s.position.distanceTo(S.pos);
     if (d < 250) { P.s.visible = false; continue; } P.s.scale.setScalar(d * 0.06); } }   /* about 3.4 degrees across at any range */
-{ const f = updateLife; updateLife = function (dt) { f(dt); updatePips(); }; }
+{ const f = updateLife; updateLife = function (dt) { guard('life', f, dt); updatePips(); }; }
 
 // ----- the EW range vector: Shilo Control gives it; Range Control welcomes you when you are 20 km from the range setter -----
 function navRange() { navSet('EW RANGE', () => RNG.C, 20000, () => { radioId('v_onrange'); say('On the EW range. Pick a case on the TRAIN menu.'); }); say('Vector to the EW range on your glass, ' + Math.round(RNG.C.distanceTo(S.pos) / 1000) + ' km. Cruise is approved.'); return 'v_vector'; }
@@ -5267,7 +5288,7 @@ function tacUpdate(dt) { if (paused || !tacLive()) return; const R = TAC.run; if
   const left = EWT.ents.filter(e => !e.dead && !e.gone && !e.simOut).length;
   if (R.id === 't4') { if (!left && !TAC.nextWave && TAC.wave) { tacSay('Range Control: wave ' + TAC.wave + ' down. Your tally ' + R.kills + (TAC.wing ? ', Two ' + R.wingKills : '') + '. Next wave in six seconds.'); log('TACTICAL: wave ' + TAC.wave + ' cleared at ' + EWT.t.toFixed(0) + ' s'); TAC.nextWave = EWT.t + 6; } return; }
   if (!left && !R.done) { R.done = true; const t = clockT - R.t0; tacSay('Range Control: all targets down in ' + Math.round(t) + ' seconds. ' + (R.seenT == null ? 'They never saw you. ' : '') + 'AGAIN on the TRAIN panel flies it again.'); tacReport('all targets down'); } }
-{ const f = updateWar; updateWar = function (dt) { f(dt); tacUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); tacUpdate(dt); }; }
 // kills, hits and damage for the tally
 { const f = kill; kill = function (e, by) { const r = f.apply(this, arguments); if (tacLive() && TAC.run && e.tac && EWT.ents.includes(e)) { if (by === 'player') TAC.run.kills++; else TAC.run.wingKills++; log('TACTICAL: ' + e.contact.name + ' destroyed by ' + (by === 'player' ? 'you' : 'Shofar Two') + ' at ' + EWT.t.toFixed(0) + ' s'); } return r; }; }
 { const f = hurt; hurt = function (e, dmg, by, at) {
@@ -5970,7 +5991,7 @@ if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => ai
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for build CI, 18 Dec 2026 (CI is CH with the night cities varied, after Tov said \"the cities look too uniform\": metros differ in size, shape, brightness, tint, districts and roads; CH is CG with the lightning redone from Tov's orbit photographs; CG is CF plus the fixes from Tov's flight of the Tour page, both in section 4n; CF is CD with the night lights redone and straight roads, section 4m). CA flew in the headset on 17 Dec for 33 minutes. CB and CC have NOT flown. CB added a larger moon with mountains and a canyon, Mitzpe landing, plain-English wingman flight plans, three radio channels and nine fixes (section 4k). CC added the target camera scaled to distance, moon gravity, shields and armour against four damage types, salvage with a scanner, a mini-game and a tug, service costs and a workshop (section 4l). CD is CC plus what Tov asked on 18 Dec (section 4m): the planet renamed from Gilad to Yerushalayim, smaller ice caps that change with the seasons, weather, highways and mountains on the planet, a simpler start page, and a full save file. Three builds of features are stacked without a flight, so say which section a finding belongs to)
+DESIGN BRIEF (written by the designer for build CJ, 18 Dec 2026 (CJ is CI with a crash-proof frame loop: every part of each frame runs under its own guard, and a caught fault writes \"Frame error (recovered) in <part>\" with its module and line to the log, 5 lines per run of repeats; list every such line in the DESIGNER REVIEW as a bug to fix. CI is CH with the night cities varied, after Tov said \"the cities look too uniform\": metros differ in size, shape, brightness, tint, districts and roads; CH is CG with the lightning redone from Tov's orbit photographs; CG is CF plus the fixes from Tov's flight of the Tour page, both in section 4n; CF is CD with the night lights redone and straight roads, section 4m). CA flew in the headset on 17 Dec for 33 minutes. CB and CC have NOT flown. CB added a larger moon with mountains and a canyon, Mitzpe landing, plain-English wingman flight plans, three radio channels and nine fixes (section 4k). CC added the target camera scaled to distance, moon gravity, shields and armour against four damage types, salvage with a scanner, a mini-game and a tug, service costs and a workshop (section 4l). CD is CC plus what Tov asked on 18 Dec (section 4m): the planet renamed from Gilad to Yerushalayim, smaller ice caps that change with the seasons, weather, highways and mountains on the planet, a simpler start page, and a full save file. Three builds of features are stacked without a flight, so say which section a finding belongs to)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, at 100% VR resolution since 10 Dec (BX adds an 88% choice that matches the Quest 3S panel). He is the only pilot; every flight is a test flight. The test card that hung on the cockpit glass was removed in BZ at his request (15 Dec); its chase drone and threat drill are on the TRAIN menu and on voice.
@@ -6822,7 +6843,7 @@ gunPanelDraw();
 
 // ----- the gunsight shows the lock -----
 const GUN_RING = Math.tan(GUN_CONE) * 1.6 / 1.3 * 1024;   // the cone's radius on the glass, in canvas pixels (hudPt's projection)
-{ const f = drawHud; drawHud = function () { f(); const g = hudG; gunPanelDraw(); if (S.dead || S.docked) { hudT.needsUpdate = true; return; }
+{ const f = drawHud; drawHud = function () { guard('hud', f); const g = hudG; gunPanelDraw(); if (S.dead || S.docked) { hudT.needsUpdate = true; return; }
   if (gunDocking()) { g.save(); g.textAlign = 'center'; g.font = '700 20px Oxanium, sans-serif'; g.fillStyle = '#5a6c7a'; g.fillText('EO/IR OFF  DOCKING', 512, 512 + GUN_RING + 30); g.restore(); hudT.needsUpdate = true; return; }
   const gim = GUN.mode === 'gimbal', lock = GUN.st === 'lock', col = lock ? (GUN.on ? '#ff3b30' : '#5fe08a') : GUN.st === 'track' ? '#ffb347' : '#7fd0ff', blink = (clockT * 4 % 1) < 0.6;
   g.save(); g.textAlign = 'center';
@@ -7248,7 +7269,7 @@ function sigUpdate(dt) { if ((SIG.acc += dt) < 0.125) return; SIG.acc = 0; if (!
   const R = sigR(), echo = sigEcho(), why = S.docked || S.dead ? '' : sigWhy(R, echo), reach = Math.max(R.heard, echo, R.ir, R.eo);
   if (why !== SIG.why) { SIG.why = why; SIG.whyT = clockT; SIG.logged = false; }
   else if (!SIG.logged && clockT - SIG.whyT > 2 && why) { SIG.logged = true; log('wake: ' + (reach / 1000).toFixed(1) + ' km, ' + why.toLowerCase()); } SIG.reach = reach; }
-{ const f = updateWar; updateWar = function (dt) { f(dt); if (!paused) sigUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); if (!paused) sigUpdate(dt); }; }
 sigDraw();
 GUIDE.push(['Wake meter', '', '', 'Above the GUNS plate: how far raiders hear your radar or jammer, paint you on radar, see your heat and your gun flash. Red ticks are raiders.']);
 if (Q.has('debug')) window.__sig = { SIG, sigDraw, sigPanel, sigRaiders, sigEcho, sigWhy: () => sigWhy(ewRanges(), sigEcho()), R: () => sigR(), EW_SIG };
@@ -7339,7 +7360,7 @@ heatDraw();
     if (y >= 106 && y < 190) return { key: 'heatrad', enter: () => { HEATP.key = ''; }, act: () => radSet(!EW.rad, 'switch') };
     if (y >= 192) return { key: 'heatcoast', enter: () => { HEATP.key = ''; }, act: () => coastSet(!S.coast, 'switch') }; return null; } return f(hit); }; }
 // every frame: the plate, your own radiators (folded or out, glowing with heat), and a heat line in the flight log every 20 s
-{ const f = updateWar; updateWar = function (dt) { f(dt); if (paused) return; if ((HEATP.acc += dt) >= 0.2) { HEATP.acc = 0; heatDraw(); }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); if (paused) return; if ((HEATP.acc += dt) >= 0.2) { HEATP.acc = 0; heatDraw(); }
     radPose(gidon.userData.rad, EW.radT);
     if (MATS.radLive) MATS.radLive.emissiveIntensity = 0.12 + 1.6 * EW.heat;
     if (!S.docked && !S.dead && clockT - HEATP.logT > 20) { HEATP.logT = clockT; const R = ewRanges(); log('heat: ' + Math.round(EW.heat * 100) + '%, gain ' + (EW.heatG || 0).toFixed(4) + '/s, radiators ' + (EW.rad ? 'out' : 'in') + ', ' + (S.coast ? 'coast' : S.assist ? 'assist on' : 'assist off') + ', ' + Math.round(S.vel.length()) + ' m/s, IR seen ' + (R.ir / 1000).toFixed(1) + ' km'); } }; }
@@ -7489,7 +7510,7 @@ function rdrSet(mode, why) { if (!mode) mode = RDR.mode === 'pulse' ? 'doppler' 
   log('RADAR mode: ' + RDR_NAME[mode] + (why ? ' (' + why + ')' : '') + ', radar ' + (S.emcon ? 'passive' : 'active')); }
 addEventListener('keydown', e => { if (e.code !== 'KeyE' || !e.shiftKey) return; e.stopImmediatePropagation(); if (e.repeat || comm.open || (typeof KB !== 'undefined' && KB.on)) return; rdrSet(null, 'key'); }, true);   /* plain E still turns the radar on and off */
 // ----- every quarter second: time in each mode, and hostiles that drop off or come back, with the reason -----
-{ const f = ewUpdate; ewUpdate = function (dt) { f(dt); if (!EW.on || paused) return; if ((RDR.acc += dt) < 0.25) return; RDR.acc = 0;
+{ const f = ewUpdate; ewUpdate = function (dt) { guard('ew', f, dt); if (!EW.on || paused) return; if ((RDR.acc += dt) < 0.25) return; RDR.acc = 0;
     if (!S.emcon && !S.docked && !S.dead) RDR.secs[RDR.mode] += 0.25;
     for (const c of CONTACTS) { const e = c.ent; if (!e || e.fac !== 'mid' || e.dead || e.gone || !c.obj.visible) { RDR.st.delete(c); continue; }
       const rel = worldPos(c.obj, _rp).sub(craft.position), d = rel.length(); if (S.emcon || S.docked || d > RDR_K.range) { RDR.st.delete(c); continue; }
@@ -7727,7 +7748,7 @@ function rProbe(dt) { const P = RB.probe; if (P.mode === 'off') return; const ne
     const c = { name: 'Intruder ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'INTRUDER ' + (i + 1), type: 'Raider', fac: 'Midian' } }; CONTACTS.push(c);
     const e = makeFighter(o, 'mid', { contact: c, spd: 220, st: 'patrol' }); c.ent = e; e.loop = ewtRing(RB.c.clone(), 2500, RNG.F, RNG.RT); e.wp = i * 4; e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(e.spd); P.list.push(e); }
   rSay('All stations, Range Control. Two unknown contacts inbound to Gilgal, bearing ' + Math.round(((brg / D2R) + 360) % 360) + ', 22 kilometres. Batteries free. Shofar One, you are cleared to engage.'); log('Gilgal: intruder probe of 2 raiders from 22 km (' + P.mode + ')'); }
-{ const f = updateWar; updateWar = function (dt) { f(dt); if (paused) return; rDefend(dt); rHello(); rProbe(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); if (paused) return; rDefend(dt); rHello(); rProbe(dt); }; }
 if (Q.has('debug')) window.__rng = { RB, rClear, rDepart, rInside, rngApply, rngState, site: SITE_RNG,
   approach: (d = 600) => { rSim(new THREE.Vector3(0, 0, -RB.hz - d), S.pos); S.q.copy(RB.DQ).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)); S.vel.set(0, 0, 0); S.thr = 0; S.spd = 0; },
   overPad: (h = 8) => { rSim(RB.pad.clone().setY(RB.floor + h), S.pos); S.q.copy(RB.DQ); S.vel.set(0, 0, 0); S.thr = 0; S.spd = 0; },
@@ -7815,8 +7836,8 @@ function mdProbe() { const P = MD.probe, near = MB.d < MD.near;
     const e = makeFighter(o, 'mid', { contact: c, spd: 220, st: 'patrol' }); c.ent = e; e.mdProbe = true; e.loop = mdRing(2500, 1200, [...Array(8)].map(() => new THREE.Vector3())); e.wp = i * 4; e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(e.spd); P.list.push(e); }
   mdSay('All stations, Mitzpe Base. Two unknown contacts inbound, 16 kilometres, high. Batteries free, Shomer flight engaging. Shofar One, you are cleared to engage.'); log('MOON BASE: intruder probe ' + P.n + ', 2 raiders from 16 km; you are ' + (MB.d / 1000).toFixed(1) + ' km from Mitzpe'); }
 function mdHello() { if (MB.d < 20000 && !MD.hello && !S.docked) { MD.hello = true; mdSay('Shofar One, Mitzpe Base. We have you on the scope. Pad three is open if you want fuel or missiles: call for landing. Batteries and Shomer flight are live against intruders only.'); log('MOON BASE: Mitzpe hailed you at ' + (MB.d / 1000).toFixed(1) + ' km'); } if (MB.d > 45000) MD.hello = false; }
-{ const f = moonBaseUpdate; moonBaseUpdate = function (dt) { f(dt); mdPlace(); if (!MD.placed) { MD.placed = true; MD.prev = null; MD.guard.forEach(e => { e.obj.position.copy(e.loop[e.wp]); ewtAim(e.obj, e.obj.position, e.loop[(e.wp + 1) % 8]); }); }   /* the guard pair starts on its ring */ mdCarry(); }; }
-{ const f = updateWar; updateWar = function (dt) { f(dt); if (paused) return; mdDefend(dt); mdHello(); mdProbe(); }; }
+{ const f = moonBaseUpdate; moonBaseUpdate = function (dt) { guard('moonbase', f, dt); mdPlace(); if (!MD.placed) { MD.placed = true; MD.prev = null; MD.guard.forEach(e => { e.obj.position.copy(e.loop[e.wp]); ewtAim(e.obj, e.obj.position, e.loop[(e.wp + 1) % 8]); }); }   /* the guard pair starts on its ring */ mdCarry(); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); if (paused) return; mdDefend(dt); mdHello(); mdProbe(); }; }
 { const f = kill; kill = function (e, by) { const was = !e.dead, r = f.apply(this, arguments); if (was && e.mdProbe) { MD.kills++; const who = by === 'player' ? 'Shofar One' : 'the Mitzpe defences'; log('MOON BASE: ' + e.contact.name + ' destroyed by ' + who + ' (' + MD.kills + ' killed this flight)'); if (!MD.probe.list.some(x => x !== e && !x.dead)) mdSay('All stations, Mitzpe Base. Scope is clear. Good shooting.'); } return r; }; }
 if (Q.has('debug')) window.__md = MD;
 
@@ -7865,7 +7886,7 @@ ORB.landing = () => !!MZ.phase || mzHere() || (MZ.cleared && MB.d < 3000 && (() 
 function mzLights() { const on = MZ.cleared || MZ.phase === 'settle', here = mzHere(), v = S.vel.length(), col = here || MZ.phase ? 0x30ff5a : v < 10 ? 0x30ff5a : v < 25 ? 0xffb347 : 0xff3020;
   MZ.lights.forEach((g, i) => { g.material.color.setHex(col); g.material.opacity = here ? 0.5 : on ? (((clockT * 6 + i) % 12) < 3 ? 1 : 0.35) : 0.12; }); MZ.strobe.material.opacity = on && (clockT % 1) < 0.12 ? 1 : 0; }
 // the pin runs straight after the base has moved for this frame, so the ship never trails the moon by a frame
-{ const f = moonBaseUpdate; moonBaseUpdate = function (dt) { f(dt); if (mzHere() || MZ.phase) mzDock(0); mzLights(); }; }
+{ const f = moonBaseUpdate; moonBaseUpdate = function (dt) { guard('moonbase', f, dt); if (mzHere() || MZ.phase) mzDock(0); mzLights(); }; }
 { const f = updateDock; updateDock = function (dt) { mzDock(dt); if (S.dockAt === 'mzp' || MZ.phase) return; f(dt); }; }
 { const f = dockHeld; dockHeld = function (o) { if (S.dockAt === 'mzp') return false; return f(o); }; }
 { const f = commOptions; commOptions = function () { const X = (label, p, r) => ({ label, p, r }), here = mzHere();
@@ -7945,7 +7966,7 @@ function placeStats() { const by = {}; let lowM = 1e9, lowB = 1e9;
     '; time compression: set ' + LOG.filter(l => /TIME: \d+x/.test(l)).length + ' times, refused ' + LOG.filter(l => /TIME: refused/.test(l)).length + ', dropped by the game ' + LOG.filter(l => /TIME: back to 1x/.test(l)).length + '; boost heat locks ' + LOG.filter(l => /BOOST: locked/.test(l)).length + '; terrain strikes ' + LOG.filter(l => /terrain strike/.test(l)).length + '; wingman flight plans ' + LOG.filter(l => /WINGMAN route: "/.test(l)).length);
   return out; }
 const CBS = { moonLow: 1e9, moonS: 0, baseNear: 1e9 };
-{ const f = updateRings; updateRings = function (dt) { f(dt); const d = ORB.moonD ?? 1e9; if (d < 60000 && !S.docked) { CBS.moonLow = Math.min(CBS.moonLow, d); CBS.moonS += dt; } if (MB.d < 60000) CBS.baseNear = Math.min(CBS.baseNear, MB.d); }; }
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); const d = ORB.moonD ?? 1e9; if (d < 60000 && !S.docked) { CBS.moonLow = Math.min(CBS.moonLow, d); CBS.moonS += dt; } if (MB.d < 60000) CBS.baseNear = Math.min(CBS.baseNear, MB.d); }; }
 // ----- a save by hand waits for the review that is being written (CA: the hand save 19 s after the flight left the review out of the zip) -----
 { const f = noteReview; noteReview = function () { const p = f.apply(this, arguments); NOTES.revP = p; p.finally(() => { if (NOTES.revP === p) NOTES.revP = null; }); return p; }; }
 { const f = voiceSave; voiceSave = async function (why, final, manual) { if (NOTES.revP) { say('Claude is still writing the review. The log saves when it is done, 60 s at most.'); log('flight record: save (' + why + ') waits for the review'); try { await Promise.race([NOTES.revP, new Promise(r => setTimeout(r, 60000))]); } catch (e) {} }
@@ -7979,13 +8000,13 @@ if (Q.has('debug')) window.__cb = { trkFind, trkKey, placeNow, placeStats, CBS }
 // ----- the range buoys take gun hits (CA: 258 shots at the radar buoy, "Am I hitting the target?"). They are armoured sensors: a hit sparks, rings and flashes the buoy, and is counted -----
 const BUOYHIT = { n: 0, by: {}, said: false, t: -99 };
 for (const b of RNG.buoys) b.flash = glow(0xfff2c0, 60, [0, 4, 0], b.o, 0);
-{ const f = updateWar, _bh = new THREE.Vector3(); updateWar = function (dt) {
+{ const f = updateWar, _bh = new THREE.Vector3(); updateWar = function (dt) { guard('buoys', () => {   /* CJ: a fault here cannot skip the war update below */
     for (const b of RNG.buoys) if (b.flash.material.opacity > 0) b.flash.material.opacity = Math.max(0, b.flash.material.opacity - dt * 3);
     if (S.pos.distanceTo(RNG.buoys[0].p) < 60000) for (let i = bolts.length - 1; i >= 0; i--) { const s = bolts[i]; if (s.owner !== 'player') continue; const len = s.v.length() * dt; _bh.copy(s.v).normalize();
       for (const b of RNG.buoys) { const t = segHit(s.p, _bh, len, b.o.position, 12); if (t < 0) continue; const at = s.p.clone().addScaledVector(_bh, t); spark(at, 10, 30, 0xffe0a0, 0.5); sound.cue('hitOut'); b.flash.material.opacity = 1; bolts.splice(i, 1);
         BUOYHIT.n++; BUOYHIT.by[b.c.name] = (BUOYHIT.by[b.c.name] || 0) + 1; if (clockT - BUOYHIT.t > 8) { BUOYHIT.t = clockT; log('RANGE: gun hits on buoys ' + BUOYHIT.n + ' this flight (' + Object.entries(BUOYHIT.by).map(([k, v]) => k + ' ' + v).join(', ') + '), last from ' + Math.round(S.pos.distanceTo(b.o.position)) + ' m'); }
         if (!BUOYHIT.said) { BUOYHIT.said = true; say('Hit on the ' + b.c.name.toLowerCase() + '. Buoys are armoured: they flash and ring, and take no damage.'); } break; } }
-    return f(dt); }; }
+    }); return guard('war', f, dt); }; }
 
 // ===== 12_zzzzzzradio.js =====
 // ===== CB: three radio channels (Tov, 17 Dec 2026: "a general radio channel for all comms. But that gets crowded. So there should be a second channel for
@@ -8076,7 +8097,7 @@ function gravAuto(dt) { const A = GRV.ap; if (!A) return false; if (Math.abs(inp
     else { say('Orbit burn timed out'); log('ORBIT: burn timed out, ' + Math.round(need) + ' m/s short'); } }
   return true; }
 // once a frame: the path numbers for the glass, lap counting, and the calls when free fall starts, ends or will hit the ground
-{ const f = updateRings; updateRings = function (dt) { f(dt); if (!GRV.on) return; const near = ORB.carry > 0 && !S.docked;
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); if (!GRV.on) return; const near = ORB.carry > 0 && !S.docked;
     if (!near) { GRV.el = null; if (GRV.was) { GRV.was = false; log('ORBIT: free fall ended (left the moon)'); } GRV.free = false; return; }
     if (S.assist && !S.coast && !GRV.ap) GRV.free = false; GRV.a = gravAt(S.pos); const p = GRV.el = gravPath(); if (!p) return;
     if (GRV.free !== GRV.was) { GRV.was = GRV.free; if (GRV.free) { GRV.lastN = null; GRV.lapA = 0; log('ORBIT: free fall began at ' + Math.round(p.alt) + ' m, ' + Math.round(S.vel.length()) + ' m/s (' + (S.coast ? 'coast' : 'assist off') + '); low point ' + Math.round(p.pe) + ' m, high point ' + (isFinite(p.ap) ? Math.round(p.ap) + ' m' : 'none (escape)'));
@@ -8086,7 +8107,7 @@ function gravAuto(dt) { const A = GRV.ap; if (!A) return false; if (Math.abs(inp
       if (!p.esc && p.pe < 2500 && p.vr < -5 && ORB.moonD < 6000 && clockT - GRV.sayT > 12) { GRV.sayT = clockT; say('Falling: ' + Math.round(ORB.moonD) + ' metres over the ground. Flight assist on to hold.'); } } }; }
 // time compression: allowed low over the moon while the orbit is clear, and its coast follows the curve (the call sits in the main loop)
 // ----- the glass: height, pull and path, under the boresight while the moon has you -----
-{ const f = drawHud; drawHud = function () { f(); const p = GRV.el; if (!GRV.on || !p || S.dead || S.docked || !(ORB.moonD < 40000)) return; const g = hudG; g.save(); g.textAlign = 'center'; const km = v => (v / 1000).toFixed(1);
+{ const f = drawHud; drawHud = function () { guard('hud', f); const p = GRV.el; if (!GRV.on || !p || S.dead || S.docked || !(ORB.moonD < 40000)) return; const g = hudG; g.save(); g.textAlign = 'center'; const km = v => (v / 1000).toFixed(1);
     g.font = '600 20px Oxanium, sans-serif'; g.fillStyle = GRV.free ? '#ffd27a' : '#7fd0ff';
     g.fillText('ALT ' + (ORB.moonD < 3000 ? Math.round(ORB.moonD) + ' m' : km(ORB.moonD) + ' km') + '   G ' + GRV.a.toFixed(1) + (GRV.ap ? '  ORBIT BURN ' + Math.round(S.vel.length()) + ' / ' + Math.round(p.vc) : GRV.free ? '  FREE FALL' : '  HELD'), 512, 672);
     if (GRV.free) { const bad = !p.clear; g.fillStyle = bad && (clockT % 1) < 0.6 ? '#ff6b5a' : '#ffd27a';
@@ -8134,11 +8155,11 @@ function armSurged(who) { return ARM.on && (who.surgeT || 0) > clockT; }
 { const f = ewBurn; ewBurn = function (b) { const d = f(b); return armSurged(S) ? d * ARM.burn : d; }; }
 { const f = ewAspect; ewAspect = function (e) { const k = f(e); return armSurged(e) ? k * ARM.rdr : k; }; }
 // once a frame: the surge on your own systems comes on and goes off
-{ const f = updateRings; updateRings = function (dt) { f(dt); const on = armSurged(S); if (on === ARM.live) return; ARM.live = on;
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); const on = armSurged(S); if (on === ARM.live) return; ARM.live = on;
     if (on) { ARM.base = { range: RDR_K.range, hiss: RADIO_FX.hiss, crackle: RADIO_FX.crackle }; RDR_K.range *= ARM.rdr; RADIO_FX.hiss = ARM.hiss; RADIO_FX.crackle = ARM.crackle; }
     else if (ARM.base) { RDR_K.range = ARM.base.range; RADIO_FX.hiss = ARM.base.hiss; RADIO_FX.crackle = ARM.base.crackle; ARM.base = null; if (!S.dead) { say('Shield steady. Radar, jammer and radio back.'); log('SHIELD: surge over'); } } }; }
 // the status screen: a SURGE flag beside the shield bar while it lasts
-{ const f = drawHud; drawHud = function () { f(); if (!armSurged(S) || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = (clockT * 3 % 1) < 0.6 ? '#ff6b5a' : '#7a2018';
+{ const f = drawHud; drawHud = function () { guard('hud', f); if (!armSurged(S) || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = (clockT * 3 % 1) < 0.6 ? '#ff6b5a' : '#7a2018';
     g.fillText('SHIELD SURGE  RADAR / JAM / RADIO WEAK  ' + Math.ceil(S.surgeT - clockT) + ' s', 512, 236); g.restore(); hudT.needsUpdate = true; }; }
 { const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) { const T = ARM.tally, r = v => Math.round(v);
     f('ARMOUR: hits on you: ' + ['en', 'ki', 'ex', 'th'].map(k => ARM.names[k] + ' ' + T[k].n + ' (shield took ' + r(T[k].sh) + ', armour ' + r(T[k].hl) + ')').join(', ') + '; your hits: ' + ['en', 'ki', 'ex'].map(k => ARM.names[k] + ' ' + T.out[k]).join(', ') + '; shield surges: yours ' + T.surges + ', enemy ' + T.foeSurges); } return f(m); }; }
@@ -8234,7 +8255,7 @@ function salvFix(s, d) { s.fixed = true; const c = s.c = { name: s.D.name, he: '
   if (s.obj && !CONTACTS.includes(c)) CONTACTS.push(c); sound.cue('lock'); say('Scanner fix: ' + s.D.name + ', ' + (d / 1000).toFixed(1) + ' kilometres. ' + s.items.length + ' energy traces aboard.'); log('SALVAGE: fix on ' + s.D.name + ' at ' + (d / 1000).toFixed(1) + ' km, strength ' + Math.round(SALV.s * 100) + '%, ' + s.items.length + ' items aboard'); if (!target && s.obj) target = c; }
 function salvTrack() { const s = SALV.sites.filter(x => x.fixed && x.items.length && x.c && x.obj).sort((a, b) => salvAt(a).distanceTo(S.pos) - salvAt(b).distanceTo(S.pos))[0]; if (!s) { say(SALV.has ? 'No derelict fixed yet. Follow the scanner diamond.' : 'No derelict known'); return false; } target = s.c; sound.cue('lock'); say('Target: ' + s.D.name); return true; }
 // once a frame
-{ const f = updateRings; updateRings = function (dt) { f(dt); for (const s of SALV.sites) { const d = s.p.distanceTo(S.pos); s.obj.visible = d < SALV.see; if (!s.obj.visible) continue; s.obj.rotation.x += dt * 0.006; s.obj.rotation.y += dt * 0.004; const h = s.obj.userData.halves; h[1].rotation.z -= dt * 0.003; s.obj.userData.ember.material.opacity = s.items.length ? 0.22 + 0.16 * Math.sin(clockT * 1.3 + s.ph) : 0; }
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); for (const s of SALV.sites) { const d = s.p.distanceTo(S.pos); s.obj.visible = d < SALV.see; if (!s.obj.visible) continue; s.obj.rotation.x += dt * 0.006; s.obj.rotation.y += dt * 0.004; const h = s.obj.userData.halves; h[1].rotation.z -= dt * 0.003; s.obj.userData.ember.material.opacity = s.items.length ? 0.22 + 0.16 * Math.sin(clockT * 1.3 + s.ph) : 0; }
     if (!SALV.on || S.dead) { SALV.best = null; SALV.work = 0; return; } SALV.scanS += dt; let best = null, bs = 0, bd = 0;
     for (const s of SALV.sites) { if (!s.items.length) continue; const d = salvAt(s).distanceTo(S.pos), k = salvStrength(s, d); if (k > bs) { bs = k; best = s; bd = d; } }
     if (best && !SALV.best && clockT - SALV.sayT > 20) { SALV.sayT = clockT; say('Residual energy, ' + Math.round(bs * 100) + ' percent. Follow the diamond.'); log('SALVAGE: signal picked up, ' + Math.round(bs * 100) + '%, ' + Math.round(bd / 1000) + ' km from its source'); }
@@ -8244,7 +8265,7 @@ function salvTrack() { const s = SALV.sites.filter(x => x.fixed && x.items.lengt
     if (!best.fixed && bs >= SALV.fix) salvFix(best, bd);
     /* the salvage arm, the hazards, the raiders and the tug: 12_zzzzzzzzzzzmini.js */ }; }
 // the glass: a teal diamond on the signal, an arrow on the rim when it is off the glass, strength beside it; a bar while the arm works
-{ const f = drawHud; drawHud = function () { f(); if (!SALV.on || !SALV.best || S.dead || S.docked) return; const g = hudG, s = SALV.best, col = '#5fe0c8'; _svq.copy(S.q).invert(); const dc = _sv1.copy(SALV.dir).applyQuaternion(_svq), v = hudPt(dc);
+{ const f = drawHud; drawHud = function () { guard('hud', f); if (!SALV.on || !SALV.best || S.dead || S.docked) return; const g = hudG, s = SALV.best, col = '#5fe0c8'; _svq.copy(S.q).invert(); const dc = _sv1.copy(SALV.dir).applyQuaternion(_svq), v = hudPt(dc);
     const lab = s.fixed ? s.D.name.toUpperCase() + '  ' + (SALV.d > 2000 ? (SALV.d / 1000).toFixed(1) + ' km' : Math.round(SALV.d) + ' m') : 'RESIDUAL ' + Math.round(SALV.s * 100) + '%'; g.save(); g.strokeStyle = g.fillStyle = col; g.lineWidth = 3; g.textAlign = 'center'; g.font = '600 20px Oxanium, sans-serif';
     if (s.fixed && SALV.d < 1500) { /* close in, the salvage points take over from the diamond */ }
     else if (v && Math.abs(v[0] - 512) < 430 && Math.abs(v[1] - 512) < 430) { const r = s.fixed ? 20 : 14 + (1 - SALV.s) * 26; g.beginPath(); g.moveTo(v[0], v[1] - r); g.lineTo(v[0] + r, v[1]); g.lineTo(v[0], v[1] + r); g.lineTo(v[0] - r, v[1]); g.closePath(); g.stroke(); g.fillText(lab, v[0], v[1] + r + 24); }
@@ -8307,7 +8328,7 @@ for (const id of SALV.charted) { const s = SALV.sites.find(x => x.id === id); if
 { const f = commOptions; commOptions = function () { const o = f(); if (!S.docked || !o || !o.list) return o; const c = shopCan(); if (!c.length) return o; const k = c[0], F = SHOP.fit[k];
     const x = { label: 'Workshop: fit ' + SALV_ITEMS[k][0] + ' as ' + F[0] + ' (' + F[2] + ' cr)', p: 'p_radio', r: 'r_radio', act: () => shopFit(k, 'comm') }; const list = o.list.slice(); list.push(x); while (list.length > 5) list.splice(1, 1); return { who: o.who, list }; }; }
 // credits on the glass for six seconds after they change, and always while docked
-{ const f = drawHud; drawHud = function () { f(); const show = clockT - SHOP.flashT < 6; if (!show || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '600 22px Oxanium, sans-serif'; g.fillStyle = '#ffd27a'; g.fillText(SHOP.flash, 512, 206); g.restore(); hudT.needsUpdate = true; }; }
+{ const f = drawHud; drawHud = function () { guard('hud', f); const show = clockT - SHOP.flashT < 6; if (!show || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '600 22px Oxanium, sans-serif'; g.fillStyle = '#ffd27a'; g.fillText(SHOP.flash, 512, 206); g.restore(); hudT.needsUpdate = true; }; }
 VC_CMDS.push(['SENSORS', 'fit upgrades (docked: the workshop fits recovered technology)', /^(?:fit|install)(?: the| all| my)? (?:upgrades?|technology|tech|salvage|everything)$/, () => shopFitAll('voice')],
   ['SENSORS', 'workshop (what is fitted, what can be)', /^(?:workshop|upgrades|what is fitted|workshop (?:report|status))$/, () => shopReport()]);
 if (Q.has('debug')) window.__shop = SHOP;
@@ -8437,7 +8458,7 @@ function miniEscort(dt) { const T = MINI.tug; if (!T || !MINI.esc || !pwUp() || 
   MINI.own = true; if (th && PW.order !== 'engage') { if (pwOrder('engage', th.contact.name, true)) { log('SALVAGE: Shofar Two engaging ' + th.contact.name + ', ' + Math.round(bd) + ' m from the tug'); aiLine('wing', 'Two, engaging ' + th.contact.name + ' off the tug.', true); } }
   else if (!th && PW.anchor !== T.c) { if (pwOrder('escort', 'salvage tug', true)) log('SALVAGE: Shofar Two back on the tug'); } MINI.own = false; }
 // ----- once a frame -----
-{ const f = updateRings; updateRings = function (dt) { f(dt); const sp = S.vel.length();
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); const sp = S.vel.length();
     for (const s of SALV.sites) { if (!s.obj.visible) continue; const d = s.p.distanceTo(S.pos); if (d > MINI.see + 600) continue; const hv = s.obj.userData.halves; s.obj.updateMatrix(); hv[0].updateMatrix(); hv[1].updateMatrix();
       for (const p of s.pts) { p.w3.copy(p.o.position).applyMatrix4(hv[p.half].matrix).applyMatrix4(s.obj.matrix); p.d = p.w3.distanceTo(S.pos); const hot = clockT - p.hot < 20;
         p.g.material.opacity = p.done ? 0 : p.hz === 'rad' ? (p.ph === 'vent' ? 1 : p.ph === 'warn' ? 0.5 + 0.5 * Math.sin(clockT * 20) : 0.25 + 0.12 * Math.sin(clockT * 2 + p.u)) : p.hz === 'arc' ? 0.15 + p.ch * 0.6 + (hot ? Math.random() * 0.25 : 0) : 0.28;
@@ -8783,7 +8804,7 @@ function tcDroneStep(dt) { const d = TCD.d; if (!d) return; if (d.e.dead) { _tcL
 { const f = kbSave; kbSave = function () { if (KB.on) { const t = KB.text.trim(); if (TC.cid) { if (t) TC.c[TC.cid] = t; else delete TC.c[TC.cid]; TC.key = ''; } else if (t) tcSet('note'); } return f.apply(this, arguments); }; }   /* SAVE, or the X with unsaved text: a row comment shows on its row; a plain note ticks NOTE */
 { const f = kbClose; kbClose = function (save) { const r = f.apply(this, arguments); TC.cid = null; TC.key = ''; return r; }; }
 { const f = toggleMatch; toggleMatch = function () { const r = f.apply(this, arguments); if (S.match && S.vel.length() < 15 && tcClr() < 120) TC.park = { t: clockT, sh: S.shield, ar: S.armor }; return r; }; }
-{ const f = updateTutor; updateTutor = function (dt) { f(dt); tcUpdate(dt); }; }
+{ const f = updateTutor; updateTutor = function (dt) { guard('tutor', f, dt); tcUpdate(dt); }; }
 log = function (m) { _tcLog(m); { const v = /^VOICE (\d+) on (.+): [\d.]+ s/.exec(m), r = v && TC.rows.find(x => x[1] === v[2]); if (r) { TC.c[r[0]] = ((TC.c[r[0]] || '') + ' VOICE ' + v[1]).trim(); TC.key = ''; tcSet('rowrec'); } } if (/^flight record saved to folder/.test(m)) tcSet('recdir'); if (/^ground crew done/.test(m)) tcSet('crew'); if (/^missile (hit|missed)/.test(m)) tcSet('mslres');
   { const f = /, VR, .* at (\d+) per s, (\d+) gaps over/.exec(m); if (f) { TC.fpsSum = (TC.fpsSum || 0) + +f[1]; TC.fpsN = (TC.fpsN || 0) + 1; TC.miss = (TC.miss || 0) + +f[2]; } }   /* FRAME RATE row: mean frames a second in the headset and the gaps over 25 ms */ { const k = /^gun kill: .* in ([\d.]+) s from first hit/.exec(m); if (k) { TC.gk = k[1]; tcSet('gkill'); } } const p = /^frame ([\d.]+) ms cpu, (\d+) draws/.exec(m); if (p && (/, VR/.test(m) || Q.has('debug'))) { const k = raid.active ? 'raid' : 'quiet', ms = +p[1];
     if (!TC[k] || ms > TC[k].ms) TC[k] = { ms, draws: +p[2] }; if (TC.quiet && TC.raid) tcSet('perf'); }
@@ -8984,14 +9005,14 @@ renderer.domElement.addEventListener('webglcontextrestored', async () => { log('
   try { bakeSky(); await warmShaders(); } catch (e) { log('rebuild failed: ' + e.message); }
   glBusy = false; clock.getDelta(); log('rebuild done ' + ((performance.now() - glLostAt) / 1000).toFixed(1) + ' s after the loss'); });
 let vrFrames = 0;
-const clock = new THREE.Clock(); let clockT = 0, scrT = 0, hudT0 = 0, perfT = 0, frames = 0, ftSum = 0, lastErr = '';
+const clock = new THREE.Clock(); let clockT = 0, scrT = 0, hudT0 = 0, perfT = 0, frames = 0, ftSum = 0;
 reset();
 function placeWorld() {
   world.position.copy(S.pos).negate(); craft.quaternion.copy(S.q); craft.position.set(0, 0, 0);
   sunSprite.position.copy(SUN).multiplyScalar(1.5e6);
   sunLight.position.copy(SUN).multiplyScalar(2000).add(shadowCenter); sunLight.target.position.copy(shadowCenter); }
 const shadowCenter = new THREE.Vector3();
-function frame() { if (glBusy) return; const t0 = performance.now(); try { frameBody(); } catch (e) { if (e.message !== lastErr) { lastErr = e.message; log('error: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } try { renderer.render(scene, camera); } catch (e2) {} }
+function frame() { if (glBusy) return; const t0 = performance.now(); faultTick(); try { frameBody(); if (FAULT.runs.size) { const r = FAULT.runs.get('frame'); if (r) r.ok = FAULT.frame; } } catch (e) { fault('frame', e); try { renderer.render(scene, camera); } catch (e2) {} }   /* CJ: each part of frameBody has its own guard (00_boot.js); this outer catch takes whatever is left */
   frames++; ftSum += performance.now() - t0;
   if (renderer.xr.isPresenting) { if (vrFrames++ < 3) log('VR frame ' + vrFrames + ': ' + (performance.now() - t0).toFixed(0) + ' ms, ' + renderer.info.programs.length + ' programs'); } else vrFrames = 0; }
 let listT0 = 0; const GAP = { last: 0, max: 0, long: 0, miss: 0, t0: 0 };
@@ -8999,12 +9020,12 @@ function frameBody() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), rt = Math.min(raw, 1); const vr = renderer.xr.isPresenting;
   // the radio runs on wall-clock time so a recorded voice never gets cut off or overlapped by a slow frame
   if (!paused && !SHOT) { const tf = typeof tmcFactor === 'function' ? tmcFactor(dt) : 1;
-    if (tf === 1) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
+    if (tf === 1) { clockT += dt; guard('flight', flight, dt); guard('traffic', updateTraffic, dt); guard('ambient', updateAmbient, rt); guard('radio', updateRadio, rt); guard('comm', updateComm, rt); guard('war', updateWar, dt); guard('fleet', updateFleet, dt); guard('life', updateLife, dt); guard('tutor', updateTutor, dt); }
     else { /* CA time compression (12_zztime.js): you fly one real step, then coast the rest of the compressed time; the world runs the whole of it in steps of at most two frames */
-      const n = Math.min(4, tf), sdt = dt * tf / n; flight(dt); gravCoast(dt * (tf - 1));   /* CC: straight, or along the orbit in free fall */ updateAmbient(rt); updateRadio(rt); updateComm(rt); updateTutor(dt);
-      for (let i = 0; i < n; i++) { clockT += sdt; updateTraffic(sdt); updateWar(sdt); updateFleet(sdt); updateLife(sdt); } } }
+      const n = Math.min(4, tf), sdt = dt * tf / n; guard('flight', flight, dt); guard('coast', gravCoast, dt * (tf - 1));   /* CC: straight, or along the orbit in free fall */ guard('ambient', updateAmbient, rt); guard('radio', updateRadio, rt); guard('comm', updateComm, rt); guard('tutor', updateTutor, dt);
+      for (let i = 0; i < n; i++) { clockT += sdt; guard('traffic', updateTraffic, sdt); guard('war', updateWar, sdt); guard('fleet', updateFleet, sdt); guard('life', updateLife, sdt); } } }
   if (msgT > 0) msgT -= dt;
-  placeWorld(); updatePlanet(clockT); updateRings(dt); skyLog(); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;
+  placeWorld(); guard('planet', updatePlanet, clockT); guard('rings', updateRings, dt); guard('skylog', skyLog); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;
   station.userData.drum.rotation.x = (clockT * DRUM_SPIN) % (Math.PI * 2);   // the habitat drum turns for 1 g at its hull
   for (const b of station.userData.beacons) b.material.opacity = (clockT % 2) < 0.25 ? 1 : 0.15;
   for (const gt of gates) for (let i = 0; i < gt.userData.lights.length; i++) gt.userData.lights[i].material.opacity = ((clockT * 3 - i * 0.25) % 3) < 0.5 ? 1 : 0.25;
@@ -9017,14 +9038,14 @@ function frameBody() {
   if (S.kick > 0.01) { S.kick *= Math.exp(-dt * 16); const a = S.kick * 0.004, t = performance.now() * 0.001; cockpit.position.set(Math.sin(t * 190) * a * 0.5, Math.sin(t * 143 + 1) * a * 0.6, a * 1.2 + Math.sin(t * 171) * a * 0.4); gidon.position.copy(cockpit.position); }
   else if (S.kick) { S.kick = 0; cockpit.position.set(0, 0, 0); gidon.position.set(0, 0, 0); }
   stick.rotation.set(-input.pitch * 0.3, 0, -input.roll * 0.3); throttle.rotation.x = 0.5 - S.thr * 1.0;
-  if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; drawScreens(); } if (listOn) { listT0 -= dt; if (listT0 < 0) { listT0 = 0.4; drawList(); } } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; drawHud(); } updateBracket(); }
-  sound.update(dt); sound.listen();
+  if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; guard('screens', drawScreens); } if (listOn) { listT0 -= dt; if (listT0 < 0) { listT0 = 0.4; guard('list', drawList); } } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; guard('hud', drawHud); } guard('bracket', updateBracket); }
+  guard('sound', () => { sound.update(dt); sound.listen(); });
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; K controls &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
-  updatePod(dt); renderPod(vr ? 3 : 2);
+  guard('pod', () => { updatePod(dt); renderPod(vr ? 3 : 2); });
   canopyStop(vr && !SHOT); snapPlace(); DEPTH.shadowEvery = S.docked || (S.vel.length() < 20 && (DEPTH.clr || 0) > 600) ? (vr ? 5 : 4) : 1;   /* CG: flying slowly within 600 m of a hull the shadow map is redrawn every frame, so shadows on Shilo's turning drum and on hulls you drift past no longer lag and snap (Tov's Tour flight, 18 Dec) */ void 0;   /* BX: shadows about 15 times a second when docked or slow */
-  gpuBegin(); drawScene(camera); gpuEnd();
+  gpuBegin(); try { drawScene(camera); } finally { gpuEnd(); }
   { const now = performance.now(), gap = now - (GAP.last || now); GAP.last = now; if (gap > GAP.max) GAP.max = gap; if (gap > (vr ? 20 : 34)) GAP.long++; if (gap > (vr ? 25 : 40)) GAP.miss++; }   /* miss: a gap of two display frames or more, a frame truly lost at 72 to 90 Hz; long alone also counts timing jitter */   /* time between frames: in the headset anything over 20 ms is a dropped frame, felt as stutter */
-  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms${gpuTake()}${DEPTH.on ? ', depth ' + (DEPTH.merged ? 'merged' : 'in passes') + ' near ' + DEPTH.nearW.toFixed(2) + ' m' : ', log depth'}${LOD.on ? ', far views ' + LOD.n[0] + ' points ' + LOD.n[1] + ' pictures' : ''}${typeof placeNow === 'function' ? ', place ' + placeNow() : ''}`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
+  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms${gpuTake()}${DEPTH.on ? ', depth ' + (DEPTH.merged ? 'merged' : 'in passes') + ' near ' + DEPTH.nearW.toFixed(2) + ' m' : ', log depth'}${LOD.on ? ', far views ' + LOD.n[0] + ' points ' + LOD.n[1] + ' pictures' : ''}${typeof placeNow === 'function' ? ', place ' + placeNow() : ''}${FAULT.total ? ', ' + FAULT.total + ' faults caught' : ''}`); FAULT.total = 0; perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
 const CONCEPT = Q.get('concept') || '', showGidon = CONCEPT === 'v2fold' ? buildGidon({ stores: 'ew', fold: true }) : CONCEPT === 'bn' ? buildGidon({ stores: 'ew', v2: false }) : CONCEPT ? buildGidonX({ fold: CONCEPT === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;
@@ -9114,7 +9135,7 @@ const SAVE = { v: 1, name: 'Shofar save.json', last: 0, dockWas: false, loaded: 
   ship: ['msl', 'decoys', 'shield', 'armor', 'gunE'] };
 function saveState(why) {
   const at = S.docked ? (S.dockAt || 'shilo') : '';
-  return { kind: 'shofar-save', v: SAVE.v, build: 'CI', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
+  return { kind: 'shofar-save', v: SAVE.v, build: 'CJ', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
     orbitT: clockT + ORB.at, docked: at, pos: S.pos.toArray().map(x => Math.round(x * 10) / 10), q: S.q.toArray(), vel: S.vel.toArray().map(x => Math.round(x * 100) / 100), thr: S.thr,
     ship: Object.fromEntries(SAVE.ship.filter(k => typeof S[k] === 'number').map(k => [k, S[k]])),
     salv: { has: SALV.has, cr: SALV.cr, hold: SALV.hold, gone: SALV.gone, fits: SALV.fits, charted: SALV.charted, done: SALV.done, tags: SALV.tags, store: SALV.store } }; }
@@ -9331,8 +9352,8 @@ if (TOUR.on) {
   // ----- the autopilot takes the place of the flight model -----
   { const f = flight; flight = function (dt) { if (!TOUR.on) return f(dt); tourTick(dt); }; }
   // and places the ship after the moon and the rings have moved this frame, so the path rides with them exactly
-  { const f = updateRings; updateRings = function (dt) { f(dt); if (TOUR.on) tourPlace(dt); }; }
-  { const f = drawHud; drawHud = function () { f(); if (TOUR.on) tourHud(); }; }
+  { const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); if (TOUR.on) tourPlace(dt); }; }
+  { const f = drawHud; drawHud = function () { guard('hud', f); if (TOUR.on) tourHud(); }; }
   // ring rocks: none within reach of the path, so no rock passes through the cockpit (rocks are rebuilt each time you cross a 200 m cell)
   { const f = ringBuild; ringBuild = function (ci, cj, ck) { f(ci, cj, ck); const P = TOUR.run && TOUR.leg && TOUR.leg.frame === 'ring' && TOUR.ringPath; if (!P) return; let n = 0;
       const cx = (ci + 0.5) * RING.C, cy = (cj + 0.5) * RING.C, near = P.filter(q => Math.abs(q.x - cx) < RING.R + 300 && Math.abs(q.y - cy) < RING.R + 300);
@@ -9482,4 +9503,5 @@ function tourHud() { if (!TOUR.run && TOUR.began) return; const g = hudG; g.save
 if (Q.has('debug')) window.__tour = { TOUR, TOUR_STOPS, go: (i, t) => { TOUR.run = true; TOUR.began = true; TOUR.done = false; tourCleanFight(); tourLeg(i); TOUR.t = 0; tourPlace(0); const step = 1 / 15; while (TOUR.t < t - 1e-6) { const d = Math.min(step, t - TOUR.t); clockT += d; TOUR.t += d; updatePlanet(clockT); tourPlace(d); } TOUR.alpha = 0; tourPlace(0); } };
 
 </script>
+<script>window.SHOFAR_SRC=[[77,"00_boot.js"],[145,"01_textures.js"],[211,"02_material.js"],[299,"03_sky.js"],[346,"04_planet.js"],[683,"04_planet_terrain.js"],[722,"05_geom.js"],[851,"06_fighters.js"],[1067,"06_fighters_x.js"],[1110,"07_capital.js"],[1261,"07_yehoshua.js"],[1403,"08_station.js"],[1511,"09_cockpit.js"],[1721,"10_world.js"],[1770,"10_world_life.js"],[2034,"10_world_life_crew.js"],[2146,"11_sim.js"],[2568,"11_tutor.js"],[2639,"11_war.js"],[2826,"11_war_fleet.js"],[2930,"11_wing.js"],[3046,"11_xbay.js"],[3181,"11_xbayshield.js"],[3216,"11_xdamage.js"],[3253,"11_xew.js"],[3420,"11_xew_train.js"],[3542,"11_xewbg.js"],[3604,"11_xinstr.js"],[3749,"11_xrange.js"],[3878,"11_xring.js"],[3938,"11_xyeh.js"],[4074,"11_xzmoonbase.js"],[4143,"12_displays.js"],[4532,"12_ew_panel.js"],[4633,"12_note.js"],[4669,"12_point.js"],[4728,"12_voice.js"],[4929,"12_xmic.js"],[4981,"12_xnav.js"],[5040,"12_xtrain.js"],[5085,"12_xtrain_brief.js"],[5189,"12_xtrain_tac.js"],[5391,"12_xvoice.js"],[5665,"12_xwhisper.js"],[5754,"12_xwhisper_wasm.js"],[5758,"12_zai.js"],[5989,"12_zbrief.js"],[6193,"12_zcrew.js"],[6632,"12_zcrew_route.js"],[6717,"12_zgun.js"],[6877,"12_zhf.js"],[6979,"12_zkokoro.js"],[7096,"12_znotes.js"],[7211,"12_zsig.js"],[7278,"12_zzclip.js"],[7298,"12_zzheat.js"],[7405,"12_zzlive.js"],[7446,"12_zzmic.js"],[7464,"12_zzradar.js"],[7563,"12_zzrange.js"],[7758,"12_zzsky.js"],[7767,"12_zztime.js"],[7792,"12_zzzmoondef.js"],[7845,"12_zzzzmitzpe.js"],[7956,"12_zzzzzcb.js"],[8012,"12_zzzzzzradio.js"],[8055,"12_zzzzzzzgrav.js"],[8124,"12_zzzzzzzzarm.js"],[8169,"12_zzzzzzzzzsalv.js"],[8291,"12_zzzzzzzzzzshop.js"],[8337,"12_zzzzzzzzzzzmini.js"],[8512,"13_audio.js"],[8656,"13_testcard.js"],[8836,"13_zdepth.js"],[8941,"14_main.js"],[9124,"14_zsave.js"],[9182,"14_zstart.js"],[9213,"14_ztour.js"]];</script>
 </body></html>

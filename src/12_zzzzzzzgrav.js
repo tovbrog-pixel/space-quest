@@ -43,7 +43,7 @@ function gravAuto(dt) { const A = GRV.ap; if (!A) return false; if (Math.abs(inp
     else { say('Orbit burn timed out'); log('ORBIT: burn timed out, ' + Math.round(need) + ' m/s short'); } }
   return true; }
 // once a frame: the path numbers for the glass, lap counting, and the calls when free fall starts, ends or will hit the ground
-{ const f = updateRings; updateRings = function (dt) { f(dt); if (!GRV.on) return; const near = ORB.carry > 0 && !S.docked;
+{ const f = updateRings; updateRings = function (dt) { guard('rings', f, dt); if (!GRV.on) return; const near = ORB.carry > 0 && !S.docked;
     if (!near) { GRV.el = null; if (GRV.was) { GRV.was = false; log('ORBIT: free fall ended (left the moon)'); } GRV.free = false; return; }
     if (S.assist && !S.coast && !GRV.ap) GRV.free = false; GRV.a = gravAt(S.pos); const p = GRV.el = gravPath(); if (!p) return;
     if (GRV.free !== GRV.was) { GRV.was = GRV.free; if (GRV.free) { GRV.lastN = null; GRV.lapA = 0; log('ORBIT: free fall began at ' + Math.round(p.alt) + ' m, ' + Math.round(S.vel.length()) + ' m/s (' + (S.coast ? 'coast' : 'assist off') + '); low point ' + Math.round(p.pe) + ' m, high point ' + (isFinite(p.ap) ? Math.round(p.ap) + ' m' : 'none (escape)'));
@@ -53,7 +53,7 @@ function gravAuto(dt) { const A = GRV.ap; if (!A) return false; if (Math.abs(inp
       if (!p.esc && p.pe < 2500 && p.vr < -5 && ORB.moonD < 6000 && clockT - GRV.sayT > 12) { GRV.sayT = clockT; say('Falling: ' + Math.round(ORB.moonD) + ' metres over the ground. Flight assist on to hold.'); } } }; }
 // time compression: allowed low over the moon while the orbit is clear, and its coast follows the curve (the call sits in the main loop)
 // ----- the glass: height, pull and path, under the boresight while the moon has you -----
-{ const f = drawHud; drawHud = function () { f(); const p = GRV.el; if (!GRV.on || !p || S.dead || S.docked || !(ORB.moonD < 40000)) return; const g = hudG; g.save(); g.textAlign = 'center'; const km = v => (v / 1000).toFixed(1);
+{ const f = drawHud; drawHud = function () { guard('hud', f); const p = GRV.el; if (!GRV.on || !p || S.dead || S.docked || !(ORB.moonD < 40000)) return; const g = hudG; g.save(); g.textAlign = 'center'; const km = v => (v / 1000).toFixed(1);
     g.font = '600 20px Oxanium, sans-serif'; g.fillStyle = GRV.free ? '#ffd27a' : '#7fd0ff';
     g.fillText('ALT ' + (ORB.moonD < 3000 ? Math.round(ORB.moonD) + ' m' : km(ORB.moonD) + ' km') + '   G ' + GRV.a.toFixed(1) + (GRV.ap ? '  ORBIT BURN ' + Math.round(S.vel.length()) + ' / ' + Math.round(p.vc) : GRV.free ? '  FREE FALL' : '  HELD'), 512, 672);
     if (GRV.free) { const bad = !p.clear; g.fillStyle = bad && (clockT % 1) < 0.6 ? '#ff6b5a' : '#ffd27a';

@@ -59,7 +59,7 @@ function sigUpdate(dt) { if ((SIG.acc += dt) < 0.125) return; SIG.acc = 0; if (!
   const R = sigR(), echo = sigEcho(), why = S.docked || S.dead ? '' : sigWhy(R, echo), reach = Math.max(R.heard, echo, R.ir, R.eo);
   if (why !== SIG.why) { SIG.why = why; SIG.whyT = clockT; SIG.logged = false; }
   else if (!SIG.logged && clockT - SIG.whyT > 2 && why) { SIG.logged = true; log('wake: ' + (reach / 1000).toFixed(1) + ' km, ' + why.toLowerCase()); } SIG.reach = reach; }
-{ const f = updateWar; updateWar = function (dt) { f(dt); if (!paused) sigUpdate(dt); }; }
+{ const f = updateWar; updateWar = function (dt) { guard('war', f, dt); if (!paused) sigUpdate(dt); }; }
 sigDraw();
 GUIDE.push(['Wake meter', '', '', 'Above the GUNS plate: how far raiders hear your radar or jammer, paint you on radar, see your heat and your gun flash. Red ticks are raiders.']);
 if (Q.has('debug')) window.__sig = { SIG, sigDraw, sigPanel, sigRaiders, sigEcho, sigWhy: () => sigWhy(ewRanges(), sigEcho()), R: () => sigR(), EW_SIG };
