@@ -353,8 +353,11 @@ const planetMat = new THREE.ShaderMaterial({
       vec3 ground = mix(vec3(0.16,0.13,0.08), vec3(0.07,0.09,0.05), smoothstep(0.4,0.65,fbm(vO*7.0+9.0)));
       ground = mix(ground, vec3(0.24,0.21,0.16), smoothstep(0.45,0.8,h + (rough-0.5)*0.2)) * (0.7+0.6*rough);
       ground = mix(ground, vec3(0.05,0.07,0.035), smoothstep(0.55,0.75,fbm(vO*25.0+3.0))*0.6);
-      ground = mix(ground, vec3(0.8,0.82,0.85), smoothstep(0.82,0.9,lat));
+      // CB (Tov, CA flight: "ice caps for the planet"): a cap over each pole, on sea and land alike, with a ragged edge and loose pack ice on the sea below it
+      float ice = smoothstep(0.76, 0.82, lat + h*0.10 + (rough-0.5)*0.06);
+      ice = max(ice, 0.6*smoothstep(0.58,0.66,rough)*smoothstep(0.68,0.76,lat)*(1.0-land));
       vec3 alb = mix(sea, ground, land);
+      alb = mix(alb, vec3(0.74,0.80,0.86)*(0.82+0.3*rough), ice); land = max(land, ice);
       vec3 cp = vO*4.0 + vec3(uT*0.002, 0.0, 0.0);
       float cl = smoothstep(0.5, 0.85, fbm(cp + vec3(fbm(cp*2.0), fbm(cp*2.3+5.0), 0.0)*0.9)) * 0.8 * (0.6 + 0.4*fbm(cp*6.0));
       float ndl = dot(n, uSun), lit = smoothstep(-0.05, 0.25, ndl);
@@ -365,7 +368,7 @@ const planetMat = new THREE.ShaderMaterial({
       float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 60.0)*(1.0-land)*(1.0-cl)*0.6;
       col = col*max(ndl,0.0)*1.25*rs + spec*rs*lit;
       float night = (1.0 - smoothstep(-0.15, 0.05, ndl));
-      float city = land*(1.0-cl)*smoothstep(0.62,0.78, fbm(vO*60.0))*smoothstep(0.35,0.5,h);
+      float city = land*(1.0-ice)*(1.0-cl)*smoothstep(0.62,0.78, fbm(vO*60.0))*smoothstep(0.35,0.5,h);
       col += vec3(1.0,0.72,0.35)*city*night*0.9;
       col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
@@ -398,38 +401,73 @@ const ring = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({ transparent: tru
     #include <colorspace_fragment>
   }` }));
 ring.position.copy(PC); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), AXIS); world.add(ring);
+// ---------- CB: the moon's ground (Tov, 17 Dec 2026: "Should the moon be larger? I should be able to fly along the surface", "I want a few mountains and valleys") ----------
+// One height function, in metres over the moon's round datum, used three ways: the shader shades the far moon with it, the terrain patch round your
+// ship is built from it (04_planet_terrain.js), and the ground you can hit is read from it. It is the same arithmetic in JavaScript and in GLSL.
+// Parts: rolling ground (seven sine swells, 40 km down to 1.2 km long), two mountain ranges of sharp parallel ridges 5 to 6 km apart (to 2,600 m and
+// 1,700 m) that cover about a third of the moon, and the Rift: one canyon right round the moon, 1,400 m deep and about 2 km wide on its floor, that
+// winds a little. Round Mitzpe (MT.B) the ground is a level plain out to 4 km and the mountains stay 11 km clear.
+const MOON_R = 60000;
+const MT = { R: MOON_R, B: new THREE.Vector3(0.3, 0.25, 0.92).normalize(),
+  roll: [[260, 7.1, 3.3, -5.2, 0.4], [190, -11.3, 6.1, 8.7, 1.9], [120, 17.9, -13.1, 9.5, 4.1], [70, -29, 23, 31, 2.2], [45, 47, 53, -41, 0.7], [25, 96, -88, 74, 3.0], [12, -170, 190, 160, 5.1]],
+  range: [{ h: 2600, m: [4.3, -3.1, 2.7, 1.0], lo: 0.1, hi: 0.7, r: [21, 17, -19, 0.0], w: [9, 0, -8, 1.3] }, { h: 1700, m: [-2.9, 4.4, 3.6, 2.5], lo: 0.2, hi: 0.8, r: [-16, 24, 20, 1.1], w: [0, 7, 10, 1.0] }],
+  rift: { depth: 1400, in: 0.006, out: 0.026 } };
+{ const B = MT.B, u = new THREE.Vector3(0, 1, 0).addScaledVector(B, -B.y).normalize(), a = 0.2;   /* the Rift's plane passes 12 km from Mitzpe */
+  MT.N1 = B.clone().multiplyScalar(a).addScaledVector(u, Math.sqrt(1 - a * a)).normalize(); MT.T1 = new THREE.Vector3().crossVectors(MT.N1, B).normalize(); MT.T2 = new THREE.Vector3().crossVectors(MT.N1, MT.T1).normalize(); }
+function mtSS(x, a, b) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+function mtH(x, y, z) { const B = MT.B, gb = Math.acos(Math.min(1, Math.max(-1, x * B.x + y * B.y + z * B.z))) * MT.R, b = mtSS(gb, 4000, 11000), b2 = mtSS(gb, 11000, 28000);
+  if (b <= 0) return 0; let h = 0; for (const k of MT.roll) h += k[0] * Math.sin(k[1] * x + k[2] * y + k[3] * z + k[4]);
+  const N = MT.N1, T1 = MT.T1, T2 = MT.T2, c = x * N.x + y * N.y + z * N.z + 0.012 * Math.sin(40 * (x * T1.x + y * T1.y + z * T1.z)) + 0.005 * Math.sin(95 * (x * T2.x + y * T2.y + z * T2.z));
+  const rift = 1 - mtSS(Math.abs(c), MT.rift.in, MT.rift.out); let mt = 0;
+  if (b2 > 0) for (const g of MT.range) { const m = mtSS(Math.sin(g.m[0] * x + g.m[1] * y + g.m[2] * z + g.m[3]), g.lo, g.hi); if (m <= 0) continue;
+    const sn = Math.sin(g.r[0] * x + g.r[1] * y + g.r[2] * z + g.r[3] + g.w[3] * Math.sin(g.w[0] * x + g.w[1] * y + g.w[2] * z)), r = Math.max(0, 1 - Math.sqrt(sn * sn + 0.012)); mt += g.h * m * r * r; }
+  return b * (h - MT.rift.depth * rift) + b2 * mt * (1 - rift); }
+// the Rift's centre line: a = angle round the moon along it; returns the moon-space direction of the point on its floor
+function mtRift(a, out) { const T1 = MT.T1, T2 = MT.T2, N = MT.N1, ca = Math.cos(a), sa = Math.sin(a), w = 0.012 * Math.sin(40 * ca) + 0.005 * Math.sin(95 * sa); return out.set(ca * T1.x + sa * T2.x - w * N.x, ca * T1.y + sa * T2.y - w * N.y, ca * T1.z + sa * T2.z - w * N.z).normalize(); }
+function mtRiftAngle(d) { return Math.atan2(d.dot(MT.T2), d.dot(MT.T1)); }
+const MT_GLSL = (() => { const f = v => (Math.round(v * 1e6) / 1e6).toFixed(6), v3 = v => 'vec3(' + f(v.x) + ',' + f(v.y) + ',' + f(v.z) + ')', a3 = a => 'vec3(' + f(a[0]) + ',' + f(a[1]) + ',' + f(a[2]) + ')';
+  let g = 'const float MT_R = ' + f(MT.R) + ';\nfloat mtH(vec3 d, float fine){ float gb = acos(clamp(dot(d, ' + v3(MT.B) + '), -1.0, 1.0)) * MT_R, b = smoothstep(4000.0, 11000.0, gb), b2 = smoothstep(11000.0, 28000.0, gb); if (b <= 0.0) return 0.0; float h = 0.0;\n';
+  MT.roll.forEach((k, i) => { g += '  h += ' + (i >= 4 ? 'fine * ' : '') + f(k[0]) + ' * sin(dot(d, ' + a3(k.slice(1, 4)) + ') + ' + f(k[4]) + ');\n'; });
+  g += '  float c = dot(d, ' + v3(MT.N1) + ') + 0.012 * sin(40.0 * dot(d, ' + v3(MT.T1) + ')) + 0.005 * sin(95.0 * dot(d, ' + v3(MT.T2) + '));\n  float rift = 1.0 - smoothstep(' + f(MT.rift.in) + ', ' + f(MT.rift.out) + ', abs(c)); float mt = 0.0, m, sn, r;\n';
+  for (const q of MT.range) g += '  m = smoothstep(' + f(q.lo) + ', ' + f(q.hi) + ', sin(dot(d, ' + a3(q.m) + ') + ' + f(q.m[3]) + ')); sn = sin(dot(d, ' + a3(q.r) + ') + ' + f(q.r[3]) + ' + ' + f(q.w[3]) + ' * sin(dot(d, ' + a3(q.w) + '))); r = max(0.0, 1.0 - sqrt(sn*sn + 0.012)); mt += ' + f(q.h) + ' * m * r * r;\n';
+  return g + '  return b * (h - ' + f(MT.rift.depth) + ' * rift) + b2 * mt * (1.0 - rift); }\n'; })();
 // BS: the moon is a place you fly to now, so its surface carries detail down to a few hundred metres: maria, craters with bright rims, and shading from the slope
-const moon = new THREE.Mesh(new THREE.SphereGeometry(22000, 192, 96), new THREE.ShaderMaterial({ uniforms: { uSun: { value: SUN } },
-  vertexShader: LOGV + 'varying vec3 vO; varying vec3 vN; varying vec3 vW; void main(){ vO = normalize(position); vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
-  fragmentShader: LOGF + NOISE_GLSL + `varying vec3 vO; varying vec3 vN; varying vec3 vW; uniform vec3 uSun;
+const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.ShaderMaterial({ uniforms: { uSun: { value: SUN }, uHoleC: { value: new THREE.Vector3(0, 1, 0) }, uHoleT1: { value: new THREE.Vector3(1, 0, 0) }, uHoleT2: { value: new THREE.Vector3(0, 0, 1) }, uHoleL: { value: 0 }, uMacro: { value: 1 }, uMoonC: { value: new THREE.Vector3() }, uMoonM: { value: new THREE.Matrix4() } },
+  vertexShader: LOGV + 'attribute float aH; varying float vH; varying vec3 vS; varying vec3 vO; varying vec3 vN; varying vec3 vW; void main(){ vH = aH; vO = normalize(position); vS = normalize(mat3(modelMatrix)*vO); vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
+  fragmentShader: LOGF + NOISE_GLSL + MT_GLSL + `varying float vH; varying vec3 vS; varying vec3 vO; varying vec3 vN; varying vec3 vW; uniform vec3 uSun; uniform vec3 uHoleC; uniform vec3 uHoleT1; uniform vec3 uHoleT2; uniform float uHoleL; uniform float uMacro; uniform vec3 uMoonC; uniform mat4 uMoonM;
   float crat(vec3 p){ vec3 i = floor(p), f = fract(p); float h = 0.0; for (int k = 0; k < 8; k++) { vec3 o = vec3(float(k&1), float((k>>1)&1), float((k>>2)&1));
       vec3 c = o + vec3(hash3(i+o), hash3(i+o+7.1), hash3(i+o+3.3)); float r = 0.18 + 0.3*hash3(i+o+1.9); float d = length(f - c) / r;
       h += (d < 1.0 ? (d*d - 1.0)*0.6 : 0.0) + smoothstep(1.3, 1.0, d)*smoothstep(0.8, 1.0, d)*0.35; } return h; }
   // CA (BZ flight, 17 Dec: 19 to 20 frames a second at the moon with the graphics card at 25 to 28 ms and only 162 draws): the height was worked out three times a pixel
   // to get the slope. It is now worked out once and the slope comes from the neighbouring pixels (screen derivatives); the night side is skipped.
-  float hgt(vec3 o, float lod, out float c31){ c31 = crat(o*31.0); float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + c31*0.18;
-    if (lod > 0.01) h += lod*(crat(o*110.0)*0.07 + crat(o*380.0)*0.03 + vnoise(o*900.0)*0.02); return h; }
+  // CB: each layer of detail fades out before a pixel grows wider than its craters (dist in m), or the slope taken from neighbouring pixels turns to grain
+  float hgt(vec3 o, float dist, out float c31){ float f0 = 1.0 - smoothstep(50000.0, 140000.0, dist); c31 = f0 > 0.0 ? crat(o*31.0)*f0 : 0.0; float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + c31*0.18;
+    float f1 = 1.0 - smoothstep(9000.0, 30000.0, dist), f2 = 1.0 - smoothstep(2500.0, 8000.0, dist), f3 = 1.0 - smoothstep(800.0, 3000.0, dist);
+    if (f1 > 0.0) h += f1*crat(o*110.0)*0.07; if (f2 > 0.0) h += f2*crat(o*380.0)*0.03; if (f3 > 0.0) h += f3*vnoise(o*900.0)*0.02; return h; }
   void main(){
+    vec3 oN = normalize(vO);   /* CB: the direction is interpolated across each triangle and comes out a little short inside it; left as it was, every triangle edge drew a dotted line from afar */
+    if (uHoleL > 0.0) { float hc = dot(oN, uHoleC); if (hc > 0.0 && abs(dot(oN, uHoleT1)) < uHoleL*hc && abs(dot(oN, uHoleT2)) < uHoleL*hc) discard; }   // CB: the terrain patch round you covers this part
     #include <logdepthbuf_fragment>
-    vec3 n0 = normalize(vN); float day = dot(n0, uSun);
+    vec3 n0 = normalize(vN); float day = dot(normalize(vS), uSun);
     float dist = length(cameraPosition - vW), lod = 1.0 - smoothstep(30000.0, 90000.0, dist);
-    float c31, h0 = hgt(vO, lod, c31);
-    vec3 dpx = dFdx(vO), dpy = dFdy(vO); float dhx = dFdx(h0), dhy = dFdy(h0);
+    float c31, h0 = hgt(oN*2.2, dist / max(0.15, dot(n0, normalize(cameraPosition - vW))), c31); float hm = uMacro > 0.5 ? mtH(oN, lod) : vH;
+    vec3 dpx = dFdx(oN), dpy = dFdy(oN); float dhx = dFdx(h0), dhy = dFdy(h0), dmx = dFdx(hm), dmy = dFdy(hm);
     if (day < -0.08) { gl_FragColor = vec4(vec3(0.0035), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
       return; }
-    vec3 r1 = cross(dpy, vO), r2 = cross(vO, dpx); float det = dot(dpx, r1);
-    vec3 g = abs(det) > 1e-14 ? (dhx*r1 + dhy*r2) / det : vec3(0.0); float gl = length(g); if (gl > 60.0) g *= 60.0 / gl;
-    vec3 n = normalize(n0 - g * 0.012);
-    float mare = smoothstep(0.52, 0.6, fbm(vO*2.2 + 5.0)); vec3 alb = mix(vec3(0.46,0.44,0.41), vec3(0.24,0.235,0.23), mare) * (0.8 + 0.35*fbm(vO*40.0));
-    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31);
+    vec3 r1 = cross(dpy, oN), r2 = cross(oN, dpx); float det = dot(dpx, r1);
+    vec3 g = abs(det) > 1e-14 ? (dhx*r1 + dhy*r2) / det : vec3(0.0); float gl = length(g); if (gl > 22.0) g *= 22.0 / gl;
+    vec3 g2 = (uMacro > 0.5 && abs(det) > 1e-14) ? (dmx*r1 + dmy*r2) / det : vec3(0.0); float g2l = length(g2) / MT_R; if (g2l > 1.5) g2 *= 1.5 / g2l; g2 *= smoothstep(0.08, 0.3, dot(n0, normalize(cameraPosition - vW))) * (1.0 - 0.85*smoothstep(110000.0, 320000.0, dist));   /* CB: from hundreds of km a ridge is a pixel wide and its shaded side drew dotted lines; far off the ranges show by their paler colour */   /* at the limb a pixel spans whole ridges: no slope from them there */
+    vec3 n = normalize(n0 - g * 0.012 - mat3(uMoonM) * g2 / MT_R);
+    float mare = smoothstep(0.52, 0.6, fbm(oN*2.2 + 5.0)); vec3 alb = mix(vec3(0.46,0.44,0.41), vec3(0.24,0.235,0.23), mare) * (0.8 + 0.35*mix(0.5, fbm(oN*40.0), 1.0 - smoothstep(40000.0, 120000.0, dist)));
+    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31); alb *= 0.72 + 0.4 * smoothstep(-1400.0, 2600.0, hm);
     float l = max(dot(n, uSun), 0.0) * smoothstep(-0.05, 0.1, day);
-    gl_FragColor = vec4(alb*l*1.6 + alb*0.012, 1.0);
+    gl_FragColor = vec4(alb*l*1.25 + alb*0.012, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }` }));
-const MOON_R = 22000, MOON0 = new THREE.Vector3(-420000, 160000, -260000);   // moon offset from Gilad's centre at orbit time 0
+const MOON0 = new THREE.Vector3(-420000, 160000, -260000).multiplyScalar(1.14);   // CB: the moon is 60 km in radius (was 22), so its orbit moved out 14% to 592 km: it passes no nearer than 131 km (centre) to the tactical range   // moon offset from Gilad's centre at orbit time 0
 moon.position.copy(PC).add(MOON0); world.add(moon);
 const qPlanet = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), AXIS), qSpin = new THREE.Quaternion(), _pc = new THREE.Vector3();
 // ---------- BS: orbits. Shilo, her fleet and everything built round her ride one orbit of Gilad, so the game keeps Shilo's frame fixed:
@@ -446,7 +484,10 @@ ORB.axis = AXIS.clone(); ORB.moon = new THREE.Vector3(); ORB.e = new THREE.Euler
 function moonAt(t, out) { const w = ORB.per > 0 ? 2 * Math.PI / ORB.per : 0, wm = ORB.per > 0 ? 2 * Math.PI / ORB.moonPer : 0;
   ORB.qM.setFromAxisAngle(ORB.NM, wm * t); const r = _mq.setFromAxisAngle(ORB.N, w * t);
   return out.copy(MOON0).applyQuaternion(ORB.qM).applyQuaternion(r).add(PC); }
-const _mq = new THREE.Quaternion(), _mv = new THREE.Vector3(), _mn = new THREE.Vector3();
+const _mq = new THREE.Quaternion(), _mv = new THREE.Vector3(), _mn = new THREE.Vector3(), _mc = new THREE.Vector3();
+ORB.cDq = new THREE.Quaternion(); ORB.cPrev = new THREE.Vector3(); ORB.cOn = false;
+// move a point with the moon's motion this frame (travel and turn), by the share k (0 to 1)
+function moonCarry(p, k) { if (!ORB.cOn || k <= 0) return p; _mc.copy(p).sub(ORB.cPrev).applyQuaternion(ORB.cDq).add(ORB.moon).sub(p); return p.addScaledVector(_mc, k); }
 // 1 in full sun, 0 in Gilad's shadow, between in the penumbra; a point in Shilo's frame
 function sunLitAt(p) { _mv.copy(p).sub(PC); const b = _mv.dot(SUN); if (b > 0) return 1; const q = Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
   return THREE.MathUtils.smoothstep(q, PR + 300, PR + 5000); }
@@ -463,13 +504,19 @@ function updatePlanet(t) { planetMat.uniforms.uT.value = t; planet.getWorldPosit
   ORB.e.setFromQuaternion(ORB.R, 'ZYX'); scene.backgroundRotation.set(ORB.e.x, ORB.e.y, ORB.e.z, 'XYZ'); scene.environmentRotation.copy(scene.backgroundRotation);
   // the moon: moves along its orbit; near it your ship rides along, so it holds still round you and you can circle it at normal speeds
   moonAt(ORB.t, ORB.moon); moon.position.copy(ORB.moon); moon.quaternion.copy(ORB.R).multiply(ORB.qM);
-  { const d = S.pos.distanceTo(ORB.moon) - MOON_R; ORB.moonD = d;
-    ORB.carry = 1 - THREE.MathUtils.smoothstep(d, 35000, 55000);   /* the moon passes 73 km from the tactical range and 98 km from the EW range: keep them out of the ride */
-    if (ORB.prevMoon && ORB.carry > 0 && !S.docked) S.pos.addScaledVector(_mv.copy(ORB.moon).sub(ORB.prevMoon), ORB.carry);
-    const fl = ORB.floor ?? 3000;   /* CA: 3,000 m everywhere but near the moon base (11_xzmoonbase.js) */ if (d < fl && !S.docked) { _mn.copy(S.pos).sub(ORB.moon).normalize(); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + fl); const vn = S.vel.dot(_mn); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
+  moon.material.uniforms.uMoonC.value.copy(ORB.moon); moon.updateMatrixWorld(true); moon.material.uniforms.uMoonM.value.makeRotationFromQuaternion(moon.quaternion);
+  { const d0 = S.pos.distanceTo(ORB.moon) - MOON_R;
+    ORB.carry = 1 - THREE.MathUtils.smoothstep(d0, 35000, 55000);   /* the ride-along zone; the moon passes no nearer than 71 km (surface) to the tactical range */
+    // CB: the ride is the moon's whole motion, turn included, so the ground holds still under a hovering ship (in CA only the moon's travel was shared and the surface slid past at up to 70 m/s)
+    ORB.cOn = false; if (ORB.prevMoon && ORB.prevQ) { ORB.cDq.copy(moon.quaternion).multiply(_mq.copy(ORB.prevQ).invert()); ORB.cPrev.copy(ORB.prevMoon); ORB.cOn = true;
+      if (ORB.carry > 0 && !S.docked) { moonCarry(S.pos, ORB.carry); _mq.identity().slerp(ORB.cDq, ORB.carry); S.q.premultiply(_mq).normalize(); S.vel.applyQuaternion(_mq); } }
+    _mn.copy(S.pos).sub(ORB.moon); const len = _mn.length(); _mn.multiplyScalar(1 / len); _mv.copy(_mn).applyQuaternion(_mq.copy(moon.quaternion).invert());
+    const H = mtH(_mv.x, _mv.y, _mv.z), alt = len - MOON_R - H; ORB.moonD = alt; ORB.moonH = H; ORB.moonDir = (ORB.moonDir || new THREE.Vector3()).copy(_mv);
+    const fl = ORB.floor ?? 35;   /* CB: the clearance kept over the ground, m */ if (alt < fl && !S.docked && !(ORB.landing && ORB.landing())) { const vn = S.vel.dot(_mn); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + H + fl); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
+      if (vn < -45 && t - (ORB.hitT || -9) > 1 && typeof playerHurt === 'function') { ORB.hitT = t; log('MOON: terrain strike at ' + Math.round(-vn) + ' m/s into the ground, ' + Math.round(S.vel.length()) + ' m/s along it'); playerHurt(Math.min(400, -vn * 2), S.pos); }
       if (t - ORB.warnT > 4) { ORB.warnT = t; say('Terrain. Pull up.'); } }
     ORB.lit = sunLitAt(S.pos); }
-  ORB.prevMoon = (ORB.prevMoon || new THREE.Vector3()).copy(ORB.moon);
+  ORB.prevMoon = (ORB.prevMoon || new THREE.Vector3()).copy(ORB.moon); ORB.prevQ = (ORB.prevQ || new THREE.Quaternion()).copy(moon.quaternion);
   // sunlight on your ship and the ships near you: off in Gilad's shadow, warmer as the sun sinks into her atmosphere
   const lit = ORB.lit; sunLight.intensity = 4.2 * lit;   // the light stays switched on at zero: turning it off would rebuild every shader mid-flight
   { _mv.copy(S.pos).sub(PC); const b = _mv.dot(SUN), q = b > 0 ? 1e9 : Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
@@ -488,6 +535,45 @@ function orbitStatus() { const per = ORB.per / 60; if (!(per > 0)) return 'orbit
   if (ORB.moonD < 150000) s += '; the player is ' + Math.round(ORB.moonD / 1000) + ' km off the moon\'s surface';
   if (typeof RING !== 'undefined' && RING.dens > 0 && Math.abs(RING.h) < 5000) s += '; the player is in Gilad\'s rings among the rocks';
   return s; }
+
+// ===== 04_planet_terrain.js =====
+// ---------- CB: the terrain patch. Tov, 17 Dec 2026: "We can limit graphics load by just generating what is in my field of view" ----------
+// The far moon stays one round ball with the mountains painted on by its shader. Within MTP.on m of the ground a single sheet of real ground is built
+// round the point under your ship, out to the horizon: 89 by 89 points, 52 m apart under you and wider with distance (each step 11.5% longer), about
+// 15,500 triangles in one draw. It is rebuilt at most 12 times a second as you move; nothing exists anywhere else on the moon. The ball's shader cuts
+// a hole where the sheet lies. Heights fade in between MTP.on and MTP.full m up, and fade to the ball's own level at the sheet's far edge.
+const MTP = { n: 44, a: 450, g: 1.115, on: 45000, full: 25000, every: 0.08, t: 0, c: new THREE.Vector3(), built: false, alt: 1e9, regen: 0 };
+{ const n = MTP.n, N = 2 * n + 1; MTP.N = N; MTP.u = new Float64Array(N); for (let i = -n; i <= n; i++) MTP.u[i + n] = Math.sign(i) * MTP.a * (Math.pow(MTP.g, Math.abs(i)) - 1); MTP.L = MTP.u[N - 1];
+  const geo = new THREE.BufferGeometry(); MTP.pos = new Float32Array(N * N * 3); MTP.nor = new Float32Array(N * N * 3); MTP.h = new Float32Array(N * N);
+  geo.setAttribute('position', new THREE.BufferAttribute(MTP.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(MTP.nor, 3)); geo.setAttribute('aH', new THREE.BufferAttribute(MTP.h, 1));
+  const idx = new Uint32Array((N - 1) * (N - 1) * 6); let k = 0; for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i, b = a + 1, c = a + N, d = c + 1; idx[k++] = a; idx[k++] = b; idx[k++] = c; idx[k++] = b; idx[k++] = d; idx[k++] = c; }
+  geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), MOON_R * 1.2);
+  const mat = moon.material.clone(); mat.uniforms.uSun = moon.material.uniforms.uSun; mat.uniforms.uMoonC = moon.material.uniforms.uMoonC; mat.uniforms.uMoonM = moon.material.uniforms.uMoonM; mat.uniforms.uHoleL = { value: 0 }; mat.uniforms.uMacro = { value: 0 };
+  MTP.mesh = new THREE.Mesh(geo, mat); MTP.mesh.frustumCulled = false; MTP.mesh.visible = false; moon.add(MTP.mesh); MTP.geo = geo; }
+const _mt1 = new THREE.Vector3(), _mt2 = new THREE.Vector3(), _mt3 = new THREE.Vector3();
+// build the sheet round the moon-space direction C (unit), heights scaled by af
+function mtpBuild(C, af) { const N = MTP.N, R = MOON_R, u = MTP.u, P = MTP.pos, Hh = MTP.h, L = MTP.L;
+  const T1 = _mt1.set(0, 1, 0); if (Math.abs(C.y) > 0.9) T1.set(1, 0, 0); T1.addScaledVector(C, -T1.dot(C)).normalize(); const T2 = _mt2.crossVectors(C, T1).normalize();
+  for (let j = 0, q = 0; j < N; j++) { const v = u[j]; for (let i = 0; i < N; i++, q++) { const w = u[i]; let x = C.x + (w * T1.x + v * T2.x) / R, y = C.y + (w * T1.y + v * T2.y) / R, z = C.z + (w * T1.z + v * T2.z) / R; const il = 1 / Math.sqrt(x * x + y * y + z * z); x *= il; y *= il; z *= il;
+      const e = Math.max(Math.abs(w), Math.abs(v)) / L, edge = i === 0 || j === 0 || i === N - 1 || j === N - 1, m = af * (1 - mtSS(e, 0.72, 0.94)), h = mtH(x, y, z) * m - (edge ? 500 : 0), r = R + h; Hh[q] = h; P[q * 3] = x * r; P[q * 3 + 1] = y * r; P[q * 3 + 2] = z * r; } }
+  // normals from the neighbours on the sheet
+  const Nn = MTP.nor; for (let j = 0, q = 0; j < N; j++) for (let i = 0; i < N; i++, q++) { const a = (j * N + Math.max(0, i - 1)) * 3, b = (j * N + Math.min(N - 1, i + 1)) * 3, c = (Math.max(0, j - 1) * N + i) * 3, d = (Math.min(N - 1, j + 1) * N + i) * 3;
+      const ax = P[b] - P[a], ay = P[b + 1] - P[a + 1], az = P[b + 2] - P[a + 2], bx = P[d] - P[c], by = P[d + 1] - P[c + 1], bz = P[d + 2] - P[c + 2]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+      if (nx * P[q * 3] + ny * P[q * 3 + 1] + nz * P[q * 3 + 2] < 0) { nx = -nx; ny = -ny; nz = -nz; } const il = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz); Nn[q * 3] = nx * il; Nn[q * 3 + 1] = ny * il; Nn[q * 3 + 2] = nz * il; }
+  MTP.geo.attributes.position.needsUpdate = true; MTP.geo.attributes.normal.needsUpdate = true; MTP.geo.attributes.aH.needsUpdate = true;
+  const U = moon.material.uniforms; U.uHoleC.value.copy(C); U.uHoleT1.value.copy(T1); U.uHoleT2.value.copy(T2); U.uHoleL.value = u[N - 2] / R * 0.985; MTP.c.copy(C); MTP.af = af; MTP.built = true; MTP.regen++; }
+// once a frame, after the moon has moved (ORB.moonDir and ORB.moonD are this frame's)
+function mtpUpdate(dt) { const alt = ORB.moonD, on = alt < MTP.on && !!ORB.moonDir && !Q.has('noterrain');
+  if (!on) { if (MTP.mesh.visible) { MTP.mesh.visible = false; moon.material.uniforms.uHoleL.value = 0; MTP.built = false; log('MOON: terrain sheet off, ' + Math.round(alt / 1000) + ' km up'); } return; }
+  const af = 1 - mtSS(alt, MTP.full, MTP.on); MTP.t -= dt;
+  const moved = MTP.built ? Math.acos(Math.min(1, MTP.c.dot(ORB.moonDir))) * MOON_R : 1e9;
+  if (!MTP.built || (MTP.t <= 0 && (moved > Math.max(12, alt * 0.01) || Math.abs(af - MTP.af) > 0.004))) { MTP.t = MTP.every; mtpBuild(_mt3.copy(ORB.moonDir), af); }
+  if (!MTP.mesh.visible) { MTP.mesh.visible = true; log('MOON: terrain sheet on, ' + Math.round(alt / 1000) + ' km up, ' + (MTP.N - 1) * (MTP.N - 1) * 2 + ' triangles out to ' + Math.round(MTP.L / 1000) + ' km'); } }
+{ const f = updatePlanet; updatePlanet = function (t) { const r = f(t); mtpUpdate(1 / 60); return r; }; }
+// height of the ground (m over the datum) under a point in Shilo's frame, and that point's height over it
+function moonAlt(p) { _mt1.copy(p).sub(ORB.moon); const len = _mt1.length(); _mt1.multiplyScalar(1 / len).applyQuaternion(_mt2q.copy(moon.quaternion).invert()); return len - MOON_R - mtH(_mt1.x, _mt1.y, _mt1.z); }
+const _mt2q = new THREE.Quaternion();
+if (Q.has('debug')) window.__mt = { MTP, MT, mtH };
 
 // ===== 05_geom.js =====
 // ---------- geometry helpers: merged parts per material keep draw calls low ----------
@@ -776,7 +862,18 @@ function buildGidon(o = {}) {
     k.add('suit', bbox(0.5, 0.36, 0.3, 0.08), [0, 0.98, -2.08]); k.add('suit', bbox(0.2, 0.12, 0.2, 0.04), [0, 1.1, -2.1]);
     k.add('ord', new THREE.SphereGeometry(0.17, 14, 10), [0, 1.25, -2.12]);
     k.add('black', new THREE.SphereGeometry(0.176, 12, 6, Math.PI * 1.16, Math.PI * 0.68, Math.PI * 0.34, Math.PI * 0.24), [0, 1.25, -2.12]);
-    k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]); }
+    k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]);
+    /* CB (Tov, CA flight, looking across at Shofar Two: "more detail inside his cockpit"): a floor, side consoles with lit screens and lamps, an instrument panel with three displays
+       and a sight glass, stick and throttle with the pilot's arms on them, seat rails and an avionics shelf behind the seat. All in materials the hull already uses, so no new draw calls. */
+    k.add('gunDark', bbox(1.5, 0.05, 3.3, 0.02), [0, 0.875, -2.25]);
+    for (const sx of [-1, 1]) { k.add('gunDark', bbox(0.2, 0.15, 1.5, 0.03), [sx * 0.62, 0.96, -2.3]); k.add('lensB', box(0.13, 0.012, 0.3), [sx * 0.62, 1.042, -2.62]); k.add('lensA', box(0.1, 0.012, 0.1), [sx * 0.62, 1.042, -2.3]);
+      for (let i = 0; i < 4; i++) k.add('steel', box(0.03, 0.03, 0.03), [sx * 0.62 + (i % 2 ? 0.04 : -0.04), 1.05, -2.02 + (i >> 1) * 0.08]);
+      k.add('steel', box(0.035, 0.56, 0.035), [sx * 0.2, 1.16, -1.74], [0.12, 0, 0]); k.add('suit', bbox(0.1, 0.1, 0.4, 0.03), [sx * 0.3, 1.02, -2.3], [0.25, sx * -0.35, 0]); }
+    k.add('gunDark', bbox(0.86, 0.32, 0.05, 0.02), [0, 1.0, -2.76], [0.18, 0, 0]);
+    for (const dx of [-0.27, 0, 0.27]) k.add(dx ? 'lensB' : 'lensA', box(0.2, 0.14, 0.012), [dx, 1.03, -2.728], [0.18, 0, 0]);
+    k.add('glass', box(0.26, 0.2, 0.012), [0, 1.27, -2.86], [-0.35, 0, 0]); k.add('gunDark', box(0.03, 0.12, 0.03), [0, 1.14, -2.86]);
+    k.add('black', new THREE.CylinderGeometry(0.018, 0.022, 0.2, 8), [0.06, 1.0, -2.46], [0.2, 0, 0]); k.add('black', bbox(0.07, 0.1, 0.12, 0.02), [-0.56, 1.08, -2.42]);
+    k.add('gunDark', bbox(0.74, 0.16, 0.5, 0.03), [0, 0.97, -1.36]); k.add('tek', bbox(0.24, 0.1, 0.3, 0.02), [-0.2, 1.08, -1.36]); k.add('lensA', box(0.05, 0.03, 0.012), [0.2, 1.0, -1.61]); k.add('lensB', box(0.05, 0.03, 0.012), [0.3, 1.0, -1.61]); }
   grp.add(k.build());
   if (RADK) { if (!MATS.radLive) MATS.radLive = M.radiator.clone(); const open = new THREE.Group(), panels = RADK.panels.map(([pk, px, rz]) => { const g = pk.build(); g.position.set(px, 0, 0); g.rotation.z = rz; open.add(g); return g; });
     grp.userData.rad = { open, fold: RADK.fold.build(), panels }; grp.add(open, grp.userData.rad.fold); radPose(grp.userData.rad, 0); }
@@ -2265,7 +2362,7 @@ function flight(dt) {
     else { const e = target.ent || target.obj.userData.ent, v = S.follow ? S.followSpd : e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05 && S.vel.length() < v - 8) boost = true;   /* boost only until the wanted speed is reached. It used to stay lit for any speed over 262, which sent the ship in at 500 m/s whatever the autopilot asked for and carried it through the slot. */ } }
   // COAST (build BR): engines cold, the stick turns the ship on gyros, the throttle becomes a cold-gas trim along the nose. Boost ends the coast with a burn.
   S.trim = 0; if (S.coast) { if (boost && !(typeof heatLocked === 'function' && heatLocked())) coastSet(false, 'boost'); else { boost = false; S.trim = thrAbs !== null ? (Math.abs(thrAbs - S.coastThr) > 0.08 ? clamp((thrAbs - S.coastThr) * 4, -1, 1) : 0) : thrD; S.thr = thrAbs !== null ? S.thr : S.coastKeep; } }
-  if (boost && typeof heatLocked === 'function' && heatLocked()) boost = false;   /* BR: no boost at the heat limit */
+  if (boost && typeof heatLocked === 'function' && heatLocked()) { boost = false; if (typeof boostDenied === 'function') boostDenied(); }   /* BR: no boost at the heat limit */
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
   if (S.lane) { S.assist = true; // carried along the lane
@@ -2619,7 +2716,7 @@ function updateLock(dt) { const e = missileTarget(), was = S.lock >= 1; S.lock =
   if (S.lock >= 1 && clockT - (S.lockBeep || 0) > 0.45) { S.lockBeep = clockT; sound.cue('mlock'); }   /* a steady beep for as long as the lock holds */
 }   /* rearming moved to the ground crew (10_world_life_crew.js), 7 Dec 2026 */
 function fireMissile() { if (S.dead || S.docked || S.lane) return;
-  if (S.msl <= 0) { say('No missiles left. Dock at Shilo to rearm.'); return; } const e = missileTarget(); if (!e || S.lock < 1) { say(e ? 'No lock yet' : 'No lock. Target a hostile ahead of you, inside 9 km.'); return; }
+  if (S.msl <= 0) { { const r = rearmAt(); say('No missiles left. Nearest rearm is ' + r.n + ', ' + (r.d < 2000 ? Math.round(r.d / 100) * 100 + ' metres' : Math.round(r.d / 1000) + ' kilometres') + '.'); }; return; } const e = missileTarget(); if (!e || S.lock < 1) { say(e ? 'No lock yet' : 'No lock. Target a hostile ahead of you, inside 9 km.'); return; }
   // Rounds alternate wings (Tov, AY flight 10 Dec 2026): each shot leaves from the wing opposite the last one, whatever the reload order, and the alternation carries on across reloads.
   const hung = RAILS.filter(m => m.visible), rail = hung.find(m => Math.sign(m.position.x) !== (S.mslLast || 1)) || hung[0]; if (rail) S.mslLast = Math.sign(rail.position.x); S.msl--; buzz(1, 300, true); S.kick = Math.max(S.kick || 0, 1.6);   /* a hard shudder as the missile leaves, stronger than a gun shot (was 0.7 until 7 Dec 2026, too light to notice) */ if (rail) rail.visible = false; const p = (rail ? rail.position.clone() : new THREE.Vector3(0, -1, 0)).applyQuaternion(S.q).add(S.pos);
   flash(p, 5, 0xffd9a0, 0.25); spark(p, 30, 16, 0xffb070, 1.2);   /* a flash and a puff of smoke at the rail, on the side it left from */ const side = rail && rail.position.x < 0 ? 'left' : 'right';
@@ -3827,7 +3924,7 @@ if (Q.has('debug')) window.__yeh = { YB, yInside, yClear, yDepart, site: SITE_YE
 // ---------- CA: Mitzpe, a small base on the moon, with two shuttles (Tov, 17 Dec 2026: "add a small moon base with a couple of shuttles") ----------
 // The base sits on the moon's surface and turns and travels with it. Two shuttles fly circuits from its pads: straight up, out over the plain, round and back down.
 // Near the base the moon's "Terrain. Pull up." floor comes down from 3,000 m to MB.low m, so you can fly in over it. No landing, fuel or arms here yet (first pass).
-const MB = { dir: new THREE.Vector3(0.3, 0.25, 0.92).normalize(), low: 250, near: 3000, far: 12000, lap: 300, park: 45, shot: 40, obj: null, sh: [], q: new THREE.Quaternion(), p: new THREE.Vector3(), d: 1e9, said: false };
+const MB = { dir: MT.B.clone(), low: 250, near: 3000, far: 12000, lap: 300, park: 45, shot: 40, obj: null, sh: [], q: new THREE.Quaternion(), p: new THREE.Vector3(), d: 1e9, said: false };
 function buildMoonBase() { const k = new Kit();
   k.add('stnDark', new THREE.CylinderGeometry(330, 340, 6, 48), [0, 3, 0]);                                   // the apron
   for (const x of [-120, 120]) { k.add('hangar', new THREE.CylinderGeometry(46, 46, 1.2, 32), [x, 6.6, 0]); k.add('hazard', new THREE.TorusGeometry(47, 1.6, 6, 40).rotateX(Math.PI / 2), [x, 7, 0]); }   // two pads
@@ -3888,8 +3985,8 @@ function moonBaseUpdate(dt) { const g = MB.obj, mq = moon.quaternion;
     s.o.position.copy(s.l).applyQuaternion(g.quaternion).add(g.position); s.o.quaternion.copy(g.quaternion).multiply(s.q); s.c.note = s.t >= fly ? 'On the pad at Mitzpe' : e < 0.5 ? 'Outbound from Mitzpe' : 'Returning to Mitzpe'; }
   // the terrain floor comes down as you near the base
   const up = _mb1.copy(S.pos).sub(moon.position), alt = up.length() - MOON_R; MB.d = S.pos.distanceTo(MB.p);
-  const ground = Math.sqrt(Math.max(0, MB.d * MB.d - alt * alt)); ORB.floor = MB.low + (3000 - MB.low) * THREE.MathUtils.smoothstep(ground, MB.near, MB.far);
-  if (MB.d < 20000 && !MB.said) { MB.said = true; log('MOON BASE: Mitzpe in sight, ' + (MB.d / 1000).toFixed(1) + ' km; terrain floor ' + Math.round(ORB.floor) + ' m here'); } if (MB.d > 40000) MB.said = false; }
+  /* CB: the ground is real now (04_planet.js), so the flat 3,000 m floor and its dip to 250 m over the base are gone; Mitzpe stands on a level plain 4 km across */
+  if (MB.d < 20000 && !MB.said) { MB.said = true; log('MOON BASE: Mitzpe in sight, ' + (MB.d / 1000).toFixed(1) + ' km; you are ' + Math.round(ORB.moonD) + ' m over the ground'); } if (MB.d > 40000) MB.said = false; }
 { const f = updateRings; updateRings = function (dt) { f(dt); moonBaseUpdate(dt); }; }
 
 // ===== 12_displays.js =====
@@ -3988,7 +4085,7 @@ function drawHud() { const g = hudG; g.clearRect(0, 0, 1024, 1024); g.strokeStyl
   if (RWR.lvl >= 2 && !S.dead) { const m3 = RWR.lvl === 3; if (!m3 || (clockT * 5 | 0) % 2 === 0) { g.font = "700 " + (m3 ? 44 : 30) + "px Oxanium, sans-serif"; g.fillStyle = m3 ? '#ff3b30' : '#ffb347'; g.fillText(m3 ? 'MISSILE' : 'GUNS ON YOU', 512, 150); } g.fillStyle = '#7fd0ff'; }
   // missile status under the target readout: the pilot has to be able to see why a missile will or will not go
   if (target && !tHome && !S.docked && !S.dead) { const te = target.ent || target.obj.userData.ent, foe = te && !te.dead && (te.fac === 'mid' || S.rogue) && te.kind !== 'station', ok = foe && missileTarget(); g.font = "700 24px Oxanium, sans-serif"; let t, col = '#7fd0ff';
-    if (!foe) { t = 'MSL ' + (S.msl ?? 0) + '   SAFE: NOT A HOSTILE'; col = 'rgba(127,208,255,0.55)'; } else if (!(S.msl > 0)) { t = 'MSL 0   REARM AT SHILO'; col = '#ffb347'; }
+    if (!foe) { t = 'MSL ' + (S.msl ?? 0) + '   SAFE: NOT A HOSTILE'; col = 'rgba(127,208,255,0.55)'; } else if (!(S.msl > 0)) { { const r = rearmAt(); t = 'MSL 0   REARM AT ' + r.n.toUpperCase() + ' ' + Math.max(1, Math.round(r.d / 1000)) + ' KM'; } col = '#ffb347'; }
     else if (!ok) { t = 'MSL ' + S.msl + '   NO LOCK: NOSE ON TARGET, INSIDE 9 KM'; col = '#ffb347'; }
     else if (S.lock < 1) { t = 'MSL ' + S.msl + '   LOCKING'; col = '#ffb347'; g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(412, 284, 200, 12); g.fillStyle = col; g.fillRect(412, 284, 200 * S.lock, 12); }
     else { t = 'MSL LOCK   ' + (renderer.xr.isPresenting ? 'CLICK RIGHT STICK' : 'Q OR ENTER') + ' TO FIRE'; col = '#ff3b30'; if ((clockT * 4 | 0) % 2 === 0) { g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(290, 249, 444, 30); } }
@@ -4136,7 +4233,7 @@ function drawScreens() {
     t.needsUpdate = true; }
   { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px Oxanium"; g.fillStyle = DIM; g.fillText('SHOFAR 1  STATUS', 14, 28);
     const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Guns', S.gunE, '#7fd4ff'], ['Boost', S.boost, AM]];
-    bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Exo2'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); });
+    bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Exo2'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); if (n === 'Boost' && EW.heatLock) { g.fillStyle = (clockT % 1) < 0.6 ? '#ff5040' : '#7a2018'; g.font = '700 18px Oxanium'; g.fillText('HEAT LOCK', 208, y); g.fillRect(14, y + 10, 300, 3); } });   /* CB: why boost is dead, beside its bar */
     g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px Oxanium"; // the first three tiles are touch buttons in the headset (12_point.js): radar on or off, radar range, jammer
     [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? (EW.mode === 'spot' ? 'SPOT ' + EW.band : 'BARRAGE') : 'OFF', S.jam], ['ASSIST', S.coast ? 'COAST' : S.assist ? 'ON' : 'OFF', !S.assist || S.coast], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
@@ -5073,13 +5170,13 @@ const pwHome = why => { if (typeof PW === 'undefined' || !pwUp()) return; const 
 { const f = ewtEnd; ewtEnd = function (why) { if (tacLive()) tacReport(why); tacTugClear(); return f.apply(this, arguments); }; }
 { const f = reset; reset = function () { const r = f.apply(this, arguments); if (typeof PW !== 'undefined' && pwUp() && PW.e.obj.position.distanceTo(S.pos) > 30000) pwHome('recovered at Shilo with you'); return r; }; }
 // ----- the TRAIN panel: a TACTICAL row and its settings. The list is redrawn here; the brief card (12_xtrain_brief.js) still draws over it. -----
-const TRN_T = (() => { const B = [], bw = 205;
-  EWT_LIST.filter(x => x[0]).forEach(([id, n], i) => B.push([id, 20 + i * 217, 108, bw, 76, n.split(':')[0], n.split(': ')[1].split(' (')[0]]));
-  RNG_LIST.forEach(([id, n], i) => B.push([id, 20 + (i % 4) * 217, 226 + Math.floor(i / 4) * 86, bw, 76, 'RANGE ' + id.slice(1), n.split(': ')[1].split(' (')[0]]));
-  TAC_LIST.forEach(([id, n], i) => B.push([id, 20 + (i % 4) * 217, 438 + Math.floor(i / 4) * 78, bw, 70, 'TACTICAL ' + id.slice(1), n.split(': ')[1].split(' (')[0]]));
-  B.push(['dchase', 454, 516, bw, 70, 'CHASE DRONE', 'Find it, guns'], ['dthreat', 671, 516, bw, 70, 'THREAT DRILL', 'Lock + missile']);   /* build BZ: the test card's two drills */
-  B.push(['twing', 20, 598, bw, 58, '', ''], ['tdmg', 237, 598, bw, 58, '', ''], ['tpil', 454, 598, bw, 58, '', ''], ['tagain', 671, 598, bw, 58, 'AGAIN', '']);
-  B.push(['ins', 20, 664, 280, 58, 'INSTRUCTOR', ''], ['end', 312, 664, 280, 58, 'END TRAINING', 'BACK TO SHILO'], ['close', 604, 664, 276, 58, 'CLOSE', '']); return B; })();
+const TRN_T = (() => { const B = [];
+  /* CB (Tov, CA flight: "the training menu is really lopsided"): every row now fills the panel's width, so rows of 4, 3 and 2 buttons all end on the same margins */
+  const row = (items, y, h) => { const n = items.length, w = (860 - (n - 1) * 12) / n; items.forEach(([id, lab, sub], i) => B.push([id, Math.round(20 + i * (w + 12)), y, Math.round(w), h, lab, sub])); };
+  const sub = n => n.split(': ')[1].split(' (')[0], E = EWT_LIST.filter(x => x[0]).map(([id, n]) => [id, n.split(':')[0], sub(n)]), R = RNG_LIST.map(([id, n]) => [id, 'RANGE ' + id.slice(1), sub(n)]), T = TAC_LIST.map(([id, n]) => [id, 'TACTICAL ' + id.slice(1), sub(n)]);
+  row(E, 102, 66); row(R.slice(0, 4), 204, 64); row(R.slice(4), 274, 64); row(T.slice(0, 3), 374, 64); row(T.slice(3), 444, 64);
+  row([['dchase', 'CHASE DRONE', 'Find it, guns'], ['dthreat', 'THREAT DRILL', 'Lock + missile'], ['tagain', 'AGAIN', ''], ['ins', 'INSTRUCTOR', '']], 544, 60);   /* build BZ: the test card's two drills */
+  row([['twing', '', ''], ['tdmg', '', ''], ['tpil', '', '']], 612, 54); row([['end', 'END TRAINING', 'BACK TO SHILO'], ['close', 'CLOSE', '']], 674, 56); return B; })();
 const tacLabel = k => k === 'twing' ? 'WINGMAN ' + (TAC.wing ? 'ON' : 'OFF') : k === 'tdmg' ? (TAC.practice ? 'PRACTICE' : 'LIVE DAMAGE') : k === 'tpil' ? 'PILOTS ' + TAC.pil.toUpperCase() : k === 'ins' ? 'INSTRUCTOR ' + (INS.on ? 'ON' : 'OFF') : k === 'dchase' ? 'CHASE DRONE' : k === 'dthreat' ? 'THREAT DRILL' : null;
 const TAC_FOOT = { twing: 'Shofar Two flies the tactical range with you when this is on. Off, you go alone.', tdmg: 'LIVE: their rounds and missiles hurt. PRACTICE: their hits are logged and do no damage, to you or to Two.',
   tpil: 'Raider pilots: MIXED is 40% rookie, 40% regular, 20% veteran. Or pick one level for every raider. Drones always fly like rookies.', tagain: 'Fly the last tactical scenario again with the same start.',
@@ -5091,13 +5188,13 @@ const TAC_FOOT = { twing: 'Shofar Two flies the tactical range with you when thi
     const g = trnG; g.clearRect(0, 0, 900, 900); g.fillStyle = 'rgba(4,10,16,0.93)'; g.fillRect(0, 0, 900, 900); g.strokeStyle = '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, 896, 896);
     g.textAlign = 'left'; g.fillStyle = '#ffb347'; g.font = '700 40px Oxanium, sans-serif'; g.fillText('TRAINING', 22, 52);
     g.fillStyle = '#8fa2b4'; g.font = '600 22px Exo2, sans-serif'; g.fillText(EWT.id ? 'Flying: ' + ewtName(EWT.id) : 'Pick a flight to read its brief.', 250, 48);
-    g.fillStyle = '#cfe6f5'; g.font = '700 22px Oxanium, sans-serif'; g.fillText('EW TRAINING, NEAR SHILO', 22, 98); g.fillText('EW RANGE, 320 KM OUT', 22, 216); g.fillText('TACTICAL RANGE AT GILGAL: NO FRIENDLIES', 22, 428);
+    g.fillStyle = '#cfe6f5'; g.font = '700 22px Oxanium, sans-serif'; g.fillText('EW TRAINING, NEAR SHILO', 22, 94); g.fillText('EW RANGE, 320 KM OUT', 22, 196); g.fillText('TACTICAL RANGE AT GILGAL: NO FRIENDLIES', 22, 366); g.fillText('DRILLS AND SETTINGS', 22, 536);
     for (const [k, x, y, w, h, lab0, sub] of TRN_T) { const hot = hk === k, cur = EWT.id === k, tog = k === 'ins' ? INS.on : k === 'twing' ? TAC.wing : k === 'tdmg' ? TAC.practice : k === 'tpil' ? TAC.pil !== 'mixed' : false, on = cur || tog, lab = tacLabel(k) || lab0;
       const dim = k === 'tagain' && !TAC.last; g.globalAlpha = dim ? 0.4 : 1;
-      g.fillStyle = on ? (cur ? 'rgba(255,179,71,0.3)' : 'rgba(95,224,138,0.22)') : 'rgba(14,26,36,0.95)'; g.fillRect(x, y, w, h); g.strokeStyle = hot ? '#ffffff' : on ? (cur ? '#ffb347' : '#5fe08a') : k === 'end' ? '#ff8a7a' : (k[0] === 't' && k.length > 2) || k[0] === 'd' ? '#c9a2ff' : '#6fc8ff'; g.lineWidth = hot ? 6 : 3; g.strokeRect(x, y, w, h);
+      g.fillStyle = on ? (cur ? 'rgba(255,179,71,0.3)' : 'rgba(95,224,138,0.22)') : 'rgba(14,26,36,0.95)'; g.fillRect(x, y, w, h); g.strokeStyle = hot ? '#ffffff' : on ? (cur ? '#ffb347' : '#5fe08a') : k === 'end' ? '#ff8a7a' : (k[0] === 't' && k.length > 2) || k[0] === 'd' || k === 'ins' ? '#c9a2ff' : '#6fc8ff'; g.lineWidth = hot ? 6 : 3; g.strokeRect(x, y, w, h);
       const s2 = k === 'tagain' ? (TAC.last ? ewtName(TAC.last).replace('Tactical', 'T') : 'nothing flown yet') : sub;
-      g.textAlign = 'center'; g.fillStyle = on ? (cur ? '#ffb347' : '#9fe0a0') : '#e3eef6'; g.font = '700 ' + (lab.length > 13 ? 23 : 27) + 'px Oxanium, sans-serif'; g.fillText(lab, x + w / 2, y + (s2 ? 31 : 38));
-      if (s2) { g.font = '600 18px Exo2, sans-serif'; g.fillStyle = '#8fa2b4'; let t = s2; while (g.measureText(t).width > w - 16 && t.length > 4) t = t.slice(0, -2); g.fillText(t === s2 ? t : t + '...', x + w / 2, y + 54); } g.globalAlpha = 1; }
+      g.textAlign = 'center'; g.fillStyle = on ? (cur ? '#ffb347' : '#9fe0a0') : '#e3eef6'; { let fs = 27; g.font = '700 27px Oxanium, sans-serif'; while (g.measureText(lab).width > w - 18 && fs > 16) { fs--; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; } } g.fillText(lab, x + w / 2, y + Math.round(h * (s2 ? 0.44 : 0.64)));
+      if (s2) { g.font = '600 18px Exo2, sans-serif'; g.fillStyle = '#8fa2b4'; let t = s2; while (g.measureText(t).width > w - 16 && t.length > 4) t = t.slice(0, -2); g.fillText(t === s2 ? t : t + '...', x + w / 2, y + Math.round(h * 0.8)); } g.globalAlpha = 1; }
     const gid = hk && (EWT_GOAL[hk] || TAC_FOOT[hk]) ? hk : EWT.id && EWT_GOAL[EWT.id] ? EWT.id : null; g.textAlign = 'left';
     if (gid) { g.fillStyle = '#ffb347'; g.font = '700 24px Oxanium, sans-serif'; g.fillText(TAC_FOOT[gid] ? (tacLabel(gid) || 'AGAIN') : ewtName(gid).toUpperCase(), 22, 758); g.fillStyle = '#cfe6f5'; g.font = '500 23px Exo2, sans-serif';
       const words = (TAC_FOOT[gid] || EWT_GOAL[gid]).split(' '), lines = ['']; for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (g.measureText(t).width > 850) lines.push(w); else lines[lines.length - 1] = t; }
@@ -5231,7 +5328,7 @@ const VG_W = s => new Set(s.split(' '));
 const VG_VERB = VG_W('target track activate drop show stop open close jam mute set request check next previous start end restart record tick fault skip recentre fly back');
 const VG_CTRL = VG_W('confirm cancel repeat help');
 const VG_SYS = VG_W('jammer radar emcon warning comms list page guide captions camera card row note snapshot keyboard training instructor brief seat flight range ew');
-const VG_CON = VG_W('hostile threat friendly unknown wing all shilo yehoshua fighter ship');   /* yehoshua joined after the BA flight (Tov, 11 Dec 2026) */
+const VG_CON = VG_W('hostile threat friendly unknown wing all shilo yehoshua gilgal mitzpe fighter ship');   /* yehoshua joined after the BA flight (Tov, 11 Dec 2026) */
 const VG_ADJ = VG_W('nearest farthest highest fastest locking attacking closing newest');
 const VG_JAM = VG_W('spot barrage search track link seeker');
 const VG_STATE = VG_W('on off auto active passive');
@@ -5264,7 +5361,7 @@ function vgRows(adj, cls) { let rows = tracks().filter(r => vgIs(r, cls)); const
   if (adj === 'locking') rows = rows.filter(r => L.has(r.c)); else if (adj === 'attacking') rows = rows.filter(r => r.onYou); else if (adj === 'closing') rows = rows.filter(r => (r.clos ?? 0) > 1);
   const k = { farthest: r => -r.rng, fastest: r => -vgSpeed(r.c), closing: r => -r.clos, newest: r => -(VG.seen.get(r.c) ?? 0), highest: r => (L.has(r.c) ? 0 : r.onYou ? 1e6 : (r.clos ?? 0) > 1 ? 2e6 : 3e6) + r.rng }[adj] || (r => r.rng);
   return rows.sort((a, b) => k(a) - k(b) || a.rng - b.rng); }
-const VG_SHIP = { shilo: () => station, yehoshua: () => yehoshua };   /* the ships voice names: select / find / target / track Shilo or Yehoshua */
+const VG_SHIP = { shilo: () => station, yehoshua: () => yehoshua, gilgal: () => GILGAL, mitzpe: () => MB.obj };   /* CB: Gilgal and Mitzpe by name */   /* the ships voice names: select / find / target / track Shilo or Yehoshua */
 function vgPick(adj, cls) { if (VG_SHIP[cls]) { const o = VG_SHIP[cls](); return CONTACTS.find(c => c.obj === o && c.obj.visible) || null; } const r = vgRows(adj, cls)[0]; return r ? r.c : null; }
 function vgStep(cls, dir) { const rows = vgRows(null, cls); if (!rows.length) { say('No ' + cls + ' on the list'); return; } const i = rows.findIndex(r => r.c === target); listSelect(rows[((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + rows.length) % rows.length].c, true); }
 function vgJamAt(c) { if (!c) { say('No such ship on the list'); return; } const m = (EW.em || []).find(x => x.c === c), b = m ? ewBandOf(m.letter) : null; if (!b) { say('No radar heard from ' + known(c).name + ' to jam'); return; } ewSet('spot', b, 'voice: ' + known(c).name); }
@@ -5584,7 +5681,7 @@ Rules:
 // ----- the live picture -----
 function aiState() { const L = []; const t = (f, d = '') => { try { return f(); } catch (e) { return d; } };
   L.push('Flight time: ' + t(() => Math.round(clockT / 60) + ' min', '?'));
-  L.push('Player: ' + t(() => S.dead ? 'shot down, respawning' : S.docked ? (S.dockAt === 'yeh' ? 'docked in Yehoshua refit bay' : S.dockAt === 'rng' ? 'docked at Gilgal range station, pad one' : 'docked in Shilo fighter bay, pad ' + PAD_WORD[BAY.my]) : insideBay(S.pos, 0) ? 'inside Shilo fighter bay, flying' :
+  L.push('Player: ' + t(() => S.dead ? 'shot down, respawning' : S.docked ? (S.dockAt === 'yeh' ? 'docked in Yehoshua refit bay' : S.dockAt === 'rng' ? 'docked at Gilgal range station, pad one' : S.dockAt === 'mzp' ? 'landed at Mitzpe Base on the moon, pad three' : 'docked in Shilo fighter bay, pad ' + PAD_WORD[BAY.my]) : insideBay(S.pos, 0) ? 'inside Shilo fighter bay, flying' :
     'flying, ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(1) + ' km from Shilo, ' + Math.round(S.vel.length()) + ' m/s', '?'));
   L.push('Player docking clearance at Shilo: ' + t(() => BAY.cleared ? 'cleared, pad ' + PAD_WORD[BAY.my] : 'none', '?'));
   L.push('Player target: ' + t(() => target ? known(target).name : 'none', 'none') + '. Shields ' + t(() => Math.round(S.shield * 100) + '%', '?'));
@@ -5699,6 +5796,7 @@ async function aiTalk(heard, unclear) { if (AI.talkBusy) { say('Shilo Control is
     AI.hist.push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) }); if (AI.hist.length > 12) AI.hist.splice(0, AI.hist.length - 12);
     log('AI TALK' + (unclear ? ' (not understood)' : '') + ': "' + heard + '" -> ' + (i >= 0 ? 'action ' + labels[i] : out.reply ? 'reply' : 'no answer'));
     if (i >= 0) { const o = opts[i]; radioQ.length = 0; radioId(typeof o.r === 'function' ? o.r() : o.r); return; }   /* the game's own clearance and recorded answer */
+    if (unclear && !out.reply && typeof noteSave === 'function') { noteSave(950 + (AI.unN = (AI.unN || 0) + 1), heard, 'no station could use it'); return; }   /* CB: a phrase nobody could use is kept for Claude */
     if (out.reply) { aiLine('ctlA', out.reply.slice(0, 300), true); aiConv('shilo'); }
   } finally { AI.talkBusy = false; } }
 { const f = vcRun; vcRun = function (alts, why) { const m = f(alts, why); if (m && !m.refuse) return m;
@@ -5732,12 +5830,12 @@ function aiStatus() { const el = $('aistat'); if (!el) return; const avg = AI.ms
 if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => aiRefill(), talk: t => aiTalk(t), opts: () => aiShiloOptions().list.map(o => o.label), radio: () => ({ q: radioQ.map(x => x.text || x.id), cur: radioCur && (radioCur.text || radioCur.id) }) };
 
 // ===== 12_zbrief.js =====
-// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT, BW, BX, BY, BZ and CA) =====
+// ===== THE DESIGN BRIEF THAT TRAVELS WITH THE BUILD (build BK, 12 Dec 2026; rewritten for BL, BM, BU, BS, BT, BW, BX, BY, BZ, CA and CB) =====
 // Tov, 12 Dec: the Claude that answers in the cockpit is another instance with no memory of the design work, so "the pass-thru reading material
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for build CA, 18 Dec 2026. BZ flew in the headset on 17 Dec for 34 minutes, out to the moon. CA is BZ plus the fixes from that flight, and what Tov asked for during and after it: time compression, Mitzpe moon base with shuttles, a mass driver, a mine and defences, the ship's name plate moved behind the throttle, and the CONTROLS card on two pages)
+DESIGN BRIEF (written by the designer for build CB, 18 Dec 2026. CA flew in the headset on 17 Dec for 33 minutes: the moon, Mitzpe, the tactical range and two dockings at Gilgal. CB is CA plus what Tov chose after that flight: a larger moon with mountains and a canyon, Mitzpe as a place to talk to and land at, a wingman who flies plain-English flight plans written by the AI, three radio channels, and nine fixes from the flight and from your own review of it)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, at 100% VR resolution since 10 Dec (BX adds an 88% choice that matches the Quest 3S panel). He is the only pilot; every flight is a test flight. The test card that hung on the cockpit glass was removed in BZ at his request (15 Dec); its chase drone and threat drill are on the TRAIN menu and on voice.
@@ -5746,6 +5844,10 @@ DESIGN BRIEF (written by the designer for build CA, 18 Dec 2026. BZ flew in the 
 - Combat design has not started. Heat, radar cross-section, gun, signature, wingman (AI_TAC) and raid numbers are first pass and expected to change.
 
 2. What the last flights showed
+- 17 Dec, build CA (headset, 33 min, 88% VR resolution, buffer 3660 x 1844). Median 33 fps (lowest tenth 28), GPU 8.4 ms. Moon approach from 45 to 20 km: 31 fps, GPU 10.4 ms (BZ: 19-20 fps and 25-28 ms at 100% resolution, so the resolution change confounds the shader gain). Over Mitzpe 29 median, lowest 23. Back at Shilo with the wingman 24-33 at about 1,500 draws. Cost $0.429 for 38 calls, 0 raid commander calls (BZ: 40 and $0.661). Voice was on: 39 phrases, 13 ignored. Time compression used 6 times and dropped by the game for ring rocks, a raider within 40 km and a hull within 5 km. T1 and T2 won by missile. Guns 258 shots, 0 hits, most of them at a range buoy that took no hits by design. Two dockings at Gilgal. No Mitzpe probe came (he stayed 4 minutes). No collisions and no CLIP lines.
+- CA wingman: joined from Shilo, held 0-3 m off his slot at 200 m and at 20 m; stop, radiators out, status and return home all worked. "Fly a racetrack pattern" was refused as unable. A stop order while Tov flew on left him at rest 8 km behind within seconds.
+- CA faults: the hand save 19 s after the flight did not wait for your review, so the zip Tov sent first had none; your review said the moon was never reached and no TIME line existed, because the digest dropped MOON BASE, TIME and SKY lines; "Mitzpe, request landing" three times had no station to answer; "Shilo, request landing" near Gilgal got a Gilgal clearance; "track" missed Shilo (see low, shield up), Yoav (yoga), Gilgal (go go, Yulgau) and moonbase; TIME was refused 12 times 35 km from Gilgal for a raider within 40 km and Tov read it as broken; boost was heat-locked from 1735 to 1855 s and he read that as broken too; notes spoken on the X button without the word Claude went to Shilo Control as unclear commands.
+- CA notes from Tov: he wants to talk to Mitzpe base; ice caps for the planet; the TRAIN menu is lopsided; "Am I hitting the target?" at the radar buoy; the rearm prompt should name the nearest of Shilo, Yehoshua and the range; more detail inside Shofar Two's cockpit; over Mitzpe he said "this is really cool". After the flight: "I want Claude to control the wingman and obey my orders, even if spoken in plain english", "And more complicated commands?", and three radio channels (General, Traffic, Tactical).
 - 17 Dec, build BZ (headset, 34 min, 100% VR resolution). Median 34 fps (lowest tenth 27), GPU 7.8 ms, draws median 160 (BY: about 200 in open space and 2,200-3,100 with the fleet in view). Far views held 4-25 points and 12-14 pictures all flight and no fault showed, so the BZ fix for the fleet-in-view rate worked. First four minutes near Shilo 24-29 fps (GPU 11-15 ms); open space 33-37; at the moon, 45 km off its surface from 1675 s, 19-20 fps with GPU 25-28 ms at only 162 draws: the moon's surface shader was the cost.
 - BZ faults: the start-page voice box was unticked ("voice commands off" at 59 s), so there was no hands-free voice all flight, no wingman, and Tov's ten voice clips had no transcript ("I'm not getting through to Claude", "The voice commands are not working"). The page was closed without ending the flight, so no review was written and the record was recovered. Edge had lost its permission for the Shofar folder, so the record went to plain Downloads. The raid commander made 40 plans while Tov was 50-250 km from every raider ($0.661 for 62 calls). Controllers dropped six times between 1835 and 1888 s.
 - BZ notes from Tov (clips transcribed after the flight): "is there a way to speed up time?" and "I want the next build to have the time compression capability, maybe a button on the panel"; the CONTROLS text is vertically very tight; the gold name plate should be bolted to the panel right behind the throttle; when the camera tracks a target at long range the target should be scaled to that distance; "I do want to be able to fly across the surface of the moon". He reached the moon on the cruise engine (key C, 1,400 m/s).
@@ -5764,15 +5866,15 @@ DESIGN BRIEF (written by the designer for build CA, 18 Dec 2026. BZ flew in the 
 
 3. Open issues
 - Frame rate: Tov's goal is 36 fps as the target and 30 as the floor (the headset over Link gives 36 or 72). BY held 31-34 in open space and docked at Shilo, and fell to 21-23 on Shilo's approach, on Yehoshua's pad and with the fleet in view from far off. BZ's far views address the last of those; the approach and Yehoshua's pad are still open.
-- Moon: reachable on the cruise engine (1,400 m/s) and now with time compression. CA puts Mitzpe base on it with defences. Landing, fuel, arms and training there, a moon orbit and gravity are approved ideas with no build yet. Promised for the build after CA: a larger moon with mountains and valleys Tov can fly along, with terrain made only where he looks, and the moon's orbit moved out to suit.
+- Moon: CB makes it 60 km in radius with real ground (section 4k). Mitzpe has landing, missiles and hull repair. Still ideas with no build: training round the moon, a moon orbit under gravity, landing anywhere on the surface.
 - Target camera: Tov wants a tracked target at long range shown scaled to its distance (idea, no build yet).
 - Voice delay: pause wait 0.45 s, Whisper about 1.6 s, the AI 2-5 s for anything the fixed phrases miss, then Kokoro.
-- Wingman behaviour is still Tov's main interest: he wants to tell him anything and see a fitting move.
+- Wingman behaviour is still Tov's main interest. CB lets the AI write him a flight plan from building blocks (section 4k); no plan has flown in the headset yet.
 - Fighter look: first refit is in BM; the raider Orev is unchanged.
 - XR session start time (37-61 s) and missing haptics, both unexplained.
 - Raiders are hard to hit with guns; whether that is good difficulty or a tracking fault is undecided.
 - Combat design has not started.
-- Still open from BY and BZ: Shilo final approach and Yehoshua's pad at 23 fps; the first minutes near Shilo at 24-29 fps. The wingman fixes, new voice words and radiator slide of BZ are still unflown because voice was off.
+- Still open: Shilo final approach and Yehoshua's pad at 23 fps; the first minutes near Shilo at 24-29 fps; over Mitzpe 29 with lows of 23 (CA, before the terrain of CB). BZ's new voice words and radiator slide have had little flying.
 - The live notebook has not carried a designer note in flight yet (Tov has to write "flying now" in the thread first).
 
 4. New in BR: heat, radiators, coast and radar cross-section (Tov asked 13 Dec after comparing the stealth play with F-117A: space has no terrain or altitude, so he wanted more for the pilot to manage)
@@ -5866,6 +5968,20 @@ DESIGN BRIEF (written by the designer for build CA, 18 Dec 2026. BZ flew in the 
 - Star field: Tov asked whether it should rotate; it already turns with Shilo's 90-minute orbit, and he said to leave it (17 Dec).
 - Not yet verified in the headset: everything in this section.
 
+4k. New in CB (Tov, 17 Dec: "All nine fixes plus the moon"; "Can Claude be my wingman?"; three radio channels: "put it into CB, please")
+- The moon is 60 km in radius (was 22) and its orbit is 592 km from Gilad's centre (was 519), so it passes about 131 km from the tactical range at its nearest. The ground is real: rolling swells, craters, two ranges of parallel ridges (to 2,600 m and 1,700 m) and the Rift, a canyon 1,400 m deep and about 2 km wide on its floor that runs right round the moon and passes 12 km from Mitzpe. Mitzpe stands on a level plain 4 km across. Below 45 km a terrain sheet of 15,488 triangles is built round him and rebuilt as he moves (log "MOON: terrain sheet on/off"); ?noterrain turns it off. He is held 35 m over the ground; closing on it faster than 45 m/s costs shield and armour (log "MOON: terrain strike at N m/s"). His ship now rides with the moon's turning as well as its travel. Report fps and GPU ms by place (the count block has "frame rate by place"), every terrain strike, how low he flew ("moon: lowest N m"), and whether he found and flew the Rift. Only Tov can say how the ground looks.
+- Mitzpe is a station now. "Mitzpe, ..." (also Mitzpah, Mitzpere, Moon base, Moon) reaches a live AI controller with actions land, depart, status. "Mitzpe, request landing" inside 60 km gives clearance to pad three, the lit pad by the tank farm; under 10 m/s over the pad it takes him, the crew loads missiles and repairs the hull in about 14 s, and "request departure" lifts him off. Landing is refused while intruders are on the scope. Shofar Two circles overhead while he is down. Log lines start "MITZPE:". Report each landing try, how long the approach took, and what he said about it.
+- Landing and departure calls go to the station he names; with no name, to where he sits, the ship he tracks, or the nearest pad. Log "VOICE CMD: ... -> landing call to NAME (named / nearest pad or where you sit)". Report any call that reached the wrong place. New names: Yulgau for Gilgal, Yoshua for Yehoshua.
+- Wingman flight plans. For anything he asks Shofar Two to fly that the named orders do not cover, the AI answers order "route" with up to 16 steps: goto, leg, orbit, follow_rift, wait, report, engage, missile, radiators, radar, then join, station, cover or rtb, with a repeat count, a speed, what to do about hostiles (ignore, report, engage, rejoin) and a hull limit. The game flies the steps, keeps him off the ground and hulls, and fires only through the old engage and missile orders. Log "WINGMAN route: heard -> steps", "step n of m", "ended (why)". A stop order while Tov flies faster than 30 m/s in formation is read as "hold this offset". Report every route: the words, the steps chosen, whether they fit, how it ended, and any "unable".
+- Three radio channels. GENERAL carries ship chatter, TRAFFIC the controllers (Shilo Control, Range Control, Mitzpe, Yehoshua's deck) and the haulers they clear, TACTICAL Shofar Two and the warships during a raid. He listens on one (RADIO on the dash strip, the - key, "Computer, traffic channel", "channel two"). A call addressed to him, an answer to his own call, and everything on Tactical reach him on any channel. Naming a station tunes the radio (log "RADIO: channel NAME (auto)"). On Tactical no new chatter is ordered. At flight end one line counts lines heard and lines passed unheard per channel. Report the channel changes, whether the automatic tuning surprised him, and anything he says he missed.
+- Track by sound: "track" followed by a name is matched to the contact list by name, by a table of known mishearings, then by sound; it never goes to the radio. Log "VOICE CMD: ... -> track NAME (by name / by sound, N% alike)" or "VOICE TRACK: ... matched no contact". Gilgal and Mitzpe are track names. Report every wrong match.
+- Notes: a remark of six words or more with no command, no station and a note-like turn of phrase is kept as a design note (log "DESIGNER NOTE 9nn (heard without \"Claude\")"); a phrase no station could use is kept the same way. Say which of these were truly notes.
+- Time compression blocks for a raider only inside 15 km, or inside 40 km while it hunts him, and names it with its range; the reason is spoken once per 30 s and logged every time. Boost: "BOOST: locked by heat at N%", "BOOST: pressed while heat-locked", "BOOST: unlocked after N s", and HEAT LOCK shows red beside the boost bar. Report every TIME refusal with its named cause and whether a leftover exercise raider was the cause.
+- A save by hand waits up to 60 s for your review. Your digest keeps MOON, MOON BASE, MITZPE, TIME, BOOST, SKY, Gilgal and TACTICAL RESULT lines from the whole flight, and its count block adds frame rate by place and one line on the moon, Mitzpe, time compression, boost locks, terrain strikes and flight plans. Each 5 s frame line ends with "place NAME".
+- Smaller: the rearm prompt and the gunsight name the nearest of Shilo, Yehoshua, Gilgal and Mitzpe with its range; the TRAIN menu's rows all fill the panel's width; range buoys spark, ring and flash on a gun hit and count it (log "RANGE: gun hits on buoys N"); Gilad has an ice cap on each pole; every Gidon but his own has a cockpit floor, side consoles, three lit displays, stick, throttle and seat rails.
+- Wingman positions on a named ship or a scouting point used the wrong frame of reference before CB and were off by Tov's distance from Shilo; fixed. Report any station-keeping on a ship that looks wrong.
+- Not yet verified in the headset: everything in this section. The terrain's frame cost is the largest unknown.
+
 5. Carried from builds BM to BQ (flown once, in BY): keep watching these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
 - Other new wingman words: "land at Shilo", "commence landing", "proceed home" (rtb); "guns only" (log "guns only, missile orders refused", then "missile refused" if Tov orders one) and "missiles free"; "cease fire", "hold fire" (back to formation); an order's second half now counts even when it arrives before he has launched; "the Shofar Two" is heard as his name.
@@ -5929,6 +6045,9 @@ const PW_ACK = { join: ['Two, on your wing.', 'Two, rejoining.', 'Kibalti, Two, 
   splash: ['Two, splash one.', 'Two, splash one. {t} is down.'], lost: ['Two is hit. Ejecting!', 'Two, I am going down!'], far: ['Two, closing. {t} is out of jammer range.'] };
 function pwSay(kind, t, voice) { const L = PW_ACK[kind]; const i = (PW.said[kind] = ((PW.said[kind] || 0) + 1)) % L.length; aiLine(voice || 'wing', L[i].replace('{t}', pwSpoken(t) || 'the bandit'), true); }
 const pwSpoken = t => String(t || '').replace(/ \(visual\)/, '').replace(/^Unknown contact$/, 'the contact').replace(/^Midianite raider$/, 'the raider');   /* BK flight: he said "Unknown contact is mine" */
+// CB: where an object is in the world group's own coordinates (the frame S.pos and every fighter's position use). getWorldPosition alone is relative to the
+// pilot, because the world group is moved by -S.pos each frame; stations on a ship and scouting went wrong by the pilot's distance from the origin.
+function pwWP(o, out) { return o.getWorldPosition(out).sub(world.position); }
 function pwUp() { return PW.e && !PW.e.dead && !PW.e.gone; }
 function pwSpawn(how) { if (pwUp()) return true; if (clockT - PW.lostT < AI_TAC.wing.recall && PW.lostT > 0) { say('Shilo has no fighter for you yet: ' + Math.ceil(AI_TAC.wing.recall - (clockT - PW.lostT)) + ' s'); return false; }
   if (!PW.e) { const e = wingGidon('Shofar', 'שופר', '2', 2, 4102, true); e.pw = true; PW.rails = (e.obj.userData.rails || []).map(p => { const m = homerMesh('msl'); m.userData.flame.visible = false; m.position.set(...p); e.obj.add(m); return m; }); PW.e = e; PW.c = e.contact; e.contact.cls = 'Gidon fighter, 14 m, your wingman'; }
@@ -6017,7 +6136,7 @@ function pwFast(t, addressed) { if (addressed && aiReady() && !AI.bad && /^(?:pr
 // his flying: orders above, the fighter AI below for the fighting
 const _pwq = new THREE.Quaternion(), _pwp = new THREE.Vector3();
 function pwSlot(out) { const W = PW.slot || AI_TAC.wing, a = PW.anchor && PW.anchor.obj; if (!a) return out.set(W.right, W.up, W.back).applyQuaternion(S.q).add(S.pos);
-  a.getWorldPosition(_pwp); a.getWorldQuaternion(_pwq); return out.set(W.right, W.up, W.back).applyQuaternion(_pwq).add(_pwp); }
+  pwWP(a, _pwp); a.getWorldQuaternion(_pwq); return out.set(W.right, W.up, W.back).applyQuaternion(_pwq).add(_pwp); }
 // a ship, station or gate by name, for escort and scout ("Zevulun 72", "gate three", "Yehoshua")
 function pwPlace(name) { let n = String(name || '').toLowerCase().replace(/-/g, ' ').replace(/\b(one|two|three|four|five|six|seven|eight|nine)\b/g, w => PW_NUM[w]).replace(/(\d) (\d)\b/g, '$1$2').replace(/\s+/g, ' ').trim(); if (!n) return null;
   const gm = n.match(/\bgate (\d)\b/); if (gm && gates[+gm[1] - 1]) return { name: 'Lane gate ' + gm[1], obj: gates[+gm[1] - 1] };   /* only gate 1 is on the contact list; the lane has nine */
@@ -6079,7 +6198,7 @@ function pwFly(e, dt) { const W = AI_TAC.wing, P = e.obj.position;
   if (PW.order === 'join' && !PW.anchor && !PW.inbound && P.distanceTo(S.pos) > W.catchUp && !raid.active) { P.copy(S.pos).addScaledVector(_pw1.set(0, 0, 1).applyQuaternion(S.q), W.catchTo); e.vel.copy(S.vel); e.spd = S.vel.length(); e.obj.quaternion.copy(S.q); }
   if (PW.tgt && (PW.tgt.dead || PW.tgt.gone)) { if (PW.tgt.dead && (PW.order === 'engage' || e.lastKill === PW.tgt)) pwSay('splash', pwName(PW.tgt)); log('WINGMAN: ' + pwName(PW.tgt) + ' gone, back to cover'); PW.order = 'cover'; PW.tgt = null; }
   if (PW.anchor && (PW.anchor.obj.visible === false || (PW.anchor.ent && (PW.anchor.ent.dead || PW.anchor.ent.gone)))) { log('WINGMAN: ' + PW.anchor.name + ' is gone, rejoining'); PW.anchor = null; PW.slot = null; pwSay('join'); }
-  if (PW.order === 'scout' && PW.scout) { const sc = PW.scout; sc.c.obj.getWorldPosition(_pwp); const d = P.distanceTo(_pwp);
+  if (PW.order === 'scout' && PW.scout) { const sc = PW.scout; pwWP(sc.c.obj, _pwp); const d = P.distanceTo(_pwp);
     if (!sc.there && d < sc.r) { sc.there = true; PW.holdAt = P.clone(); const n = pwHostiles(false).filter(x => x.obj.position.distanceTo(P) < EW_RADAR).length;
       log('WINGMAN: on station at ' + sc.c.name + ', ' + n + ' hostile' + (n === 1 ? '' : 's') + ' inside ' + EW_RADAR / 1000 + ' km'); aiLine('wing', 'Two, on station at ' + sc.c.name.replace(/ (\d)(\d)$/, ' $1-$2') + '. ' + (n ? n + (n === 1 ? ' hostile' : ' hostiles') + ' in sight.' : 'Scope is clear.'), true); }
     if (!sc.there) { e.tgt = null; e.st = 'patrol'; e.calm = true; flyFighter(e, dt, _pw2.copy(_pwp).sub(P).normalize(), W.maxSpd); fighterAvoid(e, dt); return true; } }
@@ -6100,7 +6219,7 @@ function pwFly(e, dt) { const W = AI_TAC.wing, P = e.obj.position;
     if (PW.order === 'jam' && PW.tgt && P.distanceTo(PW.tgt.obj.position) > W.jamR) { want = _pw2.copy(PW.tgt.obj.position).sub(P).normalize(); spd = W.maxSpd; if (!PW.farSaid) { PW.farSaid = true; pwSay('far', pwName(PW.tgt)); } }
     else if ((PW.order === 'join' || PW.order === 'cover') && !PW.anchor && pwHold(e, dt)) return true;
     else { PW.locked = false; const anc = PW.anchor, s = pwSlot(_pw1); let av = S.vel, aq = S.q;
-      if (anc) { anc.obj.getWorldPosition(_pwp); if (!PW.aPrev || PW.aFor !== anc) { PW.aPrev = _pwp.clone(); PW.aVel = new THREE.Vector3(); PW.aFor = anc; } PW.aVel.lerp(_pw2.copy(_pwp).sub(PW.aPrev).divideScalar(Math.max(dt, 1e-3)), 0.1); PW.aPrev.copy(_pwp); av = PW.aVel; aq = anc.obj.getWorldQuaternion(_pwq); }
+      if (anc) { pwWP(anc.obj, _pwp); if (!PW.aPrev || PW.aFor !== anc) { PW.aPrev = _pwp.clone(); PW.aVel = new THREE.Vector3(); PW.aFor = anc; } PW.aVel.lerp(_pw2.copy(_pwp).sub(PW.aPrev).divideScalar(Math.max(dt, 1e-3)), 0.1); PW.aPrev.copy(_pwp); av = PW.aVel; aq = anc.obj.getWorldQuaternion(_pwq); }
       s.addScaledVector(av, 0.8); const to = _pw2.copy(s).sub(P), d = to.length(), va = av.length(), near = PW.slot ? Math.max(60, PW.slot.d * 0.05) : 60;
       if (d < near) { want = _pw2.set(0, 0, -1).applyQuaternion(aq); spd = Math.max(va, anc ? 20 : 0); }
       else { const c = to.multiplyScalar(Math.min(d * 0.35, 260) / d);   // closing velocity toward the slot
@@ -6151,7 +6270,7 @@ function aiAddr(n, raw) { const head = n.split(' ').slice(0, 4).join(' ');
   if (typeof INS !== 'undefined' && INS.id && /\?\s*$/.test(raw) && n.split(' ').length >= 3) return { to: 'ins' };   // a question during a training flight
   return null; }
 function aiContacts() { const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(S.q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(S.q), L = [];
-  for (const c of CONTACTS) { if (!c.obj || c.obj.visible === false || c.plan === 'gate') continue; const p = c.obj.getWorldPosition ? c.obj.getWorldPosition(new THREE.Vector3()) : c.obj.position, v = p.clone().sub(S.pos), d = v.length(); if (d > 60000 || d < 1) continue;
+  for (const c of CONTACTS) { if (!c.obj || c.obj.visible === false || c.plan === 'gate') continue; const p = c.obj.getWorldPosition ? pwWP(c.obj, new THREE.Vector3()) : c.obj.position, v = p.clone().sub(S.pos), d = v.length(); if (d > 60000 || d < 1) continue;
     const e = c.ent, h = v.clone().addScaledVector(up, -v.dot(up)), clock = ((Math.round(Math.atan2(h.clone().cross(fwd).dot(up), h.dot(fwd)) / (Math.PI / 6)) + 12) % 12) || 12;
     L.push({ d, s: (c.name) + (e && e.fac === 'mid' ? ' (hostile' + (e.hl < e.hlMax ? ', hull ' + Math.round(100 * e.hl / e.hlMax) + '%' : '') + (e.tgt && e.tgt.isPlayer ? ', on you' : '') + ')' : '') + ': ' + (d / 1000).toFixed(1) + ' km, ' + clock + " o'clock" }); }
   return L.sort((a, b) => a.d - b.d).slice(0, 14).map(x => x.s).join('; '); }
@@ -6170,20 +6289,26 @@ async function aiTalkShip(k, heard) { const s = AI_SHIPS[k]; if (AI.talkBusy) { 
   } finally { AI.talkBusy = false; } }
 AI.histS = {};
 // the wingman by AI: what the fixed phrases did not catch
-const PW_ACTS = ['none', 'unable', 'join', 'station', 'missile', 'escort', 'scout', 'radar_off', 'radar_on', 'cover', 'engage', 'jam', 'hold', 'free', 'rtb', 'steady', 'stop', 'guns_only', 'missiles_free', 'resume', 'radiators_in', 'radiators_out'];   /* BM: steady was missing in BL, so the AI could never pick it */
-const PW_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'order', 'target', 'bearing_deg', 'distance_m', 'height_m', 'standing'], properties: { reply: { type: 'string' }, standing: { type: 'string' }, order: { type: 'string', enum: PW_ACTS }, target: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' } } };
+const PW_ACTS = ['none', 'unable', 'join', 'station', 'missile', 'escort', 'scout', 'radar_off', 'radar_on', 'cover', 'engage', 'jam', 'hold', 'free', 'rtb', 'steady', 'stop', 'guns_only', 'missiles_free', 'resume', 'radiators_in', 'radiators_out', 'route'];   /* BM: steady was missing in BL, so the AI could never pick it */
+// CB (Tov, 17 Dec 2026: "I want Claude to control the wingman and obey my orders, even if spoken in plain english. I asked for him to fly a racetrack and he refused"):
+// order "route" carries a flight plan the AI writes from building blocks; the game flies it (12_zcrew_route.js). An empty plan goes with every other order.
+const RT_DO = ['goto', 'leg', 'orbit', 'follow_rift', 'wait', 'report', 'engage', 'missile', 'radiators_in', 'radiators_out', 'radar_on', 'radar_off', 'join', 'station', 'cover', 'rtb'];
+const RT_SCHEMA = { type: 'object', additionalProperties: false, required: ['steps', 'repeat', 'speed', 'on_hostile', 'hull_abort_pct'], properties: { repeat: { type: 'number' }, speed: { type: 'number' }, on_hostile: { type: 'string', enum: ['ignore', 'report', 'engage', 'rejoin'] }, hull_abort_pct: { type: 'number' },
+  steps: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['do', 'place', 'bearing_deg', 'distance_m', 'height_m', 'count'], properties: { do: { type: 'string', enum: RT_DO }, place: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' }, count: { type: 'number' } } } } } };
+const PW_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'order', 'target', 'bearing_deg', 'distance_m', 'height_m', 'standing', 'route'], properties: { reply: { type: 'string' }, standing: { type: 'string' }, order: { type: 'string', enum: PW_ACTS }, target: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' }, route: RT_SCHEMA } };
 // one move from the AI, handed to the game; false when the game refused it
 function pwApply(out, heard) { const tn = String(out.target || '');
   if (out.order === 'unable') { log('WINGMAN unable: "' + (heard || '') + '" -> ' + (out.reply || out.say || '')); return true; }   /* read after the flight: each one is a move the game lacks */
+  if (out.order === 'route') return rtStart(out.route, heard);
   if (out.order === 'station') return pwOrder('station', pwMakeSlot(out.bearing_deg, out.distance_m, out.height_m), true);
   if (out.order === 'escort' || out.order === 'scout') return pwOrder(out.order, { name: tn, brg: out.bearing_deg, dist: out.distance_m, h: out.height_m }, true);
   if (out.order === 'radiators_in' || out.order === 'radiators_out') return pwOrder(out.order === 'radiators_in' ? 'rad_in' : 'rad_out', '', true);
   if (out.order === 'radar_off' || out.order === 'radar_on') return pwOrder(out.order === 'radar_off' ? 'emcon_on' : 'emcon_off', '', true);
   if (out.order && out.order !== 'none' && out.order !== 'keep') return pwOrder(out.order, tn.toLowerCase(), true);
   return true; }
-const pwState = () => pwUp() ? 'Shofar Two is up: order ' + PW.order + (PW.tgt ? ' on ' + pwName(PW.tgt) : '') + (PW.anchor ? ', escorting ' + PW.anchor.name : '') + (PW.scout ? ', scouting ' + PW.scout.c.name + (PW.scout.there ? ' (on station)' : ' (on the way)') : '') + (PW.slot ? ', station ' + PW.slot.say : ', close on the right wing') + ', radar ' + (PW.e.contact.dark ? 'off' : 'on') + ', ' + (PW.e.obj.position.distanceTo(S.pos) / 1000).toFixed(1) + ' km from the pilot, hull ' + Math.round(100 * PW.e.hl / PW.e.hlMax) + '%' : 'Two is not up (on the deck at Shilo). An order other than join cannot be flown; join launches him.';
+const pwState = () => pwUp() ? 'Shofar Two is up: order ' + PW.order + (PW.route ? ' (flight plan, step ' + (PW.route.i + 1) + ' of ' + PW.route.steps.length + ': ' + PW.route.steps[Math.min(PW.route.i, PW.route.steps.length - 1)].do + ')' : '') + (PW.tgt ? ' on ' + pwName(PW.tgt) : '') + (PW.anchor ? ', escorting ' + PW.anchor.name : '') + (PW.scout ? ', scouting ' + PW.scout.c.name + (PW.scout.there ? ' (on station)' : ' (on the way)') : '') + (PW.slot ? ', station ' + PW.slot.say : ', close on the right wing') + ', radar ' + (PW.e.contact.dark ? 'off' : 'on') + ', ' + (PW.e.obj.position.distanceTo(S.pos) / 1000).toFixed(1) + ' km from the pilot, hull ' + Math.round(100 * PW.e.hl / PW.e.hlMax) + '%' : 'Two is not up (on the deck at Shilo). An order other than join cannot be flown; join launches him.';
 // ----- a general order: the AI keeps choosing his next move (Tov 12 Dec: "shouldn't the AI be able to decide what to do and have him do it?") -----
-const PW_PLAN_SCHEMA = { type: 'object', additionalProperties: false, required: ['order', 'target', 'bearing_deg', 'distance_m', 'height_m', 'say', 'why', 'done'], properties: { order: { type: 'string', enum: ['keep', ...PW_ACTS.filter(a => a !== 'none' && a !== 'unable')] }, target: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' }, say: { type: 'string' }, why: { type: 'string' }, done: { type: 'boolean' } } };
+const PW_PLAN_SCHEMA = { type: 'object', additionalProperties: false, required: ['order', 'target', 'bearing_deg', 'distance_m', 'height_m', 'say', 'why', 'done'], properties: { order: { type: 'string', enum: ['keep', ...PW_ACTS.filter(a => a !== 'none' && a !== 'unable' && a !== 'route')] }, target: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' }, say: { type: 'string' }, why: { type: 'string' }, done: { type: 'boolean' } } };
 const PW_PLAN_SYS = AI_WORLD + `
 Your job now: you are Shofar Two, the player's wingman. He gave you a standing order and trusts you to carry it out on your own judgement. Every few seconds the game shows you the picture and you choose your next move.
 Moves the game can fly: join (close on his right wing), station (bearing_deg clockwise from his nose, distance_m 20 to 5000, height_m), missile (one missile at a named hostile; you carry four, reach 9 km), steady (fly straight at constant speed, no turns), stop (brake to rest and stay there, attitude held), guns_only (missile orders refused until missiles_free), missiles_free, cover (take whoever threatens the pilot), engage (attack one named hostile), jam (jam one named hostile), hold (orbit where you are), free (hunt the nearest hostile on your own), rtb (fly home to Shilo and land), escort (hold station on a named friendly ship: target is its name), scout (fly to a named ship, station or lane gate and orbit there: target is its name, distance_m the standoff), radar_off, radar_on, and keep (carry on with the present move).
@@ -6194,7 +6319,7 @@ Rules:
 - say is one short radio sentence starting "Two", twelve words at most, only when you change your move or the order is finished; otherwise say is empty. Use only facts in the picture.
 - why is a few words for the flight log.
 - done is true when the standing order is met or can no longer be met (say which). With done true, choose the move you end on: join unless he told you otherwise.`;
-function pwHostPic() { if (!pwUp()) return ''; const P = PW.e.obj.position, a = PW.anchor && PW.anchor.obj.getWorldPosition(new THREE.Vector3());
+function pwHostPic() { if (!pwUp()) return ''; const P = PW.e.obj.position, a = PW.anchor && pwWP(PW.anchor.obj, new THREE.Vector3());
   const L = pwHostiles(false).map(x => { const q = x.obj.position; return { d: q.distanceTo(P), s: pwName(x) + ': ' + (q.distanceTo(P) / 1000).toFixed(1) + ' km from you, ' + (q.distanceTo(S.pos) / 1000).toFixed(1) + ' km from the pilot' + (a ? ', ' + (q.distanceTo(a) / 1000).toFixed(1) + ' km from ' + PW.anchor.name : '') + ', hull ' + Math.round(100 * x.hl / x.hlMax) + '%' + (x.st === 'flee' ? ', running' : x.tgt ? ', attacking ' + (x.tgt.isPlayer ? 'the pilot' : x.tgt === PW.e ? 'you' : x.tgt.contact ? x.tgt.contact.name : 'someone') : '') }; });
   return L.length ? L.sort((x, y) => x.d - y.d).slice(0, 8).map(x => x.s).join('; ') : 'none in sight'; }
 async function pwReplan() { const p = PW.plan; if (!p || p.busy) return; p.busy = true;
@@ -6214,7 +6339,18 @@ Orders the game can fly: join (form close on his right wing), station (hold a se
 Rules:
 - For an order, reply in one short radio sentence starting "Two", twelve words at most: he waits for every word. When he is only talking, two short sentences are fine. Use only the facts in the picture.
 - You carry four missiles; your state line says how many are left.
-- For every order but station, set bearing_deg, distance_m and height_m to 0.
+- For every order but station, set bearing_deg, distance_m and height_m to 0. For every order but route, route is { steps: [], repeat: 0, speed: 0, on_hostile: "ignore", hull_abort_pct: 0 }.
+- route is for anything he asks you to FLY that the named orders do not cover: a racetrack, a figure eight, a sweep ahead and back, circling a place, going somewhere and reporting, a string of tasks one after another. You write the flight plan as steps and the game flies them in turn. Each step has do, place, bearing_deg, distance_m, height_m, count (0 where unused):
+  goto: fly to place, offset distance_m on bearing_deg (clockwise from where the pilot's nose pointed when he gave the order) and height_m above it (over the moon, height above the ground). place is a name from the contacts or places lists, or "pilot" (his ship, followed as it moves), or "here" (where you are now), or on the moon "Mitzpe Base", "the Rift", "the wreck", "the mass driver".
+  leg: fly distance_m straight on a course turned bearing_deg clockwise from your course when the step starts (0 straight on, 90 right, 180 back the way you came).
+  orbit: circle place at radius distance_m and height_m, count laps (count 0 circles until he says otherwise, so nothing after it runs).
+  follow_rift: fly along the Rift on the moon for distance_m, height_m above its floor.
+  wait: brake to rest and hold for count seconds. report: radio what you see where you are (the game writes the words from its sensors).
+  engage: attack the hostile named in place ("nearest", "lead" and "my target" work) until it is dead or gone, then go on. missile: one missile at the hostile in place.
+  radiators_in, radiators_out, radar_on, radar_off: done at once. join, station (bearing_deg, distance_m, height_m), cover and rtb end the plan on that order.
+  repeat: 0 flies the steps once, N flies them N more times, -1 repeats until he gives another order. speed in m/s from 60 to 520 (0 means 260). on_hostile says what you do when a hostile comes within 8 km of you: ignore, report (call it and carry on), engage (fight it, then pick the plan up again), rejoin (drop the plan and join him). hull_abort_pct: rejoin him when your hull falls below this percent (0 for never).
+  A racetrack is two legs: leg distance 0 degrees, leg distance 180 degrees, repeat -1; the turns at the ends fly themselves. A figure eight is two orbits of one lap each side by side, repeat -1. "Sweep ahead 20 km and come back" is goto pilot bearing 0 distance 20000, report, join.
+- End a plan with join unless he said where to finish or it repeats for ever. Never answer unable for a pattern or a trip: build it from these steps. unable is only for what no step can do (land somewhere other than Shilo, dock, tow, leave the map), and then name the limit.
 - For engage or jam, target is a hostile's name from the contacts list exactly, or "my target" for the pilot's tracked contact, or "lead" for the raider most dangerous to him.
 - Pick the order, or the closest fit, that does what he asked; when two would be needed, do the more urgent one and say what you will do next.
 - A general order is one that needs judgement over time or more than one move (protect a ship, clear the area, keep the raiders off the haulers, go find trouble, look after things while he docks). For it, write the goal in a few plain words in standing, and set order to the first move. The game will ask you again every few seconds to pick the next move until the goal is met or he gives a new order. For a plain single order, or when he is only talking, standing is empty.
@@ -6307,6 +6443,91 @@ function rcFly(e, dt) { const c = e.cmd; if (!raid.list.includes(e) || e.st === 
     d.innerHTML = '<input type="checkbox" id="pwbox"> Fly with a wingman: Shofar Two follows you out of the bay. Without the tick, say "Two, join on me" in flight.'; st.after(d); $('pwbox').checked = PW.auto;
     $('pwbox').onchange = e => { PW.auto = e.target.checked; try { localStorage.setItem('shofarWing', PW.auto ? '1' : '0'); } catch (x) {} log('wingman ' + (PW.auto ? 'on' : 'off') + ' at launch'); }; } }
 if (Q.has('debug')) window.__crew = { PW, RC, AI_TAC, replan: () => pwReplan(), att: () => PW.e.obj.quaternion.angleTo(S.q) * 180 / Math.PI, follow: t => pwFollow(vcNorm(t)), cockpit: t => { const z = pwCockpit(t); return z && (z.alt || z.label); }, light: t => pwLight(t), hostPic: () => pwHostPic(), station: t => { const x = pwStation(vcNorm(t)); return x && [Math.round(x.b), Math.round(x.d), Math.round(x.up), x.say]; }, place: n => { const c = pwPlace(n); return c && c.name; }, slotErr: () => PW.e.obj.position.distanceTo(pwSlot(new THREE.Vector3())), order: (o, t) => pwOrder(o, t), spawn: h => pwSpawn(h || 'call'), addr: t => aiAddr(vcNorm(t), t), fast: (t, a) => pwFast(vcNorm(t), a), pic: () => rcPicture(), plan: () => rcPlan(), tgt: p => pwName(pwTarget(p)) };
+
+// ===== 12_zcrew_route.js =====
+// ===== CB: Shofar Two flies flight plans the AI writes (Tov, 17 Dec 2026: "Can Claude be my wingman?", "And more complicated commands?") =====
+// The AI answers a plain-English order with a list of steps (see RT_DO and the wingman prompt in 12_zcrew.js). This file flies them: the game steers the
+// ship, keeps it off the ground and off hulls, and fires only through the same engage and missile orders as before. A new order from Tov ends the plan.
+// Log lines start "WINGMAN route".
+const RT = { arrive: 250, hostR: 8000, minAlt: 200, maxSteps: 16, wp: 600 };
+const _rt1 = new THREE.Vector3(), _rt2 = new THREE.Vector3(), _rt3 = new THREE.Vector3(), _rtq = new THREE.Quaternion();
+const rtNearMoon = p => p.distanceTo(ORB.moon) - MOON_R < 55000;
+// a fixed point that rides with the moon when it is near it: returns a function giving where it is now
+function rtFix(p) { if (!rtNearMoon(p)) { const c = p.clone(); return () => c; } const l = p.clone().sub(ORB.moon).applyQuaternion(_rtq.copy(moon.quaternion).invert()), o = new THREE.Vector3(); return () => o.copy(l).applyQuaternion(moon.quaternion).add(ORB.moon); }
+// put a point height h over the moon's ground (only near the moon)
+function rtOverGround(p, h) { if (!rtNearMoon(p)) return p; const al = moonAlt(p), up = _rt3.copy(p).sub(ORB.moon).normalize(); return p.addScaledVector(up, Math.max(RT.minAlt, h || 0) - al); }
+function rtPlace(name, R) { const n = String(name || '').toLowerCase().trim();
+  if (!n || /^(pilot|lead|leader|me|you|shofar one|shofar 1|the pilot)$/.test(n)) return { name: 'you', live: true, at: () => S.pos };
+  if (/^(here|start|my position|current position)$/.test(n)) return { name: 'his start point', at: R.here };
+  if (/rift|canyon|valley/.test(n)) { const P = PW.e.obj.position, d = _rt1.copy(P).sub(ORB.moon).normalize().applyQuaternion(_rtq.copy(moon.quaternion).invert()), a = mtRiftAngle(d), v = mtRift(a, new THREE.Vector3()), h = mtH(v.x, v.y, v.z); return { name: 'the Rift', at: rtFix(v.multiplyScalar(MOON_R + h + 300).applyQuaternion(moon.quaternion).add(ORB.moon)) }; }
+  if (/wreck/.test(n) && typeof MB !== 'undefined') return { name: 'the wreck', at: () => _rt2.set(820, 60, 420).applyQuaternion(MB.obj.quaternion).add(MB.obj.position) };
+  if (/mass driver|launch rail|rail/.test(n) && typeof MB !== 'undefined') return { name: 'the mass driver', at: () => _rt2.set(...MB.rail.at(MB.rail.L, 60)).applyQuaternion(MB.obj.quaternion).add(MB.obj.position) };
+  const c = pwPlace(/moon ?base|mitzp/.test(n) ? 'mitzpe base' : n); if (c) return { name: c.name, live: true, at: () => pwWP(c.obj, _rt2) };
+  return null; }
+function rtStart(route, heard) { if (!pwUp()) return false; const st = (route && route.steps || []).slice(0, RT.maxSteps); if (!st.length) { log('WINGMAN route: empty plan for "' + heard + '"'); return false; }
+  const e = PW.e, here = rtFix(e.obj.position);
+  const R = { steps: st, i: 0, lap: 0, repeat: Math.round(+route.repeat || 0), speed: clamp(+route.speed || 260, 60, AI_TAC.wing.maxSpd), onH: route.on_hostile || 'ignore', abort: clamp(+route.hull_abort_pct || 0, 0, 95), heard, t0: clockT, q: S.q.clone(), here, s: null, seen: new Set(), fight: null };
+  for (const x of st) if ((x.do === 'goto' || x.do === 'orbit') && !rtPlace(x.place, R)) { log('WINGMAN route: no such place "' + x.place + '" in "' + heard + '"'); return false; }
+  if (!PW.planning && PW.plan) { log('WINGMAN plan: "' + PW.plan.goal + '" ended by a new order'); PW.plan = null; }
+  PW.anchor = null; PW.scout = null; PW.tgt = null; PW.holdAt = null; PW.locked = false; PW.order = 'route'; PW.route = R;
+  log('WINGMAN route: "' + heard + '" -> ' + st.map(x => x.do + (x.place ? ' ' + x.place : '') + (x.distance_m ? ' ' + Math.round(x.distance_m) + ' m' : '') + (x.bearing_deg ? ' brg ' + Math.round(x.bearing_deg) : '') + (x.height_m ? ' h ' + Math.round(x.height_m) : '') + (x.count ? ' x' + x.count : '')).join(' > ') + ' | repeat ' + R.repeat + ', ' + Math.round(R.speed) + ' m/s, hostiles: ' + R.onH + (R.abort ? ', rejoin under ' + R.abort + '% hull' : ''));
+  return true; }
+function rtEnd(why, order) { const R = PW.route; if (!R) return; PW.route = null; log('WINGMAN route: ended (' + why + ') after ' + Math.round(clockT - R.t0) + ' s, step ' + Math.min(R.i + 1, R.steps.length) + ' of ' + R.steps.length + ', lap ' + (R.lap + 1)); if (order) pwOrder(order, '', true); }
+function rtNext(R) { R.i++; R.s = null; if (R.i >= R.steps.length) { if (R.repeat === -1 || R.lap < R.repeat) { R.lap++; R.i = 0; } else { rtEnd('plan flown', 'join'); aiLine('wing', 'Two, plan complete. Rejoining.', true); return false; } } return true; }
+function rtSteer(e, dt, to, spd, floor) { const MA = floor ? Math.min(RT.minAlt, floor * 0.6) : RT.minAlt; const P = e.obj.position, d = _rt1.copy(to).sub(P), len = d.length(); if (len > 1) d.multiplyScalar(1 / len);
+  if (rtNearMoon(P)) { const al = moonAlt(P), up = _rt3.copy(P).sub(ORB.moon).normalize(); if (al < MA * 1.5) d.addScaledVector(up, (MA * 1.5 - al) / MA).normalize();   /* climb away from rising ground */
+    _rt2.copy(P).addScaledVector(d, Math.max(600, spd * 4)); const ahead = moonAlt(_rt2); if (ahead < MA) d.addScaledVector(up, clamp((MA - ahead) / 600, 0, 1.2)).normalize(); }
+  e.tgt = null; e.st = 'patrol'; e.calm = true; flyFighter(e, dt, d, spd); fighterAvoid(e, dt); return len; }
+function rtFly(e, dt) { const R = PW.route, P = e.obj.position, W = AI_TAC.wing;
+  if (S.dead) { rtEnd('you are down', 'rtb'); return true; }
+  if (R.abort && 100 * e.hl / e.hlMax < R.abort) { rtEnd('hull under ' + R.abort + '%', 'join'); aiLine('wing', 'Two, hull is down to ' + Math.round(100 * e.hl / e.hlMax) + ' percent. Breaking off, rejoining.', true); return true; }
+  // hostiles
+  if (R.fight) { if (R.fight.dead || R.fight.gone || R.fight.obj.position.distanceTo(P) > RT.hostR * 2) { log('WINGMAN route: ' + pwName(R.fight) + (R.fight.dead ? ' destroyed' : ' gone') + ', back to the plan'); if (R.fight.dead) pwSay('splash', pwName(R.fight)); const wasStep = R.s && R.s.engage; R.fight = null; if (wasStep && !rtNext(R)) return true; } else { e.tgt = R.fight; if (e.st === 'patrol') e.st = 'attack'; e.t = 0; return false; } }
+  if (R.onH !== 'ignore' && (R.hT = (R.hT || 0) - dt) <= 0) { R.hT = 1; const H = pwHostiles(false).filter(x => x.obj.position.distanceTo(P) < RT.hostR).sort((a, b) => a.obj.position.distanceTo(P) - b.obj.position.distanceTo(P))[0];
+    if (H && R.onH === 'rejoin') { rtEnd('hostile ' + pwName(H) + ' within 8 km', 'join'); aiLine('wing', 'Two, hostile ' + pwName(H) + ' out here. Coming back to you.', true); return true; }
+    if (H && R.onH === 'engage') { R.fight = H; log('WINGMAN route: engaging ' + pwName(H) + ' at ' + Math.round(H.obj.position.distanceTo(P)) + ' m, plan held'); aiLine('wing', 'Two, engaging ' + pwName(H) + '.', true); return false; }
+    if (H && R.onH === 'report' && !R.seen.has(H)) { R.seen.add(H); log('WINGMAN route: reported ' + pwName(H)); aiLine('wing', 'Two, contact. ' + pwName(H) + ', ' + (H.obj.position.distanceTo(P) / 1000).toFixed(1) + ' kilometres from me.', true); } }
+  const x = R.steps[R.i]; let s = R.s;
+  if (!s) { s = R.s = { t: 0 }; const D = x.do; log('WINGMAN route: step ' + (R.i + 1) + ' of ' + R.steps.length + (R.lap ? ' (lap ' + (R.lap + 1) + ')' : '') + ': ' + D + (x.place ? ' ' + x.place : ''));
+    if (D === 'goto' || D === 'orbit') { s.pl = rtPlace(x.place, R); if (!s.pl) { rtNext(R); return true; } const b = (+x.bearing_deg || 0) * Math.PI / 180, dd = D === 'goto' ? (+x.distance_m || 0) : 0; s.off = new THREE.Vector3(Math.sin(b) * dd, 0, -Math.cos(b) * dd).applyQuaternion(R.q); s.up = new THREE.Vector3(0, 1, 0).applyQuaternion(R.q); s.h = +x.height_m || 0; s.r = clamp(+x.distance_m || 1500, 300, 40000); s.ang = 0; s.laps = Math.max(0, +x.count || 0); }
+    else if (D === 'leg') { const v = e.vel.lengthSq() > 100 ? _rt1.copy(e.vel).normalize() : _rt1.set(0, 0, -1).applyQuaternion(e.obj.quaternion), up = rtNearMoon(P) ? _rt2.copy(P).sub(ORB.moon).normalize() : _rt2.set(0, 1, 0).applyQuaternion(R.q);
+      v.addScaledVector(up, -v.dot(up)).normalize().applyAxisAngle(up, -(+x.bearing_deg || 0) * Math.PI / 180); const end = P.clone().addScaledVector(v, Math.max(200, +x.distance_m || 2000)); s.fix = rtFix(rtNearMoon(P) ? rtOverGround(end, Math.max(moonAlt(P), RT.minAlt)) : end); }
+    else if (D === 'follow_rift') { if (!rtNearMoon(P)) { log('WINGMAN route: follow_rift skipped, he is not at the moon'); rtNext(R); return true; } const qi = _rtq.copy(moon.quaternion).invert(), d = _rt1.copy(P).sub(ORB.moon).normalize().applyQuaternion(qi), a0 = mtRiftAngle(d), n = Math.max(2, Math.round(Math.max(1000, +x.distance_m || 10000) / RT.wp)), da = RT.wp / MOON_R;
+      const f = _rt2.copy(e.vel).applyQuaternion(qi), t0 = mtRift(a0, new THREE.Vector3()), t1 = mtRift(a0 + da, new THREE.Vector3()), sg = f.dot(t1.sub(t0)) >= 0 ? 1 : -1, h = Math.max(150, +x.height_m || 250); s.wps = [];
+      for (let k = 0; k <= n; k++) { const v = mtRift(a0 + sg * da * k, new THREE.Vector3()); s.wps.push(v.multiplyScalar(MOON_R + mtH(v.x, v.y, v.z) + h)); } s.k = 0; s.low = h; }
+    else if (D === 'engage') { const t = pwTarget(String(x.place || 'nearest').toLowerCase()) || pwHostiles(false).sort((a, b) => a.obj.position.distanceTo(P) - b.obj.position.distanceTo(P))[0]; if (!t) { log('WINGMAN route: engage, no hostile'); aiLine('wing', 'Two, no hostile to engage. Carrying on.', true); rtNext(R); return true; } s.engage = true; R.fight = t; aiLine('wing', 'Two, engaging ' + pwName(t) + '.', true); return false; }
+    else if (D === 'report') { const n = pwHostiles(false).filter(h => h.obj.position.distanceTo(P) < EW_RADAR).length, near = CONTACTS.filter(c => c.obj && c.obj.visible !== false && c.ent !== e && c.obj.parent === world).map(c => [c.obj.position.distanceTo(P), c.name]).sort((a, b) => a[0] - b[0])[0];
+      const line = 'Two, ' + (near && near[0] < 6000 ? 'at ' + near[1].replace(/ (\d)(\d)$/, ' $1-$2') : (P.distanceTo(S.pos) / 1000).toFixed(0) + ' kilometres from you') + (rtNearMoon(P) ? ', ' + Math.round(moonAlt(P)) + ' metres over the ground' : '') + '. ' + (n ? n + (n === 1 ? ' hostile' : ' hostiles') + ' in sight.' : 'Scope is clear.'); log('WINGMAN route report: ' + line); aiLine('wing', line, true); rtNext(R); return true; }
+    else if (D === 'missile') { pwOrder('missile', String(x.place || ''), false); rtNext(R); return true; }
+    else if (D === 'radiators_in' || D === 'radiators_out') { pwOrder(D === 'radiators_in' ? 'rad_in' : 'rad_out', '', true); rtNext(R); return true; }
+    else if (D === 'radar_on' || D === 'radar_off') { pwOrder(D === 'radar_off' ? 'emcon_on' : 'emcon_off', '', true); rtNext(R); return true; }
+    else if (D === 'join' || D === 'cover' || D === 'rtb') { rtEnd('plan ends on ' + D, D); if (D === 'join') aiLine('wing', 'Two, rejoining.', true); return true; }
+    else if (D === 'station') { rtEnd('plan ends on station'); pwOrder('station', pwMakeSlot(x.bearing_deg, x.distance_m, x.height_m), true); return true; }
+    else if (D === 'wait') { s.wait = Math.max(1, +x.count || 10); } }
+  s.t += dt; const D = x.do;
+  if (D === 'goto') { const tg = _rt2.copy(s.pl.at()).add(s.off); if (rtNearMoon(tg)) rtOverGround(tg, Math.max(s.h, RT.minAlt)); else tg.addScaledVector(s.up, s.h); const to = tg.clone(), d = rtSteer(e, dt, to, d0spd(R, P.distanceTo(to)));
+    if (d < (s.pl.live ? 400 : RT.arrive) || rtPassed(s, d) || s.t > 1200) rtNext(R); return true; }
+  if (D === 'leg') { const to = s.fix(), d = rtSteer(e, dt, to, R.speed); if (d < RT.arrive || rtPassed(s, d) || s.t > 900) rtNext(R); return true; }
+  if (D === 'orbit') { const c = _rt2.copy(s.pl.at()).clone(), moonish = rtNearMoon(c), up = moonish ? c.clone().sub(ORB.moon).normalize() : s.up; if (moonish) rtOverGround(c, Math.max(s.h, RT.minAlt)); else c.addScaledVector(up, s.h);
+    const r = P.clone().sub(c), hgt = r.dot(up); r.addScaledVector(up, -hgt); const d = r.length() || 1; r.multiplyScalar(1 / d); const tan = new THREE.Vector3().crossVectors(up, r), want = tan.addScaledVector(r, clamp((s.r - d) / Math.max(300, s.r * 0.5), -1.5, 1.5)).addScaledVector(up, clamp(-hgt / 400, -0.6, 0.6)).normalize();
+    const spd = Math.min(R.speed, Math.max(60, Math.sqrt(s.r * 24))); rtSteer(e, dt, P.clone().addScaledVector(want, 2000), spd); if (Math.abs(d - s.r) < s.r * 0.4) s.ang += spd * dt / s.r;
+    if (s.laps > 0 && s.ang >= s.laps * 2 * Math.PI) rtNext(R); return true; }
+  if (D === 'follow_rift') { const W = k => _rt2.copy(s.wps[k]).applyQuaternion(moon.quaternion).add(ORB.moon).clone(); let to = W(s.k);
+    while (s.k < s.wps.length - 1) { const nx = W(s.k + 1); if (P.distanceTo(to) < 500 || _rt1.copy(to).sub(P).dot(_rt3.copy(nx).sub(to)) < 0) { s.k++; to = nx; } else break; }   /* skip points he is abeam of or past */
+    const d = rtSteer(e, dt, to, Math.min(R.speed, 200), s.low); if ((s.k >= s.wps.length - 1 && (d < 400 || rtPassed(s, d))) || s.t > 1500) rtNext(R); return true; }
+  if (D === 'wait') { const v = e.vel.length(); if (v > 0.5) e.vel.multiplyScalar(Math.max(0, 1 - W.stopA * dt / v)); else e.vel.set(0, 0, 0); P.addScaledVector(e.vel, dt); e.spd = e.vel.length(); e.w.multiplyScalar(Math.exp(-dt * 3)); e.calm = true; e.tgt = null; e.st = 'patrol'; if (s.t > s.wait) rtNext(R); return true; }
+  rtNext(R); return true; }
+// a fast ship cannot touch a point inside its own turning circle: the point counts as reached once he has come within 1.5 km and the range opens again
+function rtPassed(s, d) { s.best = Math.min(s.best ?? 1e12, d); return s.best < 1500 && d > s.best + 120; }
+function d0spd(R, d) { return d < 1500 ? Math.min(R.speed, Math.max(80, d * 0.25)) : R.speed; }
+{ const f = pwFly; pwFly = function (e, dt) { if (PW.order === 'route' && PW.route) return rtFly(e, dt); return f(e, dt); }; }
+// any other flying order ends the plan; "stop" in formation holds his offset from you (CA flight: he braked to rest and fell 8 km behind in 12 s)
+const RT_KEEP = /^(pend|guns_only|missiles_free|rad_in|rad_out|ack|status|missile|emcon_on|emcon_off)$/;
+{ const f = pwOrder; pwOrder = function (o, tgtPhrase, quiet) {
+    if (o === 'stop' && pwUp() && PW.order === 'join' && !PW.anchor && S.vel.length() > 30 && PW.e.obj.position.distanceTo(S.pos) < 3000) { const rel = _rt1.copy(PW.e.obj.position).sub(S.pos).applyQuaternion(_rtq.copy(S.q).invert()), d = Math.hypot(rel.x, rel.z), slot = pwMakeSlot(Math.atan2(rel.x, -rel.z) * 180 / Math.PI, Math.max(20, d), rel.y);
+      log('WINGMAN order: stop while you fly at ' + Math.round(S.vel.length()) + ' m/s, read as hold this offset (' + slot.say + ', ' + Math.round(PW.e.obj.position.distanceTo(S.pos)) + ' m from you)'); const r = f('station', slot, true); if (!quiet) aiLine('wing', 'Two, holding here on you.', true); return r; }
+    const had = PW.route, r = f(o, tgtPhrase, quiet); if (had && PW.route === had && r && !RT_KEEP.test(o) && PW.order !== 'route') rtEnd('new order: ' + o); return r; }; }
+if (Q.has('debug')) window.__rt = { RT, rtStart, get route() { return PW.route; } };
 
 // ===== 12_zgun.js =====
 // ===== GIMBALLED GUNS WITH EO/IR TRACKING (build BA, 11 Dec 2026, Tov's design) =====
@@ -6740,7 +6961,7 @@ AI_SPK.claude = 'Claude'; AI_VPREF.claude = ['Andrew', 'Brian', 'Guy']; KK_ALIAS
 const NOTE_KEEP = /fps|VOICE (MISS|REFUSED|CMD|HF)|note text|DESIGNER NOTE|INSTRUCTOR|guns|[Rr]aid|RAID CMD|WINGMAN|wake:|canopy|AI TALK|stalled|fail|error|dock|drill: |hands-free|whisper|kokoro|session|XR|haptic|shot down|kill|missile|EW |jam|SEEN|RADIO /;
 /* BM (in-game Claude, BL review: the digest kept 226 of 1880 lines, newest only, so the build's test lines from early in the flight were lost):
    test lines are always kept (up to 60% of the space), the rest fills with the newest other lines, and a count block made from the whole log leads. */
-const NOTE_TEST = /WINGMAN (rejoin|plan|unable|status)|DESIGNER (NOTE|LIVE NOTE|ANSWER)|VOICE (MISS|REFUSED)|live notebook|design brief|mic request|joined to the held|kokoro voices|live AI radio|CLIP|blast door|SNAP|note text|guns total|raid pilots|AI totals|ignored \(no wake/;
+const NOTE_TEST = /WINGMAN (rejoin|plan|unable|status|route)|MOON BASE|MOON:|MITZPE|TIME:|BOOST:|SKY you|TACTICAL RESULT|Gilgal: |DESIGNER (NOTE|LIVE NOTE|ANSWER)|VOICE (MISS|REFUSED)|live notebook|design brief|mic request|joined to the held|kokoro voices|live AI radio|CLIP|blast door|SNAP|note text|guns total|raid pilots|AI totals|ignored \(no wake/;
 function noteStats() { const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; }, p10 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 10)] : null;
   const num = (re, i = 1) => LOG.map(l => re.exec(l)).filter(Boolean).map(m => +m[i]), cnt = re => LOG.filter(l => re.test(l)).length;
   const fps = num(/, VR, .* frames at (\d+) per s/), form = LOG.map(l => /WINGMAN formation: (\d+) m off his slot, attitude (\d+) deg/.exec(l)).filter(Boolean), made = num(/\(Kokoro, made in ([\d.]+) s/), first = num(/\(Kokoro, first words in ([\d.]+) s/);
@@ -6750,6 +6971,7 @@ function noteStats() { const med = a => { if (!a.length) return null; const b = 
     ' wingman formation samples ' + form.length + ', within 6 m and 6 deg ' + form.filter(m => +m[1] <= 6 && +m[2] <= 6).length + '; rejoin lines ' + cnt(/WINGMAN rejoin/) + '; plan lines ' + cnt(/WINGMAN plan/) + '; unable ' + cnt(/WINGMAN unable/),
     ' Kokoro lines made at their turn ' + made.length + ' (median ' + f1(med(made)) + ' s, longest ' + f1(made.length ? Math.max(...made) : null) + ' s); streamed replies ' + first.length + ' (first words median ' + f1(med(first)) + ' s); Edge fallbacks ' + cnt(/AI RADIO [^(]*\(Edge, Kokoro/) + '; voices stalled ' + cnt(/voice stalled/),
     ' voice: phrases ' + cnt(/^\S+ s {2}VOICE HF \d+/) + ', ignored without a wake word ' + cnt(/ignored \(no wake/) + ', misses ' + cnt(/VOICE MISS/) + ', refused ' + cnt(/VOICE REFUSED/) + ', hesitation joins ' + cnt(/joined to the held/),
+    ...placeStats(),
     ' designer notes ' + cnt(/DESIGNER NOTE/) + ', live notes ' + cnt(/DESIGNER LIVE NOTE/) + ', snapshots ' + cnt(/SNAP \d+/) + ', mic requests ' + cnt(/mic request \d+ by/) + ', wall clips ' + cnt(/CLIP /) + ', AI calls ' + cnt(/^\S+ s {2}AI (TALK|CALL)|RAID CMD \d+|WINGMAN plan/)].join('\n'); }
 function noteDigest(max = 40000) { const cut = l => l.length > 260 ? l.slice(0, 260) + '...' : l, ok = l => !/recogniser \(|^\S+ s {2}MARK /.test(l);
   const keep = new Set(); let n = 0;
@@ -6909,8 +7131,11 @@ function heatStep(dt) { const H = EW_SIG.heat; EW.radT = clamp(EW.radT + (EW.rad
   EW.heat = clamp(EW.heat + (g - EW.heat * k) * dt, 0, 1);
   if (!EW.heatWarn && EW.heat >= H.warn) { EW.heatWarn = true; sound.cue('diag'); say('Heat high, ' + pct(EW.heat) + '. Radiators out, or ease off the throttle.'); log('heat: high, ' + pct(EW.heat) + ', radiators ' + (EW.rad ? 'out' : 'in')); }
   else if (EW.heatWarn && EW.heat < H.warn - 0.1) EW.heatWarn = false;
-  if (!EW.heatLock && EW.heat >= H.lock) { EW.heatLock = true; sound.cue('diag'); say('Heat limit. Boost locked until heat is under ' + pct(H.unlock) + '.'); log('heat: limit, boost locked'); }
-  else if (EW.heatLock && EW.heat < H.unlock) { EW.heatLock = false; say('Heat under ' + pct(H.unlock) + '. Boost available.'); log('heat: boost unlocked'); } }
+  if (!EW.heatLock && EW.heat >= H.lock) { EW.heatLock = true; sound.cue('diag'); EW.lockT = clockT; say('Heat limit. Boost locked until heat is under ' + pct(H.unlock) + '.'); log('BOOST: locked by heat at ' + pct(EW.heat) + ', radiators ' + (EW.rad ? 'out' : 'in') + ', throttle ' + Math.round(S.thr * 100) + '%; unlocks under ' + pct(H.unlock)); }
+  else if (EW.heatLock && EW.heat < H.unlock) { EW.heatLock = false; say('Heat under ' + pct(H.unlock) + '. Boost available.'); log('BOOST: unlocked after ' + Math.round(clockT - (EW.lockT ?? clockT)) + ' s, heat ' + pct(EW.heat) + ', pressed ' + (EW.lockN || 0) + ' times while locked'); EW.lockN = 0; } }
+// CB (CA flight: boost locked for two minutes and Tov read it as broken): pressing boost while locked says why, once every 12 s, and each press is counted for the log
+function boostDenied() { if (!EW.lockHeld) { EW.lockHeld = true; EW.lockN = (EW.lockN || 0) + 1; if (clockT - (EW.lockSaid ?? -99) > 12) { EW.lockSaid = clockT; const H = EW_SIG.heat; say('Boost locked by heat, ' + Math.round(EW.heat * 100) + ' percent. ' + (EW.rad ? 'Ease the throttle.' : 'Radiators out to cool faster.')); sound.cue('thunk'); log('BOOST: pressed while heat-locked, heat ' + Math.round(EW.heat * 100) + '%, radiators ' + (EW.rad ? 'out' : 'in')); } } EW.lockHeldT = performance.now(); }
+setInterval(() => { if (EW.lockHeld && performance.now() - (EW.lockHeldT || 0) > 400) EW.lockHeld = false; }, 200);
 function radSet(out, why) { if (out === EW.rad) { say('Radiators already ' + (out ? 'out' : 'in')); return; } EW.rad = out; sound.cue('radar');
   say(out ? 'Radiators out. Heat drains fast, but they glow and catch radar.' : 'Radiators in. Hull heat drains slowly.'); log('radiators: ' + (out ? 'out' : 'in') + ' at heat ' + pct(EW.heat) + (why ? ' (' + why + ')' : '')); HEATP.key = ''; }
 function coastSet(on, why) { if (on === S.coast) { say(on ? 'Already coasting' : 'Not coasting'); return; }
@@ -7360,14 +7585,14 @@ if (Q.has('debug')) window.__rng = { RB, rClear, rDepart, rInside, rngApply, rng
 // travel run that much faster; your stick, the ship's turning, heat and the radio stay in real time, so the ship handles the same. It drops back to 1x by itself
 // when something needs you: a hull or ship within TMC.hull m, a raider within TMC.foe m, the moon's surface within TMC.moon m, ring rocks, a missile or guns warning,
 // docking, a lane, the tutorial. While it runs the live AI writes no chatter and no raid plans (their clocks would run 8 times as fast and so would the bill).
-const TMC = { f: 1, steps: [1, 2, 4, 8], hull: 5000, foe: 40000, moon: 12000, t: 0, used: 0 };
+const TMC = { f: 1, steps: [1, 2, 4, 8], hull: 5000, foe: 40000, foeNear: 15000, moon: 12000, t: 0, used: 0 };
 function tmcBlock() { if (S.docked || S.dead) return 'docked'; if (S.lane) return 'in a lane'; if (typeof gunDocking === 'function' && gunDocking()) return 'docking';
   if (typeof TUT !== 'undefined' && TUT.on) return 'the tutorial is running'; if (RWR.lvl >= 2) return 'weapons warning'; if (RING.n > 0 && Math.abs(RING.h) < RING.H + 500) return 'ring rocks';
   if (ORB.moonD < TMC.moon) return 'the moon is ' + Math.round(ORB.moonD / 1000) + ' km below';
   if (dpClear() < TMC.hull) return 'a hull within ' + TMC.hull / 1000 + ' km';
-  for (const c of CONTACTS) { const o = c.obj; if (!o || o.parent !== world || !o.visible || o === gidon) continue; const e = c.ent || o.userData.ent, d = o.position.distanceTo(S.pos); if (d < TMC.hull && !(e && e.pw)) return (c.name || 'a ship') + ' within ' + TMC.hull / 1000 + ' km'; if (e && e.fac === 'mid' && !e.dead && d < TMC.foe) return 'a raider within ' + TMC.foe / 1000 + ' km'; }
+  for (const c of CONTACTS) { const o = c.obj; if (!o || o.parent !== world || !o.visible || o === gidon) continue; const e = c.ent || o.userData.ent, d = o.position.distanceTo(S.pos); if (d < TMC.hull && !(e && e.pw)) return (c.name || 'a ship') + ' within ' + TMC.hull / 1000 + ' km'; if (e && e.fac === 'mid' && !e.dead && !e.gone) { const hunt = e.tgt && e.tgt.isPlayer; if (d < TMC.foeNear || (hunt && d < TMC.foe)) return (c.name || 'a raider') + ' at ' + Math.round(d / 1000) + ' km' + (hunt ? ', hunting you' : ''); } }   /* CB: a raider blocks only inside 15 km, or inside 40 km while it hunts you, and the message names it */
   return ''; }
-function tmcSet(f, how) { const why = f > 1 ? tmcBlock() : ''; if (why) { say('Time compression unavailable: ' + why); log('TIME: refused (' + why + ')'); sound.cue('thunk'); return false; }
+function tmcSet(f, how) { const why = f > 1 ? tmcBlock() : ''; if (why) { const k = why.replace(/\d+/g, ''); if (TMC.saidWhy !== k || clockT - (TMC.saidT ?? -99) > 30) { TMC.saidWhy = k; TMC.saidT = clockT; say('Time compression unavailable: ' + why); } log('TIME: refused (' + why + ')'); sound.cue('thunk'); return false; }
   if (f === TMC.f) return true; TMC.f = f; log('TIME: ' + f + 'x (' + how + ')' + (f > 1 ? ', ' + Math.round(S.vel.length()) + ' m/s' : ', ' + Math.round(TMC.used) + ' s of flight saved so far')); say(f > 1 ? 'Time compression ' + f + ' times' : 'Time compression off'); sound.cue(f > 1 ? 'lock' : 'thunk'); if (typeof fnDraw === 'function') { fnKey = ''; fnDraw(); } return true; }
 function tmcCycle(how = 'switch') { const i = TMC.steps.indexOf(TMC.f); return tmcSet(TMC.steps[(i + 1) % TMC.steps.length], how); }
 // called once a frame by the main loop: the factor for this frame, back to 1 when something needs the pilot
@@ -7387,7 +7612,7 @@ if (Q.has('debug')) window.__tmc = TMC;
 // Mitzpe Base greets you and calls each probe on the radio. First pass numbers.
 // Everything that flies near the moon rides with it, as your own ship does (the moon crosses Shilo's frame at about 600 m/s): fighters and rounds inside the
 // ride-along zone are carried by the moon's movement each frame, so a fight over the base works as it does anywhere else.
-const MD = { bats: [], guard: [], probe: { next: 0, list: [], n: 0 }, reach: { twin: 4500, pd: 1500 }, ring: 4000, alt: 1500, near: 30000, far: 70000, prev: null, engT: 0, hello: false, kills: 0, floor: 220 };
+const MD = { bats: [], guard: [], probe: { next: 0, list: [], n: 0 }, reach: { twin: 4500, pd: 1500 }, ring: 4000, alt: 1500, near: 30000, far: 70000, prev: null, engT: 0, hello: false, kills: 0, floor: 150 };
 AI_SPK.mitzpe = 'Mitzpe Base'; AI_VPREF.mitzpe = ['Christopher', 'Eric', 'Guy', 'Roger']; KK_ALIAS.mitzpe = 'yoav';
 function mdSay(text) { if (typeof aiLine === 'function') aiLine('mitzpe', text, true); else say(text); }
 const _md1 = new THREE.Vector3(), _md2 = new THREE.Vector3(), _mdd = new THREE.Vector3();
@@ -7403,11 +7628,11 @@ function mdPlace() { for (const B of MD.bats) { mdAt(...B.l, B.o.position); B.o.
   mdRing(MD.ring, MD.alt, MD.guard[0].loop); for (let k = 0; k < 8; k++) MD.guard[1].loop[k].copy(MD.guard[0].loop[k]);
   for (const e of MD.probe.list) if (e.loop) mdRing(2500, 1200, e.loop); }
 // the ride: fighters and rounds inside the moon's ride-along zone move with it; nothing but your own ship may come below MD.floor m
-function mdCarry() { const M = ORB.moon; if (!MD.prev) { MD.prev = M.clone(); return; } _mdd.copy(M).sub(MD.prev); MD.prev.copy(M); if (_mdd.lengthSq() === 0) return;
+function mdCarry() { const M = ORB.moon; if (!ORB.cOn) return;
   const k = p => 1 - THREE.MathUtils.smoothstep(p.distanceTo(M) - MOON_R, 35000, 55000);
-  for (const e of ENTS) { if (e.kind !== 'fighter' || e.bay || e.down || !e.obj.visible) continue; const P = e.obj.position, c = k(P); if (c <= 0) continue; P.addScaledVector(_mdd, c);
-    const r = _md1.copy(P).sub(M), d = r.length(); if (d < MOON_R + MD.floor) { r.multiplyScalar(1 / d); P.copy(M).addScaledVector(r, MOON_R + MD.floor); const vn = e.vel.dot(r); if (vn < 0) e.vel.addScaledVector(r, -vn); } }
-  for (const b of bolts) { const c = k(b.p); if (c > 0) b.p.addScaledVector(_mdd, c); } }
+  for (const e of ENTS) { if (e.kind !== 'fighter' || e.bay || e.down || !e.obj.visible) continue; const P = e.obj.position, c = k(P); if (c <= 0) continue; moonCarry(P, c);
+    const al = moonAlt(P), fl = e.pw ? 60 : MD.floor;   /* CB: Shofar Two may follow you low along the Rift */ if (al < fl) { const r = _md1.copy(P).sub(M).normalize(); P.addScaledVector(r, fl - al); const vn = e.vel.dot(r); if (vn < 0) e.vel.addScaledVector(r, -vn); } }
+  for (const b of bolts) { const c = k(b.p); if (c > 0) moonCarry(b.p, c); } }
 // the batteries: on any Midianite craft that is not part of an exercise
 function mdDefend(dt) { if (MB.d > 80000) return; const foes = ENTS.filter(e => e.fac === 'mid' && !e.dead && !e.gone && !e.drone && !e.range && e.obj.visible); if (!foes.length) return;
   for (const B of MD.bats) for (const m of B.o.userData.mounts) { if ((m.t -= dt) > 0) continue; const base = _md2.set(...m.p).applyQuaternion(B.o.quaternion).add(B.o.position).clone(); let T = null, bd = MD.reach[m.kind];
@@ -7426,11 +7651,221 @@ function mdProbe() { const P = MD.probe, near = MB.d < MD.near;
     const c = { name: 'Intruder ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'INTRUDER ' + (i + 1), type: 'Raider', fac: 'Midian' } }; CONTACTS.push(c);
     const e = makeFighter(o, 'mid', { contact: c, spd: 220, st: 'patrol' }); c.ent = e; e.mdProbe = true; e.loop = mdRing(2500, 1200, [...Array(8)].map(() => new THREE.Vector3())); e.wp = i * 4; e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(e.spd); P.list.push(e); }
   mdSay('All stations, Mitzpe Base. Two unknown contacts inbound, 16 kilometres, high. Batteries free, Shomer flight engaging. Shofar One, you are cleared to engage.'); log('MOON BASE: intruder probe ' + P.n + ', 2 raiders from 16 km; you are ' + (MB.d / 1000).toFixed(1) + ' km from Mitzpe'); }
-function mdHello() { if (MB.d < 20000 && !MD.hello && !S.docked) { MD.hello = true; mdSay('Shofar One, Mitzpe Base. We have you on the scope. Stay above 250 metres over the base. Batteries and Shomer flight are live against intruders only.'); log('MOON BASE: Mitzpe hailed you at ' + (MB.d / 1000).toFixed(1) + ' km'); } if (MB.d > 45000) MD.hello = false; }
+function mdHello() { if (MB.d < 20000 && !MD.hello && !S.docked) { MD.hello = true; mdSay('Shofar One, Mitzpe Base. We have you on the scope. Pad three is open if you want fuel or missiles: call for landing. Batteries and Shomer flight are live against intruders only.'); log('MOON BASE: Mitzpe hailed you at ' + (MB.d / 1000).toFixed(1) + ' km'); } if (MB.d > 45000) MD.hello = false; }
 { const f = moonBaseUpdate; moonBaseUpdate = function (dt) { f(dt); mdPlace(); if (!MD.placed) { MD.placed = true; MD.prev = null; MD.guard.forEach(e => { e.obj.position.copy(e.loop[e.wp]); ewtAim(e.obj, e.obj.position, e.loop[(e.wp + 1) % 8]); }); }   /* the guard pair starts on its ring */ mdCarry(); }; }
 { const f = updateWar; updateWar = function (dt) { f(dt); if (paused) return; mdDefend(dt); mdHello(); mdProbe(); }; }
 { const f = kill; kill = function (e, by) { const was = !e.dead, r = f.apply(this, arguments); if (was && e.mdProbe) { MD.kills++; const who = by === 'player' ? 'Shofar One' : 'the Mitzpe defences'; log('MOON BASE: ' + e.contact.name + ' destroyed by ' + who + ' (' + MD.kills + ' killed this flight)'); if (!MD.probe.list.some(x => x !== e && !x.dead)) mdSay('All stations, Mitzpe Base. Scope is clear. Good shooting.'); } return r; }; }
 if (Q.has('debug')) window.__md = MD;
+
+// ===== 12_zzzzmitzpe.js =====
+// ===== CB: Mitzpe as a place to talk to and land at (Tov, CA flight 17 Dec 2026: "Mitzpe, request landing" three times, nothing answered) =====
+// Pad three is the visitors' pad on the apron by the tank farm. Mitzpe clears you by radio (live AI when the key is in, fixed lines otherwise), the pad takes you
+// under 10 m/s, the ground crew loads missiles and patches the hull, and "request departure" lifts you off. Shofar Two circles overhead while you are down.
+// Log lines start "MITZPE:".
+const MZ = { pad: new THREE.Vector3(190, 6.6, 200), rest: 2.6, r: 46, cleared: false, clrT: 0, phase: null, t: 0, svc: null, w: new THREE.Vector3(), l: new THREE.Vector3(), lights: [], strobe: null, conv: 0 };
+{ const k = new Kit(), [x, y, z] = MZ.pad.toArray();
+  k.add('hangar', new THREE.CylinderGeometry(MZ.r, MZ.r, 1.2, 36), [x, y, z]); k.add('hazard', new THREE.TorusGeometry(MZ.r + 1, 1.6, 6, 44).rotateX(Math.PI / 2), [x, y + 0.4, z]);
+  k.add('hazard', box(3, 0.3, 40), [x, y + 0.7, z]); k.add('hazard', box(26, 0.3, 3), [x, y + 0.7, z - 12]);                                   // a "T" to line up on, its top toward the domes
+  k.add('frtYel', bbox(9, 5, 16, 1), [x + 58, y + 2, z - 8]); k.add('steel', new THREE.CylinderGeometry(3.2, 3.2, 14, 14).rotateX(Math.PI / 2), [x + 58, y + 7.5, z - 8]);   // a fuel bowser
+  k.add('stnDark', box(8, 3, 14), [x - 58, y + 1, z + 10]); for (const dx of [-2.4, 0, 2.4]) k.add('ord', new THREE.CylinderGeometry(0.7, 0.7, 11, 8).rotateX(Math.PI / 2), [x - 58 + dx, y + 3.4, z + 10]);   // a missile cart
+  k.add('steel', new THREE.CylinderGeometry(0.8, 1.2, 30, 6), [x + 40, y + 15, z + 40]);                                                        // the pad mast
+  const g = k.build(true); MB.obj.add(g); MZ.g = g;
+  for (let a = 0; a < 12; a++) MZ.lights.push(glow(0x30ff5a, 10, [x + Math.cos(a * Math.PI / 6) * (MZ.r + 1), y + 2, z + Math.sin(a * Math.PI / 6) * (MZ.r + 1)], g, 0));
+  MZ.strobe = glow(0xffffff, 60, [x + 40, y + 32, z + 40], g, 0); }
+// the pad's rest point in the world group's frame, and your position in the base's own frame
+function mzRest(out) { return out.copy(MZ.pad).setY(MZ.pad.y + MZ.rest).applyQuaternion(MB.obj.quaternion).add(MB.obj.position); }
+function mzLocal(p, out) { return out.copy(p).sub(MB.obj.position).applyQuaternion(_mzq.copy(MB.obj.quaternion).invert()); }
+const _mzq = new THREE.Quaternion(), _mz1 = new THREE.Vector3(), _mz2 = new THREE.Vector3();
+const mzHere = () => S.docked && S.dockAt === 'mzp';
+function mzSay(text) { mdSay(text); }
+function mzClear() { if (mzHere()) { mzSay('Shofar One, Mitzpe, you are on my pad already.'); return null; } if (MB.d > 60000) { mzSay('Shofar One, Mitzpe. You are ' + Math.round(MB.d / 1000) + ' kilometres out. Call again inside sixty.'); log('MITZPE: landing asked from ' + Math.round(MB.d / 1000) + ' km, told to call inside 60 km'); return null; }
+  if (MD.probe.list.some(e => !e.dead && !e.gone)) { mzSay('Shofar One, Mitzpe. Negative, the pad is closed while intruders are on the scope.'); log('MITZPE: landing refused, intruders on the scope'); return null; }
+  MZ.cleared = true; MZ.clrT = clockT; mzSay('Shofar One, Mitzpe. Cleared to land, pad three, the lit pad by the tank farm. Come down on the green ring under ten metres a second.'); log('MITZPE: landing clearance given, you are ' + (MB.d / 1000).toFixed(1) + ' km out'); return null; }
+function mzDepart() { if (!mzHere()) { mzSay('Shofar One, Mitzpe, you are not on my pad.'); return null; } S.docked = false; MZ.phase = 'out'; MZ.t = 0; MZ.cleared = false; MZ.svc = null; sound.klaxon(2); mzSay('Shofar One, Mitzpe. Clamps off, lifting you clear. Good hunting.'); log('MITZPE: departure, missiles ' + S.msl + ', hull ' + Math.round(S.armor * 100) + '%');
+  if (pwUp() && PW.route && PW.route.mz) { rtEnd('you lifted off', 'join'); aiLine('wing', 'Two, coming down to join.', true); } return null; }
+function mzDock(dt) { const rest = mzRest(_mz1);
+  if (S.dead) { if (S.dockAt === 'mzp') { S.docked = false; S.dockAt = null; } MZ.phase = null; MZ.cleared = false; MZ.svc = null; return; }
+  if (mzHere()) { S.pos.copy(rest); S.q.copy(MB.obj.quaternion); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0; S.cruiseOn = false;
+    const v = MZ.svc; if (v) { v.t += dt; if (!v.m1 && v.t > 6) { v.m1 = true; railsOn(-1); sound.cue('thunk'); } if (!v.m2 && v.t > 11) { v.m2 = true; railsOn(1); sound.cue('thunk'); } if (v.t > 4 && S.armor < 0.999) S.armor = Math.min(1, S.armor + dt / 14);
+      if (!v.done && v.t > 14 && S.armor >= 0.999) { v.done = true; mzSay('Shofar One, Mitzpe. ' + (S.msl === 4 ? 'Four' : S.msl) + ' missiles on the rails, tanks full, hull is good. Call for departure when you are ready.'); log('MITZPE: service done in ' + Math.round(v.t) + ' s, missiles ' + S.msl + ', hull 100%'); } } return; }
+  if (MZ.phase === 'settle') { MZ.t += dt; const k = Math.min(1, dt * 1.6); S.pos.lerp(rest, k); S.q.slerp(MB.obj.quaternion, k); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0; S.thr = 0;
+    if (MZ.t > 3.2) { MZ.phase = null; S.docked = true; S.dockAt = 'mzp'; S.shield = 1; S.gunE = 1; MZ.cleared = false; MZ.svc = { t: 0 }; sound.clamp(); say('Down on Mitzpe, pad three. Ground crew out for missiles, fuel and the hull.'); log('MITZPE: landed on pad three, missiles ' + S.msl + ' of ' + RAILS.length + ', hull ' + Math.round(S.armor * 100) + '%');
+      if (pwUp() && !PW.route && rtStart({ steps: [{ do: 'orbit', place: 'mitzpe', bearing_deg: 0, distance_m: 2500, height_m: 900, count: 0 }], repeat: 0, speed: 200, on_hostile: 'engage', hull_abort_pct: 0 }, 'cover the pad while Shofar One is down')) { PW.route.mz = true; aiLine('wing', 'Two, holding overhead while you are down.', true); } } return; }
+  if (MZ.phase === 'out') { MZ.t += dt; const l = mzLocal(S.pos, MZ.l); l.x = MZ.pad.x; l.z = MZ.pad.z; l.y = MZ.pad.y + MZ.rest + Math.min(80, MZ.t * MZ.t * 1.5); S.pos.copy(l).applyQuaternion(MB.obj.quaternion).add(MB.obj.position); S.q.copy(MB.obj.quaternion); S.vel.set(0, 0, 0); S.w.set(0, 0, 0); S.spd = 0;
+    if (l.y > MZ.pad.y + 70) { MZ.phase = null; S.dockAt = null; say('Clear of the pad. You have the ship.'); } return; }
+  if (MZ.cleared && clockT - MZ.clrT > 900) { MZ.cleared = false; mzSay('Shofar One, Mitzpe. Landing clearance has lapsed. Call again.'); log('MITZPE: clearance lapsed'); }
+  if (MB.d > 3000) return; const l = mzLocal(S.pos, MZ.l), dx = Math.hypot(l.x - MZ.pad.x, l.z - MZ.pad.z), h = l.y - MZ.pad.y - MZ.rest, v = S.vel.length();
+  if (MZ.cleared && dx < 120 && h < 90) { if (h < 0) { l.y = MZ.pad.y + MZ.rest; S.pos.copy(l).applyQuaternion(MB.obj.quaternion).add(MB.obj.position); const up = _mz2.set(0, 1, 0).applyQuaternion(MB.obj.quaternion), vn = S.vel.dot(up); if (vn < 0) S.vel.addScaledVector(up, -vn); }   /* the apron holds you up inside the landing zone */
+    if (dx < 30 && h < 16 && v < 10) { MZ.phase = 'settle'; MZ.t = 0; sound.cue('lock'); say('Pad three has you. Hands off.'); }
+    else if (dx < 30 && h < 16 && !MZ.fast && v >= 10) { MZ.fast = true; say('Too fast for the pad. Under ten.'); } } else MZ.fast = false; }
+ORB.landing = () => !!MZ.phase || mzHere() || (MZ.cleared && MB.d < 3000 && (() => { const l = mzLocal(S.pos, _mz2); return Math.hypot(l.x - MZ.pad.x, l.z - MZ.pad.z) < 120; })());
+function mzLights() { const on = MZ.cleared || MZ.phase === 'settle', here = mzHere(), v = S.vel.length(), col = here || MZ.phase ? 0x30ff5a : v < 10 ? 0x30ff5a : v < 25 ? 0xffb347 : 0xff3020;
+  MZ.lights.forEach((g, i) => { g.material.color.setHex(col); g.material.opacity = here ? 0.5 : on ? (((clockT * 6 + i) % 12) < 3 ? 1 : 0.35) : 0.12; }); MZ.strobe.material.opacity = on && (clockT % 1) < 0.12 ? 1 : 0; }
+// the pin runs straight after the base has moved for this frame, so the ship never trails the moon by a frame
+{ const f = moonBaseUpdate; moonBaseUpdate = function (dt) { f(dt); if (mzHere() || MZ.phase) mzDock(0); mzLights(); }; }
+{ const f = updateDock; updateDock = function (dt) { mzDock(dt); if (S.dockAt === 'mzp' || MZ.phase) return; f(dt); }; }
+{ const f = dockHeld; dockHeld = function (o) { if (S.dockAt === 'mzp') return false; return f(o); }; }
+{ const f = commOptions; commOptions = function () { const X = (label, p, r) => ({ label, p, r }), here = mzHere();
+    const dock = here ? X('Request departure', null, mzDepart) : X('Request docking (landing, pad three)', null, mzClear), chk = X('Radio check', null, () => { mzSay('Shofar One, Mitzpe Base, loud and clear.'); return null; });
+    if (here || MZ.phase) return { who: 'MITZPE BASE', list: [dock, chk] };
+    const o = f(); if (S.docked) return o;
+    if (target && target.obj === MB.obj) return { who: 'MITZPE BASE', list: [dock, chk] };
+    if (!target && MB.d < 30000) return { who: 'MITZPE BASE', list: [dock, chk] };
+    return o; }; }
+// the wingman does not go home to Shilo when you land here: he waits overhead
+{ const f = pwFly; pwFly = function (e, dt) { if (S.docked && S.dockAt === 'mzp' && !S.dead && PW.order !== 'rtb') { const d = S.docked; S.docked = false; try { return f(e, dt); } finally { S.docked = d; } } return f(e, dt); }; }
+// ----- where to rearm: the nearest of the four places with a ground crew (Tov, CA flight: "it should say nearest of Shilo, Yehoshua, range control") -----
+function rearmAt() { const L = [['Shilo', BAY.c], ['Yehoshua', YB.padS], ['Gilgal', RB.padS], ['Mitzpe', mzRest(_mz2)]].map(([n, p]) => ({ n, d: S.pos.distanceTo(p) })).sort((a, b) => a.d - b.d); return L[0]; }
+// ----- Mitzpe on the radio -----
+const MZ_ALIAS = /\b(mitzpah|mitzpa|mitzpere|mitzpeh|mitzpe|mitspe|mitspa|mitspah|mizpah|mizpeh|mizpe|mispa|mispah|mitz pay|mits pay|mitz pah|mits pah|mit spa|mit spay|mitzvah|mitsva|misspa|miss pay|midspa|mitzper)\b/g;
+{ const f = vcNorm; vcNorm = function (t) { return f(String(t || '').replace(/\b(yulgau|yul gau|yulgal|gilgau|gill gal|gil gull|gilgall|geel gal|gilgad|gilgo)\b/gi, 'gilgal').replace(/\byo ?shua\b/gi, 'yehoshua')).replace(MZ_ALIAS, 'mitzpe').replace(/\bmoon ?base\b/g, 'mitzpe'); }; }
+const MZ_RE = /^(?:(?:\S+ ){0,1}mitzpe(?: base| control| tower)?|moon(?: control| tower)?)\b/;
+const MZ_VERB = /^(track|select|find|target|lock|jam|distance|range|show|set|next|previous|drop)\b/;   /* a cockpit command that names the base is no radio call */
+const MZ_ACTS = ['none', 'land', 'depart', 'status'];
+const MZ_SCHEMA = { type: 'object', additionalProperties: false, required: ['reply', 'action'], properties: { reply: { type: 'string' }, action: { type: 'string', enum: MZ_ACTS } } };
+function mzState() { const g = MD.guard.filter(e => !e.dead && !e.gone).length, pr = MD.probe.list.filter(e => !e.dead && !e.gone), l = mzLocal(S.pos, _mz2);
+  return 'Player ' + (mzHere() ? 'landed on pad three' + (MZ.svc && !MZ.svc.done ? ', ground crew working' : ', serviced') : MZ.phase ? 'on the pad, ' + (MZ.phase === 'out' ? 'lifting off' : 'settling') : (MB.d / 1000).toFixed(1) + ' km from the base, ' + Math.round(ORB.moonD ?? 0) + ' m over the ground, ' + Math.round(S.vel.length()) + ' m/s') +
+    '. Landing clearance: ' + (MZ.cleared ? 'given ' + Math.round(clockT - MZ.clrT) + ' s ago' : 'none') + '. His missiles ' + S.msl + ', hull ' + Math.round(S.armor * 100) + '%. Shomer flight: ' + g + ' of 2 Gidons up. Batteries: 4. Intruders on the scope: ' + (pr.length ? pr.length + ', nearest ' + (Math.min(...pr.map(e => e.obj.position.distanceTo(MB.p))) / 1000).toFixed(1) + ' km from the base' : 'none') + '. Intruders killed this flight: ' + MD.kills +
+    '. Shuttles: ' + MB.sh.map(s => s.c.name + ' ' + (s.c.note || '').toLowerCase()).join('; ') + '. Mass driver fires every ' + MB.shot + ' s. Shofar Two: ' + (pwUp() ? (PW.route && PW.route.mz ? 'circling overhead' : 'up, order ' + PW.order) : 'not up') + '.'; }
+async function aiTalkMitzpe(heard, unclear) { if (AI.talkBusy) { say('Still waiting on the last answer'); return; } AI.talkBusy = true; aiConv('mitzpe'); say('To Mitzpe: ' + heard); sound.cue('squelchOn');
+  try { const sys = AI_WORLD + `
+Your job now: you are the duty controller at Mitzpe Base ("Mitzpe" means lookout), a small Israelite base on the moon of Gilad. The moon is 60 km in radius with craters, two mountain ranges and a canyon the crews call the Rift, 12 km from the base. The base stands on a level plain: domes, a shuttle hangar and two shuttle pads, a tank farm, a 1.6 km mass driver that throws ore pods north-east, an open-cast mine with a refinery to the south, three radio dishes to the west, and the stern of an old hauler wreck half buried to the east. Four gun batteries and Shomer flight (two Gidons) defend it against intruders only. Pad three, by the tank farm, is the visitors' pad: missiles, fuel and hull repair.
+Actions (the game runs them and speaks the clearance itself): land (landing clearance for pad three, when he asks to land, dock or come in), depart (lift-off clearance, only when he is on the pad), status (you answer from the picture), none.
+Rules:
+- The words come from speech recognition and may be misheard. Map what he asks to one action.
+- For land and depart leave reply empty. For status and none, answer in one or two short radio sentences opening "Shofar One, Mitzpe". Use only facts from the picture and from this description.
+- You are a small outpost crew, glad of visitors, dry and brief.` + AI_UNCLEAR;
+    const user = 'Live picture now:\n' + aiState() + '\nMitzpe: ' + mzState() + '\nContacts from the pilot: ' + aiContacts() + '\n\nThe pilot ' + (unclear ? 'said (no command matched; speech recognition may have garbled it)' : 'said') + ': "' + heard.replace(/"/g, "'") + '"';
+    const out = await aiCall(sys, [...(AI.histS.mitzpe || []).slice(-6), { role: 'user', content: user }], MZ_SCHEMA, 600, 'Mitzpe Base');
+    if (!out) { mzSay('Shofar One, Mitzpe, say again, you are broken.'); return; }
+    (AI.histS.mitzpe = AI.histS.mitzpe || []).push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) });
+    log('AI TALK Mitzpe Base: "' + heard + '" -> ' + out.action); mzApply(out);
+  } finally { AI.talkBusy = false; } }
+function mzApply(out) { const a = out.action, reply = String(out.reply || '').slice(0, 300); if (a === 'land') { mzClear(); return; } if (a === 'depart') { mzDepart(); return; } if (reply) { mzSay(reply); aiConv('mitzpe'); } }
+// ----- landing and departure calls go to the station he names; with no name, to the nearest place with a pad (CA flight: "Shilo, request landing" got a Gilgal clearance) -----
+const DOCK_RE = /\b(request|requesting)\b.*\b(landing|land|docking|dock|departure|depart|clearance|launch|take ?off|lift ?off)\b/;
+function dockCall(where, dep) { const viaTarget = obj => { const c = CONTACTS.find(x => x.obj === obj); if (!c) return false; const t = target; target = c; let o; try { o = commOptions(); } finally { target = t; } const i = o.list.findIndex(x => (dep ? /depart/i : /dock/i).test(x.label)); if (i < 0) return false; const r = o.list[i].r; radioQ.length = 0; const id = typeof r === 'function' ? r() : r; if (id) radioId(id); return true; };
+  if (where === 'mitzpe') { dep ? mzDepart() : mzClear(); return true; } if (where === 'gilgal') { dep ? rDepart() : (S.docked && S.dockAt === 'rng' ? rSay('Shofar One, you are on the pad already.') : rClear()); return true; }
+  return viaTarget(where === 'yehoshua' ? yehoshua : station); }
+{ const f = vcRun; vcRun = function (alts, why) { const heard = alts && alts[0] ? String(alts[0]) : '', n = vcNorm(heard);
+    if (n && why !== 'test' && !/^computer\b/.test(n)) {
+      // a landing or departure call: named station first, else where he sits, else the nearest pad
+      if (DOCK_RE.test(n) && n.split(' ').length <= 9 && !PW_ADDR.test(pwLight(heard))) { const dep = /\b(departure|depart|launch|take ?off|lift ?off)\b/.test(n) || (S.docked && /\bclearance\b/.test(n) && !/\b(land|dock)/.test(n));
+        let where = /\bmitzpe\b|^moon\b/.test(n) ? 'mitzpe' : /\b(gilgal|range)\b/.test(n) ? 'gilgal' : /\byehoshua\b/.test(n) ? 'yehoshua' : /\b(shilo|control)\b/.test(n) ? 'shilo' : null, named = !!where;
+        if (!where) where = S.docked ? (S.dockAt === 'mzp' ? 'mitzpe' : S.dockAt === 'rng' ? 'gilgal' : S.dockAt === 'yeh' ? 'yehoshua' : 'shilo') : target && target.obj === MB.obj ? 'mitzpe' : target && target.obj === GILGAL ? 'gilgal' : target && target.obj === yehoshua ? 'yehoshua' : target && target.obj === station ? 'shilo' : rearmAt().n.toLowerCase();
+        if (dockCall(where, dep)) { log('VOICE CMD: "' + heard + '" -> ' + (dep ? 'departure' : 'landing') + ' call to ' + where[0].toUpperCase() + where.slice(1) + (named ? ' (named)' : ' (nearest pad or where you sit)')); sound.cue('vcok'); return { t: n, g: 'COMMS', label: (dep ? 'Request departure, ' : 'Request docking, ') + where, run() {} }; } }
+      const conv = AI.conv && AI.conv.to === 'mitzpe' && performance.now() - AI.conv.t < AI_CONV_S * 1000 && n.split(' ').length >= 2;
+      if ((MZ_RE.test(n) && !MZ_VERB.test(n)) || (conv && !MZ_VERB.test(n) && !RNG_RE.test(n) && !AI_ADDR.test(n) && !(typeof aiAddr === 'function' && aiAddr(n, heard)))) {
+        if (/^(?:\S+ )?(?:mitzpe|moon)(?: base| control| tower)?$/.test(n)) { mzSay('Shofar One, Mitzpe Base, go ahead.'); aiConv('mitzpe'); log('VOICE CMD: "' + heard + '" -> Mitzpe answers the call (no AI call)'); sound.cue('vcok'); return { t: n, g: 'COMMS', label: 'Mitzpe, go ahead', run() {} }; }
+        if (aiReady() && !AI.bad) { log('VOICE CMD: "' + heard + '" -> Mitzpe Base (live AI)'); sound.cue('vcok'); aiTalkMitzpe(heard); return { t: n, g: 'COMMS', label: 'Mitzpe Base (live AI)', run() {} }; }
+        const sc = /\b(land|landing|dock|docking)\b/.test(n) ? 'land' : /\b(depart|departure|launch|lift)\b/.test(n) ? 'depart' : null;
+        if (sc) { log('VOICE CMD: "' + heard + '" -> Mitzpe ' + sc + ' (no AI)'); mzApply({ action: sc, reply: '' }); return { t: n, g: 'COMMS', label: 'Mitzpe ' + sc, run() {} }; }
+        mzSay('Shofar One, Mitzpe Base, loud and clear. Say landing or departure.'); log('VOICE CMD: "' + heard + '" -> Mitzpe (no AI, fixed answer)'); return { t: n, g: 'COMMS', label: 'Mitzpe (fixed answer)', run() {} }; } }
+    return f(alts, why); }; }
+{ const f = hfWake; hfWake = function (t) { const n = vcNorm(t); if (n && ((MZ_RE.test(n) && !MZ_VERB.test(n)) || (DOCK_RE.test(n) && n.split(' ').length <= 9))) return { kind: 'radio' };
+    const c = AI.conv; if (c && c.to === 'mitzpe' && aiReady() && !AI.bad && performance.now() - c.t < AI_CONV_S * 1000 && n && n.split(' ').length >= 2 && !(typeof AI_NOISE !== 'undefined' && AI_NOISE.test(n)) && !aiAddr(n, t) && !RNG_RE.test(n) && !AI_ADDR.test(n)) return { kind: 'radio', text: 'Mitzpe, ' + t.trim(), conv: 'Mitzpe, ' };
+    return f(t); }; }
+{ const f = aiConvOpen; aiConvOpen = function (n) { const c = AI.conv; if (c && c.to === 'mitzpe') return null; return f(n); }; }
+if (Q.has('debug')) window.__mz = { MZ, mzClear, mzDepart, mzRest, mzState, rearmAt };
+
+// ===== 12_zzzzzcb.js =====
+// ===== CB: fixes from the CA flight of 17 Dec 2026 and from the in-game review of it =====
+// ----- where you are, on every frame line, so the review can give frame rate by place (the CA review said the moon was never reached) -----
+function placeNow() { if (S.dead) return 'down'; if (S.docked) return 'docked at ' + (S.dockAt === 'yeh' ? 'Yehoshua' : S.dockAt === 'rng' ? 'Gilgal' : S.dockAt === 'mzp' ? 'Mitzpe' : 'Shilo');
+  if (MB.d < 15000) return 'over Mitzpe'; if ((ORB.moonD ?? 1e9) < 12000) return 'low over the moon'; if ((ORB.moonD ?? 1e9) < 60000) return 'near the moon';
+  if (typeof RING !== 'undefined' && RING.n > 0 && Math.abs(RING.h) < RING.H + 500) return 'ring rocks'; const s = S.pos.distanceTo(BAY.c); if (s < 3000) return 'Shilo close'; if (s < 20000) return 'near Shilo';
+  if (S.pos.distanceTo(YB.padS) < 15000) return 'near Yehoshua'; if (S.pos.distanceTo(RB.padS) < 8000) return 'Gilgal close'; if (typeof TAC !== 'undefined' && S.pos.distanceTo(TAC.C) < 45000) return 'tactical range'; return 'open space'; }
+function placeStats() { const by = {}; let lowM = 1e9, lowB = 1e9;
+  for (const l of LOG) { const m = /frames at (\d+) per s.*?(?:GPU ([\d.]+) ms.*?)?, place ([^,]+?)(?:, |$)/.exec(l); if (m) { const b = by[m[3]] = by[m[3]] || { f: [], g: [] }; b.f.push(+m[1]); if (m[2]) b.g.push(+m[2]); } }
+  const med = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)], out = [' frame rate by place (5 s samples): ' + (Object.entries(by).map(([k, b]) => k + ' ' + med(b.f) + ' fps' + (b.g.length ? ', GPU ' + med(b.g).toFixed(1) + ' ms' : '') + ' (' + b.f.length + ')').join('; ') || 'none')];
+  out.push(' moon: ' + (CBS.moonLow < 1e8 ? 'lowest ' + Math.round(CBS.moonLow) + ' m over the ground, ' + Math.round(CBS.moonS) + ' s within 60 km of it' : 'never within 60 km') + '; Mitzpe: ' + (CBS.baseNear < 1e8 ? 'nearest ' + Math.round(CBS.baseNear) + ' m, landings ' + LOG.filter(l => /MITZPE: landed/.test(l)).length : 'never within 60 km') +
+    '; time compression: set ' + LOG.filter(l => /TIME: \d+x/.test(l)).length + ' times, refused ' + LOG.filter(l => /TIME: refused/.test(l)).length + ', dropped by the game ' + LOG.filter(l => /TIME: back to 1x/.test(l)).length + '; boost heat locks ' + LOG.filter(l => /BOOST: locked/.test(l)).length + '; terrain strikes ' + LOG.filter(l => /terrain strike/.test(l)).length + '; wingman flight plans ' + LOG.filter(l => /WINGMAN route: "/.test(l)).length);
+  return out; }
+const CBS = { moonLow: 1e9, moonS: 0, baseNear: 1e9 };
+{ const f = updateRings; updateRings = function (dt) { f(dt); const d = ORB.moonD ?? 1e9; if (d < 60000 && !S.docked) { CBS.moonLow = Math.min(CBS.moonLow, d); CBS.moonS += dt; } if (MB.d < 60000) CBS.baseNear = Math.min(CBS.baseNear, MB.d); }; }
+// ----- a save by hand waits for the review that is being written (CA: the hand save 19 s after the flight left the review out of the zip) -----
+{ const f = noteReview; noteReview = function () { const p = f.apply(this, arguments); NOTES.revP = p; p.finally(() => { if (NOTES.revP === p) NOTES.revP = null; }); return p; }; }
+{ const f = voiceSave; voiceSave = async function (why, final, manual) { if (NOTES.revP) { say('Claude is still writing the review. The log saves when it is done, 60 s at most.'); log('flight record: save (' + why + ') waits for the review'); try { await Promise.race([NOTES.revP, new Promise(r => setTimeout(r, 60000))]); } catch (e) {} }
+    return f.call(this, why, final, manual); }; }
+// ----- "track <any contact>" by sound; never sent to the radio (CA: "track see low", "track shield up", "track yoga", "track go go", "track moonbase") -----
+const TRK_RE = /^(?:track|tracking|select|target|find|lock(?: on(?: to)?)?)\s+(?:the |on |to )?(.+)$/;
+const TRK_ALIAS = [[/^(see low|sea low|she low|c low|shield up|shallow|steel|chilo|shy lo|shilo|shilo station|the station|station|home)$/, 'shilo station'], [/^(yoga|yo of|yo av|yo have|you of|joe av|joab|yo ab|yov|yoav)$/, 'yoav'],
+  [/^(go go|gogo|gil go|gilgal|the range|range station|range control|range)$/, 'gilgal'], [/^(mitzpe|mitzpe base|the base|moon|the moon)$/, 'mitzpe base'], [/^(yehoshua|the battleship|battleship)$/, 'yehoshua'], [/^(two|shofar two|shofar 2|my wingman|wingman|wing man)$/, 'shofar 2']];
+function trkKey(s) { return String(s).toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ph/g, 'f').replace(/ck|q|c/g, 'k').replace(/z/g, 's').replace(/v/g, 'f').replace(/w/g, '').replace(/y/g, 'i').replace(/(?!^)[aeiou]/g, '').replace(/(.)\1+/g, '$1').replace(/ /g, ''); }
+function trkDist(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+function trkFind(rest) { let r = rest.trim(); for (const [re, to] of TRK_ALIAS) if (re.test(r)) { r = to; break; }
+  const ok = c => c.obj && c.obj.visible !== false && c.plan !== 'gate' && !(c.ent && (c.ent.dead || c.ent.gone)), L = CONTACTS.filter(ok), nm = c => known(c).name.toLowerCase().replace(/-/g, ' ');
+  const num = r.replace(/\b(one|two|three|four|five|six|seven|eight|nine)\b/g, w => VC_NUM[w]).replace(/(\d) (\d)\b/g, '$1$2');
+  let c = L.find(x => nm(x) === r || nm(x) === num) || L.find(x => nm(x).includes(num) || (num.length > 3 && num.includes(nm(x)))); if (c) return { c, how: 'by name' };
+  const k = trkKey(num); if (k.length < 2) return null; let best = null, bd = 9;
+  const dg = t => (t.match(/\d+/g) || []).join(''); for (const x of L) { if (dg(num) && dg(nm(x)) && dg(num) !== dg(nm(x))) continue;   /* Zevulun 72 is never Zevulun 71 */ const full = trkKey(nm(x)), first = trkKey(nm(x).split(' ')[0]); for (const kk of [full, first]) { if (!kk) continue; const d = trkDist(k, kk) / Math.max(k.length, kk.length); if (d < bd) { bd = d; best = x; } } }
+  return best && bd <= 0.34 ? { c: best, how: 'by sound, ' + Math.round((1 - bd) * 100) + '% alike' } : null; }
+const TRK_GRAMMAR = w => VG_ADJ.has(w) || VG_CON.has(w) || w in VG_SAME || w in VC_NUM || /^\d+$/.test(w) || /^(row|number|contact|target|it|that|one|ship|fighter|nearest)$/.test(w);
+// ----- a remark with no "Claude" in it is kept as a design note in place of a call to Shilo (CA: his notes on the X button went to Shilo Control as unclear commands) -----
+const NOTE_CUE = /\b(should|shouldn't|needs?|wish|would be (?:nice|good|better|cool)|looks?|seems?|feels?|lopsided|too (?:small|big|dark|bright|tight|fast|slow|loud|quiet|close|far|high|low)|not working|isn't working|doesn't work|does not work|not recognized|not recognised|broken|a bug|next build|more detail|i want|i'd like|we need|let's|design note|am i|working again|stopped working|not sure)\b/;
+{ const f = vcRun; vcRun = function (alts, why) { const heard = alts && alts[0] ? String(alts[0]) : '', n = vcNorm(heard); if (!n || why === 'test') return f(alts, why);
+    const tm = TRK_RE.exec(n);
+    if (tm && !PW_ADDR.test(pwLight(heard)) && !tm[1].split(' ').every(TRK_GRAMMAR) && !pwCockpit(heard)) {   /* pwCockpit already knows "track so far to" as Shofar Two */ const r = trkFind(tm[1]);
+      if (r) { log('VOICE CMD: "' + heard + '" -> track ' + r.c.name + ' (' + r.how + ')'); listSelect(r.c, true); sound.cue('vcok'); return { t: n, g: 'LIST', label: 'target ' + r.c.name, run() {} }; }
+      log('VOICE TRACK: "' + heard + '" matched no contact on the list (kept in the cockpit, not sent to the radio)'); say('No contact sounds like ' + tm[1] + '. Say its name as the list shows it.'); sound.cue('vcmiss'); return { t: n, g: 'LIST', label: 'track: no such contact', refuse: true, run() {} }; }
+    const addressed = NOTE_TO.test(heard.trim()) || AI_ADDR.test(n) || RNG_RE.test(n) || MZ_RE.test(n) || PW_ADDR.test(pwLight(heard)) || !!aiAddr(n, heard) || DOCK_RE.test(n);
+    const talking = AI.conv && performance.now() - AI.conv.t < AI_CONV_S * 1000;
+    if (!addressed && !talking && n.split(' ').length >= 6 && NOTE_CUE.test(heard.toLowerCase()) && !vcMatch(alts) && !(typeof pwCockpit === 'function' && pwCockpit(heard))) { CBS.noteN = (CBS.noteN || 0) + 1; log('VOICE CMD: "' + heard + '" -> kept as a design note (no command, no station named)'); noteSave(900 + CBS.noteN, heard, 'heard without "Claude"'); return { t: n, g: 'NOTE', label: 'design note', run() {} }; }
+    return f(alts, why); }; }
+if (Q.has('debug')) window.__cb = { trkFind, trkKey, placeNow, placeStats, CBS };
+// ----- the range buoys take gun hits (CA: 258 shots at the radar buoy, "Am I hitting the target?"). They are armoured sensors: a hit sparks, rings and flashes the buoy, and is counted -----
+const BUOYHIT = { n: 0, by: {}, said: false, t: -99 };
+for (const b of RNG.buoys) b.flash = glow(0xfff2c0, 60, [0, 4, 0], b.o, 0);
+{ const f = updateWar, _bh = new THREE.Vector3(); updateWar = function (dt) {
+    for (const b of RNG.buoys) if (b.flash.material.opacity > 0) b.flash.material.opacity = Math.max(0, b.flash.material.opacity - dt * 3);
+    if (S.pos.distanceTo(RNG.buoys[0].p) < 60000) for (let i = bolts.length - 1; i >= 0; i--) { const s = bolts[i]; if (s.owner !== 'player') continue; const len = s.v.length() * dt; _bh.copy(s.v).normalize();
+      for (const b of RNG.buoys) { const t = segHit(s.p, _bh, len, b.o.position, 12); if (t < 0) continue; const at = s.p.clone().addScaledVector(_bh, t); spark(at, 10, 30, 0xffe0a0, 0.5); sound.cue('hitOut'); b.flash.material.opacity = 1; bolts.splice(i, 1);
+        BUOYHIT.n++; BUOYHIT.by[b.c.name] = (BUOYHIT.by[b.c.name] || 0) + 1; if (clockT - BUOYHIT.t > 8) { BUOYHIT.t = clockT; log('RANGE: gun hits on buoys ' + BUOYHIT.n + ' this flight (' + Object.entries(BUOYHIT.by).map(([k, v]) => k + ' ' + v).join(', ') + '), last from ' + Math.round(S.pos.distanceTo(b.o.position)) + ' m'); }
+        if (!BUOYHIT.said) { BUOYHIT.said = true; say('Hit on the ' + b.c.name.toLowerCase() + '. Buoys are armoured: they flash and ring, and take no damage.'); } break; } }
+    return f(dt); }; }
+
+// ===== 12_zzzzzzradio.js =====
+// ===== CB: three radio channels (Tov, 17 Dec 2026: "a general radio channel for all comms. But that gets crowded. So there should be a second channel for
+// Traffic, and a third for Tactical. Tactical is between me and my wingman, or warships during combat. Nothing else would be on there. Traffic is for landing
+// and take-off permissions, and other traffic control issues. General is for all the general chatter.") =====
+// GENERAL carries the chatter between ships. TRAFFIC carries the controllers: Shilo Control, Range Control, Mitzpe and the deck at Yehoshua, with the haulers
+// they clear in and out. TACTICAL carries Shofar Two, and the warships while a raid is on. You listen on one channel (RADIO on the dash strip, the - key, or
+// "Computer, traffic channel"). Three things reach you on any channel: a call addressed to you, an answer to your own call, and Tactical, which the second
+// receiver always monitors so no threat call is missed. Naming a station tunes the radio for you: a landing call goes out on Traffic, an order to Two on Tactical.
+// While you sit on Tactical no new chatter is ordered from the live AI. Log lines start "RADIO:".
+const CH = { sel: 'gen', names: { gen: 'GENERAL', tfc: 'TRAFFIC', tac: 'TACTICAL' }, order: ['gen', 'tfc', 'tac'], pass: { gen: 0, tfc: 0, tac: 0 }, heard: { gen: 0, tfc: 0, tac: 0 }, amb: {}, t: 0 };
+const CH_CTL = /^(Shilo Control|Gilad Approach|Yehoshua Deck|Range Control|Mitzpe Base)$/, CH_WAR = /^(yoav|benayahu|yehoshua|kinor)$/;
+for (const g of AMBIENT) { const c = g.some(id => LINES[id] && CH_CTL.test(LINES[id].who)) ? 'tfc' : 'gen'; for (const id of g) CH.amb[id] = c; }
+// which channel a line is on, and whether it is for you whatever you listen to
+function chOf(n) { if (n.ch) return n.ch; if (n.id) { if (/^(w_|f_)/.test(n.id) || /^[pr]_(esc|con)_/.test(n.id)) return 'tac'; if (CH.amb[n.id]) return CH.amb[n.id]; if (/^\d\d_/.test(n.id)) return 'tfc'; if (/^(k|b|y|z|x|m|c|h|r)\d/.test(n.id)) return 'gen'; return 'tfc'; }
+  if (n.voice === 'wing') return 'tac'; if (n.voice === 'mitzpe' && /^All stations/.test(n.text || '')) return 'tac'; if (/^(ctlA|ctlB|range|mitzpe)$/.test(n.voice)) return 'tfc'; if (CH_WAR.test(n.voice) && raid.active) return 'tac'; return 'gen'; }
+function chMine(n) { if (n.first || n.voice === 'claude') return true; if (n.id) return !CH.amb[n.id] && !/^\d\d_/.test(n.id); return /\bShofar (One|1|Two|2|flight)\b/.test(n.text || ''); }
+function chSet(c, how) { if (!CH.names[c] || c === CH.sel) return false; CH.sel = c; log('RADIO: channel ' + CH.names[c] + ' (' + how + ')'); if (how !== 'auto') say('Radio: ' + CH.names[c].toLowerCase() + ' channel'); sound.cue('radar'); if (typeof fnDraw === 'function') { fnKey = ''; fnDraw(); } return true; }
+function chCycle(how = 'switch') { return chSet(CH.order[(CH.order.indexOf(CH.sel) + 1) % 3], how); }
+// the head of the queue: lines on a channel you are not listening to pass unheard
+{ const f = updateRadio; updateRadio = function (dt) { if (!radioCur) while (radioQ.length) { const n = radioQ[0]; if (n.chOk) break; const c = chOf(n); n.ch = c;
+      if (c === CH.sel || c === 'tac' || chMine(n) || (typeof TUT !== 'undefined' && TUT.on)) { n.chOk = true; break; }
+      radioQ.shift(); CH.pass[c]++; if (n.kk && typeof kkForget === 'function') kkForget(n.text, n.voice); }
+    const was = radioCur; f(dt); const n = radioCur; if (n && n !== was) { const c = n.ch || chOf(n); CH.heard[c]++; if (capText) setCaption((c === 'tac' ? 'TAC' : c === 'tfc' ? 'TFC' : 'GEN') + ' · ' + capWho, capText); } }; }
+// an AI chatter exchange is on Traffic when a controller speaks in it, on Tactical when it is warships talking during a raid, else on General
+{ const f = aiQueue; aiQueue = function (lines) { const n0 = radioQ.length, c = lines.some(l => /^ctl/.test(l.speaker)) ? 'tfc' : raid.active && lines.every(l => CH_WAR.test(l.speaker)) ? 'tac' : 'gen'; f(lines); for (let i = n0; i < radioQ.length; i++) if (!radioQ[i].ch) radioQ[i].ch = c; }; }
+// no new chatter is ordered while you listen on Tactical: nothing of it would be heard
+{ const f = aiRefill; aiRefill = function () { if (CH.sel === 'tac') return; return f.apply(this, arguments); }; }
+// naming a station tunes the radio
+function chFor(heard) { const n = vcNorm(heard); if (!n || NOTE_TO.test(String(heard).trim())) return null; const A = aiAddr(n, heard);
+  if (PW_ADDR.test(pwLight(heard)) || (A && A.to === 'wing')) return 'tac'; if (DOCK_RE.test(n) || (MZ_RE.test(n) && !MZ_VERB.test(n)) || RNG_RE.test(n) || AI_ADDR.test(n)) return 'tfc';
+  if (A && AI_SHIPS[A.to]) return raid.active && CH_WAR.test(A.to) ? 'tac' : 'gen'; return null; }
+{ const f = vcRun; vcRun = function (alts, why) { const heard = alts && alts[0] ? String(alts[0]) : ''; if (heard && why !== 'test') { const c = chFor(heard); if (c) chSet(c, 'auto'); } return f(alts, why); }; }
+{ const f = commSend; commSend = function (i) { const who = comm.opts && comm.opts.who || ''; chSet(/CONTROL|BASE|DECK|APPROACH/.test(who) || !target ? 'tfc' : raid.active ? 'tac' : 'gen', 'auto'); return f.apply(this, arguments); }; }
+FN.push(['RADIO', () => chCycle(), () => CH.sel !== 'gen', () => 'RADIO ' + ({ gen: 'GEN', tfc: 'TFC', tac: 'TAC' })[CH.sel]]); fnKey = ''; fnDraw();
+addEventListener('keydown', e => { if (!e.repeat && e.code === 'Minus' && !paused && !(typeof comm !== 'undefined' && comm.open)) chCycle('key'); });
+VC_CMDS.push(['COMMS', 'general channel / traffic channel / tactical channel', /^(?:radio |switch to |select |go to |channel )(general|traffic|tactical)(?: channel| radio| frequency| net)?$|^(general|traffic|tactical) (?:channel|radio|frequency|net)$/, m => chSet({ general: 'gen', traffic: 'tfc', tactical: 'tac' }[m[1] || m[2]], 'voice') || say('Radio is on ' + CH.names[CH.sel].toLowerCase())],
+  ['COMMS', 'channel 1, 2 or 3', /^(?:radio |switch to |select |go to )?channel (one|two|three|1|2|3)$/, m => { const c = CH.order[({ one: 1, two: 2, three: 3 }[m[1]] || +m[1]) - 1]; chSet(c, 'voice') || say('Radio is on ' + CH.names[CH.sel].toLowerCase()); }],
+  ['COMMS', 'next channel', /^(?:next|change|switch) (?:radio )?channel$/, () => chCycle('voice')]);
+GUIDE.push(['Radio channel', '-', '', 'RADIO button under the scope: GEN, TFC, TAC']); GUIDE_PAGES[3][1].splice(1, 0, 'Radio channel');
+// a tally for the log and the review
+{ const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) f('RADIO: heard ' + Object.entries(CH.heard).map(([k, v]) => CH.names[k].toLowerCase() + ' ' + v).join(', ') + '; passed unheard on other channels ' + Object.entries(CH.pass).map(([k, v]) => CH.names[k].toLowerCase() + ' ' + v).join(', ') + '; listening on ' + CH.names[CH.sel].toLowerCase() + ' at the end'); return f.apply(this, arguments); }; }
+if (Q.has('debug')) window.__ch = { CH, chSet, chOf, chMine };
 
 // ===== 13_audio.js =====
 // ---------- sound: engine, boost, cruise, lane, recorded radio voices placed by direction, a light radio filter, scope tones ----------
@@ -7777,11 +8212,11 @@ function dpRing(p) { const l = _dpv.copy(p).sub(ring.position).applyQuaternion(_
   return Math.hypot(l.z, Math.max(0, RING_IN - r, r - RING_OUT)); }
 const _dpqI = new THREE.Quaternion();
 // distance from you to the nearest surface of each far body
-function dpFarBodies() { const p = S.pos; return [[planet, p.distanceTo(planet.position) - PR], [atmo, p.distanceTo(atmo.position) - PR * 1.03], [ring, dpRing(p)], [moon, p.distanceTo(moon.position) - MOON_R], [sunSprite, 1e6]]; }
+function dpFarBodies() { const p = S.pos; return [[planet, p.distanceTo(planet.position) - PR], [atmo, p.distanceTo(atmo.position) - PR * 1.03], [ring, dpRing(p)], [moon, Math.min(ORB.moonD, p.distanceTo(moon.position) - MOON_R)], [sunSprite, 1e6]]; }
 // the gap to the nearest thing outside your craft: hulls, ships, the moon's ground
 function dpClear() { let c = 1e9; for (const so of SOLIDS) if (so.o.visible) c = Math.min(c, hullSd(so, S.pos));
   for (const e of ENTS) if (!e.dead && e.obj.visible && e.obj !== gidon) c = Math.min(c, e.obj.position.distanceTo(S.pos) - 16);
-  c = Math.min(c, S.pos.distanceTo(moon.position) - MOON_R, S.pos.distanceTo(planet.position) - PR); return c; }
+  c = Math.min(c, ORB.moonD, S.pos.distanceTo(planet.position) - PR); return c; }
 // a perspective matrix keeps its field of view; only the two depth terms change
 function dpNF(cam, n, f) { const e = cam.projectionMatrix.elements; e[10] = -(f + n) / (f - n); e[14] = -2 * f * n / (f - n); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
 function dpSetCam(cam, vr, n, f) { if (vr) { const ac = renderer.xr.getCamera(); dpNF(ac, n, f); for (const c of ac.cameras) dpNF(c, n, f); } else dpNF(cam, n, f); }
@@ -7829,7 +8264,8 @@ function drawScene(cam, opt = {}) {
   const kids = [...world.children, ...scene.children], was = kids.map(o => o.visible);
   const sky = new Set(), cp = cam.getWorldPosition(_dpq);
   for (const [o, d] of dpFarBodies()) if (o.visible && d > DEPTH.sky) sky.add(o);
-  for (const c of CONTACTS) { const o = c.obj; if (o.parent === world && o.visible && o.position.distanceTo(S.pos) - (c.r || 0) > DEPTH.sky) sky.add(o); }
+  const mSky = sky.has(moon), mR2 = (MOON_R + 8000) * (MOON_R + 8000);   /* CB: whatever stands or flies low on the moon is drawn in the moon's own pass, or the ground would paint over it */
+  for (const c of CONTACTS) { const o = c.obj; if (o.parent !== world || !o.visible) continue; if (o.position.distanceToSquared(moon.position) < mR2) { if (mSky) sky.add(o); } else if (o.position.distanceTo(S.pos) - (c.r || 0) > DEPTH.sky) sky.add(o); }
   const clr = dpClear(), merged = !opt.pod && clr < 25;   /* the target camera: depth starts at half the gap to the nearest hull or 30% of the range to its target, whichever is nearer */
   const nearW = opt.pod ? Math.min(2000, Math.max(0.5, Math.min(clr * 0.5, opt.pod * 0.3))) : merged ? 0.03 : Math.min(10, Math.max(0.3, clr * 0.5));
   DEPTH.merged = merged; DEPTH.nearW = nearW;
@@ -7968,7 +8404,7 @@ function frameBody() {
   canopyStop(vr && !SHOT); snapPlace(); DEPTH.shadowEvery = S.docked || S.vel.length() < 20 ? (vr ? 5 : 4) : 1;   /* BX: shadows about 15 times a second when docked or slow */
   gpuBegin(); drawScene(camera); gpuEnd();
   { const now = performance.now(), gap = now - (GAP.last || now); GAP.last = now; if (gap > GAP.max) GAP.max = gap; if (gap > (vr ? 20 : 34)) GAP.long++; if (gap > (vr ? 25 : 40)) GAP.miss++; }   /* miss: a gap of two display frames or more, a frame truly lost at 72 to 90 Hz; long alone also counts timing jitter */   /* time between frames: in the headset anything over 20 ms is a dropped frame, felt as stutter */
-  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms${gpuTake()}${DEPTH.on ? ', depth ' + (DEPTH.merged ? 'merged' : 'in passes') + ' near ' + DEPTH.nearW.toFixed(2) + ' m' : ', log depth'}${LOD.on ? ', far views ' + LOD.n[0] + ' points ' + LOD.n[1] + ' pictures' : ''}`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
+  perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms${gpuTake()}${DEPTH.on ? ', depth ' + (DEPTH.merged ? 'merged' : 'in passes') + ' near ' + DEPTH.nearW.toFixed(2) + ' m' : ', log depth'}${LOD.on ? ', far views ' + LOD.n[0] + ' points ' + LOD.n[1] + ' pictures' : ''}${typeof placeNow === 'function' ? ', place ' + placeNow() : ''}`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
 }
 // ---------- still renders for the concept boards (page opened with ?shot=name) ----------
 const CONCEPT = Q.get('concept') || '', showGidon = CONCEPT === 'v2fold' ? buildGidon({ stores: 'ew', fold: true }) : CONCEPT === 'bn' ? buildGidon({ stores: 'ew', v2: false }) : CONCEPT ? buildGidonX({ fold: CONCEPT === 'fold' }) : buildGidon({ stores: 'ew' }), showOrev = buildOrev(); world.add(showGidon); world.add(showOrev); showGidon.visible = showOrev.visible = false;

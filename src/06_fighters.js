@@ -155,7 +155,18 @@ function buildGidon(o = {}) {
     k.add('suit', bbox(0.5, 0.36, 0.3, 0.08), [0, 0.98, -2.08]); k.add('suit', bbox(0.2, 0.12, 0.2, 0.04), [0, 1.1, -2.1]);
     k.add('ord', new THREE.SphereGeometry(0.17, 14, 10), [0, 1.25, -2.12]);
     k.add('black', new THREE.SphereGeometry(0.176, 12, 6, Math.PI * 1.16, Math.PI * 0.68, Math.PI * 0.34, Math.PI * 0.24), [0, 1.25, -2.12]);
-    k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]); }
+    k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]);
+    /* CB (Tov, CA flight, looking across at Shofar Two: "more detail inside his cockpit"): a floor, side consoles with lit screens and lamps, an instrument panel with three displays
+       and a sight glass, stick and throttle with the pilot's arms on them, seat rails and an avionics shelf behind the seat. All in materials the hull already uses, so no new draw calls. */
+    k.add('gunDark', bbox(1.5, 0.05, 3.3, 0.02), [0, 0.875, -2.25]);
+    for (const sx of [-1, 1]) { k.add('gunDark', bbox(0.2, 0.15, 1.5, 0.03), [sx * 0.62, 0.96, -2.3]); k.add('lensB', box(0.13, 0.012, 0.3), [sx * 0.62, 1.042, -2.62]); k.add('lensA', box(0.1, 0.012, 0.1), [sx * 0.62, 1.042, -2.3]);
+      for (let i = 0; i < 4; i++) k.add('steel', box(0.03, 0.03, 0.03), [sx * 0.62 + (i % 2 ? 0.04 : -0.04), 1.05, -2.02 + (i >> 1) * 0.08]);
+      k.add('steel', box(0.035, 0.56, 0.035), [sx * 0.2, 1.16, -1.74], [0.12, 0, 0]); k.add('suit', bbox(0.1, 0.1, 0.4, 0.03), [sx * 0.3, 1.02, -2.3], [0.25, sx * -0.35, 0]); }
+    k.add('gunDark', bbox(0.86, 0.32, 0.05, 0.02), [0, 1.0, -2.76], [0.18, 0, 0]);
+    for (const dx of [-0.27, 0, 0.27]) k.add(dx ? 'lensB' : 'lensA', box(0.2, 0.14, 0.012), [dx, 1.03, -2.728], [0.18, 0, 0]);
+    k.add('glass', box(0.26, 0.2, 0.012), [0, 1.27, -2.86], [-0.35, 0, 0]); k.add('gunDark', box(0.03, 0.12, 0.03), [0, 1.14, -2.86]);
+    k.add('black', new THREE.CylinderGeometry(0.018, 0.022, 0.2, 8), [0.06, 1.0, -2.46], [0.2, 0, 0]); k.add('black', bbox(0.07, 0.1, 0.12, 0.02), [-0.56, 1.08, -2.42]);
+    k.add('gunDark', bbox(0.74, 0.16, 0.5, 0.03), [0, 0.97, -1.36]); k.add('tek', bbox(0.24, 0.1, 0.3, 0.02), [-0.2, 1.08, -1.36]); k.add('lensA', box(0.05, 0.03, 0.012), [0.2, 1.0, -1.61]); k.add('lensB', box(0.05, 0.03, 0.012), [0.3, 1.0, -1.61]); }
   grp.add(k.build());
   if (RADK) { if (!MATS.radLive) MATS.radLive = M.radiator.clone(); const open = new THREE.Group(), panels = RADK.panels.map(([pk, px, rz]) => { const g = pk.build(); g.position.set(px, 0, 0); g.rotation.z = rz; open.add(g); return g; });
     grp.userData.rad = { open, fold: RADK.fold.build(), panels }; grp.add(open, grp.userData.rad.fold); radPose(grp.userData.rad, 0); }

@@ -1,7 +1,7 @@
 // ---------- CA: Mitzpe, a small base on the moon, with two shuttles (Tov, 17 Dec 2026: "add a small moon base with a couple of shuttles") ----------
 // The base sits on the moon's surface and turns and travels with it. Two shuttles fly circuits from its pads: straight up, out over the plain, round and back down.
 // Near the base the moon's "Terrain. Pull up." floor comes down from 3,000 m to MB.low m, so you can fly in over it. No landing, fuel or arms here yet (first pass).
-const MB = { dir: new THREE.Vector3(0.3, 0.25, 0.92).normalize(), low: 250, near: 3000, far: 12000, lap: 300, park: 45, shot: 40, obj: null, sh: [], q: new THREE.Quaternion(), p: new THREE.Vector3(), d: 1e9, said: false };
+const MB = { dir: MT.B.clone(), low: 250, near: 3000, far: 12000, lap: 300, park: 45, shot: 40, obj: null, sh: [], q: new THREE.Quaternion(), p: new THREE.Vector3(), d: 1e9, said: false };
 function buildMoonBase() { const k = new Kit();
   k.add('stnDark', new THREE.CylinderGeometry(330, 340, 6, 48), [0, 3, 0]);                                   // the apron
   for (const x of [-120, 120]) { k.add('hangar', new THREE.CylinderGeometry(46, 46, 1.2, 32), [x, 6.6, 0]); k.add('hazard', new THREE.TorusGeometry(47, 1.6, 6, 40).rotateX(Math.PI / 2), [x, 7, 0]); }   // two pads
@@ -62,6 +62,6 @@ function moonBaseUpdate(dt) { const g = MB.obj, mq = moon.quaternion;
     s.o.position.copy(s.l).applyQuaternion(g.quaternion).add(g.position); s.o.quaternion.copy(g.quaternion).multiply(s.q); s.c.note = s.t >= fly ? 'On the pad at Mitzpe' : e < 0.5 ? 'Outbound from Mitzpe' : 'Returning to Mitzpe'; }
   // the terrain floor comes down as you near the base
   const up = _mb1.copy(S.pos).sub(moon.position), alt = up.length() - MOON_R; MB.d = S.pos.distanceTo(MB.p);
-  const ground = Math.sqrt(Math.max(0, MB.d * MB.d - alt * alt)); ORB.floor = MB.low + (3000 - MB.low) * THREE.MathUtils.smoothstep(ground, MB.near, MB.far);
-  if (MB.d < 20000 && !MB.said) { MB.said = true; log('MOON BASE: Mitzpe in sight, ' + (MB.d / 1000).toFixed(1) + ' km; terrain floor ' + Math.round(ORB.floor) + ' m here'); } if (MB.d > 40000) MB.said = false; }
+  /* CB: the ground is real now (04_planet.js), so the flat 3,000 m floor and its dip to 250 m over the base are gone; Mitzpe stands on a level plain 4 km across */
+  if (MB.d < 20000 && !MB.said) { MB.said = true; log('MOON BASE: Mitzpe in sight, ' + (MB.d / 1000).toFixed(1) + ' km; you are ' + Math.round(ORB.moonD) + ' m over the ground'); } if (MB.d > 40000) MB.said = false; }
 { const f = updateRings; updateRings = function (dt) { f(dt); moonBaseUpdate(dt); }; }

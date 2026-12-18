@@ -18,8 +18,11 @@ function heatStep(dt) { const H = EW_SIG.heat; EW.radT = clamp(EW.radT + (EW.rad
   EW.heat = clamp(EW.heat + (g - EW.heat * k) * dt, 0, 1);
   if (!EW.heatWarn && EW.heat >= H.warn) { EW.heatWarn = true; sound.cue('diag'); say('Heat high, ' + pct(EW.heat) + '. Radiators out, or ease off the throttle.'); log('heat: high, ' + pct(EW.heat) + ', radiators ' + (EW.rad ? 'out' : 'in')); }
   else if (EW.heatWarn && EW.heat < H.warn - 0.1) EW.heatWarn = false;
-  if (!EW.heatLock && EW.heat >= H.lock) { EW.heatLock = true; sound.cue('diag'); say('Heat limit. Boost locked until heat is under ' + pct(H.unlock) + '.'); log('heat: limit, boost locked'); }
-  else if (EW.heatLock && EW.heat < H.unlock) { EW.heatLock = false; say('Heat under ' + pct(H.unlock) + '. Boost available.'); log('heat: boost unlocked'); } }
+  if (!EW.heatLock && EW.heat >= H.lock) { EW.heatLock = true; sound.cue('diag'); EW.lockT = clockT; say('Heat limit. Boost locked until heat is under ' + pct(H.unlock) + '.'); log('BOOST: locked by heat at ' + pct(EW.heat) + ', radiators ' + (EW.rad ? 'out' : 'in') + ', throttle ' + Math.round(S.thr * 100) + '%; unlocks under ' + pct(H.unlock)); }
+  else if (EW.heatLock && EW.heat < H.unlock) { EW.heatLock = false; say('Heat under ' + pct(H.unlock) + '. Boost available.'); log('BOOST: unlocked after ' + Math.round(clockT - (EW.lockT ?? clockT)) + ' s, heat ' + pct(EW.heat) + ', pressed ' + (EW.lockN || 0) + ' times while locked'); EW.lockN = 0; } }
+// CB (CA flight: boost locked for two minutes and Tov read it as broken): pressing boost while locked says why, once every 12 s, and each press is counted for the log
+function boostDenied() { if (!EW.lockHeld) { EW.lockHeld = true; EW.lockN = (EW.lockN || 0) + 1; if (clockT - (EW.lockSaid ?? -99) > 12) { EW.lockSaid = clockT; const H = EW_SIG.heat; say('Boost locked by heat, ' + Math.round(EW.heat * 100) + ' percent. ' + (EW.rad ? 'Ease the throttle.' : 'Radiators out to cool faster.')); sound.cue('thunk'); log('BOOST: pressed while heat-locked, heat ' + Math.round(EW.heat * 100) + '%, radiators ' + (EW.rad ? 'out' : 'in')); } } EW.lockHeldT = performance.now(); }
+setInterval(() => { if (EW.lockHeld && performance.now() - (EW.lockHeldT || 0) > 400) EW.lockHeld = false; }, 200);
 function radSet(out, why) { if (out === EW.rad) { say('Radiators already ' + (out ? 'out' : 'in')); return; } EW.rad = out; sound.cue('radar');
   say(out ? 'Radiators out. Heat drains fast, but they glow and catch radar.' : 'Radiators in. Hull heat drains slowly.'); log('radiators: ' + (out ? 'out' : 'in') + ' at heat ' + pct(EW.heat) + (why ? ' (' + why + ')' : '')); HEATP.key = ''; }
 function coastSet(on, why) { if (on === S.coast) { say(on ? 'Already coasting' : 'Not coasting'); return; }

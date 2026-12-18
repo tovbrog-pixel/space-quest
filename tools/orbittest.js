@@ -23,12 +23,12 @@ const OUT = path.join(__dirname, '..', 'renders', 'orbit'); fs.mkdirSync(OUT, { 
   ok(rz < 0.05, 'the EW and tactical ranges never ride with the moon (largest pull ' + rz + ')');
   // 3. riding with the moon: parked 40 km off its surface for 60 s, the gap holds; 110 km off, the moon moves away
   const ride = JSON.parse(await ev(`(() => { const res = {}; for (const off of [30000, 50000, 200000]) { clockT = 600; updatePlanet(clockT); const dir = new THREE.Vector3(0.3, 0.8, -0.5).normalize(); S.docked = false; S.pos.copy(ORB.moon).addScaledVector(dir, MOON_R + off); S.vel.set(0,0,0); ORB.prevMoon.copy(ORB.moon);
-    const rel0 = S.pos.clone().sub(ORB.moon); for (let i = 0; i < 1800; i++) { clockT += 1/30; updatePlanet(clockT); } res[off] = Math.round(S.pos.clone().sub(ORB.moon).distanceTo(rel0)); }
-    // surface: put the ship inside, it ends 3 km over the surface
-    S.pos.copy(ORB.moon).add(new THREE.Vector3(0, MOON_R - 500, 0)); S.vel.set(0, -100, 0); updatePlanet(clockT); res.alt = Math.round(S.pos.distanceTo(ORB.moon) - MOON_R); res.vy = Math.round(S.vel.y);
+    /* CB: the ship rides with the moon's turning as well as its travel, so the gap is measured in the moon's own frame */ const loc = () => S.pos.clone().sub(ORB.moon).applyQuaternion(moon.quaternion.clone().invert()); updatePlanet(clockT); const rel0 = loc(); for (let i = 0; i < 1800; i++) { clockT += 1/30; updatePlanet(clockT); } res[off] = Math.round(loc().distanceTo(rel0)); }
+    // surface: put the ship inside, it ends 35 m over the ground (CB: real terrain; was a flat 3 km floor)
+    S.pos.copy(ORB.moon).add(new THREE.Vector3(0, MOON_R - 500, 0)); S.vel.set(0, -100, 0); updatePlanet(clockT); res.alt = Math.round(moonAlt(S.pos)); res.vy = Math.round(S.vel.y);
     clockT = 0; S.pos.set(0,0,0); S.vel.set(0,0,0); updatePlanet(0); return JSON.stringify(res); })()`));
   ok(ride[30000] < 50, 'parked 30 km off the moon for 60 s, drift ' + ride[30000] + ' m'); ok(ride[50000] > 3000, 'parked 50 km off, the moon moved ' + ride[50000] + ' m (partial ride)'); ok(ride[200000] > 30000, 'parked 200 km off, the moon moved ' + ride[200000] + ' m (no ride)');
-  ok(ride.alt >= 2999 && ride.vy >= 0, 'inside the moon, pushed out to ' + ride.alt + ' m with no inward speed');
+  ok(ride.alt >= 34 && ride.alt < 60 && ride.vy >= 0, 'inside the moon, pushed out to ' + ride.alt + ' m over the ground with no inward speed');
   // 4. the baked sun glare in the stars turns with the sun sprite: hide the sprite and the light, look at SUN, the brightest pixel sits mid-frame
   const al = JSON.parse(await ev(`(() => { const out = []; for (const m of [0, 20, 50]) { clockT = m * 60; S.pos.set(0, 0, 0); updatePlanet(clockT); sunSprite.visible = false; for (const c of scene.children) if (c !== camera && c.isObject3D && c !== world && !c.isLight) c.userData._v = c.visible; world.visible = false; craft.visible = false;
     S.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), SUN, new THREE.Vector3(0, 1, 0))); placeWorld(); camera.position.set(0,0,0); camera.quaternion.copy(S.q); camera.updateMatrixWorld(true);

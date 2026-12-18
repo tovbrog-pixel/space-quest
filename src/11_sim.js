@@ -366,7 +366,7 @@ function flight(dt) {
     else { const e = target.ent || target.obj.userData.ent, v = S.follow ? S.followSpd : e && e.vel ? e.vel.length() : 0; S.thr = clamp(v / 260, 0, 1); if (v > 262 && S.boost > 0.05 && S.vel.length() < v - 8) boost = true;   /* boost only until the wanted speed is reached. It used to stay lit for any speed over 262, which sent the ship in at 500 m/s whatever the autopilot asked for and carried it through the slot. */ } }
   // COAST (build BR): engines cold, the stick turns the ship on gyros, the throttle becomes a cold-gas trim along the nose. Boost ends the coast with a burn.
   S.trim = 0; if (S.coast) { if (boost && !(typeof heatLocked === 'function' && heatLocked())) coastSet(false, 'boost'); else { boost = false; S.trim = thrAbs !== null ? (Math.abs(thrAbs - S.coastThr) > 0.08 ? clamp((thrAbs - S.coastThr) * 4, -1, 1) : 0) : thrD; S.thr = thrAbs !== null ? S.thr : S.coastKeep; } }
-  if (boost && typeof heatLocked === 'function' && heatLocked()) boost = false;   /* BR: no boost at the heat limit */
+  if (boost && typeof heatLocked === 'function' && heatLocked()) { boost = false; if (typeof boostDenied === 'function') boostDenied(); }   /* BR: no boost at the heat limit */
   S.boosting = boost && S.boost > 0.02 && !S.lane && !S.cruiseOn; S.boost = clamp(S.boost + (S.boosting ? -dt / 7 : dt / 14), 0, 1);
   _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q);
   if (S.lane) { S.assist = true; // carried along the lane

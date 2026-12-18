@@ -18,11 +18,11 @@ function dpRing(p) { const l = _dpv.copy(p).sub(ring.position).applyQuaternion(_
   return Math.hypot(l.z, Math.max(0, RING_IN - r, r - RING_OUT)); }
 const _dpqI = new THREE.Quaternion();
 // distance from you to the nearest surface of each far body
-function dpFarBodies() { const p = S.pos; return [[planet, p.distanceTo(planet.position) - PR], [atmo, p.distanceTo(atmo.position) - PR * 1.03], [ring, dpRing(p)], [moon, p.distanceTo(moon.position) - MOON_R], [sunSprite, 1e6]]; }
+function dpFarBodies() { const p = S.pos; return [[planet, p.distanceTo(planet.position) - PR], [atmo, p.distanceTo(atmo.position) - PR * 1.03], [ring, dpRing(p)], [moon, Math.min(ORB.moonD, p.distanceTo(moon.position) - MOON_R)], [sunSprite, 1e6]]; }
 // the gap to the nearest thing outside your craft: hulls, ships, the moon's ground
 function dpClear() { let c = 1e9; for (const so of SOLIDS) if (so.o.visible) c = Math.min(c, hullSd(so, S.pos));
   for (const e of ENTS) if (!e.dead && e.obj.visible && e.obj !== gidon) c = Math.min(c, e.obj.position.distanceTo(S.pos) - 16);
-  c = Math.min(c, S.pos.distanceTo(moon.position) - MOON_R, S.pos.distanceTo(planet.position) - PR); return c; }
+  c = Math.min(c, ORB.moonD, S.pos.distanceTo(planet.position) - PR); return c; }
 // a perspective matrix keeps its field of view; only the two depth terms change
 function dpNF(cam, n, f) { const e = cam.projectionMatrix.elements; e[10] = -(f + n) / (f - n); e[14] = -2 * f * n / (f - n); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
 function dpSetCam(cam, vr, n, f) { if (vr) { const ac = renderer.xr.getCamera(); dpNF(ac, n, f); for (const c of ac.cameras) dpNF(c, n, f); } else dpNF(cam, n, f); }
@@ -70,7 +70,8 @@ function drawScene(cam, opt = {}) {
   const kids = [...world.children, ...scene.children], was = kids.map(o => o.visible);
   const sky = new Set(), cp = cam.getWorldPosition(_dpq);
   for (const [o, d] of dpFarBodies()) if (o.visible && d > DEPTH.sky) sky.add(o);
-  for (const c of CONTACTS) { const o = c.obj; if (o.parent === world && o.visible && o.position.distanceTo(S.pos) - (c.r || 0) > DEPTH.sky) sky.add(o); }
+  const mSky = sky.has(moon), mR2 = (MOON_R + 8000) * (MOON_R + 8000);   /* CB: whatever stands or flies low on the moon is drawn in the moon's own pass, or the ground would paint over it */
+  for (const c of CONTACTS) { const o = c.obj; if (o.parent !== world || !o.visible) continue; if (o.position.distanceToSquared(moon.position) < mR2) { if (mSky) sky.add(o); } else if (o.position.distanceTo(S.pos) - (c.r || 0) > DEPTH.sky) sky.add(o); }
   const clr = dpClear(), merged = !opt.pod && clr < 25;   /* the target camera: depth starts at half the gap to the nearest hull or 30% of the range to its target, whichever is nearer */
   const nearW = opt.pod ? Math.min(2000, Math.max(0.5, Math.min(clr * 0.5, opt.pod * 0.3))) : merged ? 0.03 : Math.min(10, Math.max(0.3, clr * 0.5));
   DEPTH.merged = merged; DEPTH.nearW = nearW;

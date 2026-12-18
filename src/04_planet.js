@@ -30,8 +30,11 @@ const planetMat = new THREE.ShaderMaterial({
       vec3 ground = mix(vec3(0.16,0.13,0.08), vec3(0.07,0.09,0.05), smoothstep(0.4,0.65,fbm(vO*7.0+9.0)));
       ground = mix(ground, vec3(0.24,0.21,0.16), smoothstep(0.45,0.8,h + (rough-0.5)*0.2)) * (0.7+0.6*rough);
       ground = mix(ground, vec3(0.05,0.07,0.035), smoothstep(0.55,0.75,fbm(vO*25.0+3.0))*0.6);
-      ground = mix(ground, vec3(0.8,0.82,0.85), smoothstep(0.82,0.9,lat));
+      // CB (Tov, CA flight: "ice caps for the planet"): a cap over each pole, on sea and land alike, with a ragged edge and loose pack ice on the sea below it
+      float ice = smoothstep(0.76, 0.82, lat + h*0.10 + (rough-0.5)*0.06);
+      ice = max(ice, 0.6*smoothstep(0.58,0.66,rough)*smoothstep(0.68,0.76,lat)*(1.0-land));
       vec3 alb = mix(sea, ground, land);
+      alb = mix(alb, vec3(0.74,0.80,0.86)*(0.82+0.3*rough), ice); land = max(land, ice);
       vec3 cp = vO*4.0 + vec3(uT*0.002, 0.0, 0.0);
       float cl = smoothstep(0.5, 0.85, fbm(cp + vec3(fbm(cp*2.0), fbm(cp*2.3+5.0), 0.0)*0.9)) * 0.8 * (0.6 + 0.4*fbm(cp*6.0));
       float ndl = dot(n, uSun), lit = smoothstep(-0.05, 0.25, ndl);
@@ -42,7 +45,7 @@ const planetMat = new THREE.ShaderMaterial({
       float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 60.0)*(1.0-land)*(1.0-cl)*0.6;
       col = col*max(ndl,0.0)*1.25*rs + spec*rs*lit;
       float night = (1.0 - smoothstep(-0.15, 0.05, ndl));
-      float city = land*(1.0-cl)*smoothstep(0.62,0.78, fbm(vO*60.0))*smoothstep(0.35,0.5,h);
+      float city = land*(1.0-ice)*(1.0-cl)*smoothstep(0.62,0.78, fbm(vO*60.0))*smoothstep(0.35,0.5,h);
       col += vec3(1.0,0.72,0.35)*city*night*0.9;
       col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
@@ -75,38 +78,73 @@ const ring = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({ transparent: tru
     #include <colorspace_fragment>
   }` }));
 ring.position.copy(PC); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), AXIS); world.add(ring);
+// ---------- CB: the moon's ground (Tov, 17 Dec 2026: "Should the moon be larger? I should be able to fly along the surface", "I want a few mountains and valleys") ----------
+// One height function, in metres over the moon's round datum, used three ways: the shader shades the far moon with it, the terrain patch round your
+// ship is built from it (04_planet_terrain.js), and the ground you can hit is read from it. It is the same arithmetic in JavaScript and in GLSL.
+// Parts: rolling ground (seven sine swells, 40 km down to 1.2 km long), two mountain ranges of sharp parallel ridges 5 to 6 km apart (to 2,600 m and
+// 1,700 m) that cover about a third of the moon, and the Rift: one canyon right round the moon, 1,400 m deep and about 2 km wide on its floor, that
+// winds a little. Round Mitzpe (MT.B) the ground is a level plain out to 4 km and the mountains stay 11 km clear.
+const MOON_R = 60000;
+const MT = { R: MOON_R, B: new THREE.Vector3(0.3, 0.25, 0.92).normalize(),
+  roll: [[260, 7.1, 3.3, -5.2, 0.4], [190, -11.3, 6.1, 8.7, 1.9], [120, 17.9, -13.1, 9.5, 4.1], [70, -29, 23, 31, 2.2], [45, 47, 53, -41, 0.7], [25, 96, -88, 74, 3.0], [12, -170, 190, 160, 5.1]],
+  range: [{ h: 2600, m: [4.3, -3.1, 2.7, 1.0], lo: 0.1, hi: 0.7, r: [21, 17, -19, 0.0], w: [9, 0, -8, 1.3] }, { h: 1700, m: [-2.9, 4.4, 3.6, 2.5], lo: 0.2, hi: 0.8, r: [-16, 24, 20, 1.1], w: [0, 7, 10, 1.0] }],
+  rift: { depth: 1400, in: 0.006, out: 0.026 } };
+{ const B = MT.B, u = new THREE.Vector3(0, 1, 0).addScaledVector(B, -B.y).normalize(), a = 0.2;   /* the Rift's plane passes 12 km from Mitzpe */
+  MT.N1 = B.clone().multiplyScalar(a).addScaledVector(u, Math.sqrt(1 - a * a)).normalize(); MT.T1 = new THREE.Vector3().crossVectors(MT.N1, B).normalize(); MT.T2 = new THREE.Vector3().crossVectors(MT.N1, MT.T1).normalize(); }
+function mtSS(x, a, b) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+function mtH(x, y, z) { const B = MT.B, gb = Math.acos(Math.min(1, Math.max(-1, x * B.x + y * B.y + z * B.z))) * MT.R, b = mtSS(gb, 4000, 11000), b2 = mtSS(gb, 11000, 28000);
+  if (b <= 0) return 0; let h = 0; for (const k of MT.roll) h += k[0] * Math.sin(k[1] * x + k[2] * y + k[3] * z + k[4]);
+  const N = MT.N1, T1 = MT.T1, T2 = MT.T2, c = x * N.x + y * N.y + z * N.z + 0.012 * Math.sin(40 * (x * T1.x + y * T1.y + z * T1.z)) + 0.005 * Math.sin(95 * (x * T2.x + y * T2.y + z * T2.z));
+  const rift = 1 - mtSS(Math.abs(c), MT.rift.in, MT.rift.out); let mt = 0;
+  if (b2 > 0) for (const g of MT.range) { const m = mtSS(Math.sin(g.m[0] * x + g.m[1] * y + g.m[2] * z + g.m[3]), g.lo, g.hi); if (m <= 0) continue;
+    const sn = Math.sin(g.r[0] * x + g.r[1] * y + g.r[2] * z + g.r[3] + g.w[3] * Math.sin(g.w[0] * x + g.w[1] * y + g.w[2] * z)), r = Math.max(0, 1 - Math.sqrt(sn * sn + 0.012)); mt += g.h * m * r * r; }
+  return b * (h - MT.rift.depth * rift) + b2 * mt * (1 - rift); }
+// the Rift's centre line: a = angle round the moon along it; returns the moon-space direction of the point on its floor
+function mtRift(a, out) { const T1 = MT.T1, T2 = MT.T2, N = MT.N1, ca = Math.cos(a), sa = Math.sin(a), w = 0.012 * Math.sin(40 * ca) + 0.005 * Math.sin(95 * sa); return out.set(ca * T1.x + sa * T2.x - w * N.x, ca * T1.y + sa * T2.y - w * N.y, ca * T1.z + sa * T2.z - w * N.z).normalize(); }
+function mtRiftAngle(d) { return Math.atan2(d.dot(MT.T2), d.dot(MT.T1)); }
+const MT_GLSL = (() => { const f = v => (Math.round(v * 1e6) / 1e6).toFixed(6), v3 = v => 'vec3(' + f(v.x) + ',' + f(v.y) + ',' + f(v.z) + ')', a3 = a => 'vec3(' + f(a[0]) + ',' + f(a[1]) + ',' + f(a[2]) + ')';
+  let g = 'const float MT_R = ' + f(MT.R) + ';\nfloat mtH(vec3 d, float fine){ float gb = acos(clamp(dot(d, ' + v3(MT.B) + '), -1.0, 1.0)) * MT_R, b = smoothstep(4000.0, 11000.0, gb), b2 = smoothstep(11000.0, 28000.0, gb); if (b <= 0.0) return 0.0; float h = 0.0;\n';
+  MT.roll.forEach((k, i) => { g += '  h += ' + (i >= 4 ? 'fine * ' : '') + f(k[0]) + ' * sin(dot(d, ' + a3(k.slice(1, 4)) + ') + ' + f(k[4]) + ');\n'; });
+  g += '  float c = dot(d, ' + v3(MT.N1) + ') + 0.012 * sin(40.0 * dot(d, ' + v3(MT.T1) + ')) + 0.005 * sin(95.0 * dot(d, ' + v3(MT.T2) + '));\n  float rift = 1.0 - smoothstep(' + f(MT.rift.in) + ', ' + f(MT.rift.out) + ', abs(c)); float mt = 0.0, m, sn, r;\n';
+  for (const q of MT.range) g += '  m = smoothstep(' + f(q.lo) + ', ' + f(q.hi) + ', sin(dot(d, ' + a3(q.m) + ') + ' + f(q.m[3]) + ')); sn = sin(dot(d, ' + a3(q.r) + ') + ' + f(q.r[3]) + ' + ' + f(q.w[3]) + ' * sin(dot(d, ' + a3(q.w) + '))); r = max(0.0, 1.0 - sqrt(sn*sn + 0.012)); mt += ' + f(q.h) + ' * m * r * r;\n';
+  return g + '  return b * (h - ' + f(MT.rift.depth) + ' * rift) + b2 * mt * (1.0 - rift); }\n'; })();
 // BS: the moon is a place you fly to now, so its surface carries detail down to a few hundred metres: maria, craters with bright rims, and shading from the slope
-const moon = new THREE.Mesh(new THREE.SphereGeometry(22000, 192, 96), new THREE.ShaderMaterial({ uniforms: { uSun: { value: SUN } },
-  vertexShader: LOGV + 'varying vec3 vO; varying vec3 vN; varying vec3 vW; void main(){ vO = normalize(position); vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
-  fragmentShader: LOGF + NOISE_GLSL + `varying vec3 vO; varying vec3 vN; varying vec3 vW; uniform vec3 uSun;
+const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.ShaderMaterial({ uniforms: { uSun: { value: SUN }, uHoleC: { value: new THREE.Vector3(0, 1, 0) }, uHoleT1: { value: new THREE.Vector3(1, 0, 0) }, uHoleT2: { value: new THREE.Vector3(0, 0, 1) }, uHoleL: { value: 0 }, uMacro: { value: 1 }, uMoonC: { value: new THREE.Vector3() }, uMoonM: { value: new THREE.Matrix4() } },
+  vertexShader: LOGV + 'attribute float aH; varying float vH; varying vec3 vS; varying vec3 vO; varying vec3 vN; varying vec3 vW; void main(){ vH = aH; vO = normalize(position); vS = normalize(mat3(modelMatrix)*vO); vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
+  fragmentShader: LOGF + NOISE_GLSL + MT_GLSL + `varying float vH; varying vec3 vS; varying vec3 vO; varying vec3 vN; varying vec3 vW; uniform vec3 uSun; uniform vec3 uHoleC; uniform vec3 uHoleT1; uniform vec3 uHoleT2; uniform float uHoleL; uniform float uMacro; uniform vec3 uMoonC; uniform mat4 uMoonM;
   float crat(vec3 p){ vec3 i = floor(p), f = fract(p); float h = 0.0; for (int k = 0; k < 8; k++) { vec3 o = vec3(float(k&1), float((k>>1)&1), float((k>>2)&1));
       vec3 c = o + vec3(hash3(i+o), hash3(i+o+7.1), hash3(i+o+3.3)); float r = 0.18 + 0.3*hash3(i+o+1.9); float d = length(f - c) / r;
       h += (d < 1.0 ? (d*d - 1.0)*0.6 : 0.0) + smoothstep(1.3, 1.0, d)*smoothstep(0.8, 1.0, d)*0.35; } return h; }
   // CA (BZ flight, 17 Dec: 19 to 20 frames a second at the moon with the graphics card at 25 to 28 ms and only 162 draws): the height was worked out three times a pixel
   // to get the slope. It is now worked out once and the slope comes from the neighbouring pixels (screen derivatives); the night side is skipped.
-  float hgt(vec3 o, float lod, out float c31){ c31 = crat(o*31.0); float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + c31*0.18;
-    if (lod > 0.01) h += lod*(crat(o*110.0)*0.07 + crat(o*380.0)*0.03 + vnoise(o*900.0)*0.02); return h; }
+  // CB: each layer of detail fades out before a pixel grows wider than its craters (dist in m), or the slope taken from neighbouring pixels turns to grain
+  float hgt(vec3 o, float dist, out float c31){ float f0 = 1.0 - smoothstep(50000.0, 140000.0, dist); c31 = f0 > 0.0 ? crat(o*31.0)*f0 : 0.0; float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + c31*0.18;
+    float f1 = 1.0 - smoothstep(9000.0, 30000.0, dist), f2 = 1.0 - smoothstep(2500.0, 8000.0, dist), f3 = 1.0 - smoothstep(800.0, 3000.0, dist);
+    if (f1 > 0.0) h += f1*crat(o*110.0)*0.07; if (f2 > 0.0) h += f2*crat(o*380.0)*0.03; if (f3 > 0.0) h += f3*vnoise(o*900.0)*0.02; return h; }
   void main(){
+    vec3 oN = normalize(vO);   /* CB: the direction is interpolated across each triangle and comes out a little short inside it; left as it was, every triangle edge drew a dotted line from afar */
+    if (uHoleL > 0.0) { float hc = dot(oN, uHoleC); if (hc > 0.0 && abs(dot(oN, uHoleT1)) < uHoleL*hc && abs(dot(oN, uHoleT2)) < uHoleL*hc) discard; }   // CB: the terrain patch round you covers this part
     #include <logdepthbuf_fragment>
-    vec3 n0 = normalize(vN); float day = dot(n0, uSun);
+    vec3 n0 = normalize(vN); float day = dot(normalize(vS), uSun);
     float dist = length(cameraPosition - vW), lod = 1.0 - smoothstep(30000.0, 90000.0, dist);
-    float c31, h0 = hgt(vO, lod, c31);
-    vec3 dpx = dFdx(vO), dpy = dFdy(vO); float dhx = dFdx(h0), dhy = dFdy(h0);
+    float c31, h0 = hgt(oN*2.2, dist / max(0.15, dot(n0, normalize(cameraPosition - vW))), c31); float hm = uMacro > 0.5 ? mtH(oN, lod) : vH;
+    vec3 dpx = dFdx(oN), dpy = dFdy(oN); float dhx = dFdx(h0), dhy = dFdy(h0), dmx = dFdx(hm), dmy = dFdy(hm);
     if (day < -0.08) { gl_FragColor = vec4(vec3(0.0035), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
       return; }
-    vec3 r1 = cross(dpy, vO), r2 = cross(vO, dpx); float det = dot(dpx, r1);
-    vec3 g = abs(det) > 1e-14 ? (dhx*r1 + dhy*r2) / det : vec3(0.0); float gl = length(g); if (gl > 60.0) g *= 60.0 / gl;
-    vec3 n = normalize(n0 - g * 0.012);
-    float mare = smoothstep(0.52, 0.6, fbm(vO*2.2 + 5.0)); vec3 alb = mix(vec3(0.46,0.44,0.41), vec3(0.24,0.235,0.23), mare) * (0.8 + 0.35*fbm(vO*40.0));
-    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31);
+    vec3 r1 = cross(dpy, oN), r2 = cross(oN, dpx); float det = dot(dpx, r1);
+    vec3 g = abs(det) > 1e-14 ? (dhx*r1 + dhy*r2) / det : vec3(0.0); float gl = length(g); if (gl > 22.0) g *= 22.0 / gl;
+    vec3 g2 = (uMacro > 0.5 && abs(det) > 1e-14) ? (dmx*r1 + dmy*r2) / det : vec3(0.0); float g2l = length(g2) / MT_R; if (g2l > 1.5) g2 *= 1.5 / g2l; g2 *= smoothstep(0.08, 0.3, dot(n0, normalize(cameraPosition - vW))) * (1.0 - 0.85*smoothstep(110000.0, 320000.0, dist));   /* CB: from hundreds of km a ridge is a pixel wide and its shaded side drew dotted lines; far off the ranges show by their paler colour */   /* at the limb a pixel spans whole ridges: no slope from them there */
+    vec3 n = normalize(n0 - g * 0.012 - mat3(uMoonM) * g2 / MT_R);
+    float mare = smoothstep(0.52, 0.6, fbm(oN*2.2 + 5.0)); vec3 alb = mix(vec3(0.46,0.44,0.41), vec3(0.24,0.235,0.23), mare) * (0.8 + 0.35*mix(0.5, fbm(oN*40.0), 1.0 - smoothstep(40000.0, 120000.0, dist)));
+    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31); alb *= 0.72 + 0.4 * smoothstep(-1400.0, 2600.0, hm);
     float l = max(dot(n, uSun), 0.0) * smoothstep(-0.05, 0.1, day);
-    gl_FragColor = vec4(alb*l*1.6 + alb*0.012, 1.0);
+    gl_FragColor = vec4(alb*l*1.25 + alb*0.012, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }` }));
-const MOON_R = 22000, MOON0 = new THREE.Vector3(-420000, 160000, -260000);   // moon offset from Gilad's centre at orbit time 0
+const MOON0 = new THREE.Vector3(-420000, 160000, -260000).multiplyScalar(1.14);   // CB: the moon is 60 km in radius (was 22), so its orbit moved out 14% to 592 km: it passes no nearer than 131 km (centre) to the tactical range   // moon offset from Gilad's centre at orbit time 0
 moon.position.copy(PC).add(MOON0); world.add(moon);
 const qPlanet = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), AXIS), qSpin = new THREE.Quaternion(), _pc = new THREE.Vector3();
 // ---------- BS: orbits. Shilo, her fleet and everything built round her ride one orbit of Gilad, so the game keeps Shilo's frame fixed:
@@ -123,7 +161,10 @@ ORB.axis = AXIS.clone(); ORB.moon = new THREE.Vector3(); ORB.e = new THREE.Euler
 function moonAt(t, out) { const w = ORB.per > 0 ? 2 * Math.PI / ORB.per : 0, wm = ORB.per > 0 ? 2 * Math.PI / ORB.moonPer : 0;
   ORB.qM.setFromAxisAngle(ORB.NM, wm * t); const r = _mq.setFromAxisAngle(ORB.N, w * t);
   return out.copy(MOON0).applyQuaternion(ORB.qM).applyQuaternion(r).add(PC); }
-const _mq = new THREE.Quaternion(), _mv = new THREE.Vector3(), _mn = new THREE.Vector3();
+const _mq = new THREE.Quaternion(), _mv = new THREE.Vector3(), _mn = new THREE.Vector3(), _mc = new THREE.Vector3();
+ORB.cDq = new THREE.Quaternion(); ORB.cPrev = new THREE.Vector3(); ORB.cOn = false;
+// move a point with the moon's motion this frame (travel and turn), by the share k (0 to 1)
+function moonCarry(p, k) { if (!ORB.cOn || k <= 0) return p; _mc.copy(p).sub(ORB.cPrev).applyQuaternion(ORB.cDq).add(ORB.moon).sub(p); return p.addScaledVector(_mc, k); }
 // 1 in full sun, 0 in Gilad's shadow, between in the penumbra; a point in Shilo's frame
 function sunLitAt(p) { _mv.copy(p).sub(PC); const b = _mv.dot(SUN); if (b > 0) return 1; const q = Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
   return THREE.MathUtils.smoothstep(q, PR + 300, PR + 5000); }
@@ -140,13 +181,19 @@ function updatePlanet(t) { planetMat.uniforms.uT.value = t; planet.getWorldPosit
   ORB.e.setFromQuaternion(ORB.R, 'ZYX'); scene.backgroundRotation.set(ORB.e.x, ORB.e.y, ORB.e.z, 'XYZ'); scene.environmentRotation.copy(scene.backgroundRotation);
   // the moon: moves along its orbit; near it your ship rides along, so it holds still round you and you can circle it at normal speeds
   moonAt(ORB.t, ORB.moon); moon.position.copy(ORB.moon); moon.quaternion.copy(ORB.R).multiply(ORB.qM);
-  { const d = S.pos.distanceTo(ORB.moon) - MOON_R; ORB.moonD = d;
-    ORB.carry = 1 - THREE.MathUtils.smoothstep(d, 35000, 55000);   /* the moon passes 73 km from the tactical range and 98 km from the EW range: keep them out of the ride */
-    if (ORB.prevMoon && ORB.carry > 0 && !S.docked) S.pos.addScaledVector(_mv.copy(ORB.moon).sub(ORB.prevMoon), ORB.carry);
-    const fl = ORB.floor ?? 3000;   /* CA: 3,000 m everywhere but near the moon base (11_xzmoonbase.js) */ if (d < fl && !S.docked) { _mn.copy(S.pos).sub(ORB.moon).normalize(); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + fl); const vn = S.vel.dot(_mn); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
+  moon.material.uniforms.uMoonC.value.copy(ORB.moon); moon.updateMatrixWorld(true); moon.material.uniforms.uMoonM.value.makeRotationFromQuaternion(moon.quaternion);
+  { const d0 = S.pos.distanceTo(ORB.moon) - MOON_R;
+    ORB.carry = 1 - THREE.MathUtils.smoothstep(d0, 35000, 55000);   /* the ride-along zone; the moon passes no nearer than 71 km (surface) to the tactical range */
+    // CB: the ride is the moon's whole motion, turn included, so the ground holds still under a hovering ship (in CA only the moon's travel was shared and the surface slid past at up to 70 m/s)
+    ORB.cOn = false; if (ORB.prevMoon && ORB.prevQ) { ORB.cDq.copy(moon.quaternion).multiply(_mq.copy(ORB.prevQ).invert()); ORB.cPrev.copy(ORB.prevMoon); ORB.cOn = true;
+      if (ORB.carry > 0 && !S.docked) { moonCarry(S.pos, ORB.carry); _mq.identity().slerp(ORB.cDq, ORB.carry); S.q.premultiply(_mq).normalize(); S.vel.applyQuaternion(_mq); } }
+    _mn.copy(S.pos).sub(ORB.moon); const len = _mn.length(); _mn.multiplyScalar(1 / len); _mv.copy(_mn).applyQuaternion(_mq.copy(moon.quaternion).invert());
+    const H = mtH(_mv.x, _mv.y, _mv.z), alt = len - MOON_R - H; ORB.moonD = alt; ORB.moonH = H; ORB.moonDir = (ORB.moonDir || new THREE.Vector3()).copy(_mv);
+    const fl = ORB.floor ?? 35;   /* CB: the clearance kept over the ground, m */ if (alt < fl && !S.docked && !(ORB.landing && ORB.landing())) { const vn = S.vel.dot(_mn); S.pos.copy(ORB.moon).addScaledVector(_mn, MOON_R + H + fl); if (vn < 0) S.vel.addScaledVector(_mn, -vn);
+      if (vn < -45 && t - (ORB.hitT || -9) > 1 && typeof playerHurt === 'function') { ORB.hitT = t; log('MOON: terrain strike at ' + Math.round(-vn) + ' m/s into the ground, ' + Math.round(S.vel.length()) + ' m/s along it'); playerHurt(Math.min(400, -vn * 2), S.pos); }
       if (t - ORB.warnT > 4) { ORB.warnT = t; say('Terrain. Pull up.'); } }
     ORB.lit = sunLitAt(S.pos); }
-  ORB.prevMoon = (ORB.prevMoon || new THREE.Vector3()).copy(ORB.moon);
+  ORB.prevMoon = (ORB.prevMoon || new THREE.Vector3()).copy(ORB.moon); ORB.prevQ = (ORB.prevQ || new THREE.Quaternion()).copy(moon.quaternion);
   // sunlight on your ship and the ships near you: off in Gilad's shadow, warmer as the sun sinks into her atmosphere
   const lit = ORB.lit; sunLight.intensity = 4.2 * lit;   // the light stays switched on at zero: turning it off would rebuild every shader mid-flight
   { _mv.copy(S.pos).sub(PC); const b = _mv.dot(SUN), q = b > 0 ? 1e9 : Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));

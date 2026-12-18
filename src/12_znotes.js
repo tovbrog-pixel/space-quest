@@ -50,7 +50,7 @@ AI_SPK.claude = 'Claude'; AI_VPREF.claude = ['Andrew', 'Brian', 'Guy']; KK_ALIAS
 const NOTE_KEEP = /fps|VOICE (MISS|REFUSED|CMD|HF)|note text|DESIGNER NOTE|INSTRUCTOR|guns|[Rr]aid|RAID CMD|WINGMAN|wake:|canopy|AI TALK|stalled|fail|error|dock|drill: |hands-free|whisper|kokoro|session|XR|haptic|shot down|kill|missile|EW |jam|SEEN|RADIO /;
 /* BM (in-game Claude, BL review: the digest kept 226 of 1880 lines, newest only, so the build's test lines from early in the flight were lost):
    test lines are always kept (up to 60% of the space), the rest fills with the newest other lines, and a count block made from the whole log leads. */
-const NOTE_TEST = /WINGMAN (rejoin|plan|unable|status)|DESIGNER (NOTE|LIVE NOTE|ANSWER)|VOICE (MISS|REFUSED)|live notebook|design brief|mic request|joined to the held|kokoro voices|live AI radio|CLIP|blast door|SNAP|note text|guns total|raid pilots|AI totals|ignored \(no wake/;
+const NOTE_TEST = /WINGMAN (rejoin|plan|unable|status|route)|MOON BASE|MOON:|MITZPE|TIME:|BOOST:|SKY you|TACTICAL RESULT|Gilgal: |DESIGNER (NOTE|LIVE NOTE|ANSWER)|VOICE (MISS|REFUSED)|live notebook|design brief|mic request|joined to the held|kokoro voices|live AI radio|CLIP|blast door|SNAP|note text|guns total|raid pilots|AI totals|ignored \(no wake/;
 function noteStats() { const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; }, p10 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 10)] : null;
   const num = (re, i = 1) => LOG.map(l => re.exec(l)).filter(Boolean).map(m => +m[i]), cnt = re => LOG.filter(l => re.test(l)).length;
   const fps = num(/, VR, .* frames at (\d+) per s/), form = LOG.map(l => /WINGMAN formation: (\d+) m off his slot, attitude (\d+) deg/.exec(l)).filter(Boolean), made = num(/\(Kokoro, made in ([\d.]+) s/), first = num(/\(Kokoro, first words in ([\d.]+) s/);
@@ -60,6 +60,7 @@ function noteStats() { const med = a => { if (!a.length) return null; const b = 
     ' wingman formation samples ' + form.length + ', within 6 m and 6 deg ' + form.filter(m => +m[1] <= 6 && +m[2] <= 6).length + '; rejoin lines ' + cnt(/WINGMAN rejoin/) + '; plan lines ' + cnt(/WINGMAN plan/) + '; unable ' + cnt(/WINGMAN unable/),
     ' Kokoro lines made at their turn ' + made.length + ' (median ' + f1(med(made)) + ' s, longest ' + f1(made.length ? Math.max(...made) : null) + ' s); streamed replies ' + first.length + ' (first words median ' + f1(med(first)) + ' s); Edge fallbacks ' + cnt(/AI RADIO [^(]*\(Edge, Kokoro/) + '; voices stalled ' + cnt(/voice stalled/),
     ' voice: phrases ' + cnt(/^\S+ s {2}VOICE HF \d+/) + ', ignored without a wake word ' + cnt(/ignored \(no wake/) + ', misses ' + cnt(/VOICE MISS/) + ', refused ' + cnt(/VOICE REFUSED/) + ', hesitation joins ' + cnt(/joined to the held/),
+    ...placeStats(),
     ' designer notes ' + cnt(/DESIGNER NOTE/) + ', live notes ' + cnt(/DESIGNER LIVE NOTE/) + ', snapshots ' + cnt(/SNAP \d+/) + ', mic requests ' + cnt(/mic request \d+ by/) + ', wall clips ' + cnt(/CLIP /) + ', AI calls ' + cnt(/^\S+ s {2}AI (TALK|CALL)|RAID CMD \d+|WINGMAN plan/)].join('\n'); }
 function noteDigest(max = 40000) { const cut = l => l.length > 260 ? l.slice(0, 260) + '...' : l, ok = l => !/recogniser \(|^\S+ s {2}MARK /.test(l);
   const keep = new Set(); let n = 0;

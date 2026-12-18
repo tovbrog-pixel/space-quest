@@ -5,7 +5,7 @@
 // Mitzpe Base greets you and calls each probe on the radio. First pass numbers.
 // Everything that flies near the moon rides with it, as your own ship does (the moon crosses Shilo's frame at about 600 m/s): fighters and rounds inside the
 // ride-along zone are carried by the moon's movement each frame, so a fight over the base works as it does anywhere else.
-const MD = { bats: [], guard: [], probe: { next: 0, list: [], n: 0 }, reach: { twin: 4500, pd: 1500 }, ring: 4000, alt: 1500, near: 30000, far: 70000, prev: null, engT: 0, hello: false, kills: 0, floor: 220 };
+const MD = { bats: [], guard: [], probe: { next: 0, list: [], n: 0 }, reach: { twin: 4500, pd: 1500 }, ring: 4000, alt: 1500, near: 30000, far: 70000, prev: null, engT: 0, hello: false, kills: 0, floor: 150 };
 AI_SPK.mitzpe = 'Mitzpe Base'; AI_VPREF.mitzpe = ['Christopher', 'Eric', 'Guy', 'Roger']; KK_ALIAS.mitzpe = 'yoav';
 function mdSay(text) { if (typeof aiLine === 'function') aiLine('mitzpe', text, true); else say(text); }
 const _md1 = new THREE.Vector3(), _md2 = new THREE.Vector3(), _mdd = new THREE.Vector3();
@@ -21,11 +21,11 @@ function mdPlace() { for (const B of MD.bats) { mdAt(...B.l, B.o.position); B.o.
   mdRing(MD.ring, MD.alt, MD.guard[0].loop); for (let k = 0; k < 8; k++) MD.guard[1].loop[k].copy(MD.guard[0].loop[k]);
   for (const e of MD.probe.list) if (e.loop) mdRing(2500, 1200, e.loop); }
 // the ride: fighters and rounds inside the moon's ride-along zone move with it; nothing but your own ship may come below MD.floor m
-function mdCarry() { const M = ORB.moon; if (!MD.prev) { MD.prev = M.clone(); return; } _mdd.copy(M).sub(MD.prev); MD.prev.copy(M); if (_mdd.lengthSq() === 0) return;
+function mdCarry() { const M = ORB.moon; if (!ORB.cOn) return;
   const k = p => 1 - THREE.MathUtils.smoothstep(p.distanceTo(M) - MOON_R, 35000, 55000);
-  for (const e of ENTS) { if (e.kind !== 'fighter' || e.bay || e.down || !e.obj.visible) continue; const P = e.obj.position, c = k(P); if (c <= 0) continue; P.addScaledVector(_mdd, c);
-    const r = _md1.copy(P).sub(M), d = r.length(); if (d < MOON_R + MD.floor) { r.multiplyScalar(1 / d); P.copy(M).addScaledVector(r, MOON_R + MD.floor); const vn = e.vel.dot(r); if (vn < 0) e.vel.addScaledVector(r, -vn); } }
-  for (const b of bolts) { const c = k(b.p); if (c > 0) b.p.addScaledVector(_mdd, c); } }
+  for (const e of ENTS) { if (e.kind !== 'fighter' || e.bay || e.down || !e.obj.visible) continue; const P = e.obj.position, c = k(P); if (c <= 0) continue; moonCarry(P, c);
+    const al = moonAlt(P), fl = e.pw ? 60 : MD.floor;   /* CB: Shofar Two may follow you low along the Rift */ if (al < fl) { const r = _md1.copy(P).sub(M).normalize(); P.addScaledVector(r, fl - al); const vn = e.vel.dot(r); if (vn < 0) e.vel.addScaledVector(r, -vn); } }
+  for (const b of bolts) { const c = k(b.p); if (c > 0) moonCarry(b.p, c); } }
 // the batteries: on any Midianite craft that is not part of an exercise
 function mdDefend(dt) { if (MB.d > 80000) return; const foes = ENTS.filter(e => e.fac === 'mid' && !e.dead && !e.gone && !e.drone && !e.range && e.obj.visible); if (!foes.length) return;
   for (const B of MD.bats) for (const m of B.o.userData.mounts) { if ((m.t -= dt) > 0) continue; const base = _md2.set(...m.p).applyQuaternion(B.o.quaternion).add(B.o.position).clone(); let T = null, bd = MD.reach[m.kind];
@@ -44,7 +44,7 @@ function mdProbe() { const P = MD.probe, near = MB.d < MD.near;
     const c = { name: 'Intruder ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'INTRUDER ' + (i + 1), type: 'Raider', fac: 'Midian' } }; CONTACTS.push(c);
     const e = makeFighter(o, 'mid', { contact: c, spd: 220, st: 'patrol' }); c.ent = e; e.mdProbe = true; e.loop = mdRing(2500, 1200, [...Array(8)].map(() => new THREE.Vector3())); e.wp = i * 4; e.vel.set(0, 0, -1).applyQuaternion(o.quaternion).multiplyScalar(e.spd); P.list.push(e); }
   mdSay('All stations, Mitzpe Base. Two unknown contacts inbound, 16 kilometres, high. Batteries free, Shomer flight engaging. Shofar One, you are cleared to engage.'); log('MOON BASE: intruder probe ' + P.n + ', 2 raiders from 16 km; you are ' + (MB.d / 1000).toFixed(1) + ' km from Mitzpe'); }
-function mdHello() { if (MB.d < 20000 && !MD.hello && !S.docked) { MD.hello = true; mdSay('Shofar One, Mitzpe Base. We have you on the scope. Stay above 250 metres over the base. Batteries and Shomer flight are live against intruders only.'); log('MOON BASE: Mitzpe hailed you at ' + (MB.d / 1000).toFixed(1) + ' km'); } if (MB.d > 45000) MD.hello = false; }
+function mdHello() { if (MB.d < 20000 && !MD.hello && !S.docked) { MD.hello = true; mdSay('Shofar One, Mitzpe Base. We have you on the scope. Pad three is open if you want fuel or missiles: call for landing. Batteries and Shomer flight are live against intruders only.'); log('MOON BASE: Mitzpe hailed you at ' + (MB.d / 1000).toFixed(1) + ' km'); } if (MB.d > 45000) MD.hello = false; }
 { const f = moonBaseUpdate; moonBaseUpdate = function (dt) { f(dt); mdPlace(); if (!MD.placed) { MD.placed = true; MD.prev = null; MD.guard.forEach(e => { e.obj.position.copy(e.loop[e.wp]); ewtAim(e.obj, e.obj.position, e.loop[(e.wp + 1) % 8]); }); }   /* the guard pair starts on its ring */ mdCarry(); }; }
 { const f = updateWar; updateWar = function (dt) { f(dt); if (paused) return; mdDefend(dt); mdHello(); mdProbe(); }; }
 { const f = kill; kill = function (e, by) { const was = !e.dead, r = f.apply(this, arguments); if (was && e.mdProbe) { MD.kills++; const who = by === 'player' ? 'Shofar One' : 'the Mitzpe defences'; log('MOON BASE: ' + e.contact.name + ' destroyed by ' + who + ' (' + MD.kills + ' killed this flight)'); if (!MD.probe.list.some(x => x !== e && !x.dead)) mdSay('All stations, Mitzpe Base. Scope is clear. Good shooting.'); } return r; }; }

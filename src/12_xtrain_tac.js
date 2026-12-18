@@ -136,13 +136,13 @@ const pwHome = why => { if (typeof PW === 'undefined' || !pwUp()) return; const 
 { const f = ewtEnd; ewtEnd = function (why) { if (tacLive()) tacReport(why); tacTugClear(); return f.apply(this, arguments); }; }
 { const f = reset; reset = function () { const r = f.apply(this, arguments); if (typeof PW !== 'undefined' && pwUp() && PW.e.obj.position.distanceTo(S.pos) > 30000) pwHome('recovered at Shilo with you'); return r; }; }
 // ----- the TRAIN panel: a TACTICAL row and its settings. The list is redrawn here; the brief card (12_xtrain_brief.js) still draws over it. -----
-const TRN_T = (() => { const B = [], bw = 205;
-  EWT_LIST.filter(x => x[0]).forEach(([id, n], i) => B.push([id, 20 + i * 217, 108, bw, 76, n.split(':')[0], n.split(': ')[1].split(' (')[0]]));
-  RNG_LIST.forEach(([id, n], i) => B.push([id, 20 + (i % 4) * 217, 226 + Math.floor(i / 4) * 86, bw, 76, 'RANGE ' + id.slice(1), n.split(': ')[1].split(' (')[0]]));
-  TAC_LIST.forEach(([id, n], i) => B.push([id, 20 + (i % 4) * 217, 438 + Math.floor(i / 4) * 78, bw, 70, 'TACTICAL ' + id.slice(1), n.split(': ')[1].split(' (')[0]]));
-  B.push(['dchase', 454, 516, bw, 70, 'CHASE DRONE', 'Find it, guns'], ['dthreat', 671, 516, bw, 70, 'THREAT DRILL', 'Lock + missile']);   /* build BZ: the test card's two drills */
-  B.push(['twing', 20, 598, bw, 58, '', ''], ['tdmg', 237, 598, bw, 58, '', ''], ['tpil', 454, 598, bw, 58, '', ''], ['tagain', 671, 598, bw, 58, 'AGAIN', '']);
-  B.push(['ins', 20, 664, 280, 58, 'INSTRUCTOR', ''], ['end', 312, 664, 280, 58, 'END TRAINING', 'BACK TO SHILO'], ['close', 604, 664, 276, 58, 'CLOSE', '']); return B; })();
+const TRN_T = (() => { const B = [];
+  /* CB (Tov, CA flight: "the training menu is really lopsided"): every row now fills the panel's width, so rows of 4, 3 and 2 buttons all end on the same margins */
+  const row = (items, y, h) => { const n = items.length, w = (860 - (n - 1) * 12) / n; items.forEach(([id, lab, sub], i) => B.push([id, Math.round(20 + i * (w + 12)), y, Math.round(w), h, lab, sub])); };
+  const sub = n => n.split(': ')[1].split(' (')[0], E = EWT_LIST.filter(x => x[0]).map(([id, n]) => [id, n.split(':')[0], sub(n)]), R = RNG_LIST.map(([id, n]) => [id, 'RANGE ' + id.slice(1), sub(n)]), T = TAC_LIST.map(([id, n]) => [id, 'TACTICAL ' + id.slice(1), sub(n)]);
+  row(E, 102, 66); row(R.slice(0, 4), 204, 64); row(R.slice(4), 274, 64); row(T.slice(0, 3), 374, 64); row(T.slice(3), 444, 64);
+  row([['dchase', 'CHASE DRONE', 'Find it, guns'], ['dthreat', 'THREAT DRILL', 'Lock + missile'], ['tagain', 'AGAIN', ''], ['ins', 'INSTRUCTOR', '']], 544, 60);   /* build BZ: the test card's two drills */
+  row([['twing', '', ''], ['tdmg', '', ''], ['tpil', '', '']], 612, 54); row([['end', 'END TRAINING', 'BACK TO SHILO'], ['close', 'CLOSE', '']], 674, 56); return B; })();
 const tacLabel = k => k === 'twing' ? 'WINGMAN ' + (TAC.wing ? 'ON' : 'OFF') : k === 'tdmg' ? (TAC.practice ? 'PRACTICE' : 'LIVE DAMAGE') : k === 'tpil' ? 'PILOTS ' + TAC.pil.toUpperCase() : k === 'ins' ? 'INSTRUCTOR ' + (INS.on ? 'ON' : 'OFF') : k === 'dchase' ? 'CHASE DRONE' : k === 'dthreat' ? 'THREAT DRILL' : null;
 const TAC_FOOT = { twing: 'Shofar Two flies the tactical range with you when this is on. Off, you go alone.', tdmg: 'LIVE: their rounds and missiles hurt. PRACTICE: their hits are logged and do no damage, to you or to Two.',
   tpil: 'Raider pilots: MIXED is 40% rookie, 40% regular, 20% veteran. Or pick one level for every raider. Drones always fly like rookies.', tagain: 'Fly the last tactical scenario again with the same start.',
@@ -154,13 +154,13 @@ const TAC_FOOT = { twing: 'Shofar Two flies the tactical range with you when thi
     const g = trnG; g.clearRect(0, 0, 900, 900); g.fillStyle = 'rgba(4,10,16,0.93)'; g.fillRect(0, 0, 900, 900); g.strokeStyle = '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, 896, 896);
     g.textAlign = 'left'; g.fillStyle = '#ffb347'; g.font = '700 40px Oxanium, sans-serif'; g.fillText('TRAINING', 22, 52);
     g.fillStyle = '#8fa2b4'; g.font = '600 22px Exo2, sans-serif'; g.fillText(EWT.id ? 'Flying: ' + ewtName(EWT.id) : 'Pick a flight to read its brief.', 250, 48);
-    g.fillStyle = '#cfe6f5'; g.font = '700 22px Oxanium, sans-serif'; g.fillText('EW TRAINING, NEAR SHILO', 22, 98); g.fillText('EW RANGE, 320 KM OUT', 22, 216); g.fillText('TACTICAL RANGE AT GILGAL: NO FRIENDLIES', 22, 428);
+    g.fillStyle = '#cfe6f5'; g.font = '700 22px Oxanium, sans-serif'; g.fillText('EW TRAINING, NEAR SHILO', 22, 94); g.fillText('EW RANGE, 320 KM OUT', 22, 196); g.fillText('TACTICAL RANGE AT GILGAL: NO FRIENDLIES', 22, 366); g.fillText('DRILLS AND SETTINGS', 22, 536);
     for (const [k, x, y, w, h, lab0, sub] of TRN_T) { const hot = hk === k, cur = EWT.id === k, tog = k === 'ins' ? INS.on : k === 'twing' ? TAC.wing : k === 'tdmg' ? TAC.practice : k === 'tpil' ? TAC.pil !== 'mixed' : false, on = cur || tog, lab = tacLabel(k) || lab0;
       const dim = k === 'tagain' && !TAC.last; g.globalAlpha = dim ? 0.4 : 1;
-      g.fillStyle = on ? (cur ? 'rgba(255,179,71,0.3)' : 'rgba(95,224,138,0.22)') : 'rgba(14,26,36,0.95)'; g.fillRect(x, y, w, h); g.strokeStyle = hot ? '#ffffff' : on ? (cur ? '#ffb347' : '#5fe08a') : k === 'end' ? '#ff8a7a' : (k[0] === 't' && k.length > 2) || k[0] === 'd' ? '#c9a2ff' : '#6fc8ff'; g.lineWidth = hot ? 6 : 3; g.strokeRect(x, y, w, h);
+      g.fillStyle = on ? (cur ? 'rgba(255,179,71,0.3)' : 'rgba(95,224,138,0.22)') : 'rgba(14,26,36,0.95)'; g.fillRect(x, y, w, h); g.strokeStyle = hot ? '#ffffff' : on ? (cur ? '#ffb347' : '#5fe08a') : k === 'end' ? '#ff8a7a' : (k[0] === 't' && k.length > 2) || k[0] === 'd' || k === 'ins' ? '#c9a2ff' : '#6fc8ff'; g.lineWidth = hot ? 6 : 3; g.strokeRect(x, y, w, h);
       const s2 = k === 'tagain' ? (TAC.last ? ewtName(TAC.last).replace('Tactical', 'T') : 'nothing flown yet') : sub;
-      g.textAlign = 'center'; g.fillStyle = on ? (cur ? '#ffb347' : '#9fe0a0') : '#e3eef6'; g.font = '700 ' + (lab.length > 13 ? 23 : 27) + 'px Oxanium, sans-serif'; g.fillText(lab, x + w / 2, y + (s2 ? 31 : 38));
-      if (s2) { g.font = '600 18px Exo2, sans-serif'; g.fillStyle = '#8fa2b4'; let t = s2; while (g.measureText(t).width > w - 16 && t.length > 4) t = t.slice(0, -2); g.fillText(t === s2 ? t : t + '...', x + w / 2, y + 54); } g.globalAlpha = 1; }
+      g.textAlign = 'center'; g.fillStyle = on ? (cur ? '#ffb347' : '#9fe0a0') : '#e3eef6'; { let fs = 27; g.font = '700 27px Oxanium, sans-serif'; while (g.measureText(lab).width > w - 18 && fs > 16) { fs--; g.font = '700 ' + fs + 'px Oxanium, sans-serif'; } } g.fillText(lab, x + w / 2, y + Math.round(h * (s2 ? 0.44 : 0.64)));
+      if (s2) { g.font = '600 18px Exo2, sans-serif'; g.fillStyle = '#8fa2b4'; let t = s2; while (g.measureText(t).width > w - 16 && t.length > 4) t = t.slice(0, -2); g.fillText(t === s2 ? t : t + '...', x + w / 2, y + Math.round(h * 0.8)); } g.globalAlpha = 1; }
     const gid = hk && (EWT_GOAL[hk] || TAC_FOOT[hk]) ? hk : EWT.id && EWT_GOAL[EWT.id] ? EWT.id : null; g.textAlign = 'left';
     if (gid) { g.fillStyle = '#ffb347'; g.font = '700 24px Oxanium, sans-serif'; g.fillText(TAC_FOOT[gid] ? (tacLabel(gid) || 'AGAIN') : ewtName(gid).toUpperCase(), 22, 758); g.fillStyle = '#cfe6f5'; g.font = '500 23px Exo2, sans-serif';
       const words = (TAC_FOOT[gid] || EWT_GOAL[gid]).split(' '), lines = ['']; for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (g.measureText(t).width > 850) lines.push(w); else lines[lines.length - 1] = t; }

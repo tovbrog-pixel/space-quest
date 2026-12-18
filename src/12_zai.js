@@ -80,7 +80,7 @@ Rules:
 // ----- the live picture -----
 function aiState() { const L = []; const t = (f, d = '') => { try { return f(); } catch (e) { return d; } };
   L.push('Flight time: ' + t(() => Math.round(clockT / 60) + ' min', '?'));
-  L.push('Player: ' + t(() => S.dead ? 'shot down, respawning' : S.docked ? (S.dockAt === 'yeh' ? 'docked in Yehoshua refit bay' : S.dockAt === 'rng' ? 'docked at Gilgal range station, pad one' : 'docked in Shilo fighter bay, pad ' + PAD_WORD[BAY.my]) : insideBay(S.pos, 0) ? 'inside Shilo fighter bay, flying' :
+  L.push('Player: ' + t(() => S.dead ? 'shot down, respawning' : S.docked ? (S.dockAt === 'yeh' ? 'docked in Yehoshua refit bay' : S.dockAt === 'rng' ? 'docked at Gilgal range station, pad one' : S.dockAt === 'mzp' ? 'landed at Mitzpe Base on the moon, pad three' : 'docked in Shilo fighter bay, pad ' + PAD_WORD[BAY.my]) : insideBay(S.pos, 0) ? 'inside Shilo fighter bay, flying' :
     'flying, ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(1) + ' km from Shilo, ' + Math.round(S.vel.length()) + ' m/s', '?'));
   L.push('Player docking clearance at Shilo: ' + t(() => BAY.cleared ? 'cleared, pad ' + PAD_WORD[BAY.my] : 'none', '?'));
   L.push('Player target: ' + t(() => target ? known(target).name : 'none', 'none') + '. Shields ' + t(() => Math.round(S.shield * 100) + '%', '?'));
@@ -195,6 +195,7 @@ async function aiTalk(heard, unclear) { if (AI.talkBusy) { say('Shilo Control is
     AI.hist.push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) }); if (AI.hist.length > 12) AI.hist.splice(0, AI.hist.length - 12);
     log('AI TALK' + (unclear ? ' (not understood)' : '') + ': "' + heard + '" -> ' + (i >= 0 ? 'action ' + labels[i] : out.reply ? 'reply' : 'no answer'));
     if (i >= 0) { const o = opts[i]; radioQ.length = 0; radioId(typeof o.r === 'function' ? o.r() : o.r); return; }   /* the game's own clearance and recorded answer */
+    if (unclear && !out.reply && typeof noteSave === 'function') { noteSave(950 + (AI.unN = (AI.unN || 0) + 1), heard, 'no station could use it'); return; }   /* CB: a phrase nobody could use is kept for Claude */
     if (out.reply) { aiLine('ctlA', out.reply.slice(0, 300), true); aiConv('shilo'); }
   } finally { AI.talkBusy = false; } }
 { const f = vcRun; vcRun = function (alts, why) { const m = f(alts, why); if (m && !m.refuse) return m;

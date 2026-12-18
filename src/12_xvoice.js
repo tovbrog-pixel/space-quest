@@ -92,7 +92,7 @@ const VG_W = s => new Set(s.split(' '));
 const VG_VERB = VG_W('target track activate drop show stop open close jam mute set request check next previous start end restart record tick fault skip recentre fly back');
 const VG_CTRL = VG_W('confirm cancel repeat help');
 const VG_SYS = VG_W('jammer radar emcon warning comms list page guide captions camera card row note snapshot keyboard training instructor brief seat flight range ew');
-const VG_CON = VG_W('hostile threat friendly unknown wing all shilo yehoshua fighter ship');   /* yehoshua joined after the BA flight (Tov, 11 Dec 2026) */
+const VG_CON = VG_W('hostile threat friendly unknown wing all shilo yehoshua gilgal mitzpe fighter ship');   /* yehoshua joined after the BA flight (Tov, 11 Dec 2026) */
 const VG_ADJ = VG_W('nearest farthest highest fastest locking attacking closing newest');
 const VG_JAM = VG_W('spot barrage search track link seeker');
 const VG_STATE = VG_W('on off auto active passive');
@@ -125,7 +125,7 @@ function vgRows(adj, cls) { let rows = tracks().filter(r => vgIs(r, cls)); const
   if (adj === 'locking') rows = rows.filter(r => L.has(r.c)); else if (adj === 'attacking') rows = rows.filter(r => r.onYou); else if (adj === 'closing') rows = rows.filter(r => (r.clos ?? 0) > 1);
   const k = { farthest: r => -r.rng, fastest: r => -vgSpeed(r.c), closing: r => -r.clos, newest: r => -(VG.seen.get(r.c) ?? 0), highest: r => (L.has(r.c) ? 0 : r.onYou ? 1e6 : (r.clos ?? 0) > 1 ? 2e6 : 3e6) + r.rng }[adj] || (r => r.rng);
   return rows.sort((a, b) => k(a) - k(b) || a.rng - b.rng); }
-const VG_SHIP = { shilo: () => station, yehoshua: () => yehoshua };   /* the ships voice names: select / find / target / track Shilo or Yehoshua */
+const VG_SHIP = { shilo: () => station, yehoshua: () => yehoshua, gilgal: () => GILGAL, mitzpe: () => MB.obj };   /* CB: Gilgal and Mitzpe by name */   /* the ships voice names: select / find / target / track Shilo or Yehoshua */
 function vgPick(adj, cls) { if (VG_SHIP[cls]) { const o = VG_SHIP[cls](); return CONTACTS.find(c => c.obj === o && c.obj.visible) || null; } const r = vgRows(adj, cls)[0]; return r ? r.c : null; }
 function vgStep(cls, dir) { const rows = vgRows(null, cls); if (!rows.length) { say('No ' + cls + ' on the list'); return; } const i = rows.findIndex(r => r.c === target); listSelect(rows[((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + rows.length) % rows.length].c, true); }
 function vgJamAt(c) { if (!c) { say('No such ship on the list'); return; } const m = (EW.em || []).find(x => x.c === c), b = m ? ewBandOf(m.letter) : null; if (!b) { say('No radar heard from ' + known(c).name + ' to jam'); return; } ewSet('spot', b, 'voice: ' + known(c).name); }
