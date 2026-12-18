@@ -18,7 +18,7 @@ for (const [n, s] of [['three', three], ['main', main]]) if (/<\/script/i.test(s
 // radio lines and voices: the offline page carries every mp3 inside it; the hosted copy fetches them from audio/ beside index.html
 const L = JSON.parse(fs.readFileSync(path.join(src, 'lines.json'), 'utf8')), adir = path.join(root, 'audio');
 const ids = Object.keys(L.lines), missing = ids.filter(id => !fs.existsSync(path.join(adir, id + '.mp3'))); if (missing.length) throw new Error('missing voices: ' + missing.join(' '));
-const data = v => `const LINES=${JSON.stringify(L.lines)};\nconst AMBIENT=${JSON.stringify(L.ambient)};\nconst VOICE_DATA=${v};`;
+const data = (v, tour = false) => `const TOUR_BUILD=${tour};\nconst LINES=${JSON.stringify(L.lines)};\nconst AMBIENT=${JSON.stringify(L.ambient)};\nconst VOICE_DATA=${v};`;
 const embed = JSON.stringify(Object.fromEntries(ids.map(id => [id, fs.readFileSync(path.join(adir, id + '.mp3')).toString('base64')])));
 // Cockpit typefaces ride inside the page so the screens read the same offline, in the headset, and in the test renders. Exo2 regular uses the 500 cut for legibility on small text.
 const face = (fam, w, file) => `@font-face{font-family:${fam};font-weight:${w};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'fonts', file)).toString('base64')}) format('woff2')}`;
@@ -26,6 +26,8 @@ const fonts = [['Oxanium', 500, 'oxanium-latin-500'], ['Oxanium', 600, 'oxanium-
 const page = d => fs.readFileSync(path.join(src, 'shell.html'), 'utf8').replace('%%FONTS%%', () => fonts).replace('%%THREE%%', () => three).replace('%%DATA%%', () => d).replace('%%MAIN%%', () => main);
 for (const d of ['dist', 'dist/artifact/audio']) fs.mkdirSync(path.join(root, d), { recursive: true });
 const html = page(data(embed)); fs.writeFileSync(path.join(root, 'dist/index.html'), html);
+// the guided tour (src/14_ztour.js): the same game in one page of its own, with its own title, that flies a guest round the sights on autopilot
+{ const t = page(data(embed, true)).replace(/<title>[^<]*<\/title>/, '<title>Shofar: The Tour</title>'); fs.writeFileSync(path.join(root, 'dist/tour.html'), t); console.log('built dist/tour.html', (t.length / 1024).toFixed(0) + ' KB'); }
 fs.writeFileSync(path.join(root, 'dist/artifact/index.html'), page(data('{}')));
 for (const id of ids) fs.copyFileSync(path.join(adir, id + '.mp3'), path.join(root, 'dist/artifact/audio', id + '.mp3'));
 console.log('built dist/index.html', (html.length / 1024).toFixed(0) + ' KB from', parts.length, 'modules');
