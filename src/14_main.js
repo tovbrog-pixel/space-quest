@@ -82,7 +82,7 @@ function frameBody() {
   if (!paused && !SHOT) { const tf = typeof tmcFactor === 'function' ? tmcFactor(dt) : 1;
     if (tf === 1) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
     else { /* CA time compression (12_zztime.js): you fly one real step, then coast the rest of the compressed time; the world runs the whole of it in steps of at most two frames */
-      const n = Math.min(4, tf), sdt = dt * tf / n; flight(dt); S.pos.addScaledVector(S.vel, dt * (tf - 1)); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateTutor(dt);
+      const n = Math.min(4, tf), sdt = dt * tf / n; flight(dt); gravCoast(dt * (tf - 1));   /* CC: straight, or along the orbit in free fall */ updateAmbient(rt); updateRadio(rt); updateComm(rt); updateTutor(dt);
       for (let i = 0; i < n; i++) { clockT += sdt; updateTraffic(sdt); updateWar(sdt); updateFleet(sdt); updateLife(sdt); } } }
   if (msgT > 0) msgT -= dt;
   placeWorld(); updatePlanet(clockT); updateRings(dt); skyLog(); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;

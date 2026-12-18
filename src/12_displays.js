@@ -227,7 +227,7 @@ function drawScreens() {
         bar(12, 'SHIELD', te.sh / te.shMax, CY); bar(160, 'ARMOR', te.hl / te.hlMax, te.hl < te.hlMax * 0.4 ? RD : AM); if (clockT - (te.lastHit || -9) < 0.5) { g.fillStyle = AM; g.font = "700 15px Oxanium, sans-serif"; g.fillText('HIT', 306, 47); } }
       const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
       const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
-      g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
+      g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left'; g.fillStyle = DIM; g.fillText(Math.round(60 / pod.fov) + 'x', 150, 24);
       band(H - 62, 62); const K = known(target); g.fillStyle = TXT; g.font = "700 24px Oxanium"; g.fillText(K.name, 12, H - 36);
       g.font = "600 24px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(K.he, W - 12, H - 36); g.textAlign = 'left';
       g.font = '16px Exo2'; g.fillStyle = CY; { _hq.copy(S.q).invert(); const l = tp.clone().sub(_hv).applyQuaternion(_hq), el = Math.round(Math.atan2(l.y, Math.hypot(l.x, l.z)) / D2R), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
@@ -255,7 +255,8 @@ function drawScreens() {
 // ---------- target camera: gimbal tracking, track breaks and reacquisition ----------
 // The gimbal holds its aim in the craft's frame and slews at most POD_SLEW toward the target. Turn or pass faster than that
 // and the target leaves the picture: the track breaks, the feed tears, and the gimbal keeps slewing until it can reacquire.
-const pod = { loc: new THREE.Vector3(0, 0, -1), fov: 6, state: 'lost', t: 0, lost: 1, last: null, frame: 0 };
+const POD_SCALE = { near: 2000, pow: 0.6, max: 6, slow: 5000, slower: 20000 };   /* first-pass numbers */
+const pod = { dist: 0, fill: 3, loc: new THREE.Vector3(0, 0, -1), fov: 6, state: 'lost', t: 0, lost: 1, last: null, frame: 0 };
 const POD_SLEW = 1.0, POD_LIMIT = 115 * D2R, _pp = new THREE.Vector3(), _pd = new THREE.Vector3(), _pq = new THREE.Quaternion();
 // Rear camera: a wide view from the tail, shown on the target screen. In AUTO it cuts in when your target, or any hostile inside 5 km, is in your rear quadrant,
 // and hands the screen back two seconds after the last one leaves. Z (gamepad left bumper) steps AUTO, ON, OFF. It uses the target camera's render, so it costs nothing extra.
@@ -283,7 +284,9 @@ function updatePod(dt) {
   if (off > POD_LIMIT) want.copy(pod.loc);                                                             // past the gimbal stops: hold
   const err0 = pod.loc.angleTo(want), step = POD_SLEW * dt;
   if (err0 > 1e-6) { const ax = new THREE.Vector3().crossVectors(pod.loc, want).normalize(); if (ax.lengthSq() > 0.5) pod.loc.applyAxisAngle(ax, Math.min(step, err0)); }
-  const fovWant = clamp(2 * Math.atan(target.r / Math.max(dist, 1)) / D2R * 3, 0.5, 25); pod.fov += (fovWant - pod.fov) * Math.min(1, dt * 1.5);
+  /* CC (Tov, 17 Dec: "when the camera tracks a target at long distance, show the target scaled to that distance"): inside POD_SCALE.near the target fills a third of the frame as before; beyond it the frame widens with range, so a far target looks small and grows as you close */
+  pod.dist = dist; pod.fill = 3 * clamp(Math.pow(dist / POD_SCALE.near, POD_SCALE.pow), 1, POD_SCALE.max);
+  const fovWant = clamp(2 * Math.atan(target.r / Math.max(dist, 1)) / D2R * pod.fill, 0.5, 25); pod.fov += (fovWant - pod.fov) * Math.min(1, dt * 1.5);
   const err = pod.loc.angleTo(_pd) / D2R, half = pod.fov * 0.5;
   pod.t += dt;
   if (off > POD_LIMIT) { pod.state = 'limit'; pod.t = 0; }
@@ -298,6 +301,7 @@ function updatePod(dt) {
   podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
 const _pdT = new THREE.Vector3(), _pdC = new THREE.Vector3();   /* BX: the target camera's depth starts at 30% of the range to its target */
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
+  if (!pod.rear && target) every *= pod.dist > POD_SCALE.slower ? 4 : pod.dist > POD_SCALE.slow ? 2 : 1;   /* CC: a far target is a few pixels, so its picture is redrawn less often */
   if (pod.bay || (!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
   const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible], lv = leadRing.visible;
   hud.visible = bracket.visible = listPanel.visible = capPanel.visible = leadRing.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;

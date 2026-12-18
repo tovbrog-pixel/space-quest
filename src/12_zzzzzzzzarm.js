@@ -1,0 +1,37 @@
+// ===== CC: SHIELDS AGAINST ENERGY, ARMOUR AGAINST PROJECTILES (Tov's combat idea of 11 Dec, into CC on 17 Dec: "Let's put all in CC") =====
+// "Shields mostly stop energy weapons; armour stops shrapnel and projectiles. Heavy simultaneous shield hits briefly weaken other power systems (radar, jamming, comms)."
+// Every weapon now has a class. ENERGY: your guns, raider lasers, the twin beam turrets. KINETIC: tracers, main-battery shells, point defence, and the fragments of
+// every missile and torpedo. Collisions and terrain strikes keep the old rule (shield first, then hull).
+// - ENERGY meets the shield first and is soaked up whole while any shield is left; what is left over reaches the hull at ARM.enHull.
+// - KINETIC mostly passes the shield: the shield stops ARM.kiShield of it, and the armour takes the rest at ARM.kiHull.
+// So guns strip a shield, and a missile reaches the hull whether the shield is up or down. One missile still kills a light raider; a shielded target dies to
+// fewer gun hits after a missile than before it. The same rules apply to you: raider lasers load your shield, tracers and missile fragments chew the armour through it.
+// SURGE: a shield that soaks up more than ARM.surge of its capacity inside about ARM.win seconds surges for ARM.dur seconds. On your ship the radar reaches half as far,
+// the jammer's burn-through distances double, and the radio fills with static. On an enemy, its search radar reaches half as far.
+// First-pass numbers, all in ARM. ?oldarmour restores the old rule. Log lines start "SHIELD"; the flight ends with an "ARMOUR:" tally.
+const ARM = { on: !Q.has('oldarmour'), kiShield: 0.2, kiHull: 0.7, enHull: 1, win: 1.5, surge: 0.3, dur: 6, rdr: 0.5, burn: 2, hiss: 0.09, crackle: 2.4,
+  tally: { en: { n: 0, sh: 0, hl: 0 }, ki: { n: 0, sh: 0, hl: 0 }, out: { en: 0, ki: 0 }, surges: 0, foeSurges: 0 }, base: null, live: false };
+let hurtCls = 'ram';   /* what the next hurt() or playerHurt() is: 'en', 'ki', or 'ram' for a collision; set by the bolt and missile code round each call */
+function armCls(kind) { return (BOLT[kind] && BOLT[kind].cls) || 'en'; }
+// how a hit of this class divides: s is what the shield soaks up (and loses), h what the hull takes
+function armSplit(sh, dmg, cls) { if (!ARM.on || cls === 'ram' || !cls) { const s = Math.min(sh, dmg); return { s, h: dmg - s }; }
+  if (cls === 'ki') { const s = Math.min(sh, dmg * ARM.kiShield); return { s, h: (dmg - s) * ARM.kiHull }; }
+  const s = Math.min(sh, dmg); return { s, h: (dmg - s) * ARM.enHull }; }
+// who: an entity, or S for your own ship. s: shield points just soaked up; max: the shield's capacity
+function armSurge(who, s, max) { if (!ARM.on || !(s > 0) || !(max > 0) || max > 1e6) return; who.sgA = (who.sgA || 0) * Math.exp(-(clockT - (who.sgT ?? clockT)) / ARM.win) + s; who.sgT = clockT;
+  if (who.sgA < ARM.surge * max || clockT < (who.surgeT || 0)) return; who.surgeT = clockT + ARM.dur; who.sgA = 0;
+  if (who === S) { ARM.tally.surges++; say('Shield surge. Radar, jammer and radio weak for ' + ARM.dur + ' seconds.'); sound.cue('diag'); log('SHIELD: surge on your ship, shield ' + Math.round(S.shield * 100) + '%: radar range halved, jammer burn-through doubled, radio static for ' + ARM.dur + ' s'); }
+  else if (who.fac === 'mid') { ARM.tally.foeSurges++; const n = (who.contact && who.contact.name) || who.kind; log('SHIELD: surge on ' + n + ', shield ' + Math.round(100 * who.sh / who.shMax) + '%: its radar reaches half as far for ' + ARM.dur + ' s'); if (clockT - (ARM.sayT ?? -99) > 8) { ARM.sayT = clockT; say('Shield surge on ' + known(who.contact || { name: 'the target' }).name + ': its radar is weak'); } } }
+function armSurged(who) { return ARM.on && (who.surgeT || 0) > clockT; }
+{ const f = ewBurn; ewBurn = function (b) { const d = f(b); return armSurged(S) ? d * ARM.burn : d; }; }
+{ const f = ewAspect; ewAspect = function (e) { const k = f(e); return armSurged(e) ? k * ARM.rdr : k; }; }
+// once a frame: the surge on your own systems comes on and goes off
+{ const f = updateRings; updateRings = function (dt) { f(dt); const on = armSurged(S); if (on === ARM.live) return; ARM.live = on;
+    if (on) { ARM.base = { range: RDR_K.range, hiss: RADIO_FX.hiss, crackle: RADIO_FX.crackle }; RDR_K.range *= ARM.rdr; RADIO_FX.hiss = ARM.hiss; RADIO_FX.crackle = ARM.crackle; }
+    else if (ARM.base) { RDR_K.range = ARM.base.range; RADIO_FX.hiss = ARM.base.hiss; RADIO_FX.crackle = ARM.base.crackle; ARM.base = null; if (!S.dead) { say('Shield steady. Radar, jammer and radio back.'); log('SHIELD: surge over'); } } }; }
+// the status screen: a SURGE flag beside the shield bar while it lasts
+{ const f = drawHud; drawHud = function () { f(); if (!armSurged(S) || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = (clockT * 3 % 1) < 0.6 ? '#ff6b5a' : '#7a2018';
+    g.fillText('SHIELD SURGE  RADAR / JAM / RADIO WEAK  ' + Math.ceil(S.surgeT - clockT) + ' s', 512, 236); g.restore(); hudT.needsUpdate = true; }; }
+{ const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) { const T = ARM.tally, r = v => Math.round(v);
+    f('ARMOUR: hits on you: energy ' + T.en.n + ' (shield took ' + r(T.en.sh) + ', armour ' + r(T.en.hl) + '), kinetic ' + T.ki.n + ' (shield took ' + r(T.ki.sh) + ', armour ' + r(T.ki.hl) + '); your hits: energy ' + T.out.en + ', kinetic ' + T.out.ki + '; shield surges: yours ' + T.surges + ', enemy ' + T.foeSurges); } return f(m); }; }
+if (Q.has('debug')) window.__arm = { ARM, armSplit, set: c => { hurtCls = c; } };

@@ -2386,8 +2386,9 @@ function flight(dt) {
   if (S.coast && (S.match || S.cruiseOn || S.cruise > 0.01 || BAY.phase || S.docked)) coastSet(false, S.docked || BAY.phase ? 'docking' : S.match ? 'intercept' : 'cruise');
   if (!S.assist && (S.match || S.cruiseOn || S.cruise > 0.01 || BAY.phase || S.docked)) { S.assist = true; say('Flight assist on'); }
   _pv.copy(S.vel); S.rcsA = 0;
-  if (S.coast) { if (S.trim) S.vel.addScaledVector(_f, S.trim * COAST.trimA * dt); S.spd = Math.max(0, S.vel.dot(_f)); }
-  else if (!S.assist) { S.vel.addScaledVector(_f, (S.boosting ? 120 : S.thr * 70) * dt); const v = S.vel.length(); if (v > ASSIST_CAP) S.vel.multiplyScalar(ASSIST_CAP / v); S.spd = Math.max(0, S.vel.dot(_f)); }
+  if (GRV.ap && gravAuto(dt)) { /* CC: the orbit burn has the engines (12_zzzzzzzgrav.js) */ }
+  else if (S.coast) { gravStep(dt);   /* CC: nothing holds a coasting ship against the moon's pull */ if (S.trim) S.vel.addScaledVector(_f, S.trim * COAST.trimA * dt); S.spd = Math.max(0, S.vel.dot(_f)); }
+  else if (!S.assist) { gravStep(dt); S.vel.addScaledVector(_f, (S.boosting ? 120 : S.thr * 70) * dt); const v = S.vel.length(); if (v > ASSIST_CAP) S.vel.multiplyScalar(ASSIST_CAP / v); S.spd = Math.max(0, S.vel.dot(_f)); }
   else { S.spd += clamp(tgt - S.spd, -acc * dt * 1.4, acc * dt); S.vel.lerp(_f.multiplyScalar(S.spd), 1 - Math.exp(-dt * 2.2)); }     // flight model 2: mostly aircraft, a little drift
   if (S.assist && !S.coast && dt > 0) { const sp = _pv.length(); _dv.copy(S.vel).sub(_pv); if (sp > 1) _dv.addScaledVector(_pv, -_dv.dot(_pv) / (sp * sp)); S.rcsA = _dv.length() / dt; }   /* BR: sideways push the flight computer made this frame, which warms the hull */
   S.pos.addScaledVector(S.vel, dt);
@@ -2490,7 +2491,7 @@ function updateTutor(dt) { if (!TUT.on) return; const s = TUT_STEPS[TUT.i], vr =
 // Everything that can be shot is an entity: { obj, fac: 'isr' | 'mid', kind, sh, shMax, hl, hlMax, r, ... }. The player is S.
 // Positions are world coordinates (the world group is shifted by -S.pos), so bolts live in the world group too.
 // gun: the player's guns, faster than the AI lasers since 7 Dec 2026 (1600 m/s, 3.5 km reach) and lighter per shot, so a raider takes 5 to 10 s of good shooting
-const BOLT = { gun: { speed: 1600, life: 2.2, dmg: 45, len: 26, col: 0x7fd4ff }, laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a } };
+const BOLT = { gun: { speed: 1600, life: 2.2, dmg: 45, len: 26, col: 0x7fd4ff, cls: 'en' }, laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff, cls: 'en' }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a, cls: 'ki' } };   /* CC: cls is the damage class, energy or kinetic (12_zzzzzzzzarm.js) */
 const bolts = []; const boltMesh = {};
 const boltHalo = {};
 function boltKind(k) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(5), toneMapped: false }), 400);
@@ -2555,7 +2556,7 @@ function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shi
 // ----- damage -----
 let hurtSrc = 'gun';   /* what the next hurt() comes from: 'gun', or 'msl' while a missile hits, so the log can tell gun kills from missile kills */
 function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; if (hurtSrc === 'gun') { if (e.gT0 == null) { e.gT0 = clockT; e.gS0 = (S.shots || 0) - 1; } e.gHits = (e.gHits || 0) + 1; } }   /* gT0, gS0, gHits: the kill-time line in the log */
-  const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
+  const sp = armSplit(e.sh, dmg, hurtCls), s = sp.s; e.sh -= s; dmg = sp.h; e.hl -= dmg; armSurge(e, s, e.shMax); if (by === 'player' && ARM.tally.out[hurtCls] != null) ARM.tally.out[hurtCls]++;   /* CC: energy loads the shield, kinetic mostly passes it */ spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
   if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
   if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
 function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
@@ -2566,7 +2567,7 @@ function kill(e, by) { if (by === 'player' && hurtSrc === 'msl') log('missile ki
   if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter' && !e.drone) { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
   if (e.onKill) e.onKill(by);
   if (e.fac === 'isr' && e.kind === 'fighter') { e.respawn = clockT + 90; } }
-function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, s = Math.min(sh, dmg); S.shield = (sh - s) / 600; dmg -= s;
+function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, sp = armSplit(sh, dmg, hurtCls), s = sp.s; S.shield = (sh - s) / 600; dmg = sp.h; armSurge(S, s, 600); { const T = ARM.tally[hurtCls]; if (T) { T.n++; T.sh += s; T.hl += dmg; } }
   S.armor = Math.max(0, S.armor - dmg / 800); spark(at, 8, 25, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.4); sound.cue(dmg > 0 ? 'hitIn' : 'shieldHit');
   if (S.armor <= 0) eject(); }
 function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. Escape pod away. Your Gidon is lost.');
@@ -2655,10 +2656,10 @@ function updateWar(dt) {
   for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.life -= dt; if (b.life <= 0) { bolts.splice(i, 1); continue; }
     const len = b.v.length() * dt; _seg.copy(b.v).normalize(); let hit = false;
     for (const e of ENTS) { if (e.dead || e === b.owner || !e.obj.visible || e.kind === 'station' || e.kind === 'capital') continue; if (b.owner !== 'player' && b.owner.fac === e.fac) continue;
-      const t = segHit(b.p, _seg, len, e.obj.position, e.r); if (t >= 0) { hurt(e, b.dmg, b.owner === 'player' ? 'player' : 'ai', b.p.clone().addScaledVector(_seg, t)); if (b.owner === 'player') sound.cue('hitOut'); hit = true; break; } }
-    if (!hit && b.owner !== 'player' && !S.dead && (b.owner.fac === 'mid' || S.rogue)) { const t = segHit(b.p, _seg, len, S.pos, 7); if (t >= 0) { playerHurt(b.dmg, b.p.clone().addScaledVector(_seg, t)); hit = true; } }
+      const t = segHit(b.p, _seg, len, e.obj.position, e.r); if (t >= 0) { hurtCls = armCls(b.kind); hurt(e, b.dmg, b.owner === 'player' ? 'player' : 'ai', b.p.clone().addScaledVector(_seg, t)); hurtCls = 'ram'; if (b.owner === 'player') sound.cue('hitOut'); hit = true; break; } }
+    if (!hit && b.owner !== 'player' && !S.dead && (b.owner.fac === 'mid' || S.rogue)) { const t = segHit(b.p, _seg, len, S.pos, 7); if (t >= 0) { hurtCls = armCls(b.kind); playerHurt(b.dmg, b.p.clone().addScaledVector(_seg, t)); hurtCls = 'ram'; hit = true; } }
     if (!hit) for (const so of SOLIDS) { const end = b.p.clone().addScaledVector(_seg, len); if (end.distanceTo(so.o.position) > 3500) continue; const lp = so.o.worldToLocal(end.clone().add(world.position));
-      if (so.sd(lp) < 0) { spark(end, 6, 30, 0xffc080, 0.5); const e = so.o.userData.ent; if (e && b.owner === 'player') hurt(e, b.dmg, 'player', end); hit = true; break; } }
+      if (so.sd(lp) < 0) { spark(end, 6, 30, 0xffc080, 0.5); const e = so.o.userData.ent; if (e && b.owner === 'player') { hurtCls = armCls(b.kind); hurt(e, b.dmg, 'player', end); hurtCls = 'ram'; } hit = true; break; } }
     if (hit) { bolts.splice(i, 1); continue; }
     b.p.addScaledVector(b.v, dt); const B = BOLT[b.kind], m = boltMesh[b.kind];
     _bq.setFromUnitVectors(_bz, _seg); _bs.set(B.w || 1, B.w || 1, B.len); _bm.compose(b.p, _bq, _bs); boltHalo[b.kind].setMatrixAt(counts[b.kind], _bm); m.setMatrixAt(counts[b.kind]++, _bm); }
@@ -2676,9 +2677,9 @@ function leadPoint(c) { const e = c && (c.ent || c.obj.userData.ent); if (!e) re
 // ---------- fleet weapons: homing missiles and torpedoes, warship gunnery, and the Midianite raider frigate Zevach ----------
 // Runs after 11_war.js. Bolts fly straight (11_war.js); the things here steer.
 Object.assign(BOLT, {
-  shell: { speed: 950, life: 16, dmg: 260, len: 34, w: 3.2, col: 0xffe2a8 },      // main-battery round
-  beam: { speed: 1500, life: 3.4, dmg: 130, len: 46, w: 1.3, col: 0x7fd4ff },     // twin energy turret
-  pd: { speed: 950, life: 1.9, dmg: 14, len: 9, w: 0.8, col: 0xffd890 } });        // point-defence cannon
+  shell: { speed: 950, life: 16, dmg: 260, len: 34, w: 3.2, col: 0xffe2a8, cls: 'ki' },      // main-battery round
+  beam: { speed: 1500, life: 3.4, dmg: 130, len: 46, w: 1.3, col: 0x7fd4ff, cls: 'en' },     // twin energy turret
+  pd: { speed: 950, life: 1.9, dmg: 14, len: 9, w: 0.8, col: 0xffd890, cls: 'ki' } });        // point-defence cannon
 for (const k of ['shell', 'beam', 'pd']) boltKind(k);
 
 // ----- homing rounds -----
@@ -2698,7 +2699,7 @@ function updateHomers(dt) {
     const live = T && !T.dead && !T.gone, tp = live ? T.obj.position : null; let boom = false;
     if (h.free > 0) h.free -= dt; if (live) { const dist = tp.distanceTo(h.p), tof = dist / Math.max(60, h.spd); _fhv.copy(tp).addScaledVector(T.vel || _fhw.set(0, 0, 0), tof * 0.9).sub(h.p).normalize();
       const ang = Math.acos(clamp(h.d.dot(_fhv), -1, 1)), k = h.free > 0 ? 0 : ang < 1e-4 ? 1 : Math.min(1, K.turn * dt / ang); h.d.lerp(_fhv, k).normalize();
-      if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
+      if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurtCls = 'ki'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; hurtCls = 'ram'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
     h.spd = Math.min(K.vmax, h.spd + K.acc * dt); h.p.addScaledVector(h.d, h.spd * dt);
     if (!boom && h.life <= 0 && h.owner === 'player') { say('Missile missed'); log('missile missed'); }
     if (boom || h.life <= 0) { if (boom) { flash(h.p, K.fuse * 5, 0xffb060, 0.9); flash(h.p, K.fuse * 2, 0xffffff, 0.3); spark(h.p, 40, K.fuse * 4, 0xff9a4a, 1.2); sound.cue('boom', h.p); }
@@ -4219,7 +4220,7 @@ function drawScreens() {
         bar(12, 'SHIELD', te.sh / te.shMax, CY); bar(160, 'ARMOR', te.hl / te.hlMax, te.hl < te.hlMax * 0.4 ? RD : AM); if (clockT - (te.lastHit || -9) < 0.5) { g.fillStyle = AM; g.font = "700 15px Oxanium, sans-serif"; g.fillText('HIT', 306, 47); } }
       const tp = worldPos(target.obj, new THREE.Vector3()); camera.getWorldPosition(_hv); const rng = tp.distanceTo(_hv);
       const st = pod.state === 'track' ? ['TRACK', CY] : pod.state === 'reacq' ? ['REACQ', AM] : pod.state === 'limit' ? ['GIMBAL LIMIT', RD] : ['TRACK LOST', RD];
-      g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left';
+      g.textAlign = 'right'; g.fillStyle = st[1]; g.fillText(st[0], W - 12, 24); g.textAlign = 'left'; g.fillStyle = DIM; g.fillText(Math.round(60 / pod.fov) + 'x', 150, 24);
       band(H - 62, 62); const K = known(target); g.fillStyle = TXT; g.font = "700 24px Oxanium"; g.fillText(K.name, 12, H - 36);
       g.font = "600 24px 'Arial Hebrew', 'Noto Sans Hebrew', Arial"; g.textAlign = 'right'; g.fillText(K.he, W - 12, H - 36); g.textAlign = 'left';
       g.font = '16px Exo2'; g.fillStyle = CY; { _hq.copy(S.q).invert(); const l = tp.clone().sub(_hv).applyQuaternion(_hq), el = Math.round(Math.atan2(l.y, Math.hypot(l.x, l.z)) / D2R), brg = Math.round((Math.atan2(l.x, -l.z) / D2R + 360) % 360);
@@ -4247,7 +4248,8 @@ function drawScreens() {
 // ---------- target camera: gimbal tracking, track breaks and reacquisition ----------
 // The gimbal holds its aim in the craft's frame and slews at most POD_SLEW toward the target. Turn or pass faster than that
 // and the target leaves the picture: the track breaks, the feed tears, and the gimbal keeps slewing until it can reacquire.
-const pod = { loc: new THREE.Vector3(0, 0, -1), fov: 6, state: 'lost', t: 0, lost: 1, last: null, frame: 0 };
+const POD_SCALE = { near: 2000, pow: 0.6, max: 6, slow: 5000, slower: 20000 };   /* first-pass numbers */
+const pod = { dist: 0, fill: 3, loc: new THREE.Vector3(0, 0, -1), fov: 6, state: 'lost', t: 0, lost: 1, last: null, frame: 0 };
 const POD_SLEW = 1.0, POD_LIMIT = 115 * D2R, _pp = new THREE.Vector3(), _pd = new THREE.Vector3(), _pq = new THREE.Quaternion();
 // Rear camera: a wide view from the tail, shown on the target screen. In AUTO it cuts in when your target, or any hostile inside 5 km, is in your rear quadrant,
 // and hands the screen back two seconds after the last one leaves. Z (gamepad left bumper) steps AUTO, ON, OFF. It uses the target camera's render, so it costs nothing extra.
@@ -4275,7 +4277,9 @@ function updatePod(dt) {
   if (off > POD_LIMIT) want.copy(pod.loc);                                                             // past the gimbal stops: hold
   const err0 = pod.loc.angleTo(want), step = POD_SLEW * dt;
   if (err0 > 1e-6) { const ax = new THREE.Vector3().crossVectors(pod.loc, want).normalize(); if (ax.lengthSq() > 0.5) pod.loc.applyAxisAngle(ax, Math.min(step, err0)); }
-  const fovWant = clamp(2 * Math.atan(target.r / Math.max(dist, 1)) / D2R * 3, 0.5, 25); pod.fov += (fovWant - pod.fov) * Math.min(1, dt * 1.5);
+  /* CC (Tov, 17 Dec: "when the camera tracks a target at long distance, show the target scaled to that distance"): inside POD_SCALE.near the target fills a third of the frame as before; beyond it the frame widens with range, so a far target looks small and grows as you close */
+  pod.dist = dist; pod.fill = 3 * clamp(Math.pow(dist / POD_SCALE.near, POD_SCALE.pow), 1, POD_SCALE.max);
+  const fovWant = clamp(2 * Math.atan(target.r / Math.max(dist, 1)) / D2R * pod.fill, 0.5, 25); pod.fov += (fovWant - pod.fov) * Math.min(1, dt * 1.5);
   const err = pod.loc.angleTo(_pd) / D2R, half = pod.fov * 0.5;
   pod.t += dt;
   if (off > POD_LIMIT) { pod.state = 'limit'; pod.t = 0; }
@@ -4290,6 +4294,7 @@ function updatePod(dt) {
   podCam.position.copy(_pp); podCam.up.set(0, 1, 0).applyQuaternion(S.q); podCam.lookAt(_pp.clone().add(_pd)); podCam.fov = pod.fov; podCam.updateProjectionMatrix(); }
 const _pdT = new THREE.Vector3(), _pdC = new THREE.Vector3();   /* BX: the target camera's depth starts at 30% of the range to its target */
 function renderPod(every) { // a second view of the scene into the small target; skipped on most frames to spare the headset
+  if (!pod.rear && target) every *= pod.dist > POD_SCALE.slower ? 4 : pod.dist > POD_SCALE.slow ? 2 : 1;   /* CC: a far target is a few pixels, so its picture is redrawn less often */
   if (pod.bay || (!pod.rear && (!target || !target.obj.visible)) || (pod.frame++ % every)) return;
   const xr = renderer.xr.enabled, prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, hv = [hud.visible, bracket.visible, listPanel.visible, capPanel.visible], lv = leadRing.visible;
   hud.visible = bracket.visible = listPanel.visible = capPanel.visible = leadRing.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
@@ -5866,8 +5871,8 @@ DESIGN BRIEF (written by the designer for build CB, 18 Dec 2026. CA flew in the 
 
 3. Open issues
 - Frame rate: Tov's goal is 36 fps as the target and 30 as the floor (the headset over Link gives 36 or 72). BY held 31-34 in open space and docked at Shilo, and fell to 21-23 on Shilo's approach, on Yehoshua's pad and with the fleet in view from far off. BZ's far views address the last of those; the approach and Yehoshua's pad are still open.
-- Moon: CB makes it 60 km in radius with real ground (section 4k). Mitzpe has landing, missiles and hull repair. Still ideas with no build: training round the moon, a moon orbit under gravity, landing anywhere on the surface.
-- Target camera: Tov wants a tracked target at long range shown scaled to its distance (idea, no build yet).
+- Moon: CB makes it 60 km in radius with real ground (section 4k). Mitzpe has landing, missiles and hull repair. CC adds the moon's gravity and an orbit (section 4l). Still ideas with no build: training round the moon, landing anywhere on the surface.
+- Target camera: CC shows a far target small and lets it grow as he closes (section 4l).
 - Voice delay: pause wait 0.45 s, Whisper about 1.6 s, the AI 2-5 s for anything the fixed phrases miss, then Kokoro.
 - Wingman behaviour is still Tov's main interest. CB lets the AI write him a flight plan from building blocks (section 4k); no plan has flown in the headset yet.
 - Fighter look: first refit is in BM; the raider Orev is unchanged.
@@ -5981,6 +5986,13 @@ DESIGN BRIEF (written by the designer for build CB, 18 Dec 2026. CA flew in the 
 - Smaller: the rearm prompt and the gunsight name the nearest of Shilo, Yehoshua, Gilgal and Mitzpe with its range; the TRAIN menu's rows all fill the panel's width; range buoys spark, ring and flash on a gun hit and count it (log "RANGE: gun hits on buoys N"); Gilad has an ice cap on each pole; every Gidon but his own has a cockpit floor, side consoles, three lit displays, stick, throttle and seat rails.
 - Wingman positions on a named ship or a scouting point used the wrong frame of reference before CB and were off by Tov's distance from Shilo; fixed. Report any station-keeping on a ship that looks wrong.
 - Not yet verified in the headset: everything in this section. The terrain's frame cost is the largest unknown.
+
+4l. New in CC (Tov, 17 Dec, on four ideas from the design record: "Let's put all in CC, along with flight fixes"). All four are first-pass numbers and none has flown.
+- Target camera scaled to distance. Inside 2 km the target fills a third of the frame as before. Beyond that the frame widens with range (to six times at 40 km), so a far target looks small and grows as he closes. The top band shows the zoom ("15x"). The picture is redrawn half as often beyond 5 km and a quarter as often beyond 20 km. Report whether he could still identify ships at range and whether he remarked on the size.
+- Moon gravity. The moon pulls at 1.6 m/s2 at its mean surface, inside the ride-along zone. With flight assist on the computer holds the ship against it (the glass shows ALT, G and HELD), so flying and landing are unchanged. In COAST or with assist off he falls (FREE FALL, with LOW and HIGH points of the path, the lap time, and ORBIT, IMPACT PATH or LEAVES THE MOON). "Computer, orbit the moon" (or the [ key) burns to the circular speed for his height (287 m/s at 10 km, a lap in about 26 minutes) and goes to COAST; it needs 5 to 30 km of height and stick input cancels it. Time compression is allowed in a clear orbit. Log lines start "ORBIT:" (burn started, established, free fall began or ended, lap N complete). Report each orbit attempt, how it ended, and anything he said about the feel of falling.
+- Shields and armour. Weapons have a class. ENERGY (his guns, raider lasers, twin beam turrets) loads the shield and reaches the hull only when the shield is gone. KINETIC (tracers, shells, point defence, every missile and torpedo) mostly passes the shield: the shield stops 20% and the armour takes the rest at 70%. One of his missiles still kills a light raider; a heavier target needs guns as well. The same rules apply to hits on him. SURGE: a shield that soaks up 30% of its capacity in about 1.5 s surges for 6 s; on his ship the radar reaches half as far, jammer burn-through doubles and the radio fills with static (red SHIELD SURGE line on the glass); on an enemy its search radar reaches half as far. Log "SHIELD: surge on ..." and, at the end, "ARMOUR: hits on you: energy N (...), kinetic N (...); your hits: ...; shield surges: ...". Report the tally, each surge, and whether fights ran shorter or longer than in CA (T1 and T2 were missile kills there).
+- Salvage scanner. He has 500 credits; the scanner costs 300, bought docked at any base (comm menu "Buy salvage scanner", or "Computer, buy the scanner"). Credits, scanner, hold and stripped hulks persist in the browser between flights. With the scanner on (SCAN on the strip once bought, the ] key, "Computer, scanner on") the glass shows a teal diamond on the strongest residual-energy signal, an arrow on the rim when it is off the glass, and its strength; the bearing wanders more the weaker the signal. At 45% the scanner fixes the hulk: it gets a name and a range and "Computer, track the derelict" targets it. Within 250 m at under 8 m/s the salvage arm takes one item every 12 s. Docked, "Sell salvage" turns the hold into credits. Five derelicts: the old hauler by Mitzpe, a lander on the floor of the Rift about 38 km along it from Mitzpe, a courier 76 km from Shilo, a frigate 194 km out, a tanker 314 km out. Log lines start "SALVAGE:". Open design questions to raise with him: what credits buy beyond the scanner, and what recovered technology does.
+- Report for each of the four whether he used it, what he said, and what the log shows.
 
 5. Carried from builds BM to BQ (flown once, in BY): keep watching these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
@@ -6961,7 +6973,7 @@ AI_SPK.claude = 'Claude'; AI_VPREF.claude = ['Andrew', 'Brian', 'Guy']; KK_ALIAS
 const NOTE_KEEP = /fps|VOICE (MISS|REFUSED|CMD|HF)|note text|DESIGNER NOTE|INSTRUCTOR|guns|[Rr]aid|RAID CMD|WINGMAN|wake:|canopy|AI TALK|stalled|fail|error|dock|drill: |hands-free|whisper|kokoro|session|XR|haptic|shot down|kill|missile|EW |jam|SEEN|RADIO /;
 /* BM (in-game Claude, BL review: the digest kept 226 of 1880 lines, newest only, so the build's test lines from early in the flight were lost):
    test lines are always kept (up to 60% of the space), the rest fills with the newest other lines, and a count block made from the whole log leads. */
-const NOTE_TEST = /WINGMAN (rejoin|plan|unable|status|route)|MOON BASE|MOON:|MITZPE|TIME:|BOOST:|SKY you|TACTICAL RESULT|Gilgal: |DESIGNER (NOTE|LIVE NOTE|ANSWER)|VOICE (MISS|REFUSED)|live notebook|design brief|mic request|joined to the held|kokoro voices|live AI radio|CLIP|blast door|SNAP|note text|guns total|raid pilots|AI totals|ignored \(no wake/;
+const NOTE_TEST = /ORBIT:|SHIELD:|ARMOUR:|SALVAGE:|WINGMAN (rejoin|plan|unable|status|route)|MOON BASE|MOON:|MITZPE|TIME:|BOOST:|SKY you|TACTICAL RESULT|Gilgal: |DESIGNER (NOTE|LIVE NOTE|ANSWER)|VOICE (MISS|REFUSED)|live notebook|design brief|mic request|joined to the held|kokoro voices|live AI radio|CLIP|blast door|SNAP|note text|guns total|raid pilots|AI totals|ignored \(no wake/;
 function noteStats() { const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; }, p10 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 10)] : null;
   const num = (re, i = 1) => LOG.map(l => re.exec(l)).filter(Boolean).map(m => +m[i]), cnt = re => LOG.filter(l => re.test(l)).length;
   const fps = num(/, VR, .* frames at (\d+) per s/), form = LOG.map(l => /WINGMAN formation: (\d+) m off his slot, attitude (\d+) deg/.exec(l)).filter(Boolean), made = num(/\(Kokoro, made in ([\d.]+) s/), first = num(/\(Kokoro, first words in ([\d.]+) s/);
@@ -7588,7 +7600,7 @@ if (Q.has('debug')) window.__rng = { RB, rClear, rDepart, rInside, rngApply, rng
 const TMC = { f: 1, steps: [1, 2, 4, 8], hull: 5000, foe: 40000, foeNear: 15000, moon: 12000, t: 0, used: 0 };
 function tmcBlock() { if (S.docked || S.dead) return 'docked'; if (S.lane) return 'in a lane'; if (typeof gunDocking === 'function' && gunDocking()) return 'docking';
   if (typeof TUT !== 'undefined' && TUT.on) return 'the tutorial is running'; if (RWR.lvl >= 2) return 'weapons warning'; if (RING.n > 0 && Math.abs(RING.h) < RING.H + 500) return 'ring rocks';
-  if (ORB.moonD < TMC.moon) return 'the moon is ' + Math.round(ORB.moonD / 1000) + ' km below';
+  if (ORB.moonD < TMC.moon && !gravStable()) return 'the moon is ' + Math.round(ORB.moonD / 1000) + ' km below';
   if (dpClear() < TMC.hull) return 'a hull within ' + TMC.hull / 1000 + ' km';
   for (const c of CONTACTS) { const o = c.obj; if (!o || o.parent !== world || !o.visible || o === gidon) continue; const e = c.ent || o.userData.ent, d = o.position.distanceTo(S.pos); if (d < TMC.hull && !(e && e.pw)) return (c.name || 'a ship') + ' within ' + TMC.hull / 1000 + ' km'; if (e && e.fac === 'mid' && !e.dead && !e.gone) { const hunt = e.tgt && e.tgt.isPlayer; if (d < TMC.foeNear || (hunt && d < TMC.foe)) return (c.name || 'a raider') + ' at ' + Math.round(d / 1000) + ' km' + (hunt ? ', hunting you' : ''); } }   /* CB: a raider blocks only inside 15 km, or inside 40 km while it hunts you, and the message names it */
   return ''; }
@@ -7866,6 +7878,208 @@ GUIDE.push(['Radio channel', '-', '', 'RADIO button under the scope: GEN, TFC, T
 // a tally for the log and the review
 { const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) f('RADIO: heard ' + Object.entries(CH.heard).map(([k, v]) => CH.names[k].toLowerCase() + ' ' + v).join(', ') + '; passed unheard on other channels ' + Object.entries(CH.pass).map(([k, v]) => CH.names[k].toLowerCase() + ' ' + v).join(', ') + '; listening on ' + CH.names[CH.sel].toLowerCase() + ' at the end'); return f.apply(this, arguments); }; }
 if (Q.has('debug')) window.__ch = { CH, chSet, chOf, chMine };
+
+// ===== 12_zzzzzzzgrav.js =====
+// ===== CC: MOON GRAVITY AND ORBIT (Tov, BY flight 15 Dec: "include some gravity effects, and a way to take up an orbit round the moon"; 17 Dec: "Let's put all in CC") =====
+// The moon pulls at GRV.g0 m/s2 at its mean surface and falls off with the square of the distance from its centre. The pull acts inside the ride-along zone
+// (full under 35 km over the surface, fading to nothing at 55 km), in the moon's own frame, which is the frame the ride already keeps you in.
+// - Flight assist ON (the default): the flight computer holds the ship against the pull, so flying, hovering and landing at Mitzpe work as before. The glass shows "G HELD".
+// - COAST, or flight assist OFF: nothing holds you. You fall, and with enough sideways speed you orbit. The glass shows FREE FALL with the low and high points of the path.
+// - "Computer, orbit the moon" (or the [ key): the computer burns to the circular speed for your height, level with the ground, then goes to COAST. Stick input cancels it.
+// Circular speed is 310 m/s at the mean surface, 287 at 10 km, 268 at 20 km; one lap at 10 km takes about 26 minutes, so TIME compression is allowed in a clear orbit
+// (lowest point over GRV.safe m) and the compressed coast follows the curve. First-pass numbers; ?nograv turns it all off. Log lines start "ORBIT".
+const GRV = { on: !Q.has('nograv'), g0: 1.6, mu: 1.6 * MOON_R * MOON_R, safe: 5000, top: 32000, a: 0, free: false, el: null, ap: null, sayT: -99, was: false, lapA: 0, laps: 0, secs: 0, lastN: null };
+const _gvn = new THREE.Vector3(), _gvh = new THREE.Vector3(), _gvw = new THREE.Vector3(), _gvq = new THREE.Quaternion(), _gvm = new THREE.Matrix4(), _gvu = new THREE.Vector3();
+function gravAt(p) { if (!GRV.on || !(ORB.carry > 0) || !ORB.moon) return 0; const r = p.distanceTo(ORB.moon); return GRV.mu / (r * r) * ORB.carry; }
+// free fall: called from flight() in COAST and with assist off
+function gravStep(dt) { GRV.free = false; const a = GRV.a = gravAt(S.pos); if (a <= 0 || S.docked || S.lane) return; _gvn.copy(S.pos).sub(ORB.moon).normalize(); S.vel.addScaledVector(_gvn, -a * dt); GRV.free = true; }
+// the rest of a time-compressed frame: a curved coast in free fall, a straight one otherwise
+function gravCoast(T) { if (!GRV.free || !(T > 0)) { S.pos.addScaledVector(S.vel, T); return; } const n = Math.max(1, Math.ceil(T / 0.1)), h = T / n;
+  for (let i = 0; i < n; i++) { const a = gravAt(S.pos); _gvn.copy(S.pos).sub(ORB.moon).normalize(); S.vel.addScaledVector(_gvn, -a * h); S.pos.addScaledVector(S.vel, h); } }
+// the path you are on round the moon: lowest and highest points over the mean surface (m), lap time (s), and the speed a circle at this height needs
+function gravPath() { if (!GRV.on || !ORB.moon || !(ORB.carry > 0)) return null; _gvn.copy(S.pos).sub(ORB.moon); const r = _gvn.length(), v2 = S.vel.lengthSq(), E = v2 / 2 - GRV.mu / r, h2 = _gvh.crossVectors(_gvn, S.vel).lengthSq();
+  const vc = Math.sqrt(GRV.mu / r), out = { r, alt: r - MOON_R, vc, esc: E >= 0, pe: 0, ap: Infinity, T: Infinity, vr: S.vel.dot(_gvn) / r };
+  if (E < 0) { const a = -GRV.mu / (2 * E), e = Math.sqrt(Math.max(0, 1 + 2 * E * h2 / (GRV.mu * GRV.mu))); out.pe = a * (1 - e) - MOON_R; out.ap = a * (1 + e) - MOON_R; out.T = 2 * Math.PI * Math.sqrt(a * a * a / GRV.mu); out.e = e; } else out.pe = h2 / (2 * GRV.mu) - MOON_R;   /* an open path: closest pass, near enough */
+  out.clear = !out.esc && out.pe > GRV.safe && out.ap < GRV.top; return out; }
+function gravStable() { return GRV.free && GRV.el && GRV.el.clear; }
+// ----- the orbit autopilot -----
+function gravOrbit(how) { if (!GRV.on) { say('Gravity is switched off in this flight'); return false; } if (GRV.ap) { gravOff('cancelled'); return true; }
+  if (S.dead || S.docked || BAY.phase || S.lane) { say('No orbit burn while docked'); return false; } const p = gravPath();
+  if (!p || ORB.carry < 0.999) { say('Too far from the moon to orbit. Close to within 35 kilometres of the surface.'); log('ORBIT: refused, ' + Math.round((ORB.moonD ?? 1e9) / 1000) + ' km from the surface'); return false; }
+  if (p.alt < GRV.safe) { say('Too low to orbit. Climb above ' + GRV.safe / 1000 + ' kilometres.'); log('ORBIT: refused, ' + Math.round(p.alt) + ' m over the mean surface'); return false; }
+  if (p.alt > GRV.top - 2000) { say('Too high to orbit. Descend below ' + (GRV.top - 2000) / 1000 + ' kilometres.'); log('ORBIT: refused, ' + Math.round(p.alt / 1000) + ' km up'); return false; }
+  if (S.cruiseOn || S.cruise > 0.01) { S.cruiseOn = false; } if (S.match) S.match = false; if (S.coast) coastSet(false, 'orbit burn'); S.assist = true;
+  GRV.ap = { t: 0, v0: S.vel.length(), alt: p.alt }; say('Orbit burn: ' + Math.round(p.vc) + ' metres a second at ' + (p.alt / 1000).toFixed(1) + ' kilometres. Hands off.'); log('ORBIT: burn started (' + (how || 'switch') + ') at ' + Math.round(p.alt) + ' m, speed ' + Math.round(GRV.ap.v0) + ', needs ' + Math.round(p.vc) + ' m/s'); sound.cue('lock'); return true; }
+function gravOff(why) { if (!GRV.ap) return; GRV.ap = null; say('Orbit burn off: ' + why); log('ORBIT: burn ended (' + why + ')'); sound.cue('thunk'); }
+// called from flight() in place of the usual engine step while the burn runs; returns false to hand the frame back
+function gravAuto(dt) { const A = GRV.ap; if (!A) return false; if (Math.abs(input.pitch) > 0.5 || Math.abs(input.yaw) > 0.5 || Math.abs(input.roll) > 0.5) { gravOff('stick moved'); return false; }
+  if (S.docked || BAY.phase || S.lane || S.dead || ORB.carry < 0.9) { gravOff('left the moon'); return false; } A.t += dt; GRV.free = false; GRV.a = gravAt(S.pos);
+  _gvn.copy(S.pos).sub(ORB.moon); const r = _gvn.length(); _gvn.divideScalar(r); const vc = Math.sqrt(GRV.mu / r);
+  _gvh.copy(S.vel).addScaledVector(_gvn, -S.vel.dot(_gvn)); if (_gvh.lengthSq() < 25) { _gvh.set(0, 0, -1).applyQuaternion(S.q); _gvh.addScaledVector(_gvn, -_gvh.dot(_gvn)); if (_gvh.lengthSq() < 0.01) _gvh.set(1, 0, 0).applyQuaternion(S.q).addScaledVector(_gvn, 0); }
+  _gvh.normalize(); _gvw.copy(_gvh).multiplyScalar(vc).sub(S.vel); const need = _gvw.length(), step = Math.min(need, 60 * dt); if (need > 1e-6) S.vel.addScaledVector(_gvw, step / need);
+  // nose along the path, belly to the moon
+  _gvm.lookAt(_gvu.set(0, 0, 0), _gvh, _gvn); _gvq.setFromRotationMatrix(_gvm); S.q.slerp(_gvq, 1 - Math.exp(-dt * 1.6)); S.w.set(0, 0, 0); S.spd = S.vel.length(); S.thr = clamp(S.spd / 260, 0, 1); S.boosting = false;
+  if (need < 1.5 || A.t > 90) { GRV.ap = null; if (need < 1.5) { coastSet(true, 'orbit'); S.coast = true; const p = gravPath(); GRV.free = true; GRV.el = p;
+      say('Orbit established: ' + (p.alt / 1000).toFixed(1) + ' kilometres, ' + Math.round(S.vel.length()) + ' metres a second, one lap in ' + Math.round(p.T / 60) + ' minutes. Coasting.');
+      log('ORBIT: established at ' + Math.round(p.alt) + ' m, ' + Math.round(S.vel.length()) + ' m/s, low point ' + Math.round(p.pe) + ' m, high point ' + Math.round(p.ap) + ' m, lap ' + Math.round(p.T) + ' s, burn took ' + A.t.toFixed(0) + ' s'); }
+    else { say('Orbit burn timed out'); log('ORBIT: burn timed out, ' + Math.round(need) + ' m/s short'); } }
+  return true; }
+// once a frame: the path numbers for the glass, lap counting, and the calls when free fall starts, ends or will hit the ground
+{ const f = updateRings; updateRings = function (dt) { f(dt); if (!GRV.on) return; const near = ORB.carry > 0 && !S.docked;
+    if (!near) { GRV.el = null; if (GRV.was) { GRV.was = false; log('ORBIT: free fall ended (left the moon)'); } GRV.free = false; return; }
+    if (S.assist && !S.coast && !GRV.ap) GRV.free = false; GRV.a = gravAt(S.pos); const p = GRV.el = gravPath(); if (!p) return;
+    if (GRV.free !== GRV.was) { GRV.was = GRV.free; if (GRV.free) { GRV.lastN = null; GRV.lapA = 0; log('ORBIT: free fall began at ' + Math.round(p.alt) + ' m, ' + Math.round(S.vel.length()) + ' m/s (' + (S.coast ? 'coast' : 'assist off') + '); low point ' + Math.round(p.pe) + ' m, high point ' + (isFinite(p.ap) ? Math.round(p.ap) + ' m' : 'none (escape)'));
+        if (clockT - GRV.sayT > 20) { GRV.sayT = clockT; say(p.clear ? 'Free fall. Orbit clear: low point ' + (p.pe / 1000).toFixed(1) + ' kilometres.' : p.esc || p.ap > GRV.top ? 'Free fall. This path leaves the moon.' : 'Free fall. This path meets the ground: low point ' + (p.pe / 1000).toFixed(1) + ' kilometres.'); } }
+      else log('ORBIT: free fall ended at ' + Math.round(p.alt) + ' m after ' + Math.round(GRV.secs) + ' s and ' + GRV.laps.toFixed(2) + ' laps (flight computer holding)'); if (!GRV.free) { GRV.secs = 0; GRV.laps = 0; } }
+    if (GRV.free) { const tf = typeof TMC !== 'undefined' ? TMC.f : 1; GRV.secs += dt * tf; _gvn.copy(S.pos).sub(ORB.moon).normalize(); if (GRV.lastN) { GRV.lapA += GRV.lastN.angleTo(_gvn); const l = GRV.lapA / (2 * Math.PI); if (Math.floor(l) > Math.floor(GRV.laps)) { say('Lap ' + Math.floor(l) + ' round the moon'); log('ORBIT: lap ' + Math.floor(l) + ' complete, ' + Math.round(GRV.secs) + ' s in free fall, height ' + Math.round(p.alt) + ' m'); } GRV.laps = l; } (GRV.lastN ||= new THREE.Vector3()).copy(_gvn);
+      if (!p.esc && p.pe < 2500 && p.vr < -5 && ORB.moonD < 6000 && clockT - GRV.sayT > 12) { GRV.sayT = clockT; say('Falling: ' + Math.round(ORB.moonD) + ' metres over the ground. Flight assist on to hold.'); } } }; }
+// time compression: allowed low over the moon while the orbit is clear, and its coast follows the curve (the call sits in the main loop)
+// ----- the glass: height, pull and path, under the boresight while the moon has you -----
+{ const f = drawHud; drawHud = function () { f(); const p = GRV.el; if (!GRV.on || !p || S.dead || S.docked || !(ORB.moonD < 40000)) return; const g = hudG; g.save(); g.textAlign = 'center'; const km = v => (v / 1000).toFixed(1);
+    g.font = '600 20px Oxanium, sans-serif'; g.fillStyle = GRV.free ? '#ffd27a' : '#7fd0ff';
+    g.fillText('ALT ' + (ORB.moonD < 3000 ? Math.round(ORB.moonD) + ' m' : km(ORB.moonD) + ' km') + '   G ' + GRV.a.toFixed(1) + (GRV.ap ? '  ORBIT BURN ' + Math.round(S.vel.length()) + ' / ' + Math.round(p.vc) : GRV.free ? '  FREE FALL' : '  HELD'), 512, 672);
+    if (GRV.free) { const bad = !p.clear; g.fillStyle = bad && (clockT % 1) < 0.6 ? '#ff6b5a' : '#ffd27a';
+      g.fillText(p.esc ? 'ESCAPE PATH  low ' + km(p.pe) + ' km' : 'LOW ' + km(p.pe) + '  HIGH ' + km(p.ap) + ' km   LAP ' + Math.round(p.T / 60) + ' min' + (p.pe < GRV.safe ? '   IMPACT PATH' : p.ap >= GRV.top ? '   LEAVES THE MOON' : '   ORBIT'), 512, 694); }
+    else if (ORB.moonD < 34000 && ORB.moonD > GRV.safe) { g.fillStyle = '#5a6c7a'; g.font = '17px Exo2, sans-serif'; g.fillText('circular speed here ' + Math.round(p.vc) + ' m/s', 512, 694); }
+    g.restore(); hudT.needsUpdate = true; }; }
+addEventListener('keydown', e => { if (!e.repeat && e.code === 'BracketLeft' && !paused && !(typeof comm !== 'undefined' && comm.open)) gravOrbit('key'); });
+VC_CMDS.push(['FLIGHT', 'orbit the moon (burn to a circular orbit, then coast)', /^(?:orbit(?: the)? moon|take up(?: an)? orbit|enter orbit|go into orbit|establish(?: an)? orbit|orbit burn|circulari[sz]e(?: (?:the|my) orbit)?|orbit autopilot)$/, () => gravOrbit('voice')],
+  ['FLIGHT', 'orbit status (height, low and high point, lap time)', /^(?:orbit status|orbit report|what is my orbit|orbit)$/, () => { const p = GRV.el; if (!p) { say('The moon is too far to pull on you'); return; } say(GRV.free ? (p.esc ? 'Free fall on an escape path.' : 'Free fall. Low point ' + (p.pe / 1000).toFixed(1) + ', high point ' + (p.ap / 1000).toFixed(1) + ' kilometres, lap ' + Math.round(p.T / 60) + ' minutes. ' + (p.clear ? 'Orbit clear.' : p.pe < GRV.safe ? 'Impact path.' : 'This path leaves the moon.')) : 'The computer is holding against ' + GRV.a.toFixed(1) + ' metres a second squared. Circular speed here is ' + Math.round(p.vc) + '.'); }]);
+GUIDE.push(['Orbit the moon (burn, then coast)', '[', '', 'Say "Computer, orbit the moon"']); { const pg = GUIDE_PAGES.find(x => x[0] === 'FLYING'); if (pg) pg[1].push('Orbit the moon (burn, then coast)'); }
+if (Q.has('debug')) window.__grv = GRV;
+
+// ===== 12_zzzzzzzzarm.js =====
+// ===== CC: SHIELDS AGAINST ENERGY, ARMOUR AGAINST PROJECTILES (Tov's combat idea of 11 Dec, into CC on 17 Dec: "Let's put all in CC") =====
+// "Shields mostly stop energy weapons; armour stops shrapnel and projectiles. Heavy simultaneous shield hits briefly weaken other power systems (radar, jamming, comms)."
+// Every weapon now has a class. ENERGY: your guns, raider lasers, the twin beam turrets. KINETIC: tracers, main-battery shells, point defence, and the fragments of
+// every missile and torpedo. Collisions and terrain strikes keep the old rule (shield first, then hull).
+// - ENERGY meets the shield first and is soaked up whole while any shield is left; what is left over reaches the hull at ARM.enHull.
+// - KINETIC mostly passes the shield: the shield stops ARM.kiShield of it, and the armour takes the rest at ARM.kiHull.
+// So guns strip a shield, and a missile reaches the hull whether the shield is up or down. One missile still kills a light raider; a shielded target dies to
+// fewer gun hits after a missile than before it. The same rules apply to you: raider lasers load your shield, tracers and missile fragments chew the armour through it.
+// SURGE: a shield that soaks up more than ARM.surge of its capacity inside about ARM.win seconds surges for ARM.dur seconds. On your ship the radar reaches half as far,
+// the jammer's burn-through distances double, and the radio fills with static. On an enemy, its search radar reaches half as far.
+// First-pass numbers, all in ARM. ?oldarmour restores the old rule. Log lines start "SHIELD"; the flight ends with an "ARMOUR:" tally.
+const ARM = { on: !Q.has('oldarmour'), kiShield: 0.2, kiHull: 0.7, enHull: 1, win: 1.5, surge: 0.3, dur: 6, rdr: 0.5, burn: 2, hiss: 0.09, crackle: 2.4,
+  tally: { en: { n: 0, sh: 0, hl: 0 }, ki: { n: 0, sh: 0, hl: 0 }, out: { en: 0, ki: 0 }, surges: 0, foeSurges: 0 }, base: null, live: false };
+let hurtCls = 'ram';   /* what the next hurt() or playerHurt() is: 'en', 'ki', or 'ram' for a collision; set by the bolt and missile code round each call */
+function armCls(kind) { return (BOLT[kind] && BOLT[kind].cls) || 'en'; }
+// how a hit of this class divides: s is what the shield soaks up (and loses), h what the hull takes
+function armSplit(sh, dmg, cls) { if (!ARM.on || cls === 'ram' || !cls) { const s = Math.min(sh, dmg); return { s, h: dmg - s }; }
+  if (cls === 'ki') { const s = Math.min(sh, dmg * ARM.kiShield); return { s, h: (dmg - s) * ARM.kiHull }; }
+  const s = Math.min(sh, dmg); return { s, h: (dmg - s) * ARM.enHull }; }
+// who: an entity, or S for your own ship. s: shield points just soaked up; max: the shield's capacity
+function armSurge(who, s, max) { if (!ARM.on || !(s > 0) || !(max > 0) || max > 1e6) return; who.sgA = (who.sgA || 0) * Math.exp(-(clockT - (who.sgT ?? clockT)) / ARM.win) + s; who.sgT = clockT;
+  if (who.sgA < ARM.surge * max || clockT < (who.surgeT || 0)) return; who.surgeT = clockT + ARM.dur; who.sgA = 0;
+  if (who === S) { ARM.tally.surges++; say('Shield surge. Radar, jammer and radio weak for ' + ARM.dur + ' seconds.'); sound.cue('diag'); log('SHIELD: surge on your ship, shield ' + Math.round(S.shield * 100) + '%: radar range halved, jammer burn-through doubled, radio static for ' + ARM.dur + ' s'); }
+  else if (who.fac === 'mid') { ARM.tally.foeSurges++; const n = (who.contact && who.contact.name) || who.kind; log('SHIELD: surge on ' + n + ', shield ' + Math.round(100 * who.sh / who.shMax) + '%: its radar reaches half as far for ' + ARM.dur + ' s'); if (clockT - (ARM.sayT ?? -99) > 8) { ARM.sayT = clockT; say('Shield surge on ' + known(who.contact || { name: 'the target' }).name + ': its radar is weak'); } } }
+function armSurged(who) { return ARM.on && (who.surgeT || 0) > clockT; }
+{ const f = ewBurn; ewBurn = function (b) { const d = f(b); return armSurged(S) ? d * ARM.burn : d; }; }
+{ const f = ewAspect; ewAspect = function (e) { const k = f(e); return armSurged(e) ? k * ARM.rdr : k; }; }
+// once a frame: the surge on your own systems comes on and goes off
+{ const f = updateRings; updateRings = function (dt) { f(dt); const on = armSurged(S); if (on === ARM.live) return; ARM.live = on;
+    if (on) { ARM.base = { range: RDR_K.range, hiss: RADIO_FX.hiss, crackle: RADIO_FX.crackle }; RDR_K.range *= ARM.rdr; RADIO_FX.hiss = ARM.hiss; RADIO_FX.crackle = ARM.crackle; }
+    else if (ARM.base) { RDR_K.range = ARM.base.range; RADIO_FX.hiss = ARM.base.hiss; RADIO_FX.crackle = ARM.base.crackle; ARM.base = null; if (!S.dead) { say('Shield steady. Radar, jammer and radio back.'); log('SHIELD: surge over'); } } }; }
+// the status screen: a SURGE flag beside the shield bar while it lasts
+{ const f = drawHud; drawHud = function () { f(); if (!armSurged(S) || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = (clockT * 3 % 1) < 0.6 ? '#ff6b5a' : '#7a2018';
+    g.fillText('SHIELD SURGE  RADAR / JAM / RADIO WEAK  ' + Math.ceil(S.surgeT - clockT) + ' s', 512, 236); g.restore(); hudT.needsUpdate = true; }; }
+{ const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) { const T = ARM.tally, r = v => Math.round(v);
+    f('ARMOUR: hits on you: energy ' + T.en.n + ' (shield took ' + r(T.en.sh) + ', armour ' + r(T.en.hl) + '), kinetic ' + T.ki.n + ' (shield took ' + r(T.ki.sh) + ', armour ' + r(T.ki.hl) + '); your hits: energy ' + T.out.en + ', kinetic ' + T.out.ki + '; shield surges: yours ' + T.surges + ', enemy ' + T.foeSurges); } return f(m); }; }
+if (Q.has('debug')) window.__arm = { ARM, armSplit, set: c => { hurtCls = c; } };
+
+// ===== 12_zzzzzzzzzsalv.js =====
+// ===== CC: SALVAGE SCANNER AND DERELICTS (Tov's idea of 14 Dec, into CC on 17 Dec: "a purchasable scanner that detects residual energy so the player can
+// salvage technology and energy sources from derelicts found on adventures") =====
+// CREDITS: you start with SALV.cr0 credits. The scanner costs SALV.price and is bought once, docked at any base (comm menu, or "Computer, buy the scanner").
+// Credits, the scanner, what is in the hold and which derelicts are stripped are kept in this browser between flights (?newsalvage starts over).
+// SCANNER (the SCAN button it adds to the strip, the ] key, or "Computer, scanner on"): a passive receiver for the residual energy of dead ships. For each derelict
+// that still holds something it gives a strength, 0 to 100 %, on a log scale of distance, and a bearing that wanders more the weaker the signal. The glass shows a
+// teal diamond on the strongest signal (an arrow on the rim when it is off the glass). At SALV.fix strength the scanner fixes the hulk: it gets a name, a range,
+// and a place on the traffic list, and "Computer, track the derelict" targets it so INTERCEPT can fly you there.
+// SALVAGE: hold within SALV.grab m of a fixed hulk at under SALV.slow m/s and the salvage arm works through what it holds, SALV.secs s an item. Items are
+// energy sources or technology, each worth credits. Docked at any base, "Sell salvage" turns the hold into credits.
+// DERELICTS: five in this first pass. Two sit on the moon (the old hauler by Mitzpe, a lander on the floor of the Rift), three drift in the fleet's frame 76 to
+// 310 km from Shilo. What credits buy beyond the scanner, and what recovered technology does, are open design questions. Log lines start "SALVAGE".
+const SALV = { on: false, has: false, cr0: 500, cr: 500, price: 300, hold: [], gone: [], fix: 0.45, grab: 250, slow: 8, secs: 12, near: 300, t: 0, best: null, s: 0, dir: new THREE.Vector3(), work: 0, sites: [], scanS: 0, sayT: -99, btn: false, sold: 0, got: 0,
+  key: 'shofarSalvage' };
+const _sv1 = new THREE.Vector3(), _sv2 = new THREE.Vector3(), _svq = new THREE.Quaternion();
+function salvSave() { try { localStorage.setItem(SALV.key, JSON.stringify({ has: SALV.has, cr: SALV.cr, hold: SALV.hold, gone: SALV.gone })); } catch (e) {} }
+{ let d = null; try { if (Q.has('newsalvage')) localStorage.removeItem(SALV.key); d = JSON.parse(localStorage.getItem(SALV.key) || 'null'); } catch (e) {}
+  if (d) { SALV.has = !!d.has; SALV.cr = +d.cr || 0; SALV.hold = Array.isArray(d.hold) ? d.hold : []; SALV.gone = Array.isArray(d.gone) ? d.gone : []; } }
+// a dead hull: plates, a broken spine and a cold engine bell, dark and tumbling slowly
+function buildDerelict(len) { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.9, metalness: 0.35 }), m2 = new THREE.MeshStandardMaterial({ color: 0x141618, roughness: 1, metalness: 0.1 });
+  const add = (geo, mat, p, r) => { const x = new THREE.Mesh(geo, mat); x.position.set(...p); if (r) x.rotation.set(...r); g.add(x); return x; }, L = len;
+  add(new THREE.CylinderGeometry(L * 0.11, L * 0.13, L * 0.55, 10, 1, true), m, [0, 0, L * 0.1], [Math.PI / 2, 0, 0]).material.side = THREE.DoubleSide; add(new THREE.BoxGeometry(L * 0.07, L * 0.07, L * 0.5), m2, [0, 0, -L * 0.3], [0.05, 0.12, 0]);
+  add(new THREE.CylinderGeometry(L * 0.14, L * 0.09, L * 0.14, 10), m2, [0, 0, L * 0.44], [Math.PI / 2, 0, 0]); add(new THREE.BoxGeometry(L * 0.34, L * 0.015, L * 0.2), m, [L * 0.2, L * 0.03, L * 0.05], [0, 0, 0.5]);
+  add(new THREE.BoxGeometry(L * 0.22, L * 0.012, L * 0.16), m, [-L * 0.17, -L * 0.05, -L * 0.12], [0.3, 0.2, -0.7]); add(new THREE.BoxGeometry(L * 0.1, L * 0.09, L * 0.12), m, [L * 0.03, L * 0.07, -L * 0.52], [0.4, 0.3, 0.2]);
+  g.userData.L = L; return g; }
+const SALV_ITEMS = { cell: ['fuel cell bank', 'energy', 120], core: ['reactor core, still warm', 'energy', 420], cap: ['capacitor ring', 'energy', 200], nav: ['navigation core', 'tech', 260], lens: ['sensor lens array', 'tech', 340], coil: ['shield coil', 'tech', 380], log: ["ship's log memory", 'tech', 150] };
+// id, name, what the scanner hears it out to (m), what it holds, and where: adrift in the fleet's frame, or fixed to the moon
+const SALV_DEF = [
+  { id: 'hauler', name: 'Hauler wreck at Mitzpe', hear: 60000, items: ['cell', 'log'], moon: 'base', at: [820, 60, 420], model: false },
+  { id: 'lander', name: 'Lander in the Rift', hear: 90000, items: ['cap', 'nav'], moon: 'rift', a: 0.6, len: 34 },
+  { id: 'courier', name: 'Derelict courier', hear: 160000, items: ['cell', 'nav', 'log'], p: [60000, 14000, -45000], len: 48 },
+  { id: 'frigate', name: 'Derelict frigate', hear: 260000, items: ['core', 'coil', 'lens'], p: [-150000, -30000, 120000], len: 150 },
+  { id: 'tanker', name: 'Derelict tanker', hear: 320000, items: ['core', 'cap', 'cell', 'cell'], p: [210000, 40000, 230000], len: 210 }];
+for (const D of SALV_DEF) { const s = { D, id: D.id, items: SALV.gone.includes(D.id) ? [] : D.items.slice(), fixed: false, c: null, obj: null, p: new THREE.Vector3(), ph: Math.random() * 9 };
+  if (D.model !== false) { s.obj = buildDerelict(D.len); s.obj.rotation.set(s.ph, s.ph * 1.7, s.ph * 0.6); world.add(s.obj); if (D.p) s.obj.position.set(...D.p); }
+  if (D.p) s.p.set(...D.p); SALV.sites.push(s); }
+// where a site is now, in the world group's frame (the moon's two ride with her)
+function salvAt(s) { const D = s.D; if (D.p) return s.p; if (D.moon === 'base') return s.p.set(...D.at).applyQuaternion(MB.obj.quaternion).add(MB.obj.position);
+  if (!s.loc) { s.loc = mtRift(mtRiftAngle(MT.B) + D.a, new THREE.Vector3()); s.h = mtH(s.loc.x, s.loc.y, s.loc.z); s.loc.multiplyScalar(MOON_R + s.h + 6); }
+  s.p.copy(s.loc).applyQuaternion(moon.quaternion).add(ORB.moon); if (s.obj) { s.obj.position.copy(s.p); if (!s.q0) s.q0 = new THREE.Quaternion().setFromUnitVectors(_sv1.set(0, 1, 0), _sv2.copy(s.loc).normalize()).multiply(_svq.setFromAxisAngle(_sv1.set(0, 0, 1), 0.5)); s.obj.quaternion.copy(moon.quaternion).multiply(s.q0); } return s.p; }
+function salvStrength(s, d) { return clamp(1 - Math.log(Math.max(d, SALV.near) / SALV.near) / Math.log(s.D.hear / SALV.near), 0, 1); }
+function salvHoldValue() { return SALV.hold.reduce((a, k) => a + (SALV_ITEMS[k] ? SALV_ITEMS[k][2] : 0), 0); }
+function salvButton() { if (SALV.btn || !SALV.has) return; SALV.btn = true; FN.push(['SCAN', () => salvSet(!SALV.on, 'switch'), () => SALV.on, () => SALV.on ? 'SCAN ' + Math.round(SALV.s * 100) + '%' : 'SCAN']); fnKey = ''; fnDraw(); }
+function salvSet(on, how) { if (!SALV.has) { say('No salvage scanner fitted. Buy one docked at any base: ' + SALV.price + ' credits, you have ' + SALV.cr + '.'); log('SALVAGE: scanner asked for, none fitted (' + how + ')'); return false; }
+  if (on === SALV.on) { say('Scanner already ' + (on ? 'on' : 'off')); return true; } SALV.on = on; SALV.t = 0; SALV.best = null; SALV.s = 0; sound.cue(on ? 'lock' : 'thunk'); say(on ? 'Salvage scanner on. Listening for residual energy.' : 'Salvage scanner off'); log('SALVAGE: scanner ' + (on ? 'on' : 'off') + ' (' + how + ')'); fnKey = ''; fnDraw(); return true; }
+function salvBuy(how) { if (SALV.has) { say('The scanner is already fitted'); return false; } if (!S.docked) { say('Dock at a base to buy the scanner'); log('SALVAGE: buy refused, not docked (' + how + ')'); return false; }
+  if (SALV.cr < SALV.price) { say('The scanner costs ' + SALV.price + ' credits. You have ' + SALV.cr + '.'); log('SALVAGE: buy refused, ' + SALV.cr + ' credits'); return false; }
+  SALV.cr -= SALV.price; SALV.has = true; salvSave(); salvButton(); sound.cue('lock'); say('Salvage scanner fitted for ' + SALV.price + ' credits. ' + SALV.cr + ' left. SCAN is on the strip.'); log('SALVAGE: scanner bought for ' + SALV.price + ' credits at ' + (S.dockAt || 'Shilo') + ' (' + how + '), ' + SALV.cr + ' left'); return true; }
+function salvSell(how) { if (!S.docked) { say('Dock at a base to sell salvage'); return false; } if (!SALV.hold.length) { say('The hold is empty'); return false; } const v = salvHoldValue(), n = SALV.hold.length;
+  log('SALVAGE: sold ' + n + ' items for ' + v + ' credits at ' + (S.dockAt || 'Shilo') + ' (' + how + '): ' + SALV.hold.map(k => SALV_ITEMS[k][0]).join(', ') + '; balance ' + (SALV.cr + v)); SALV.cr += v; SALV.sold += v; SALV.hold = []; salvSave(); sound.cue('lock'); say('Sold ' + n + ' items for ' + v + ' credits. Balance ' + SALV.cr + '.'); return true; }
+function salvReport() { const fx = SALV.sites.filter(s => s.fixed && s.items.length); say((SALV.has ? 'Scanner ' + (SALV.on ? 'on' + (SALV.best ? ', signal ' + Math.round(SALV.s * 100) + ' percent' : ', no signal') : 'off') : 'No scanner') + '. Hold: ' + (SALV.hold.length ? SALV.hold.length + ' items worth ' + salvHoldValue() : 'empty') + '. ' + SALV.cr + ' credits.' + (fx.length ? ' Fixed: ' + fx.map(s => s.D.name).join(', ') + '.' : '')); }
+function salvFix(s, d) { s.fixed = true; const c = s.c = { name: s.D.name, he: 'שלד', cls: 'Derelict, residual energy', obj: s.obj || MB.obj, kind: 'B', emit: 0, r: (s.D.len || 80) * 0.5, plan: 'mark', derelict: s, vox: true, sq: { mode: 'silent', code: '', call: s.D.name.toUpperCase(), type: 'Derelict hull', fac: 'None' } };   /* cold and silent: on the list by radar, or inside 4 km by eye */
+  if (s.obj && !CONTACTS.includes(c)) CONTACTS.push(c); sound.cue('lock'); say('Scanner fix: ' + s.D.name + ', ' + (d / 1000).toFixed(1) + ' kilometres. ' + s.items.length + ' energy traces aboard.'); log('SALVAGE: fix on ' + s.D.name + ' at ' + (d / 1000).toFixed(1) + ' km, strength ' + Math.round(SALV.s * 100) + '%, ' + s.items.length + ' items aboard'); if (!target && s.obj) target = c; }
+function salvTrack() { const s = SALV.sites.filter(x => x.fixed && x.items.length && x.c && x.obj).sort((a, b) => salvAt(a).distanceTo(S.pos) - salvAt(b).distanceTo(S.pos))[0]; if (!s) { say(SALV.has ? 'No derelict fixed yet. Follow the scanner diamond.' : 'No derelict known'); return false; } target = s.c; sound.cue('lock'); say('Target: ' + s.D.name); return true; }
+// once a frame
+{ const f = updateRings; updateRings = function (dt) { f(dt); for (const s of SALV.sites) { if (s.D.moon) salvAt(s); else if (s.obj) { s.obj.rotation.x += dt * 0.02; s.obj.rotation.y += dt * 0.013; } }
+    if (!SALV.on || S.dead) { SALV.best = null; SALV.work = 0; return; } SALV.scanS += dt; let best = null, bs = 0, bd = 0;
+    for (const s of SALV.sites) { if (!s.items.length) continue; const d = salvAt(s).distanceTo(S.pos), k = salvStrength(s, d); if (k > bs) { bs = k; best = s; bd = d; } }
+    if (best && !SALV.best && clockT - SALV.sayT > 20) { SALV.sayT = clockT; say('Residual energy, ' + Math.round(bs * 100) + ' percent. Follow the diamond.'); log('SALVAGE: signal picked up, ' + Math.round(bs * 100) + '%, ' + Math.round(bd / 1000) + ' km from its source'); }
+    SALV.best = best; SALV.s = bs; SALV.d = bd; if (!best) { SALV.work = 0; return; }
+    // the bearing: true, plus a slow wander that shrinks as the signal grows; none once fixed
+    const err = best.fixed ? 0 : (1 - bs) * (1 - bs) * 0.45, t = clockT * 0.13 + best.ph; _sv1.copy(best.p).sub(S.pos).normalize(); _sv2.set(Math.sin(t * 1.7), Math.sin(t * 2.3 + 1), Math.sin(t * 1.1 + 2)).multiplyScalar(err); SALV.dir.copy(_sv1).add(_sv2).normalize();
+    if (!best.fixed && bs >= SALV.fix) salvFix(best, bd);
+    // the salvage arm
+    if (best.fixed && bd < SALV.grab && !S.docked) { const slow = S.vel.length() < SALV.slow || best.D.moon && S.vel.length() < SALV.slow * 1.5;
+      if (slow) { if (!SALV.work && dt > 0) { say('Salvage arm out: ' + SALV_ITEMS[best.items[0]][0]); log('SALVAGE: arm working on ' + best.D.name + ', ' + Math.round(bd) + ' m'); } SALV.work += dt;
+        if (SALV.work >= SALV.secs) { SALV.work = 0.001; const k = best.items.shift(), I = SALV_ITEMS[k]; SALV.hold.push(k); SALV.got++; sound.cue('lock'); if (!best.items.length) { SALV.gone.push(best.id); if (best.c && target === best.c) target = null; const i = CONTACTS.indexOf(best.c); if (i >= 0) CONTACTS.splice(i, 1); }
+          salvSave(); say('Aboard: ' + I[0] + ', ' + (I[1] === 'tech' ? 'technology' : 'energy source') + ', ' + I[2] + ' credits. ' + (best.items.length ? best.items.length + ' more here.' : 'This hulk is stripped.')); log('SALVAGE: took ' + I[0] + ' (' + I[1] + ', ' + I[2] + ' cr) from ' + best.D.name + '; ' + best.items.length + ' left there; hold ' + SALV.hold.length + ' items, ' + salvHoldValue() + ' cr'); if (!best.items.length) SALV.work = 0; } }
+      else { if (SALV.work > 0 && clockT - SALV.sayT > 10) { SALV.sayT = clockT; say('Too fast for the salvage arm. Hold under ' + SALV.slow + ' metres a second.'); } SALV.work = 0; } }
+    else SALV.work = 0; }; }
+// the glass: a teal diamond on the signal, an arrow on the rim when it is off the glass, strength beside it; a bar while the arm works
+{ const f = drawHud; drawHud = function () { f(); if (!SALV.on || !SALV.best || S.dead || S.docked) return; const g = hudG, s = SALV.best, col = '#5fe0c8'; _svq.copy(S.q).invert(); const dc = _sv1.copy(SALV.dir).applyQuaternion(_svq), v = hudPt(dc);
+    const lab = s.fixed ? s.D.name.toUpperCase() + '  ' + (SALV.d > 2000 ? (SALV.d / 1000).toFixed(1) + ' km' : Math.round(SALV.d) + ' m') : 'RESIDUAL ' + Math.round(SALV.s * 100) + '%'; g.save(); g.strokeStyle = g.fillStyle = col; g.lineWidth = 3; g.textAlign = 'center'; g.font = '600 20px Oxanium, sans-serif';
+    if (v && Math.abs(v[0] - 512) < 430 && Math.abs(v[1] - 512) < 430) { const r = s.fixed ? 20 : 14 + (1 - SALV.s) * 26; g.beginPath(); g.moveTo(v[0], v[1] - r); g.lineTo(v[0] + r, v[1]); g.lineTo(v[0], v[1] + r); g.lineTo(v[0] - r, v[1]); g.closePath(); g.stroke(); g.fillText(lab, v[0], v[1] + r + 24); }
+    else { let ax = dc.x, ay = -dc.y; if (Math.hypot(ax, ay) < 1e-3) ay = 1; const a = Math.atan2(ay, ax), px = 512 + Math.cos(a) * 360, py = 512 + Math.sin(a) * 360; g.save(); g.translate(px, py); g.rotate(a); g.beginPath(); g.moveTo(24, 0); g.lineTo(-8, -15); g.lineTo(-8, 15); g.closePath(); g.stroke(); g.restore(); g.fillText(lab, clamp(px, 180, 844), py + (py > 512 ? -24 : 36)); }
+    if (SALV.work > 0) { g.strokeRect(392, 600, 240, 16); g.fillRect(394, 602, 236 * clamp(SALV.work / SALV.secs, 0, 1), 12); g.fillText('SALVAGE ARM  ' + SALV_ITEMS[s.items[0]][0].toUpperCase(), 512, 590); }
+    else if (s.fixed && SALV.d < SALV.grab * 4) g.fillText(SALV.d < SALV.grab ? 'SLOW UNDER ' + SALV.slow + ' m/s' : 'CLOSE TO ' + SALV.grab + ' m', 512, 590);
+    g.restore(); hudT.needsUpdate = true; }; }
+// docked at any base: buy the scanner, sell the hold
+{ const f = commOptions; commOptions = function () { const o = f(); if (!S.docked || !o || !o.list) return o; const X = (label, act) => ({ label, p: 'p_radio', r: 'r_radio', act }), add = [];
+    if (!SALV.has) add.push(X('Buy salvage scanner (' + SALV.price + ' of your ' + SALV.cr + ' credits)', () => salvBuy('comm'))); if (SALV.hold.length) add.push(X('Sell salvage (' + SALV.hold.length + ' items, ' + salvHoldValue() + ' credits)', () => salvSell('comm')));
+    return add.length ? { who: o.who, list: o.list.filter(x => !/^Radio check$/.test(x.label)).concat(add).slice(0, 4) } : o; }; }
+{ const f = commSend; commSend = function (i) { const o = comm.opts && comm.opts.list[i]; if (o && o.act) { openComm(false); o.act(); return; } return f.apply(this, arguments); }; }
+addEventListener('keydown', e => { if (!e.repeat && e.code === 'BracketRight' && !paused && !(typeof comm !== 'undefined' && comm.open)) salvSet(!SALV.on, 'key'); });
+VC_CMDS.push(['SENSORS', 'scanner on / off (salvage scanner)', /^(?:salvage )?scanner (on|off)$|^(start|stop) (?:the )?scan(?:ner|ning)?$|^scan(?: for (?:salvage|derelicts|residual energy))?$/, m => salvSet(m[1] ? m[1] === 'on' : m[2] ? m[2] === 'start' : true, 'voice')],
+  ['SENSORS', 'buy the scanner (docked)', /^buy (?:the |a )?(?:salvage )?scanner$/, () => salvBuy('voice')], ['SENSORS', 'sell salvage (docked)', /^sell (?:the |my )?(?:salvage|hold|cargo)$/, () => salvSell('voice')],
+  ['SENSORS', 'track the derelict (nearest fixed hulk)', /^(?:track|target|lock)(?: the| nearest)? (?:derelict|hulk|wreck|signal|salvage)$/, () => salvTrack()],
+  ['SENSORS', 'salvage report (scanner, hold, credits)', /^(?:salvage (?:report|status)|cargo|hold status|credits|how many credits(?: do i have)?|what is in (?:the|my) hold)$/, () => salvReport()]);
+GUIDE.push(['Salvage scanner on or off', ']', '', 'SCAN button under the scope (once bought)']); { const pg = GUIDE_PAGES.find(x => x[0] === 'SENSORS AND JAMMER'); if (pg) pg[1].push('Salvage scanner on or off'); }
+salvButton();
+{ const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) f('SALVAGE: scanner ' + (SALV.has ? 'fitted, on for ' + Math.round(SALV.scanS) + ' s' : 'not fitted') + '; fixed ' + SALV.sites.filter(s => s.fixed).map(s => s.D.name).join(', ') + (SALV.sites.some(s => s.fixed) ? '' : 'nothing') + '; taken ' + SALV.got + ' items this flight; sold for ' + SALV.sold + '; hold ' + SALV.hold.length + ' items; ' + SALV.cr + ' credits'); return f(m); }; }
+if (Q.has('debug')) window.__salv = SALV;
 
 // ===== 13_audio.js =====
 // ---------- sound: engine, boost, cruise, lane, recorded radio voices placed by direction, a light radio filter, scope tones ----------
@@ -8381,7 +8595,7 @@ function frameBody() {
   if (!paused && !SHOT) { const tf = typeof tmcFactor === 'function' ? tmcFactor(dt) : 1;
     if (tf === 1) { clockT += dt; flight(dt); updateTraffic(dt); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateWar(dt); updateFleet(dt); updateLife(dt); updateTutor(dt); }
     else { /* CA time compression (12_zztime.js): you fly one real step, then coast the rest of the compressed time; the world runs the whole of it in steps of at most two frames */
-      const n = Math.min(4, tf), sdt = dt * tf / n; flight(dt); S.pos.addScaledVector(S.vel, dt * (tf - 1)); updateAmbient(rt); updateRadio(rt); updateComm(rt); updateTutor(dt);
+      const n = Math.min(4, tf), sdt = dt * tf / n; flight(dt); gravCoast(dt * (tf - 1));   /* CC: straight, or along the orbit in free fall */ updateAmbient(rt); updateRadio(rt); updateComm(rt); updateTutor(dt);
       for (let i = 0; i < n; i++) { clockT += sdt; updateTraffic(sdt); updateWar(sdt); updateFleet(sdt); updateLife(sdt); } } }
   if (msgT > 0) msgT -= dt;
   placeWorld(); updatePlanet(clockT); updateRings(dt); skyLog(); placeWorld(); laneDiscMat.uniforms.uT.value = clockT;

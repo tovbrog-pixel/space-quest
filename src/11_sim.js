@@ -390,8 +390,9 @@ function flight(dt) {
   if (S.coast && (S.match || S.cruiseOn || S.cruise > 0.01 || BAY.phase || S.docked)) coastSet(false, S.docked || BAY.phase ? 'docking' : S.match ? 'intercept' : 'cruise');
   if (!S.assist && (S.match || S.cruiseOn || S.cruise > 0.01 || BAY.phase || S.docked)) { S.assist = true; say('Flight assist on'); }
   _pv.copy(S.vel); S.rcsA = 0;
-  if (S.coast) { if (S.trim) S.vel.addScaledVector(_f, S.trim * COAST.trimA * dt); S.spd = Math.max(0, S.vel.dot(_f)); }
-  else if (!S.assist) { S.vel.addScaledVector(_f, (S.boosting ? 120 : S.thr * 70) * dt); const v = S.vel.length(); if (v > ASSIST_CAP) S.vel.multiplyScalar(ASSIST_CAP / v); S.spd = Math.max(0, S.vel.dot(_f)); }
+  if (GRV.ap && gravAuto(dt)) { /* CC: the orbit burn has the engines (12_zzzzzzzgrav.js) */ }
+  else if (S.coast) { gravStep(dt);   /* CC: nothing holds a coasting ship against the moon's pull */ if (S.trim) S.vel.addScaledVector(_f, S.trim * COAST.trimA * dt); S.spd = Math.max(0, S.vel.dot(_f)); }
+  else if (!S.assist) { gravStep(dt); S.vel.addScaledVector(_f, (S.boosting ? 120 : S.thr * 70) * dt); const v = S.vel.length(); if (v > ASSIST_CAP) S.vel.multiplyScalar(ASSIST_CAP / v); S.spd = Math.max(0, S.vel.dot(_f)); }
   else { S.spd += clamp(tgt - S.spd, -acc * dt * 1.4, acc * dt); S.vel.lerp(_f.multiplyScalar(S.spd), 1 - Math.exp(-dt * 2.2)); }     // flight model 2: mostly aircraft, a little drift
   if (S.assist && !S.coast && dt > 0) { const sp = _pv.length(); _dv.copy(S.vel).sub(_pv); if (sp > 1) _dv.addScaledVector(_pv, -_dv.dot(_pv) / (sp * sp)); S.rcsA = _dv.length() / dt; }   /* BR: sideways push the flight computer made this frame, which warms the hull */
   S.pos.addScaledVector(S.vel, dt);

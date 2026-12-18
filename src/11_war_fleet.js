@@ -1,9 +1,9 @@
 // ---------- fleet weapons: homing missiles and torpedoes, warship gunnery, and the Midianite raider frigate Zevach ----------
 // Runs after 11_war.js. Bolts fly straight (11_war.js); the things here steer.
 Object.assign(BOLT, {
-  shell: { speed: 950, life: 16, dmg: 260, len: 34, w: 3.2, col: 0xffe2a8 },      // main-battery round
-  beam: { speed: 1500, life: 3.4, dmg: 130, len: 46, w: 1.3, col: 0x7fd4ff },     // twin energy turret
-  pd: { speed: 950, life: 1.9, dmg: 14, len: 9, w: 0.8, col: 0xffd890 } });        // point-defence cannon
+  shell: { speed: 950, life: 16, dmg: 260, len: 34, w: 3.2, col: 0xffe2a8, cls: 'ki' },      // main-battery round
+  beam: { speed: 1500, life: 3.4, dmg: 130, len: 46, w: 1.3, col: 0x7fd4ff, cls: 'en' },     // twin energy turret
+  pd: { speed: 950, life: 1.9, dmg: 14, len: 9, w: 0.8, col: 0xffd890, cls: 'ki' } });        // point-defence cannon
 for (const k of ['shell', 'beam', 'pd']) boltKind(k);
 
 // ----- homing rounds -----
@@ -23,7 +23,7 @@ function updateHomers(dt) {
     const live = T && !T.dead && !T.gone, tp = live ? T.obj.position : null; let boom = false;
     if (h.free > 0) h.free -= dt; if (live) { const dist = tp.distanceTo(h.p), tof = dist / Math.max(60, h.spd); _fhv.copy(tp).addScaledVector(T.vel || _fhw.set(0, 0, 0), tof * 0.9).sub(h.p).normalize();
       const ang = Math.acos(clamp(h.d.dot(_fhv), -1, 1)), k = h.free > 0 ? 0 : ang < 1e-4 ? 1 : Math.min(1, K.turn * dt / ang); h.d.lerp(_fhv, k).normalize();
-      if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
+      if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurtCls = 'ki'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; hurtCls = 'ram'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
     h.spd = Math.min(K.vmax, h.spd + K.acc * dt); h.p.addScaledVector(h.d, h.spd * dt);
     if (!boom && h.life <= 0 && h.owner === 'player') { say('Missile missed'); log('missile missed'); }
     if (boom || h.life <= 0) { if (boom) { flash(h.p, K.fuse * 5, 0xffb060, 0.9); flash(h.p, K.fuse * 2, 0xffffff, 0.3); spark(h.p, 40, K.fuse * 4, 0xff9a4a, 1.2); sound.cue('boom', h.p); }

@@ -2,7 +2,7 @@
 // Everything that can be shot is an entity: { obj, fac: 'isr' | 'mid', kind, sh, shMax, hl, hlMax, r, ... }. The player is S.
 // Positions are world coordinates (the world group is shifted by -S.pos), so bolts live in the world group too.
 // gun: the player's guns, faster than the AI lasers since 7 Dec 2026 (1600 m/s, 3.5 km reach) and lighter per shot, so a raider takes 5 to 10 s of good shooting
-const BOLT = { gun: { speed: 1600, life: 2.2, dmg: 45, len: 26, col: 0x7fd4ff }, laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a } };
+const BOLT = { gun: { speed: 1600, life: 2.2, dmg: 45, len: 26, col: 0x7fd4ff, cls: 'en' }, laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff, cls: 'en' }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a, cls: 'ki' } };   /* CC: cls is the damage class, energy or kinetic (12_zzzzzzzzarm.js) */
 const bolts = []; const boltMesh = {};
 const boltHalo = {};
 function boltKind(k) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(5), toneMapped: false }), 400);
@@ -67,7 +67,7 @@ function shoot(kind, p, dir, baseVel, owner) { if (bolts.length > 380) bolts.shi
 // ----- damage -----
 let hurtSrc = 'gun';   /* what the next hurt() comes from: 'gun', or 'msl' while a missile hits, so the log can tell gun kills from missile kills */
 function hurt(e, dmg, by, at) { if (e.dead) return; e.lastHit = clockT; if (by === 'player') { S.hitT = clockT; e.aggro = clockT; e.byPlayer = (e.byPlayer || 0) + dmg; if (hurtSrc === 'gun') { if (e.gT0 == null) { e.gT0 = clockT; e.gS0 = (S.shots || 0) - 1; } e.gHits = (e.gHits || 0) + 1; } }   /* gT0, gS0, gHits: the kill-time line in the log */
-  const s = Math.min(e.sh, dmg); e.sh -= s; dmg -= s; e.hl -= dmg; spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
+  const sp = armSplit(e.sh, dmg, hurtCls), s = sp.s; e.sh -= s; dmg = sp.h; e.hl -= dmg; armSurge(e, s, e.shMax); if (by === 'player' && ARM.tally.out[hurtCls] != null) ARM.tally.out[hurtCls]++;   /* CC: energy loads the shield, kinetic mostly passes it */ spark(at, dmg > 0 ? 10 : 6, dmg > 0 ? 60 : 30, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.5); damageFx(e, s, dmg, by, at);
   if (by === 'player' && e.fac === 'isr') friendlyFire(e, s + dmg);
   if (e.hl <= 0 && e.kind !== 'station' && e.kind !== 'capital') kill(e, by); }
 function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = clockT; radioQ.length = 0; radioId('w_check'); say('Check fire: friendly ship hit'); }
@@ -78,7 +78,7 @@ function kill(e, by) { if (by === 'player' && hurtSrc === 'msl') log('missile ki
   if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter' && !e.drone) { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
   if (e.onKill) e.onKill(by);
   if (e.fac === 'isr' && e.kind === 'fighter') { e.respawn = clockT + 90; } }
-function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, s = Math.min(sh, dmg); S.shield = (sh - s) / 600; dmg -= s;
+function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, sp = armSplit(sh, dmg, hurtCls), s = sp.s; S.shield = (sh - s) / 600; dmg = sp.h; armSurge(S, s, 600); { const T = ARM.tally[hurtCls]; if (T) { T.n++; T.sh += s; T.hl += dmg; } }
   S.armor = Math.max(0, S.armor - dmg / 800); spark(at, 8, 25, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.4); sound.cue(dmg > 0 ? 'hitIn' : 'shieldHit');
   if (S.armor <= 0) eject(); }
 function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. Escape pod away. Your Gidon is lost.');
@@ -167,10 +167,10 @@ function updateWar(dt) {
   for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.life -= dt; if (b.life <= 0) { bolts.splice(i, 1); continue; }
     const len = b.v.length() * dt; _seg.copy(b.v).normalize(); let hit = false;
     for (const e of ENTS) { if (e.dead || e === b.owner || !e.obj.visible || e.kind === 'station' || e.kind === 'capital') continue; if (b.owner !== 'player' && b.owner.fac === e.fac) continue;
-      const t = segHit(b.p, _seg, len, e.obj.position, e.r); if (t >= 0) { hurt(e, b.dmg, b.owner === 'player' ? 'player' : 'ai', b.p.clone().addScaledVector(_seg, t)); if (b.owner === 'player') sound.cue('hitOut'); hit = true; break; } }
-    if (!hit && b.owner !== 'player' && !S.dead && (b.owner.fac === 'mid' || S.rogue)) { const t = segHit(b.p, _seg, len, S.pos, 7); if (t >= 0) { playerHurt(b.dmg, b.p.clone().addScaledVector(_seg, t)); hit = true; } }
+      const t = segHit(b.p, _seg, len, e.obj.position, e.r); if (t >= 0) { hurtCls = armCls(b.kind); hurt(e, b.dmg, b.owner === 'player' ? 'player' : 'ai', b.p.clone().addScaledVector(_seg, t)); hurtCls = 'ram'; if (b.owner === 'player') sound.cue('hitOut'); hit = true; break; } }
+    if (!hit && b.owner !== 'player' && !S.dead && (b.owner.fac === 'mid' || S.rogue)) { const t = segHit(b.p, _seg, len, S.pos, 7); if (t >= 0) { hurtCls = armCls(b.kind); playerHurt(b.dmg, b.p.clone().addScaledVector(_seg, t)); hurtCls = 'ram'; hit = true; } }
     if (!hit) for (const so of SOLIDS) { const end = b.p.clone().addScaledVector(_seg, len); if (end.distanceTo(so.o.position) > 3500) continue; const lp = so.o.worldToLocal(end.clone().add(world.position));
-      if (so.sd(lp) < 0) { spark(end, 6, 30, 0xffc080, 0.5); const e = so.o.userData.ent; if (e && b.owner === 'player') hurt(e, b.dmg, 'player', end); hit = true; break; } }
+      if (so.sd(lp) < 0) { spark(end, 6, 30, 0xffc080, 0.5); const e = so.o.userData.ent; if (e && b.owner === 'player') { hurtCls = armCls(b.kind); hurt(e, b.dmg, 'player', end); hurtCls = 'ram'; } hit = true; break; } }
     if (hit) { bolts.splice(i, 1); continue; }
     b.p.addScaledVector(b.v, dt); const B = BOLT[b.kind], m = boltMesh[b.kind];
     _bq.setFromUnitVectors(_bz, _seg); _bs.set(B.w || 1, B.w || 1, B.len); _bm.compose(b.p, _bq, _bs); boltHalo[b.kind].setMatrixAt(counts[b.kind], _bm); m.setMatrixAt(counts[b.kind]++, _bm); }
