@@ -15,7 +15,9 @@
 //                      roll spins him about his nose (2 * PI for an aileron roll); orbit swings his slot round your nose (2 * PI for a barrel roll round you).
 //   nose               optional: degrees the nose sits above (+) or below (-) the path, to frame a view
 //   up                 optional: which way is up in that frame for a point p (default: radial for Gilad and the moon, the ring's pole, else +y)
-//   dur, step(dt)      a leg flown by its own code in place of a curve (the fight): how long it lasts, and what moves each frame
+//   dur, step(dt)      a leg flown by its own code in place of a curve (the fight, the pad service): how long it lasts, and what moves each frame
+//   docked             true: the ship counts as clamped on its pad, so the pad crew services it (missiles, boost, hull) and the bill is charged
+//   a line in say may be a function that returns the text, read when the line comes up (the service bill)
 // Keys on screen: N or Page Down skips to the next stop. In the headset: B skips, hold A to recentre the seat.
 const TOUR = { on: (typeof TOUR_BUILD !== 'undefined' && TOUR_BUILD) || Q.has('tour'), run: false, i: -1, t: 0, T: 0, L: 0, cv: null, leg: null, alpha: 1, done: false, began: false,
   fo: new THREE.Vector3(), fq: new THREE.Quaternion(), p: new THREE.Vector3(), q: new THREE.Quaternion(), prev: new THREE.Vector3(), snap: true, said: 0, cap: '', capWho: '', capT: 0,
@@ -79,15 +81,20 @@ const TOUR_STOPS = [
     say: [[2, 'n', 'Deep space, a hundred and ninety kilometres from Shilo. Wrecks of old fights drift out here, and pilots strip them for parts.'],
       [17, 'n', 'Salvage work is noisy. Every minute here draws raiders closer.']],
     wing: [[0, 60, 10, 40, 0, 0]] },
-  { id: 'fight', title: 'AMBUSH', frame: 'wreck', dur: 33, step: tourFight, start: tourFightStart,
-    say: [[0.5, 'n', 'Contacts! Three Midianite raiders, coming for the wreck.'], [4, 'two', 'Two has the one on the right. Engaging.'], [9, 'n', 'Your autopilot takes the lead raider. Watch the guns.'],
-      [26, 'n', 'The last raider runs for deep space. The fight is over.']],
+  { id: 'fight', title: 'AMBUSH', frame: 'wreck', dur: 34, step: tourFight, start: tourFightStart,
+    say: [[0.5, 'n', 'Contacts! Three Midianite raiders, coming for the wreck.'], [4, 'two', 'Two has the one on the right. Engaging.'], [15.5, 'n', 'Now the lead raider. Your guns track him on their own. Watch them work.'],
+      [27, 'n', 'All three raiders down. Shofar Two rejoins, and we head home.']],
     wing: [[0, 60, 10, 40, 0, 0]] },
   { id: 'home', title: 'HOME TO SHILO', frame: 'fleet', fade: true, v0: 160, v1: 4,
     pts: () => [TRV(2600, 300, 5200), TRV(2100, 50, 3400), TRV(1550, -120, 1400), TRV(1385, -160, 520), TRV(1362, -168, 200), TRV(1360, -172, 110), TRV(1360, -178, 40), TRV(1360, -183, 8), TRV(1360, -184.5, -2)],
     say: [[1, 'radio', 'p_appr'], [6, 'radio', 'r_dockOK3'], [16, 'n', 'Home again. Everything you saw today can be flown by hand in the full game, with your own voice on the radio.'],
-      [40, 'radio', 'r_docked3'], [46, 'n', 'Thank you for flying Shofar. Built by Tov Binyamin Brog.']],
-    wing: [[0, 22, 0, 10, 0, 0], [30, 22, 0, 10, 0, 0], [38, 48, 0, 0, 0, 0]] }];
+      [40, 'radio', 'r_docked3']],
+    wing: [[0, 22, 0, 10, 0, 0], [30, 22, 0, 10, 0, 0], [38, 48, 0, 0, 0, 0]] },
+  { id: 'service', title: 'SERVICE ON PAD THREE', frame: 'fleet', dur: 46, docked: true, step: tourService, start: () => { BAY.my = 2; sound.clamp && sound.clamp(); },
+    say: [[2, 'n', 'Clamps on. The pad crew drives out. Look down on both sides: one cart reloads the missile you fired, one tops up the boost tank.'],
+      [16, 'n', () => (S.armor < 0.995 ? 'The repair cart welds the hull where that raider hit you, ' : 'The repair cart looks the hull over, ') + 'and the diagnostic cart in front of your nose checks every system.'],
+      [31, 'n', () => tourBill()], [40, 'n', 'Thank you for flying Shofar. Built by Tov Binyamin Brog.']],
+    wing: [[0, 48, 0, 0, 0, 0]] }];
 TOUR.baseSide = 900;   // Mitzpe passes this far off to one side, m, so the guest sees it beside the nose
 TOUR.ringR = 252000;   // where in the ring the leg flies, m from Gilad's centre (a dense band)
 TOUR.riftA = mtRiftAngle(MT.B);   // the point of the Rift nearest Mitzpe
@@ -98,16 +105,18 @@ if (TOUR.on) {
   { document.title = 'Shofar: The Tour'; const card = $('menu').querySelector('.card'), keep = new Set([card.querySelector('h1'), $('fly').parentNode, $('vrstatus'), card.querySelector('details')]);
     for (const c of [...card.children]) if (!keep.has(c)) c.style.display = 'none';
     card.querySelector('h1').textContent = 'Shofar: The Tour';
-    const p = document.createElement('p'); p.innerHTML = 'A guided flight round the Shilo system, about eight minutes long. The autopilot flies, your wingman flies with you, and a narrator tells you what you see. Put the headset on and look around.<br><br>' +
+    const p = document.createElement('p'); p.innerHTML = 'A guided flight round the Shilo system, about nine minutes long. The autopilot flies, your wingman flies with you, and a narrator tells you what you see. Put the headset on and look around.<br><br>' +
       'In the headset, press B to skip to the next stop and hold A to recentre your seat. On screen, hold the right mouse button to look around and press N to skip.';
     card.querySelector('h1').after(p); $('fly').textContent = 'Watch on screen'; $('vrbtn').textContent = 'Start in VR (V)';
     const rr = $('vrres') && $('vrres').parentNode; if (rr) { rr.style.display = 'block'; p.after(rr); } }
   // ----- quiet the game around the tour -----
   AI.on = false; VC.on = false; VOICE.on = false; if (TUT.on) tutQuit();   /* no live AI calls, no microphone, no check ride */
+  SVC.skip = 1e9; CREW.served = true; SALV.key = 'shofarTourSalvage'; SALV.cr = 800; SALV.hold = []; SALV.has = false;   /* the tour's own wallet: the game's saved credits are never touched */
   voiceSave = async () => {};   /* no flight records from a demo */
   friendlyFire = () => {};   /* a stray round into Shofar Two never turns the fleet on the guest */
-  playerHurt = (dmg, at) => { S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(_trq1.copy(S.q).invert()).normalize(); spark(at, 8, 25, 0x8fd8ff, 0.4); sound.cue('shieldHit'); };   /* hits show on the shield and do no harm */
+  playerHurt = (dmg, at) => { S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(_trq1.copy(S.q).invert()).normalize(); spark(at, 8, 25, 0x8fd8ff, 0.4); sound.cue('shieldHit'); S.armor = Math.max(0.84, S.armor - dmg / 1500); };   /* hits flash the shield and scratch the hull a little, never more than 16%, so the pad crew has a repair to show */
   { const f = say; say = t => { if (!TOUR.run) f(t); }; } helpOn = false;   /* the game's own prompts (docking, comms) mean nothing to a guest */
+  if (typeof aiLine === 'function') { const f = aiLine; aiLine = (...a) => { if (!TOUR.run) return f(...a); }; }   /* stations' spoken hails (Mitzpe) would talk over the narrator */
   { const f = radioId; radioId = id => { if (!TOUR.run || TOUR.allow) f(id); }; }   /* the radio plays only the lines the tour picks; the narrator needs the air */
   // ----- voices: the narrator and Shofar Two speak through the browser's own voices (Edge's natural voices when online) -----
   const tourVoices = () => { const all = typeof insVoices === 'function' ? insVoices() : []; TOUR.voice = all[0] || null; TOUR.voice2 = all.find(v => v !== TOUR.voice && /natural/i.test(v.name)) || all[1] || TOUR.voice; };
@@ -145,7 +154,7 @@ function tourButtons(dt) { const ses = renderer.xr.getSession && renderer.xr.get
   for (const src of ses.inputSources) { const gp = src.gamepad; if (gp && src.handedness === 'right' && gp.buttons[5] && gp.buttons[5].pressed) b = true; }
   if (b && !TOUR.bQ) tourSkip(); TOUR.bQ = b; }
 function tourSkip() { if (TOUR.done) { tourBegin(); return; } const nx = TOUR.i + 1; if (nx >= TOUR_STOPS.length) return; log('TOUR: skipped to ' + TOUR_STOPS[nx].id); if (window.speechSynthesis) speechSynthesis.cancel(); TOUR.skipTo = nx; TOUR.skipT = 0; }
-function tourBegin() { TOUR.run = true; TOUR.done = false; TOUR.began = true; log('TOUR: started'); tourCleanFight(); tourLeg(0); TOUR.leg.fadeNow = true; }
+function tourBegin() { TOUR.run = true; TOUR.done = false; TOUR.began = true; log('TOUR: started'); tourCleanFight(); S.armor = S.shield = 1; S.boost = 1; RAILS.forEach(m => m.visible = true); S.msl = RAILS.length; SALV.cr = 800; S.docked = false; CREW.served = true; if (CREW.svc) serviceEnd(true); SVC.bill = null; SVC.wasDocked = false; SVC.skip = 0; tourLeg(0); TOUR.leg.fadeNow = true; }
 // start leg i: its frame, its curve, and its length in time
 function tourFps() { if (TOUR.run && TOUR.leg && TOUR.fr && TOUR.fr.n > 5) { const ms = performance.now() - TOUR.fr.t0, f = TOUR.fr.n, sl = TOUR.fr.dt.sort((a, b) => a - b), med = sl.length ? 1000 / sl[sl.length >> 1] : 0, low = sl.length ? 1000 / sl[Math.floor(sl.length * 0.9)] : 0;
     log('TOUR fps: ' + TOUR.leg.id + ' ' + (f * 1000 / Math.max(1, ms)).toFixed(0) + ' average, ' + med.toFixed(0) + ' median, ' + low.toFixed(0) + ' at the slowest tenth, over ' + (ms / 1000).toFixed(0) + ' s' + (renderer.xr.isPresenting ? ' in VR' : ' on screen')); }
@@ -166,7 +175,7 @@ function tourTick(dt) { if (renderer.xr.isPresenting) { readXR(dt); tourButtons(
   if (TOUR.done) { S.vel.set(0, 0, 0); TOUR.alpha = Math.max(0, TOUR.alpha - dt); return; }
   TOUR.capT -= dt; TOUR.capDom(); if (TOUR.fr) { const now = performance.now(); if (TOUR.fr.last) TOUR.fr.dt.push(now - TOUR.fr.last); TOUR.fr.last = now; TOUR.fr.n++; }
   const L = TOUR.leg; TOUR.t += dt;
-  while (L.say && TOUR.said < L.say.length && TOUR.t >= L.say[TOUR.said][0]) { const [, who, text] = L.say[TOUR.said++]; if (who === 'radio') { TOUR.allow = true; radioId(text); TOUR.allow = false; } else TOUR.speak(who, text); }
+  while (L.say && TOUR.said < L.say.length && TOUR.t >= L.say[TOUR.said][0]) { const [, who, tx] = L.say[TOUR.said++], text = typeof tx === 'function' ? tx() : tx; if (who === 'radio') { TOUR.allow = true; radioId(text); TOUR.allow = false; } else TOUR.speak(who, text); }
   // fading: out over the last 1.2 s before a jump, in over the first 1.5 s after it
   const nx = TOUR_STOPS[TOUR.i + 1], skipping = TOUR.skipTo != null; if (skipping) TOUR.skipT += dt;
   const out = skipping ? Math.min(1, TOUR.skipT / 0.6) : nx && nx.fade ? THREE.MathUtils.clamp(1 - (TOUR.T - TOUR.t) / 1.2, 0, 1) : 0, inn = L.fade ? THREE.MathUtils.clamp(1 - TOUR.t / 1.5, 0, 1) : 0;
@@ -191,7 +200,7 @@ function tourPlace(dt) { if (!TOUR.leg) return; const L = TOUR.leg; tourFrame(L.
   else if (L.step) L.step(dt);
   if (TOUR.snap || !dt) { S.q.copy(TOUR.q); TOUR.prev.copy(TOUR.p); S.vel.set(0, 0, 0); TOUR.snap = false; }
   else { S.q.slerp(TOUR.q, 1 - Math.exp(-dt * 4)); S.vel.copy(TOUR.p).sub(TOUR.prev).multiplyScalar(1 / dt); if (S.vel.length() > 5000) S.vel.set(0, 0, 0); TOUR.prev.copy(TOUR.p); }
-  S.pos.copy(TOUR.p); S.spd = S.vel.length(); S.thr = THREE.MathUtils.clamp(S.spd / 260, 0.05, 1); S.boosting = S.spd > 400 && S.spd < 3000; S.docked = false; S.dead = 0; S.shield = S.armor = 1;
+  S.pos.copy(TOUR.p); S.spd = S.vel.length(); S.thr = THREE.MathUtils.clamp(S.spd / 260, 0.05, 1); S.boosting = S.spd > 400 && S.spd < 3000; S.docked = !!L.docked; S.dead = 0;
   tourWing(dt); }
 // Shofar Two: his slot through the leg, eased between the keys; free in the fight
 function tourWing(dt) { const W = TOUR.wing, L = TOUR.leg; if (!W) return; W.obj.visible = true; W.dead = false; W.hl = W.hlMax; W.sh = W.shMax;
@@ -205,7 +214,7 @@ function tourWing(dt) { const W = TOUR.wing, L = TOUR.leg; if (!W) return; W.obj
 // ----- the fight at the wreck: three raiders flown on curves, you and Shofar Two in pursuit -----
 // Raider paths are laid out from where you are when the leg starts: x right, y up, z ahead, metres. Kill times are fixed so the show always ends the same
 // way; a raider your guns bring down sooner goes down sooner.
-const TOUR_FIGHT = { killA: 22, killB: 24, flee: 30,
+const TOUR_FIGHT = { killA: 22, killB: 24, msl: 9.5, killC: 18,
   A: [[-1700, 260, 3600], [-700, 160, 2900], [400, 90, 2800], [1300, 40, 3500], [1700, -60, 4700], [1300, -140, 6100], [300, -80, 7200], [-700, 60, 8300], [-1100, 200, 9800], [-500, 300, 11300], [600, 200, 12600], [1200, 80, 14200]], vA: 205,
   B: null, offB: [320, -80, -260], vB: 205,   /* B flies abreast of A, off his right and a little behind, so both fights stay in front of you */
   C: [[300, 70, 7000], [80, 30, 2500], [30, 20, 200], [-40, 40, -900], [-600, 200, -3500], [-2000, 600, -9000]], vC: 260 };
@@ -217,7 +226,7 @@ function tourFightStart() { const F = TOUR.fight = { t: 0, P: TOUR.p.clone(), q:
       e = makeFighter(o, 'mid', { contact: c, drone: true, st: 'drone', spd: 200 }); c.ent = e; TOUR.foes[n - 1] = e; }
     e.dead = false; e.gone = false; e.hl = e.hlMax; e.sh = e.shMax; e.obj.visible = true; if (!CONTACTS.includes(e.contact)) CONTACTS.push(e.contact);
     e.cv = cur(TOUR_FIGHT[id] || TOUR_FIGHT.A.map(([x, y, z]) => [x + TOUR_FIGHT.offB[0], y + TOUR_FIGHT.offB[1], z + TOUR_FIGHT.offB[2]])); e.cvL = e.cv.getLength(); e.v = TOUR_FIGHT['v' + id]; e.s = 0; e.id = id; F.list.push(e); e.cv.getPointAt(0, e.obj.position); }
-  F.A = F.list[0]; F.B = F.list[1]; F.C = F.list[2]; F.B.hl = F.B.hlMax * 3; F.B.sh = F.B.shMax * 2;   /* B takes Two about ten seconds of shooting */ target = F.A.contact; F.wP = TOUR.wing.obj.position.clone(); F.wF = TRV(0, 0, -1).applyQuaternion(TOUR.wing.obj.quaternion); F.wV = 200;
+  F.A = F.list[0]; F.B = F.list[1]; F.C = F.list[2]; F.B.hl = F.B.hlMax * 3; F.B.sh = F.B.shMax * 2; F.C.hl = 120; F.C.sh = 0;   /* one missile is enough for C */   /* B takes Two about ten seconds of shooting */ target = F.A.contact; F.wP = TOUR.wing.obj.position.clone(); F.wF = TRV(0, 0, -1).applyQuaternion(TOUR.wing.obj.quaternion); F.wV = 200;
   TOUR.wing.free = true; F.gunT = 0; F.wGunT = 0; F.cGunT = 0; }
 function tourCleanFight() { for (const e of TOUR.foes) { if (!e) continue; e.obj.visible = false; e.gone = true; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); }
   if (TOUR.fight && target && TOUR.foes.some(e => e && e.contact === target)) target = null; TOUR.fight = null; if (TOUR.wing) TOUR.wing.free = false; }
@@ -234,9 +243,15 @@ function tourChase(P, fwd, v, aim, rate, dt) { const want = _trv1.copy(aim).sub(
 function tourFight(dt) { const F = TOUR.fight; if (!F) return; F.t += dt; const t = F.t, A = F.A, B = F.B, C = F.C;
   for (const e of F.list) tourFoeStep(e, dt);
   // C makes one firing pass at you and runs; A leads you on; B turns into Shofar Two
-  if (!C.dead && !C.gone && C.obj.position.distanceTo(S.pos) < 2200 && C.obj.position.distanceTo(S.pos) > 250 && (F.cGunT -= dt) < 0 && t < 14) { F.cGunT = 0.18;
-    const d = _trv1.copy(S.pos).sub(C.obj.position).normalize().add(_trv2.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.012)).normalize(); shoot('laser', C.obj.position, d, C.vel, C); }
-  if (t > TOUR_FIGHT.flee && !C.gone && !C.fled) { C.fled = true; }
+  if (!C.dead && !C.gone && C.obj.position.distanceTo(S.pos) < 3200 && C.obj.position.distanceTo(S.pos) > 250 && (F.cGunT -= dt) < 0 && t > 4 && t < 14) { F.cGunT = 0.18;
+    const d = _trv1.copy(S.pos).sub(C.obj.position).normalize().add(_trv2.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.004)).normalize(); shoot('laser', C.obj.position, d, C.vel, C); }
+  if (!F.msl && t > TOUR_FIGHT.msl && !C.dead && !C.gone && C.obj.position.distanceTo(S.pos) < 4000) { F.msl = true; const hung = RAILS.filter(m => m.visible), rail = hung.find(m => m.position.x < 0) || hung[0];
+    if (rail) { rail.visible = false; S.msl = RAILS.filter(m => m.visible).length; const p = rail.position.clone().applyQuaternion(S.q).add(S.pos); flash(p, 5, 0xffd9a0, 0.25); spark(p, 30, 16, 0xffb070, 1.2); S.kick = 1.6;
+      launch('msl', p, _trv1.set(-0.13, 0.03, -1).applyQuaternion(S.q).clone(), S.vel, C, 'player', 0.7); sound.cue('spool'); TOUR.speak('n', 'Missile away, left wing, at the raider coming head on.'); log('TOUR: missile fired at ' + C.contact.name); F.homer = homers[homers.length - 1]; } }
+  { const h = F.homer; if (h && homers.includes(h) && !C.dead && !C.gone) { const cp = C.obj.position, dist = cp.distanceTo(h.p); h.d.copy(cp).sub(h.p).normalize(); if (dist < Math.max(40, h.spd * dt * 1.5)) h.p.copy(cp); } }   /* the tour's missile always finds its raider: pure pursuit, and no fly-through between frames */
+  if (!F.scratch && t > 13 && S.armor > 0.95) { F.scratch = true; playerHurt(120, C.obj.position.clone()); log('TOUR: raider pass scratched the hull, ' + Math.round(S.armor * 100) + '%'); }   /* a guaranteed scratch, so the pad crew has a repair to show */
+  if (!C.dead && !C.gone && t > TOUR_FIGHT.killC) kill(C, 'player');
+  if (C.dead && !F.saidC) { F.saidC = true; TOUR.speak('two', 'Good kill! That one is down.'); }
   // you: lead pursuit of A, holding about 350 m behind him
   const aliveA = !A.dead && !A.gone, aim = aliveA ? A.obj.position.clone().addScaledVector(A.vel, 0.8) : F.P.clone().addScaledVector(F.fwd, 1000);
   const dA = A.obj.position.distanceTo(F.P); F.v = aliveA ? THREE.MathUtils.clamp(A.v + (dA - 350) * 0.5, 150, t < 6 ? 260 : 360) : Math.max(160, F.v - dt * 20);
@@ -257,9 +272,14 @@ function tourFight(dt) { const F = TOUR.fight; if (!F) return; F.t += dt; const 
     if (aliveB && (F.wGunT -= dt) < 0) { const to = _trv1.copy(B.obj.position).sub(F.wP); if (to.length() < 1300 && to.angleTo(F.wF) < 6 * D2R) { F.wGunT = 0.22; shoot('gun', F.wP.clone().addScaledVector(F.wF, 8), to.normalize(), W.vel, W); } } }
   const wPrev = W.obj.position.clone(); W.obj.position.copy(F.wP); _trm.lookAt(_trv3.set(0, 0, 0), F.wF, _trv2.set(0, 1, 0)); _trq1.setFromRotationMatrix(_trm); W.obj.quaternion.slerp(_trq1, 1 - Math.exp(-dt * 5)); if (dt > 0) W.vel.copy(F.wP).sub(wPrev).multiplyScalar(1 / dt);
   if (aliveB && t > TOUR_FIGHT.killB) kill(B, 'ai');
-  if (B.dead && !F.saidB) { F.saidB = true; setTimeout(() => TOUR.speak('two', 'Splash two. The last one is running.'), F.saidA && t - F.tA < 3 ? 2500 : 0); }
+  if (B.dead && !F.saidB) { F.saidB = true; setTimeout(() => TOUR.speak('two', 'Splash two. Rejoining on your right.'), F.saidA && t - F.tA < 3 ? 2500 : 0); }
   if (A.dead && F.tA == null) F.tA = t;
   if (TOUR.t >= TOUR.T - 0.05) tourCleanFight(); }
+// on the pad: the ship holds still in the clamps while the crew works (10_world_life_crew.js runs the carts; 12_zzzzzzzzzzzmini.js bills the credits)
+function tourService(dt) { const rest = _trv1.copy(BAY.pad()); rest.y += 2.6; const k = dt > 0 ? Math.min(1, dt * 1.5) : 1; TOUR.p.lerp(rest, TOUR.t < 0.05 && dt === 0 ? 1 : k); TOUR.q.slerp(DOCK_Q, k);   /* settle onto the clamps at the game's own rest height, so the carts sit in view */ S.boost = Math.min(1, S.boost); if (SVC.bill && !SVC.bill.said && TOUR.t < 28) SVC.bill.t = clockT; }   /* one bill at the end, after the carts finish */
+function tourBill() { const B = SVC.bill, parts = []; if (!B) return 'In the full game, every missile and every repair costs credits.';
+  if (B.mslN) parts.push((B.mslN > 1 ? B.mslN + ' missiles, ' : 'one missile, ') + B.msl + ' credits'); if (B.hull) parts.push('hull repair, ' + B.hull); if (B.fee) parts.push('the bay fee, ' + B.fee);
+  return 'Here comes the bill: ' + parts.join('; ') + '. In the full game you earn those credits with bounties and salvage.'; }
 // the HUD glass: the stop's name at the top, the line being spoken at the bottom
 function tourHud() { if (!TOUR.run && TOUR.began) return; const g = hudG; g.save(); g.textAlign = 'center';
   if (TOUR.leg && TOUR.alpha < 0.9) { g.fillStyle = '#9fdcff'; g.font = '700 30px Oxanium, sans-serif'; g.fillText(TOUR.done ? 'TOUR COMPLETE' : TOUR.leg.title, 512, 150); g.font = '600 20px Oxanium, sans-serif'; g.fillStyle = '#6f9fbf';
