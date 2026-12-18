@@ -12,32 +12,65 @@ const RING_GLSL = `float ringA(float r){ float t = (r - ${RING_IN}.0) / (${RING_
   return clamp(b*0.75*(1.0-gap)*smoothstep(0.0,0.05,t)*smoothstep(1.0,0.9,t), 0.0, 0.92); }`;
 const LOGV = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOGF = '#include <logdepthbuf_pars_fragment>\n';
 const planetMat = new THREE.ShaderMaterial({
-  uniforms: { uSun: { value: SUN }, uAxis: { value: AXIS }, uC: { value: new THREE.Vector3() }, uT: { value: 0 } },
+  uniforms: { uSun: { value: SUN }, uAxis: { value: AXIS }, uC: { value: new THREE.Vector3() }, uT: { value: 0 }, uSeason: { value: 0 }, uStorm: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 1, 0, 0)) }, uStormS: { value: [0, 0, 0, 0] } },
   vertexShader: LOGV + `varying vec3 vW; varying vec3 vN; varying vec3 vO;
     void main(){ vO = normalize(position); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal);
       gl_Position = projectionMatrix*viewMatrix*w;
       #include <logdepthbuf_vertex>
     }`,
-  fragmentShader: LOGF + NOISE_GLSL + RING_GLSL + `varying vec3 vW; varying vec3 vN; varying vec3 vO; uniform vec3 uSun; uniform vec3 uAxis; uniform vec3 uC; uniform float uT;
+  fragmentShader: LOGF + NOISE_GLSL + RING_GLSL + `varying vec3 vW; varying vec3 vN; varying vec3 vO; uniform vec3 uSun; uniform vec3 uAxis; uniform vec3 uC; uniform float uT; uniform float uSeason; uniform vec4 uStorm[4]; uniform float uStormS[4];
     void main(){
       #include <logdepthbuf_fragment>
       vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
       float h = fbm(vO*3.1) + 0.5*fbm(vO*11.0+4.0) - 0.42;
       float land = smoothstep(0.30, 0.37, h + (fbm(vO*90.0)-0.5)*0.03);
       float lat = abs(vO.y);
+      float sg = uSeason * (vO.y > 0.0 ? 1.0 : -1.0);   // CD seasons: see the ice cap below
       vec3 sea = mix(vec3(0.004,0.014,0.03), vec3(0.012,0.04,0.06), smoothstep(0.2,0.3,h));
       float rough = fbm(vO*40.0+2.0);
       vec3 ground = mix(vec3(0.16,0.13,0.08), vec3(0.07,0.09,0.05), smoothstep(0.4,0.65,fbm(vO*7.0+9.0)));
       ground = mix(ground, vec3(0.24,0.21,0.16), smoothstep(0.45,0.8,h + (rough-0.5)*0.2)) * (0.7+0.6*rough);
       ground = mix(ground, vec3(0.05,0.07,0.035), smoothstep(0.55,0.75,fbm(vO*25.0+3.0))*0.6);
+      // CD (Tov 18 Dec, "mountain ranges with snow caps?", "Yes"): ridged ranges on the highlands, grey rock on the crests and brown slopes below, snow
+      // along the highest ridgelines; the snow line falls toward the poles and drops lower in each hemisphere's winter (sg)
+      float rg2 = 1.0 - abs(2.0*vnoise(vO*61.0+2.0) - 1.0), chain = 1.0 - abs(2.0*vnoise(vO*vec3(5.0,6.0,5.0)+21.0) - 1.0);
+      float mtn = smoothstep(0.8, 0.94, chain)*smoothstep(0.34, 0.4, h)*land;      // long chains that wind across the continents, clear of the coasts
+      float ridge = 0.0, rw = 1.0, ra = 0.55; vec3 rp = vO*28.0 + 5.0 + (rough-0.5)*0.6;   // ridged noise, four octaves: crests that branch into spurs
+      for (int i = 0; i < 4; i++) { float r = 1.0 - abs(2.0*vnoise(rp) - 1.0); r = pow(r, 8.0); ridge += r*rw*ra; rw = 0.5 + 0.5*r; rp = rp*2.17 + vec3(3.1, 7.7, 1.3); ra *= 0.62; }
+      ridge = clamp(ridge*1.4, 0.0, 1.0);
+      ground = mix(ground, mix(vec3(0.07,0.06,0.05), vec3(0.31,0.30,0.29), smoothstep(0.1, 0.8, ridge))*(0.75+0.5*rough), mtn*0.9);
+      float snowLine = 0.5 - 0.25*smoothstep(0.15, 0.8, lat) - 4.0*sg;
+      float snow = 0.9*smoothstep(snowLine, snowLine + 0.25, mtn*ridge + (rough-0.5)*0.06);
       // CB (Tov, CA flight: "ice caps for the planet"): a cap over each pole, on sea and land alike, with a ragged edge and loose pack ice on the sea below it
       // CD (Tov 18 Dec, of the CC cap: "Cap looks pretty big. Can we shrink it down some?"): edge moved 0.13 poleward, about half the area it had
-      float ice = smoothstep(0.89, 0.94, lat + h*0.10 + (rough-0.5)*0.06);
-      ice = max(ice, 0.6*smoothstep(0.58,0.66,rough)*smoothstep(0.82,0.89,lat)*(1.0-land));
+      // CD (Tov 18 Dec: seasons, "Yes"): each cap creeps out in its winter and pulls back in its summer, the two poles opposite; uSeason is the north's
+      // growth (+ in northern winter), so the edge moves 0.03 either way and a cap's area swings about 2 to 1, as Earth's Arctic sea ice does
+      float ice = smoothstep(0.89 - sg, 0.94 - sg, lat + h*0.10 + (rough-0.5)*0.06);
+      ice = max(ice, 0.6*smoothstep(0.58,0.66,rough)*smoothstep(0.82 - sg,0.89 - sg,lat)*(1.0-land));
       vec3 alb = mix(sea, ground, land);
+      // CD (Tov 18 Dec, "on the day side? Do any of those show?"): by day a city shows as a faint grey-brown smudge on the ground, no lights, no roads
+      float cityN = smoothstep(0.62,0.78, fbm(vO*60.0))*smoothstep(0.35,0.5,h)*land;
+      alb = mix(alb, vec3(0.20,0.18,0.15)*(0.8+0.4*rough), cityN*0.5);
+      alb = mix(alb, vec3(0.80,0.83,0.87)*(0.85+0.25*rg2), snow*land);
       alb = mix(alb, vec3(0.74,0.80,0.86)*(0.82+0.3*rough), ice); land = max(land, ice);
-      vec3 cp = vO*4.0 + vec3(uT*0.002, 0.0, 0.0);
-      float cl = smoothstep(0.5, 0.85, fbm(cp + vec3(fbm(cp*2.0), fbm(cp*2.3+5.0), 0.0)*0.9)) * 0.8 * (0.6 + 0.4*fbm(cp*6.0));
+      // CD weather (Tov 18 Dec, "Yes, for the whole planet"). No extra noise calls: the CC cloud noise is sampled through a moved and twisted point.
+      // Bands: the tropics drift one way and the middle latitudes the other, and the pattern is stretched east-west. Climate: a cloudy belt at the
+      // equator, clearer dry belts near 25 deg, a stormy front near 50 deg, more cloud over the winter pole. Storms: four systems from JS (SKYWX), each
+      // twisting the cloud into spiral arms round a clear eye, thicker cloud, and lightning in the eyewall on the night side.
+      vec3 q = vO; float ba = uT*0.00015*(1.0 - 4.0*q.y*q.y), cb = cos(ba), sb = sin(ba); q = vec3(cb*q.x - sb*q.z, q.y, sb*q.x + cb*q.z);
+      float sto = 0.0, eye = 0.0, bolt = 0.0, arm = 0.0;
+      for (int i = 0; i < 4; i++) { float st = uStormS[i]; vec4 sm = uStorm[i]; float r = 1.0 - dot(vO, sm.xyz);
+        if (st > 0.0 && r < sm.w) { float u = sqrt(r/sm.w), a = st*8.0*(1.0-u)*(1.0-u)*(sm.y > 0.0 ? 1.0 : -1.0), ca = cos(a);
+          q = q*ca + cross(sm.xyz, q)*sin(a) + sm.xyz*dot(sm.xyz, q)*(1.0-ca);
+          vec3 t1 = normalize(cross(sm.xyz, vec3(0.0, 0.0, 1.0))), t2 = cross(sm.xyz, t1); float ph = atan(dot(vO, t2), dot(vO, t1));
+          arm = max(arm, st*smoothstep(1.0, 0.5, u)*(0.5 + 0.5*sin(2.0*ph + (sm.y > 0.0 ? 1.0 : -1.0)*16.0*u)));   // two spiral arms
+          sto = max(sto, st*smoothstep(1.0, 0.35, u)); eye = max(eye, st*smoothstep(0.11, 0.05, u));
+          bolt = max(bolt, st*smoothstep(0.08,0.16,u)*smoothstep(0.55,0.3,u)*step(0.9, hash3(vec3(floor(uT*5.0), float(i), floor(u*6.0)))) ); } }
+      vec3 cp = q*vec3(4.0, 5.5, 4.0) + vec3(uT*0.002, 0.0, 0.0);
+      float winter = max(sg, 0.0)/0.03*smoothstep(0.68, 0.9, lat);
+      float c0 = 0.5 - 0.08*smoothstep(0.2, 0.0, lat) + 0.07*exp(-pow((lat-0.42)/0.11, 2.0)) - 0.05*exp(-pow((lat-0.75)/0.08, 2.0)) - 0.04*winter - 0.12*sto - 0.3*arm + 0.12*(sto - arm);
+      float cl = smoothstep(c0, c0 + 0.35, fbm(cp + vec3(fbm(cp*2.0), fbm(cp*2.3+5.0), 0.0)*0.9)) * (0.8 + 0.15*sto) * (0.6 + 0.4*fbm(cp*6.0));
+      cl *= 1.0 - 0.95*eye;
       float ndl = dot(n, uSun), lit = smoothstep(-0.05, 0.25, ndl);
       // ring shadow on the planet: march toward the sun to the ring plane
       vec3 p = vW - uC; float dn = dot(uSun, uAxis); float rs = 1.0;
@@ -46,8 +79,13 @@ const planetMat = new THREE.ShaderMaterial({
       float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 60.0)*(1.0-land)*(1.0-cl)*0.6;
       col = col*max(ndl,0.0)*1.25*rs + spec*rs*lit;
       float night = (1.0 - smoothstep(-0.15, 0.05, ndl));
-      float city = land*(1.0-ice)*(1.0-cl)*smoothstep(0.62,0.78, fbm(vO*60.0))*smoothstep(0.35,0.5,h);
-      col += vec3(1.0,0.72,0.35)*city*night*0.9;
+      float city = (1.0-ice)*(1.0-cl)*cityN;
+      // CD (Tov 18 Dec, highways at night, "Yes, please"): faint lit threads that wind between the cities in the settled regions. Each is the 0.5 contour
+      // of a one-octave noise, drawn about 1.5 pixels wide at any range and faded out when the planet is too far for a thread to read
+      float reg = smoothstep(0.55, 0.75, vnoise(vO*14.0+7.0))*smoothstep(0.33, 0.45, h)*land*(1.0-ice)*(1.0-cl);
+      float r1 = vnoise(vO*vec3(9.0,13.0,9.0)+3.0) - 0.5, r2 = vnoise(vO*vec3(13.0,8.0,11.0)+11.0) - 0.5, w1 = fwidth(r1), w2 = fwidth(r2);
+      float hw = max(1.0 - smoothstep(0.0, 1.2*w1, abs(r1)), 1.0 - smoothstep(0.0, 1.2*w2, abs(r2))) * smoothstep(0.03, 0.008, max(w1, w2)) * reg;
+      col += vec3(1.0,0.72,0.35)*(city*0.9 + hw*0.16)*night + vec3(0.55,0.65,1.0)*bolt*cl*night*1.4;
       col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       col += vec3(0.22,0.42,0.8)*fr*smoothstep(-0.25,0.35,ndl)*0.5;
@@ -170,7 +208,24 @@ function moonCarry(p, k) { if (!ORB.cOn || k <= 0) return p; _mc.copy(p).sub(ORB
 function sunLitAt(p) { _mv.copy(p).sub(PC); const b = _mv.dot(SUN); if (b > 0) return 1; const q = Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
   return THREE.MathUtils.smoothstep(q, PR + 300, PR + 5000); }
 const SUN_COL = new THREE.Color(0xfff1dc), SUN_DUSK = new THREE.Color(0xff9a5a);
-function updatePlanet(t) { planetMat.uniforms.uT.value = t; planet.getWorldPosition(_pc); planetMat.uniforms.uC.value.copy(_pc); ring.material.uniforms.uC.value.copy(_pc);
+// CD: Gilad's seasons. A Gilad year is an Earth year and its calendar is the laptop's, so the caps match the date you fly: the north cap is at its largest
+// in mid-March and smallest in mid-September (as the Arctic's sea ice is), the south the other way round. ?season=N sets the day of the year for a test.
+const SEASON = { amp: 0.03, peak: 72, day: Q.has('season') ? +Q.get('season') : (Date.now() - new Date(new Date().getFullYear(), 0, 1)) / 864e5 };
+SEASON.at = d => SEASON.amp * Math.cos(2 * Math.PI * (d - SEASON.peak) / 365.25);
+SEASON.say = () => { const g = SEASON.at(SEASON.day) / SEASON.amp; return g > 0.5 ? 'northern winter: north cap large, south cap small' : g < -0.5 ? 'northern summer: north cap small, south cap large' : 'between seasons: caps near middle size'; };
+// CD: Gilad's storm systems, four at a time, a pure function of the clock so a replay sees the same weather. Slots 0 and 1 are tropical storms (small,
+// tight, from 8 to 28 deg, drifting west and curving poleward, 2.5 h lives); 2 and 3 are mid-latitude lows (broad, loose, 35 to 60 deg, drifting east,
+// 3.5 h lives). Each grows, peaks halfway and fades, then the slot starts a new storm somewhere else. The date seeds them, so each day's sky differs.
+const SKYWX = { life: [9000, 9000, 12600, 12600], off: [0, 4500, 2000, 8300], seed: Math.floor(SEASON.day) * 86400,
+  rnd: (k, i, j) => { const x = Math.sin(k * 12.9898 + i * 78.233 + j * 37.719) * 43758.5453; return x - Math.floor(x); },
+  list: [0, 1, 2, 3].map(() => ({ lat: 0, lon: 0, s: 0, deg: 0 })) };
+function skyWx(t) { const U = planetMat.uniforms;
+  for (let i = 0; i < 4; i++) { const L = SKYWX.life[i], T = t + SKYWX.seed + SKYWX.off[i], k = Math.floor(T / L), f = T / L - k, trop = i < 2, R = SKYWX.rnd;
+    const hemi = R(k, i, 1) < 0.5 ? -1 : 1, lat0 = trop ? 0.14 + 0.35 * R(k, i, 2) : 0.61 + 0.43 * R(k, i, 2), lon0 = 6.283 * R(k, i, 3);
+    const lat = hemi * (lat0 + (trop ? 0.2 : 0.1) * f * f), lon = lon0 + (trop ? -0.35 : 0.5) * f, ang = (trop ? 0.28 + 0.1 * R(k, i, 4) : 0.4 + 0.12 * R(k, i, 4)) * (0.7 + 0.3 * Math.sin(Math.PI * f));
+    const s = Math.pow(Math.sin(Math.PI * f), 0.7) * (trop ? 1 : 0.55), w = SKYWX.list[i]; w.lat = lat; w.lon = lon; w.s = s; w.deg = ang * 57.3;
+    U.uStorm.value[i].set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon), 1 - Math.cos(ang)); U.uStormS.value[i] = s; } }
+function updatePlanet(t) { planetMat.uniforms.uT.value = t; planetMat.uniforms.uSeason.value = SEASON.at(SEASON.day + (t + ORB.at) / 86400); skyWx(t + ORB.at); planet.getWorldPosition(_pc); planetMat.uniforms.uC.value.copy(_pc); ring.material.uniforms.uC.value.copy(_pc);
   ORB.t = t + ORB.at; const w = ORB.per > 0 ? 2 * Math.PI / ORB.per : 0; ORB.ang = w * ORB.t;
   ORB.R.setFromAxisAngle(ORB.N, ORB.ang); ORB.Ri.copy(ORB.R).invert();
   SUN.copy(ORB.SUN0).applyQuaternion(ORB.R);                                       // every shader and the EW code hold this same vector
