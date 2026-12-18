@@ -15,7 +15,7 @@ const RING = { C: 200, H: 300, R: 2000, MAX: 2400, cell: '', rocks: [], carry: 0
   RING.mesh.count = 0; RING.mesh.frustumCulled = false;   /* stays visible at count 0, so the shader warm-up compiles it before the flight */ world.add(RING.mesh); }
 const _rq = new THREE.Quaternion(), _rqi = new THREE.Quaternion(), _rl = new THREE.Vector3(), _rv = new THREE.Vector3(), _rm = new THREE.Matrix4(), _rs = new THREE.Vector3(), _rr = new THREE.Quaternion(), _re = new THREE.Euler();
 const rHash = (a, b, c, s) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
-// how thick the ring is at a radius from Gilad's centre, 0 to 1: the same bands and gaps the painted ring shows
+// how thick the ring is at a radius from Yerushalayim's centre, 0 to 1: the same bands and gaps the painted ring shows
 function ringDens(r) { const t = (r - RING_IN) / (RING_OUT - RING_IN); if (t < 0 || t > 1) return 0; const ss = THREE.MathUtils.smoothstep;
   const gap = Math.max(0, 1 - Math.abs(t - 0.58) / 0.012) + Math.max(0, 1 - Math.abs(t - 0.81) / 0.02) * 0.8;
   return clamp(ss(t, 0, 0.05) * (1 - ss(t, 0.9, 1)) * (1 - gap) * (0.6 + 0.4 * Math.sin(t * 57) * Math.sin(t * 13)), 0, 1); }
@@ -29,7 +29,7 @@ function ringBuild(ci, cj, ck) { const C = RING.C, n = Math.ceil(RING.R / C); RI
         RING.rocks.push({ p: new THREE.Vector3(x, y, z), r }); RING.mesh.setMatrixAt(k++, _rm.compose(_rl.set(x, y, z), _rr, _rs)); } } }
   RING.mesh.count = k; RING.mesh.instanceMatrix.needsUpdate = true; RING.n = k; }
 function updateRings(dt) {
-  _rq.copy(ring.quaternion); _rqi.copy(_rq).invert(); _rl.copy(S.pos).sub(PC).applyQuaternion(_rqi);   // you, in the ring's own frame (z along Gilad's pole)
+  _rq.copy(ring.quaternion); _rqi.copy(_rq).invert(); _rl.copy(S.pos).sub(PC).applyQuaternion(_rqi);   // you, in the ring's own frame (z along Yerushalayim's pole)
   RING.h = _rl.z; RING.r = Math.hypot(_rl.x, _rl.y); RING.dens = ringDens(RING.r);
   // ride with the ring inside its layer: turn your position, heading and velocity about Shilo's orbit pole by the angle the ring turned this frame
   const band = THREE.MathUtils.smoothstep(RING.r, RING_IN - 4000, RING_IN) * (1 - THREE.MathUtils.smoothstep(RING.r, RING_OUT, RING_OUT + 4000));
@@ -50,9 +50,9 @@ function updateRings(dt) {
     _rl.copy(S.pos).sub(PC).applyQuaternion(_rqi); }
   if (RING.dens > 0.2 && Math.abs(RING.h) < RING.H + 200 && S.vel.length() > 400 && clockT - RING.warnT > 8) { RING.warnT = clockT; say('Ring debris. Slow down.'); }
 }
-// log lines for the debrief: when Shilo's sun sets and rises, when you go into and out of Gilad's shadow, the rings and the moon's ride-along zone
+// log lines for the debrief: when Shilo's sun sets and rises, when you go into and out of Yerushalayim's shadow, the rings and the moon's ride-along zone
 const SKY = { night: null, shade: null, ring: null, moon: null };
 function skyLog() { const per = ORB.per / 60; if (per > 0) { const m = ((ORB.t / 60) % per + per) % per, n = m >= ORB.inM && m < ORB.outM; if (SKY.night !== null && n !== SKY.night) log('SKY ' + (n ? 'sunset' : 'sunrise') + ' at Shilo'); SKY.night = n; }
-  const sh = ORB.lit < 0.5; if (SKY.shade !== null && sh !== SKY.shade) log('SKY you ' + (sh ? 'entered' : 'left') + ' Gilad\'s shadow, ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(0) + ' km from Shilo'); SKY.shade = sh;
-  const rg = RING.n > 0 && Math.abs(RING.h) < RING.H + 500; if (SKY.ring !== null && rg !== SKY.ring) log('SKY you ' + (rg ? 'entered' : 'left') + ' the ring rocks at ' + (RING.r / 1000).toFixed(0) + ' km from Gilad, ' + RING.n + ' rocks round you, ' + Math.round(S.vel.length()) + ' m/s'); SKY.ring = rg;
+  const sh = ORB.lit < 0.5; if (SKY.shade !== null && sh !== SKY.shade) log('SKY you ' + (sh ? 'entered' : 'left') + ' Yerushalayim\'s shadow, ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(0) + ' km from Shilo'); SKY.shade = sh;
+  const rg = RING.n > 0 && Math.abs(RING.h) < RING.H + 500; if (SKY.ring !== null && rg !== SKY.ring) log('SKY you ' + (rg ? 'entered' : 'left') + ' the ring rocks at ' + (RING.r / 1000).toFixed(0) + ' km from Yerushalayim, ' + RING.n + ' rocks round you, ' + Math.round(S.vel.length()) + ' m/s'); SKY.ring = rg;
   const mo = ORB.carry > 0.5; if (SKY.moon !== null && mo !== SKY.moon) log('SKY you ' + (mo ? 'are riding with the moon' : 'left the moon\'s ride-along zone') + ', ' + Math.round(ORB.moonD / 1000) + ' km off its surface'); SKY.moon = mo; }

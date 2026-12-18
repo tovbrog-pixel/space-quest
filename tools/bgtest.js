@@ -1,4 +1,4 @@
-// Build BT: backdrop clutter. A raider looks at you against space, Gilad's day and night sides, the sun, the rings and home; checks the
+// Build BT: backdrop clutter. A raider looks at you against space, Yerushalayim's day and night sides, the sun, the rings and home; checks the
 // share of each sensor's range, which sensor finds you, shadow cooling, sun glare on your own EO/IR head, and ?nobg. node tools/bgtest.js
 const { chromium } = require('playwright'); const path = require('path');
 (async () => { const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -29,9 +29,9 @@ const { chromium } = require('playwright'); const path = require('path');
     const tag = q ? '[nobg] ' : ''; for (const [k, v] of Object.entries(R)) console.log('     ' + tag + k.padEnd(16), JSON.stringify(v));
     if (!q) {
       ok(R.space.key === 'SPACE' && R.space.r === 1 && R.space.i === 1, 'space behind you: full ranges');
-      ok(R.giladDayPulse.key === 'GILAD DAY' && R.giladDayPulse.r === 0.45 && R.giladDayPulse.i < 1, 'Gilad day side behind you: pulsed radar x0.45, heat x' + R.giladDayPulse.i);
-      ok(R.giladDayDoppler.r === 0.9, 'Gilad day side, Doppler radar x0.9');
-      ok(R.giladNight.key === 'GILAD NIGHT' && R.giladNight.i > 1 && R.giladNight.lit < 0.5 && R.giladNight.o < 0.5, 'Gilad night side, you in shadow: heat x' + R.giladNight.i + ', sight x' + R.giladNight.o);
+      ok(R.giladDayPulse.key === 'YERUSHALAYIM DAY' && R.giladDayPulse.r === 0.45 && R.giladDayPulse.i < 1, 'Yerushalayim day side behind you: pulsed radar x0.45, heat x' + R.giladDayPulse.i);
+      ok(R.giladDayDoppler.r === 0.9, 'Yerushalayim day side, Doppler radar x0.9');
+      ok(R.giladNight.key === 'YERUSHALAYIM NIGHT' && R.giladNight.i > 1 && R.giladNight.lit < 0.5 && R.giladNight.o < 0.5, 'Yerushalayim night side, you in shadow: heat x' + R.giladNight.i + ', sight x' + R.giladNight.o);
       ok(R.sun.key === 'SUN' && R.sun.i === 0 && R.sun.eo === 0, 'sun behind you: heat and sight blind, radar x' + R.sun.r);
       ok(R.rings.key === 'RINGS' && R.rings.r < 1, 'rings behind you: radar x' + R.rings.r);
       ok(R.inRocks.r < R.space.r, 'among the ring rocks: radar x' + R.inRocks.r);

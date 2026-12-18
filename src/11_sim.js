@@ -6,7 +6,7 @@ const START = [
   { id: 'arm', name: 'Benayahu at the docking arm', pos: [2350, -560, 420], look: [2162, -768, 0], thr: 0.1 },
   { id: 'bs', name: 'Beside the Yehoshua', pos: [800, 1650, -4700], look: [2600, 1500, -5400], thr: 0.4 },
   { id: 'gate', name: 'Lane gate one', pos: [LANE_S.x - LANE_D.x * 1500, LANE_S.y - LANE_D.y * 1500 + 60, LANE_S.z - LANE_D.z * 1500], look: [LANE_S.x, LANE_S.y, LANE_S.z], thr: 0.5 },
-  { id: 'gilad', name: 'Above Gilad, lane end', pos: [LANE_E.x, LANE_E.y, LANE_E.z], look: [PC.x, PC.y, PC.z], thr: 0.4 } ];
+  { id: 'gilad', name: 'Above Yerushalayim, lane end', pos: [LANE_E.x, LANE_E.y, LANE_E.z], look: [PC.x, PC.y, PC.z], thr: 0.4 } ];
 // VR resolution: the share of Link's requested picture size the game draws, per side. 0.75 since 7 Dec 2026: at 100% (4160 x 2096) the RTX 4060 drew about 30 frames a second.
 let vrRes = (() => { try { const v = +localStorage.getItem('shofarVRres'); return [1, 0.88, 0.75, 0.5].includes(v) ? v : 0.88; } catch (e) { return 0.88; } })();   /* BX: 88% matches the Quest 3S panel; the headset buffer at 100% holds 24% more pixels than the panel shows */
 let pitchInv = (() => { try { return localStorage.getItem('shofarInv') === '1'; } catch (e) { return false; } })();   /* INVERT PITCH, right stick only */
@@ -373,7 +373,7 @@ function flight(dt) {
     S.lane.t += dt; const sp = Math.min(3000, S.spd + dt * 600); S.spd = sp; _qq.setFromUnitVectors(FWD, LANE_D); S.q.slerp(_qq, 1 - Math.exp(-dt * 2.5));
     S.vel.copy(LANE_D).multiplyScalar(sp); S.pos.addScaledVector(S.vel, dt);
     const along = S.pos.clone().sub(LANE_S).dot(LANE_D); _sp.copy(LANE_S).addScaledVector(LANE_D, along); S.pos.lerp(_sp, 1 - Math.exp(-dt * 1.5));
-    if (along > LANE_LEN * 0.97) { S.lane = null; S.spd = 400; say('Lane exit. Gilad below.'); radioId('laneOut'); sound.cue('laneOut'); }
+    if (along > LANE_LEN * 0.97) { S.lane = null; S.spd = 400; say('Lane exit. Yerushalayim below.'); radioId('laneOut'); sound.cue('laneOut'); }
     return; }
   const rateP = 1.15, rateY = 0.55, rateR = 2.3, cruiseLimit = S.cruise > 0.5 ? 0.35 : S.coast ? COAST.gyro : 1;
   _w.set(input.pitch * rateP * cruiseLimit, -input.yaw * rateY * cruiseLimit, -input.roll * rateR * cruiseLimit);

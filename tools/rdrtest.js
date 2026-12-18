@@ -1,4 +1,4 @@
-// Build BW: your radar's PULSED / DOPPLER modes. Puts a raider in front of Gilad, in plain space, beaming you and parked, and checks the share
+// Build BW: your radar's PULSED / DOPPLER modes. Puts a raider in front of Yerushalayim, in plain space, beaming you and parked, and checks the share
 // of your 40 km radar range each mode keeps, the tracks source on the plot, the raiders' reading of your mode (crank and dive), voice phrases,
 // the RADAR tile's mode box, Shift+E, and a short live raid with no page errors. node tools/rdrtest.js
 const { chromium } = require('playwright'); const path = require('path');
@@ -13,7 +13,7 @@ const { chromium } = require('playwright'); const path = require('path');
       e.obj.position.copy(them); e.obj.updateMatrixWorld(true); e.vel.copy(vel); RDR.mode = mode; RDR.c.clear(); RDR.h.clear(); clockT += 1; TRK.t = -99;
       const rel = them.clone().sub(me), d = rel.length(), F = rdrFactor(c, rel, d), row = tracks().find(r => r.c === c);
       out[name] = { key: F.key, f: +F.f.toFixed(2), notch: F.notch, vr: Math.round(F.vr), d: Math.round(d), src: row ? row.src : null }; };
-    // over Gilad's day side, looking down at a raider 25 km below you: Gilad behind it
+    // over Yerushalayim's day side, looking down at a raider 25 km below you: Yerushalayim behind it
     const hi = PC.clone().addScaledVector(n, PR + 60000), low = hi.clone().addScaledVector(n, -25000), side = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)).normalize();
     put('giladPulseClosing', hi, low, n.clone().multiplyScalar(150), 'pulse');
     put('giladDopClosing', hi, low, n.clone().multiplyScalar(150), 'doppler');
@@ -35,7 +35,7 @@ const { chromium } = require('playwright'); const path = require('path');
       e.xp = 0.9; e._rdrDone = null; e._rdrT = { mode: 'doppler', t: clockT - 30, said: true }; RDR.mode = 'doppler'; out.pressIn = rdrTac(e, want, 190) === null && !!e._rdrDone.doppler; }
     return JSON.stringify(out); })()`));
   for (const [k, v] of Object.entries(R)) console.log('     ' + k.padEnd(18), JSON.stringify(v));
-  ok(R.giladPulseClosing.key.startsWith('GILAD') && R.giladPulseClosing.f === 0.45 && R.giladPulseClosing.src !== 'RDR', 'pulsed, Gilad behind the raider at 25 km: x0.45 (18 km), off your radar (' + R.giladPulseClosing.src + ')');
+  ok(R.giladPulseClosing.key.startsWith('YERUSHALAYIM') && R.giladPulseClosing.f === 0.45 && R.giladPulseClosing.src !== 'RDR', 'pulsed, Yerushalayim behind the raider at 25 km: x0.45 (18 km), off your radar (' + R.giladPulseClosing.src + ')');
   ok(R.giladDopClosing.f === 0.9 && R.giladDopClosing.src === 'RDR', 'Doppler, same raider closing at 150 m/s: x0.9, on your radar');
   ok(R.giladDopBeam.notch && R.giladDopBeam.f < 0.3 && R.giladDopBeam.src !== 'RDR', 'Doppler, raider beaming you: in the notch, x' + R.giladDopBeam.f);
   ok(R.spacePulseParked.f === 1 && R.spacePulseParked.src === 'RDR', 'pulsed, parked raider in plain space: full range');
@@ -44,7 +44,7 @@ const { chromium } = require('playwright'); const path = require('path');
   ok(R.spaceDopBeam.f === 0.25, 'Doppler, raider beaming in plain space: x0.25');
   ok(R.bigDop != null && R.bigDop >= 0.5, 'big ship parked, Doppler: x' + R.bigDop + ' (size lifts it)');
   ok(R.crank != null && R.crank > 0 && R.crank < 0.2, 'veteran against Doppler cranks: closing share ' + R.crank + ' of its speed');
-  ok(R.dive != null && R.dive > R.diveBase, 'veteran against pulsed slides toward Gilad: ' + R.dive + ' toward Gilad against ' + R.diveBase + ' flying straight in');
+  ok(R.dive != null && R.dive > R.diveBase, 'veteran against pulsed slides toward Yerushalayim: ' + R.dive + ' toward Yerushalayim against ' + R.diveBase + ' flying straight in');
   ok(R.rookie, 'a rookie does not read your mode');
   ok(R.pressIn, 'after its crank time the raider presses in');
   // voice phrases

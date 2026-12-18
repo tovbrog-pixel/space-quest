@@ -7,7 +7,7 @@
 const WH = { state: 'none', worker: null, err: '', ms: 0, n: 0, job: 0, cb: {} };
 // BK (Tov 12 Dec: "a better job of recognizing shofar"): the hint never held the word Shofar, so Whisper spelled what it heard ("so far two", "show far 2").
 // With it in the hint, 18 of 28 synthetic test calls came back spelled Shofar against 0 of 28 before; the sound-alike list in 12_zcrew.js (PW_SOUND) catches the rest.
-const WH_PROMPT = 'Computer, radar on. Shilo Control, Shofar One, request docking. Shofar Two, join on me. Shofar Two, cover me. Track nearest threat. Jam link. Comms on. Radar passive. Open guide. Activate jammer. Show hostile. Tick row 4.';
+const WH_PROMPT = 'Computer, radar on. Shilo Control, Shofar One, request docking. Shofar Two, join on me. Shofar Two, cover me. Track nearest threat. Jam link. Comms on. Radar passive. Yerushalayim Approach. Open guide. Activate jammer. Show hostile. Tick row 4.';
 const WH_WORKER = `
 let mem, ex; const dec = new TextDecoder();
 const W = { fd_close: () => 0, fd_fdstat_get: () => 0, fd_seek: () => 0, sched_yield: () => 0, proc_exit: c => { throw new Error('exit ' + c); },

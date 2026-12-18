@@ -1,12 +1,12 @@
 // ===== BACKDROP CLUTTER (build BT, 13 Dec 2026) =====
 // Tov approved on 13 Dec: every enemy sensor checks what sits behind you along its line of sight, and each kind of background helps some sensors
-// and hurts others, so the pilot picks a backdrop to suit the threat, the way F-117A pilots picked valleys. Needs BS's moving sun, Gilad's shadow,
+// and hurts others, so the pilot picks a backdrop to suit the threat, the way F-117A pilots picked valleys. Needs BS's moving sun, Yerushalayim's shadow,
 // the moon and the rings. All numbers sit in EW_BG and are first pass: combat design has not started. ?nobg turns the whole layer off.
-// Radar: Gilad's ground return swamps a pulsed radar looking down at you; a Doppler radar still sees you if you move along its line of sight.
+// Radar: Yerushalayim's ground return swamps a pulsed radar looking down at you; a Doppler radar still sees you if you move along its line of sight.
 //   Ring returns fill the picture; inside the ring rocks you hide in them. A radar pointed near the sun hears its noise. The fleet's own radars,
 //   link and radio crowd the band near Shilo and Yehoshua.
 // Heat and sight: an IR or EO sensor looking within a few degrees of the sun is blind. A lit planet or moon behind you hides your heat and your
-//   hull; a dark one makes your plume pop and hides your hull unless the sun is on it. In Gilad's shadow your hull is dark (and cools faster:
+//   hull; a dark one makes your plume pop and hides your hull unless the sun is on it. In Yerushalayim's shadow your hull is dark (and cools faster:
 //   12_zzheat.js). Station lights and glints near home give false targets.
 const EW_BG = { on: !Q.has('nobg'),
   rdr: { groundPulse: 0.45, groundDoppler: 0.9, moonPulse: 0.6, moonDoppler: 0.95, ring: 0.5, sunDeg: 5, sun: 0.6, inRing: 0.6, home: 0.85 },
@@ -22,14 +22,14 @@ function ewBgFrom(v, kind) { const B = { key: 'SPACE', r: 1, i: 1, o: 1, f: 1, h
   if (!EW_BG.on || S.docked) return B; const G = EW_BG, u = _bgu.copy(S.pos).sub(v); if (u.lengthSq() < 1) return B; u.normalize();
   const tp = bgSphere(S.pos, u, PC, PR * 1.03), tm = bgSphere(S.pos, u, ORB.moon, MOON_R); let body = null, lit = 0;
   if (tp < Infinity || tm < Infinity) { const isP = tp <= tm, t = isP ? tp : tm, c = isP ? PC : ORB.moon; _bgp.copy(S.pos).addScaledVector(u, t).sub(c).normalize();
-    lit = _bgp.dot(SUN); body = isP ? 'GILAD' : 'MOON'; B.key = body + (lit > 0.05 ? ' DAY' : lit < -0.05 ? ' NIGHT' : ' DUSK'); B.tBody = t; }
+    lit = _bgp.dot(SUN); body = isP ? 'YERUSHALAYIM' : 'MOON'; B.key = body + (lit > 0.05 ? ' DAY' : lit < -0.05 ? ' NIGHT' : ' DUSK'); B.tBody = t; }
   // rings: the ring plane between you and anything behind you
   const ax = ORB.axis, den = u.dot(ax); if (Math.abs(den) > 1e-4) { const t = _bgo.copy(PC).sub(S.pos).dot(ax) / den;
     if (t > 0 && t < (B.tBody ?? Infinity)) { const r = _bgp.copy(S.pos).addScaledVector(u, t).distanceTo(PC), dn = ringDens(r); if (dn > 0.05) { B.key = 'RINGS'; B.dens = dn; } } }
   const ship = ORB.lit > 0.5 ? 0 : 1;   /* index into the EO table: is the sun on your hull */
   if (B.key === 'RINGS') { B.r = 1 - G.rdr.ring * B.dens; B.i = 1 - (1 - G.ir.ring) * B.dens; B.o = G.eo.ring[ship]; }
   else if (body) { const day = lit > 0.05 ? 1 : lit < -0.05 ? 0 : 0.5;
-    B.r = body === 'GILAD' ? (kind === 'pulse' ? G.rdr.groundPulse : kind === 'doppler' ? G.rdr.groundDoppler : 1) : (kind === 'pulse' ? G.rdr.moonPulse : kind === 'doppler' ? G.rdr.moonDoppler : 1);
+    B.r = body === 'YERUSHALAYIM' ? (kind === 'pulse' ? G.rdr.groundPulse : kind === 'doppler' ? G.rdr.groundDoppler : 1) : (kind === 'pulse' ? G.rdr.moonPulse : kind === 'doppler' ? G.rdr.moonDoppler : 1);
     B.i = day * G.ir.lit + (1 - day) * G.ir.dark; B.o = day * G.eo.lit[ship] + (1 - day) * G.eo.dark[ship]; }
   else { const sa = u.angleTo(SUN) / D2R; B.o = G.eo.space[ship];
     if (sa < G.ir.sun1) { const gl = clamp((sa - G.ir.sun0) / (G.ir.sun1 - G.ir.sun0), 0, 1); B.i *= gl; B.o *= gl; B.f = gl; if (gl < 1) B.key = 'SUN'; }

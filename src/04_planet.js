@@ -1,5 +1,5 @@
-// ---------- Gilad: planet, atmosphere, rings, moon. Game scale: 240 km across, station in orbit 80 km up ----------
-progress(0.45, 'Spinning up Gilad...');
+// ---------- Yerushalayim: planet, atmosphere, rings, moon. Game scale: 240 km across, station in orbit 80 km up ----------
+progress(0.45, 'Spinning up Yerushalayim...');
 await nextFrame();
 const PR = 120000;                                                 // planet radius, m
 const toPlanet = new THREE.Vector3(0.12, -0.45, -0.88).normalize();
@@ -183,17 +183,17 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }` }));
-const MOON0 = new THREE.Vector3(-420000, 160000, -260000).multiplyScalar(1.14);   // CB: the moon is 60 km in radius (was 22), so its orbit moved out 14% to 592 km: it passes no nearer than 131 km (centre) to the tactical range   // moon offset from Gilad's centre at orbit time 0
+const MOON0 = new THREE.Vector3(-420000, 160000, -260000).multiplyScalar(1.14);   // CB: the moon is 60 km in radius (was 22), so its orbit moved out 14% to 592 km: it passes no nearer than 131 km (centre) to the tactical range   // moon offset from Yerushalayim's centre at orbit time 0
 moon.position.copy(PC).add(MOON0); world.add(moon);
 const qPlanet = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), AXIS), qSpin = new THREE.Quaternion(), _pc = new THREE.Vector3();
-// ---------- BS: orbits. Shilo, her fleet and everything built round her ride one orbit of Gilad, so the game keeps Shilo's frame fixed:
-// Gilad's centre stays put below, and whatever does not share the orbit (the sun, the stars, the rings' tilt, Gilad's surface, the moon) turns round
-// Gilad's centre once per Shilo orbit. Everything follows from the orbit clock ORB.t, so a replay with the same flight clock sees the same sky.
-// Periods are game scale, first pass: Shilo 90 min, the moon 8 h, Gilad's day about 4.4 h. ?orbit=<min> sets Shilo's period (0 stops all motion), ?orbitat=<min> starts part way round.
+// ---------- BS: orbits. Shilo, her fleet and everything built round her ride one orbit of Yerushalayim, so the game keeps Shilo's frame fixed:
+// Yerushalayim's centre stays put below, and whatever does not share the orbit (the sun, the stars, the rings' tilt, Yerushalayim's surface, the moon) turns round
+// Yerushalayim's centre once per Shilo orbit. Everything follows from the orbit clock ORB.t, so a replay with the same flight clock sees the same sky.
+// Periods are game scale, first pass: Shilo 90 min, the moon 8 h, Yerushalayim's day about 4.4 h. ?orbit=<min> sets Shilo's period (0 stops all motion), ?orbitat=<min> starts part way round.
 const ORB = { per: (Q.has('orbit') ? +Q.get('orbit') : 90) * 60, at: (+Q.get('orbitat') || 0) * 60, moonPer: 8 * 3600, spin: 0.0004, t: 0, ang: 0, lit: 1, carry: 0, moonD: 1e9, prevMoon: null, warnT: 0 };
 ORB.SUN0 = SUN.clone();
-ORB.N = toPlanet.clone().negate().cross(ORB.SUN0).normalize();     // orbit pole: the orbit plane holds Shilo and the sun, so Shilo passes behind Gilad each orbit
-ORB.NM = AXIS.clone().addScaledVector(MOON0.clone().normalize(), -AXIS.dot(MOON0.clone().normalize())).normalize();   // the moon orbits close to Gilad's equator, through its old spot
+ORB.N = toPlanet.clone().negate().cross(ORB.SUN0).normalize();     // orbit pole: the orbit plane holds Shilo and the sun, so Shilo passes behind Yerushalayim each orbit
+ORB.NM = AXIS.clone().addScaledVector(MOON0.clone().normalize(), -AXIS.dot(MOON0.clone().normalize())).normalize();   // the moon orbits close to Yerushalayim's equator, through its old spot
 ORB.R = new THREE.Quaternion(); ORB.Ri = new THREE.Quaternion(); ORB.qM = new THREE.Quaternion(); ORB.ringQ0 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), AXIS);
 ORB.axis = AXIS.clone(); ORB.moon = new THREE.Vector3(); ORB.e = new THREE.Euler();
 // where the moon's centre is at orbit time t, in Shilo's frame
@@ -204,16 +204,16 @@ const _mq = new THREE.Quaternion(), _mv = new THREE.Vector3(), _mn = new THREE.V
 ORB.cDq = new THREE.Quaternion(); ORB.cPrev = new THREE.Vector3(); ORB.cOn = false;
 // move a point with the moon's motion this frame (travel and turn), by the share k (0 to 1)
 function moonCarry(p, k) { if (!ORB.cOn || k <= 0) return p; _mc.copy(p).sub(ORB.cPrev).applyQuaternion(ORB.cDq).add(ORB.moon).sub(p); return p.addScaledVector(_mc, k); }
-// 1 in full sun, 0 in Gilad's shadow, between in the penumbra; a point in Shilo's frame
+// 1 in full sun, 0 in Yerushalayim's shadow, between in the penumbra; a point in Shilo's frame
 function sunLitAt(p) { _mv.copy(p).sub(PC); const b = _mv.dot(SUN); if (b > 0) return 1; const q = Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
   return THREE.MathUtils.smoothstep(q, PR + 300, PR + 5000); }
 const SUN_COL = new THREE.Color(0xfff1dc), SUN_DUSK = new THREE.Color(0xff9a5a);
-// CD: Gilad's seasons. A Gilad year is an Earth year and its calendar is the laptop's, so the caps match the date you fly: the north cap is at its largest
+// CD: Yerushalayim's seasons. A Yerushalayim year is an Earth year and its calendar is the laptop's, so the caps match the date you fly: the north cap is at its largest
 // in mid-March and smallest in mid-September (as the Arctic's sea ice is), the south the other way round. ?season=N sets the day of the year for a test.
 const SEASON = { amp: 0.03, peak: 72, day: Q.has('season') ? +Q.get('season') : (Date.now() - new Date(new Date().getFullYear(), 0, 1)) / 864e5 };
 SEASON.at = d => SEASON.amp * Math.cos(2 * Math.PI * (d - SEASON.peak) / 365.25);
 SEASON.say = () => { const g = SEASON.at(SEASON.day) / SEASON.amp; return g > 0.5 ? 'northern winter: north cap large, south cap small' : g < -0.5 ? 'northern summer: north cap small, south cap large' : 'between seasons: caps near middle size'; };
-// CD: Gilad's storm systems, four at a time, a pure function of the clock so a replay sees the same weather. Slots 0 and 1 are tropical storms (small,
+// CD: Yerushalayim's storm systems, four at a time, a pure function of the clock so a replay sees the same weather. Slots 0 and 1 are tropical storms (small,
 // tight, from 8 to 28 deg, drifting west and curving poleward, 2.5 h lives); 2 and 3 are mid-latitude lows (broad, loose, 35 to 60 deg, drifting east,
 // 3.5 h lives). Each grows, peaks halfway and fades, then the slot starts a new storm somewhere else. The date seeds them, so each day's sky differs.
 const SKYWX = { life: [9000, 9000, 12600, 12600], off: [0, 4500, 2000, 8300], seed: Math.floor(SEASON.day) * 86400,
@@ -250,21 +250,21 @@ function updatePlanet(t) { planetMat.uniforms.uT.value = t; planetMat.uniforms.u
       if (t - ORB.warnT > 4) { ORB.warnT = t; say('Terrain. Pull up.'); } }
     ORB.lit = sunLitAt(S.pos); }
   ORB.prevMoon = (ORB.prevMoon || new THREE.Vector3()).copy(ORB.moon); ORB.prevQ = (ORB.prevQ || new THREE.Quaternion()).copy(moon.quaternion);
-  // sunlight on your ship and the ships near you: off in Gilad's shadow, warmer as the sun sinks into her atmosphere
+  // sunlight on your ship and the ships near you: off in Yerushalayim's shadow, warmer as the sun sinks into her atmosphere
   const lit = ORB.lit; sunLight.intensity = 4.2 * lit;   // the light stays switched on at zero: turning it off would rebuild every shader mid-flight
   { _mv.copy(S.pos).sub(PC); const b = _mv.dot(SUN), q = b > 0 ? 1e9 : Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
     sunLight.color.copy(SUN_COL).lerp(SUN_DUSK, 1 - THREE.MathUtils.smoothstep(q, PR + 3000, PR + 30000)); }
   fill.intensity = 0.4 + 0.35 * lit; }
-// Shilo's day and night: orbit-time minutes when she enters and leaves Gilad's shadow, a line in the log at load so a debrief can place the sunsets,
+// Shilo's day and night: orbit-time minutes when she enters and leaves Yerushalayim's shadow, a line in the log at load so a debrief can place the sunsets,
 // and a plain sentence for the radio crew and the in-game Claude
 { const per = ORB.per / 60, a0 = ORB.SUN0.angleTo(toPlanet) / D2R, half = Math.asin(PR / 200000) / D2R; ORB.inM = (a0 - half) / 360 * per; ORB.outM = (a0 + half) / 360 * per;
   if (per > 0) { const f = m => ((m % per) + per) % per;
-    log('orbit: Shilo ' + per.toFixed(0) + ' min round Gilad, moon ' + (ORB.moonPer / 3600) + ' h; Shilo in Gilad\'s shadow from ' + f(ORB.inM - ORB.at / 60).toFixed(1) + ' to ' + f(ORB.outM - ORB.at / 60).toFixed(1) + ' min, then every ' + per.toFixed(0) + ' min'); }
+    log('orbit: Shilo ' + per.toFixed(0) + ' min round Yerushalayim, moon ' + (ORB.moonPer / 3600) + ' h; Shilo in Yerushalayim\'s shadow from ' + f(ORB.inM - ORB.at / 60).toFixed(1) + ' to ' + f(ORB.outM - ORB.at / 60).toFixed(1) + ' min, then every ' + per.toFixed(0) + ' min'); }
   else log('orbit: stopped (?orbit=0)'); }
 function orbitStatus() { const per = ORB.per / 60; if (!(per > 0)) return 'orbit stopped for this test: fixed sun'; const m = ((ORB.t / 60) % per + per) % per, night = m >= ORB.inM && m < ORB.outM;
   const to = x => Math.round(((x - m) % per + per) % per);
-  let s = night ? 'Shilo is in Gilad\'s shadow (night), sunrise in ' + to(ORB.outM) + ' min' : 'Shilo is in sunlight, sunset in ' + to(ORB.inM) + ' min';
-  if (ORB.lit < 0.5 && !night) s += '; the player is in Gilad\'s shadow'; if (ORB.lit > 0.5 && night) s += '; the player is out in sunlight';
+  let s = night ? 'Shilo is in Yerushalayim\'s shadow (night), sunrise in ' + to(ORB.outM) + ' min' : 'Shilo is in sunlight, sunset in ' + to(ORB.inM) + ' min';
+  if (ORB.lit < 0.5 && !night) s += '; the player is in Yerushalayim\'s shadow'; if (ORB.lit > 0.5 && night) s += '; the player is out in sunlight';
   if (ORB.moonD < 150000) s += '; the player is ' + Math.round(ORB.moonD / 1000) + ' km off the moon\'s surface';
-  if (typeof RING !== 'undefined' && RING.dens > 0 && Math.abs(RING.h) < 5000) s += '; the player is in Gilad\'s rings among the rocks';
+  if (typeof RING !== 'undefined' && RING.dens > 0 && Math.abs(RING.h) < 5000) s += '; the player is in Yerushalayim\'s rings among the rocks';
   return s; }

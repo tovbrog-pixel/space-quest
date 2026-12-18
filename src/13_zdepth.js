@@ -3,7 +3,7 @@
 // behind nearer ones. Behind the cockpit and inside the bays it shaded every hidden wall: switching it off cut the frame cost by 44% at the start, 50% on
 // Shilo's pad and 59% on Yehoshua's pad. Plain 24-bit depth cannot span 3 cm to 3,000 km in one go, so the frame is drawn in passes, each with its own near
 // and far limits, the depth cleared between them:
-//   1 SKY: Gilad, its atmosphere and ring, the moon, the sun, and any ship or station over 30 km away (depth 100 m to 4,000 km)
+//   1 SKY: Yerushalayim, its atmosphere and ring, the moon, the sun, and any ship or station over 30 km away (depth 100 m to 4,000 km)
 //   2 WORLD: everything else outside your craft (near limit half the gap to the nearest hull or ship, 0.3 to 10 m)
 //   3 CRAFT: your cockpit, your Gidon, the HUD and your hands (3 cm to 200 m)
 // Close to a hull (docked, on a pad, in a bay) the craft joins the world pass with a 3 cm near limit, so clamps and pad gear in front of your hull still

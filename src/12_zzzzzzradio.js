@@ -7,7 +7,7 @@
 // receiver always monitors so no threat call is missed. Naming a station tunes the radio for you: a landing call goes out on Traffic, an order to Two on Tactical.
 // While you sit on Tactical no new chatter is ordered from the live AI. Log lines start "RADIO:".
 const CH = { sel: 'gen', names: { gen: 'GENERAL', tfc: 'TRAFFIC', tac: 'TACTICAL' }, order: ['gen', 'tfc', 'tac'], pass: { gen: 0, tfc: 0, tac: 0 }, heard: { gen: 0, tfc: 0, tac: 0 }, amb: {}, t: 0 };
-const CH_CTL = /^(Shilo Control|Gilad Approach|Yehoshua Deck|Range Control|Mitzpe Base)$/, CH_WAR = /^(yoav|benayahu|yehoshua|kinor)$/;
+const CH_CTL = /^(Shilo Control|Yerushalayim Approach|Yehoshua Deck|Range Control|Mitzpe Base)$/, CH_WAR = /^(yoav|benayahu|yehoshua|kinor)$/;
 for (const g of AMBIENT) { const c = g.some(id => LINES[id] && CH_CTL.test(LINES[id].who)) ? 'tfc' : 'gen'; for (const id of g) CH.amb[id] = c; }
 // which channel a line is on, and whether it is for you whatever you listen to
 function chOf(n) { if (n.ch) return n.ch; if (n.id) { if (/^(w_|f_)/.test(n.id) || /^[pr]_(esc|con)_/.test(n.id)) return 'tac'; if (CH.amb[n.id]) return CH.amb[n.id]; if (/^\d\d_/.test(n.id)) return 'tfc'; if (/^(k|b|y|z|x|m|c|h|r)\d/.test(n.id)) return 'gen'; return 'tfc'; }

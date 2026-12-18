@@ -1,4 +1,4 @@
-// Build BS: Shilo's orbit round Gilad. Checks the sun's sweep, Shilo's time in Gilad's shadow, the moon's path, riding along near the moon,
+// Build BS: Shilo's orbit round Yerushalayim. Checks the sun's sweep, Shilo's time in Yerushalayim's shadow, the moon's path, riding along near the moon,
 // its surface, and renders stills. node tools/orbittest.js [nostills]
 const { chromium } = require('playwright'); const path = require('path'), fs = require('fs');
 const OUT = path.join(__dirname, '..', 'renders', 'orbit'); fs.mkdirSync(OUT, { recursive: true });
@@ -13,10 +13,10 @@ const OUT = path.join(__dirname, '..', 'renders', 'orbit'); fs.mkdirSync(OUT, { 
     return JSON.stringify({ inT, outT, a0, a45, a90 }); })()`));
   ok(sun.a0 < 1e-9, 'sun at orbit time 0 is the old fixed sun'); ok(Math.abs(sun.a45 - 180) < 0.5, 'sun turned ' + sun.a45.toFixed(1) + ' deg at 45 min'); ok(sun.a90 < 0.5, 'sun back home at 90 min');
   ok(sun.inT > 20 && sun.inT < 30 && sun.outT - sun.inT > 14 && sun.outT - sun.inT < 22, 'Shilo enters shadow at ' + sun.inT.toFixed(1) + ' min, leaves at ' + sun.outT.toFixed(1) + ' min');
-  // 2. the moon: distance from Gilad's centre stays fixed; speed across Shilo's frame
+  // 2. the moon: distance from Yerushalayim's centre stays fixed; speed across Shilo's frame
   const mo = JSON.parse(await ev(`(() => { const a = moonAt(0, new THREE.Vector3()), b = moonAt(1, new THREE.Vector3()); let mn = 1e9, mx = 0, cl = 1e9; for (let m = 0; m < 480; m += 1) { const v = moonAt(m * 60, new THREE.Vector3()); const r = v.distanceTo(PC); mn = Math.min(mn, r); mx = Math.max(mx, r); cl = Math.min(cl, v.length()); }
     return JSON.stringify({ spd: a.distanceTo(b), mn, mx, cl, a0: a.distanceTo(PC.clone().add(MOON0)) }); })()`));
-  ok(mo.a0 < 1, 'moon at orbit time 0 is where it used to be'); ok(mx(mo), 'moon stays ' + (mo.mn / 1000).toFixed(0) + ' km from Gilad'); ok(mo.cl > 250000, 'moon never closer than ' + (mo.cl / 1000).toFixed(0) + ' km to Shilo');
+  ok(mo.a0 < 1, 'moon at orbit time 0 is where it used to be'); ok(mx(mo), 'moon stays ' + (mo.mn / 1000).toFixed(0) + ' km from Yerushalayim'); ok(mo.cl > 250000, 'moon never closer than ' + (mo.cl / 1000).toFixed(0) + ' km to Shilo');
   console.log('     moon crosses Shilo\'s frame at ' + mo.spd.toFixed(0) + ' m/s');
   function mx(m) { return Math.abs(m.mx - m.mn) < 5; }
   const rz = JSON.parse(await ev(`(() => { let mx = 0; for (const p of [RNG.C, typeof TAC !== 'undefined' ? TAC.C : RNG.C]) for (let m = 0; m < 480 * 60; m += 30) { moonAt(m, ORB.moon); mx = Math.max(mx, 1 - THREE.MathUtils.smoothstep(p.distanceTo(ORB.moon) - MOON_R, 35000, 55000)); } return JSON.stringify(mx); })()`));

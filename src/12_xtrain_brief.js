@@ -83,7 +83,7 @@ const TRN_BB = [['fly', 470, 800, 200, 80, 'FLY'], ['back', 680, 800, 200, 80, '
     const g = trnG, id = TRN.brief; g.clearRect(0, 0, 900, 900); g.fillStyle = 'rgba(4,10,16,0.95)'; g.fillRect(0, 0, 900, 900); g.strokeStyle = '#6fc8ff'; g.lineWidth = 4; g.strokeRect(2, 2, 896, 896);
     g.fillStyle = '#ffb347'; g.font = '700 36px Oxanium, sans-serif'; g.textAlign = 'left'; g.fillText('BRIEF: ' + ewtName(id).toUpperCase(), 22, 50);
     briefMap(g, 20, 70, 430, id); briefText(g, 470, 96, 410, id, false);
-    g.fillStyle = '#8fa2b4'; g.font = '500 20px Exo2, sans-serif'; g.fillText(id[0] === 'r' ? 'You start on station at the range, 320 km out.' : 'You start 24 km out from Shilo, away from Gilad.', 22, 540); g.fillText(INS.on ? 'The instructor talks you through it.' : 'Instructor off.', 22, 568);
+    g.fillStyle = '#8fa2b4'; g.font = '500 20px Exo2, sans-serif'; g.fillText(id[0] === 'r' ? 'You start on station at the range, 320 km out.' : 'You start 24 km out from Shilo, away from Yerushalayim.', 22, 540); g.fillText(INS.on ? 'The instructor talks you through it.' : 'Instructor off.', 22, 568);
     for (const [k, x, y, w, h, lab] of TRN_BB) { const hot = hk === k; g.fillStyle = k === 'fly' ? 'rgba(95,224,138,0.25)' : 'rgba(14,26,36,0.95)'; g.fillRect(x, y, w, h); g.strokeStyle = hot ? '#ffffff' : k === 'fly' ? '#5fe08a' : '#6fc8ff'; g.lineWidth = hot ? 6 : 3; g.strokeRect(x, y, w, h);
       g.textAlign = 'center'; g.fillStyle = k === 'fly' ? '#9fe0a0' : '#e3eef6'; g.font = '700 36px Oxanium, sans-serif'; g.fillText(lab, x + w / 2, y + 53); g.textAlign = 'left'; }
     trnT.needsUpdate = true; }; }

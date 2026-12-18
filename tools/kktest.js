@@ -10,7 +10,7 @@ const pack = process.argv[2] || path.join(__dirname, '..', 'dist', 'Shofar voice
   const st = await p.evaluate(() => [__kk.KK.state, __kk.KK.err, document.getElementById('kkstat').textContent]); console.log(st);
   const res = {}; const lines = { ctlA: "Shofar One, Shilo Control. Kibalti. Lane one is busy, three haulers on it. B'hatzlacha.", ctlB: 'Seven-two, Shilo Control, berth four is yours.', zev71: 'Shilo, Zevulun seven-one, clamps on at berth two. Todah.',
     zev72: 'Who left a crate of oranges on the ramp?', zev73: 'Running late again. Crew is tired.', kinor: 'Kinor two, close it up. Scope is clean out to forty kilometres.', benayahu: 'Shilo, Benayahu. Reactor warm.',
-    yehoshua: 'All stations, Yehoshua. Range is cold.', yoav: 'Yehoshua, Yoav, keeping our interval.', exch: 'Shilo Exchange. Copper up two, Gilad grain steady.' };
+    yehoshua: 'All stations, Yehoshua. Range is cold.', yoav: 'Yehoshua, Yoav, keeping our interval.', exch: 'Shilo Exchange. Copper up two, Yerushalayim grain steady.' };
   for (const [s, t] of Object.entries(lines)) { const t0 = Date.now(); const r = await p.evaluate(([t, s]) => __kk.say(t, s), [t, s]); res[s] = { ms: Date.now() - t0, sec: r && +(r.n / 24000).toFixed(1), peak: r && +r.peak.toFixed(2) }; }
   console.log(JSON.stringify(res));
   // one line out through the radio path, saved for listening

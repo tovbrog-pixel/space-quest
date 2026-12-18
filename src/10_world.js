@@ -6,7 +6,7 @@ const yaw = (obj, dir) => { obj.quaternion.setFromUnitVectors(new THREE.Vector3(
 const benayahu = buildCapital('frigate', 240, 'בניהו', '12'); benayahu.position.set(2162, -768, 0); yaw(benayahu, new THREE.Vector3(1, 0, 0)); world.add(benayahu);
 const yoav = buildCapital('cruiser', 900, 'יואב', '31'); yoav.position.set(-1900, 900, -2700); yaw(yoav, new THREE.Vector3(1, 0, 0.08)); world.add(yoav);
 const yehoshua = buildBattleship(1800, 'יהושע', '1'); yehoshua.position.set(1700, 1500, -5400); yaw(yehoshua, new THREE.Vector3(1, 0, 0.05)); world.add(yehoshua);
-// trade lane from beside the station to the sunlit side of Gilad
+// trade lane from beside the station to the sunlit side of Yerushalayim
 const LANE_S = new THREE.Vector3(-600, -900, 1800);
 const LANE_E = PC.clone().add(toPlanet.clone().negate().multiplyScalar(0.5).add(SUN.clone().multiplyScalar(0.8)).normalize().multiplyScalar(PR + 25000));
 const LANE_D = LANE_E.clone().sub(LANE_S).normalize(), LANE_LEN = LANE_E.distanceTo(LANE_S);

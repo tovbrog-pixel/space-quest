@@ -39,17 +39,17 @@ if (window.speechSynthesis) { speechSynthesis.addEventListener?.('voiceschanged'
 // spoken forms of the Hebrew words; the caption keeps the written form
 const AI_SAY = [[/\bkibalti\b/gi, 'kee-BAHL-tee'], [/\bb'?hatzlacha\b/gi, "b'hahts-lah-KHAH"], [/\btodah\b/gi, 'toe-DAH'], [/\bShilo\b/g, 'Sheeloh'], [/\bZevulun\b/g, 'Zevoo-loon'],
   [/\bYehoshua\b/g, 'Yeh-ho-SHOO-ah'], [/\bBenayahu\b/g, 'Beh-nah-YAH-hoo'], [/\bKinor\b/g, 'Kee-nor'], [/\bGidons?\b/g, m => m.endsWith('s') ? 'Gee-dones' : 'Gee-done'], [/\bMagen\b/g, 'Mah-GEN'],
-  [/\bShofar\b/g, 'Show-far'], [/\bYoav\b/g, 'Yo-ahv'], [/\bGilad\b/g, 'Gee-lahd'], [/\brega\b/gi, 'REH-gah'], [/\bshalom\b/gi, 'shah-LOHM'], [/\bMidianite/g, 'Midd-ee-an-ite'], [/\bOrev\b/g, 'Oh-rev']];
+  [/\bShofar\b/g, 'Show-far'], [/\bYoav\b/g, 'Yo-ahv'], [/\bYerushalayim\b/g, 'Yeh-roo-shah-LAH-yeem'], [/\brega\b/gi, 'REH-gah'], [/\bshalom\b/gi, 'shah-LOHM'], [/\bMidianite/g, 'Midd-ee-an-ite'], [/\bOrev\b/g, 'Oh-rev']];
 const aiSpoken = t => AI_SAY.reduce((s, [re, w]) => s.replace(re, w), t);
 // ----- what Claude knows about the place: fixed, so it can be cached -----
 const AI_WORLD = `You voice the radio around Shilo Station in a VR space combat sim. The player is a fighter pilot, callsign Shofar One (Hebrew: Shofar Echad), flying a Gidon fighter.
 The place:
 - Shilo Station: a spinning habitat drum with a traffic ring, a control tower and a fighter bay with five pads in a row. The Magen alert pair sits on pads one and five. Shilo Control works the radio (two controllers).
-- Gilad: the planet below. Shilo, her ships and her traffic orbit Gilad together once every 90 minutes, so the sun rises and sets over the station; about 18 minutes of each orbit Shilo is in Gilad's shadow and runs on her own lights. Gilad Approach handles the rings: a field of ice and rock that pilots can fly into, risky at speed. Lane one is the fast transit lane, entered at gate one. Gate three is far out. Gilad's moon orbits every 8 hours about 520 km from Gilad; pilots fly out to it on cruise.
+- Yerushalayim: the planet below, capital world of the Judean system (renamed from Gilad in build CD; Whisper may still hear the old name). Shilo, her ships and her traffic orbit Yerushalayim together once every 90 minutes, so the sun rises and sets over the station; about 18 minutes of each orbit Shilo is in Yerushalayim's shadow and runs on her own lights. Yerushalayim Approach handles the rings: a field of ice and rock that pilots can fly into, risky at speed. Lane one is the fast transit lane, entered at gate one. Gate three is far out. Yerushalayim's moon orbits every 8 hours about 520 km from Yerushalayim; pilots fly out to it on cruise.
 - Zevulun seven-one, seven-two and seven-three: civilian cargo haulers that dock at berths 2, 4 and 6 on the ring and run lane one.
 - Kinor flight: two Gidons on patrol on the outer loop. They fly dark (transponders off).
 - Yehoshua: a warship holding station east of Shilo, with the EW test range; her own refit bay. Benayahu: a ship moored at Shilo's arm. Yoav: Yehoshua's escort.
-- Shilo Exchange: the station market board (water ice, copper, Gilad grain, medical stores, lane fees, insurance).
+- Shilo Exchange: the station market board (water ice, copper, Yerushalayim grain, medical stores, lane fees, insurance).
 - The enemy: Midianite raiders, Orev class, fast and stealthy, come in small groups.
 Voice: real radio procedure. Short calls, callsign of the station called first, then who is calling. Plain spoken English with a little Hebrew: kibalti (copy, received), ken (yes), todah (thanks), rega (wait), b'hatzlacha (good luck), shalom, mazal tov. Numbers spoken as words ("seven-one", "pad three", "one hundred"). No sound effects, no stage directions, no emoji, no quotation marks.`;
 const AI_CHAT_SYS = AI_WORLD + `
@@ -57,7 +57,7 @@ Your job now: write background radio exchanges that the pilot overhears. Each ex
 Rules:
 - Match the live picture you are given. Only mention raiders when the picture says a raid is on; then the talk is tense and short. Ships that are docked talk about the berth, ships on the lane talk about the lane.
 - Never address Shofar One and never clear anyone to the fighter bay; the pilot's own calls are handled elsewhere.
-- Only the listed speakers have voices. A speaker names itself by its own callsign; Gilad Approach and other stations outside the list may be mentioned in passing, but never speak and are never called: every call goes to a listed speaker, who answers it.
+- Only the listed speakers have voices. A speaker names itself by its own callsign; Yerushalayim Approach and other stations outside the list may be mentioned in passing, but never speak and are never called: every call goes to a listed speaker, who answers it.
 - Every exchange new: no line may repeat or closely paraphrase a line in the list of lines already heard. Vary speakers, topics and openings.`;
 // build BI (Tov 12 Dec: "If it isn't understood, can the AI respond naturally?"): every station asks back like a real radio operator
 // BL (Tov after the BK flight: "how come I can't have a conversation with any of the stations?", "maybe it should be more banter too"):
@@ -140,11 +140,11 @@ function aiLine(voice, text, first) { if (radioQ.length >= 12) return; const it 
   // BK: an answer to you goes to the head of the queue and cuts a background chatter line that is on the air (on the BJ flight one reply waited 6.8 s behind chatter)
   it.first = true; let i = 0; while (i < radioQ.length && radioQ[i].first) i++; radioQ.splice(i, 0, it); radioGap = 0;
   const c = radioCur; if (c && c.tts && !c.first) { if (c.u && window.speechSynthesis) { c.u = null; speechSynthesis.cancel(); } else if (c.pcm && sound.radioSrc) { try { sound.radioSrc.stop(); } catch (e) {} } radioT = 0.05; log('AI RADIO: chatter cut for a reply'); } }
-// BM (in-game Claude after the BL flight: Shilo Control spoke a line as "Gilad Approach"): a speaker who opens by naming a station that has no voice here gets its own callsign back
-const AI_NOVOICE = /\b(?:Gilad|Lane|Gate|Sector|Shilo) (?:Approach|Departure|Tower|Ground|Traffic|Centre|Center)\b/;
+// BM (in-game Claude after the BL flight: Shilo Control spoke a line as "Yerushalayim Approach"): a speaker who opens by naming a station that has no voice here gets its own callsign back
+const AI_NOVOICE = /\b(?:Yerushalayim|Lane|Gate|Sector|Shilo) (?:Approach|Departure|Tower|Ground|Traffic|Centre|Center)\b/;
 function aiPin(sp, text) { const own = AI_SPK[sp]; if (!own) return text; const head = text.split(/[.!?]/)[0], m = AI_NOVOICE.exec(head);
   if (m && m.index === 0 && sp !== 'ctlA' && sp !== 'ctlB' && AI_SPK.ctlA) { log('AI chatter: call to "' + m[0] + '" by ' + own + ' sent to ' + AI_SPK.ctlA + ' (BY: no such station answers)'); return text.replace(m[0], AI_SPK.ctlA); }
-  if (!m || /\b(?:contact|call|for|to|with|from|switch to|over to)\s+$/i.test(head.slice(0, m.index)) || m.index === 0) return text;   /* "contact Gilad Approach" stays */
+  if (!m || /\b(?:contact|call|for|to|with|from|switch to|over to)\s+$/i.test(head.slice(0, m.index)) || m.index === 0) return text;   /* "contact Yerushalayim Approach" stays */
   log('AI chatter: "' + m[0] + '" spoken by ' + own + ' changed to its own callsign'); return text.replace(m[0], own); }
 const AI_KKHOLD = 90;
 function aiQueue(lines) { for (const l of lines) aiLine(l.speaker, l.text); }

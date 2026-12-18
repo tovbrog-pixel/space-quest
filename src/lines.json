@@ -12,8 +12,8 @@
   },
   "laneOut": {
    "v": "ctlB",
-   "who": "Gilad Approach",
-   "t": "Shofar One, Gilad Approach. Welcome off the lane. Mind the rings."
+   "who": "Yerushalayim Approach",
+   "t": "Shofar One, Yerushalayim Approach. Welcome off the lane. Mind the rings."
   },
   "zone": {
    "v": "ctlA",
@@ -228,7 +228,7 @@
   "c1": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "All traffic, Shilo Control. Lane one is running normal. Gilad Approach reports the rings clear."
+   "t": "All traffic, Shilo Control. Lane one is running normal. Yerushalayim Approach reports the rings clear."
   },
   "c2": {
    "v": "ctlB",
@@ -273,7 +273,7 @@
   "x1": {
    "v": "exch",
    "who": "Shilo Exchange",
-   "t": "Shilo Exchange, the noon board. Water ice steady, refined copper up two, Gilad grain down on a full harvest."
+   "t": "Shilo Exchange, the noon board. Water ice steady, refined copper up two, Yerushalayim grain down on a full harvest."
   },
   "x2": {
    "v": "exch",
@@ -303,7 +303,7 @@
   "r1": {
    "v": "ctlA",
    "who": "Shilo Control",
-   "t": "Shilo Control, all traffic. Gilad Approach reports debris drifting in the outer ring. Mind your vectors."
+   "t": "Shilo Control, all traffic. Yerushalayim Approach reports debris drifting in the outer ring. Mind your vectors."
   },
   "h1": {
    "v": "ctlB",
@@ -313,7 +313,7 @@
   "z4": {
    "v": "zev71",
    "who": "Zevulun sheva-echad",
-   "t": "Shilo, seven-one. My cousin got married on Gilad last night, and I missed it for a load of pipe fittings."
+   "t": "Shilo, seven-one. My cousin got married on Yerushalayim last night, and I missed it for a load of pipe fittings."
   },
   "z4r": {
    "v": "ctlA",
@@ -443,7 +443,7 @@
   "r_int71_out": {
    "v": "zev71",
    "who": "Zevulun 71",
-   "t": "Shofar, Zevulun seven-one. Outbound for lane one, then Gilad."
+   "t": "Shofar, Zevulun seven-one. Outbound for lane one, then Yerushalayim."
   },
   "r_int71_in": {
    "v": "zev71",
@@ -468,7 +468,7 @@
   "r_int72_out": {
    "v": "zev72",
    "who": "Zevulun 72",
-   "t": "Shofar, Zevulun seven-two. Outbound for lane one, then Gilad."
+   "t": "Shofar, Zevulun seven-two. Outbound for lane one, then Yerushalayim."
   },
   "r_int72_in": {
    "v": "zev72",
@@ -493,7 +493,7 @@
   "r_int73_out": {
    "v": "zev73",
    "who": "Zevulun 73",
-   "t": "Shofar, Zevulun seven-three. Outbound for lane one, then Gilad."
+   "t": "Shofar, Zevulun seven-three. Outbound for lane one, then Yerushalayim."
   },
   "r_int73_in": {
    "v": "zev73",

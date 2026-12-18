@@ -1,5 +1,5 @@
 // ---------- EW training flights, picked on the start page (build AK, 8 Dec 2026) ----------
-// Each flight is staged 24 km out from Shilo on the side away from Gilad, beyond the fleet's guns and the Kinor patrol, and holds off the normal raids while it runs.
+// Each flight is staged 24 km out from Shilo on the side away from Yerushalayim, beyond the fleet's guns and the Kinor patrol, and holds off the normal raids while it runs.
 // EW 1, Stay dark: two radar-silent raiders patrol across your path to a waypoint 11 km out. They find you only by your heat, your gun flashes
 //   or your emissions. Reach the waypoint unseen. Every sighting names its cause.
 // EW 2, Jam the lock: two raiders come at you with radars on. Watch S turn to T as they close, spot-jam T to hold their lock off,

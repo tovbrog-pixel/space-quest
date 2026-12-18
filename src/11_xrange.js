@@ -1,7 +1,7 @@
 // ===== EW TEST RANGE (build AN, 9 Dec 2026) =====
 // Tov, 9 Dec: a range out of traffic, far from Shilo because it is sensitive, with its own static defences against raiders, a small range-setter
 // station where the friendly test aircraft base, test fighters and a larger test platform, and stationary sensors, with several test cases.
-// The range sits 320 km from Shilo, away from Gilad and the trade lane. There is no lane to it: every case starts you on station at the range,
+// The range sits 320 km from Shilo, away from Yerushalayim and the trade lane. There is no lane to it: every case starts you on station at the range,
 // picked from the start page (EW range buttons) or from the RANGE pages of the test card, which has a START button on each.
 // Everything on the range is friendly. The aggressors fly Midianite tactics for training and their rounds and missiles are inert: a hit is logged and
 // does no damage. Case 7 is the exception: two real raiders probe the range and its batteries fight them.
