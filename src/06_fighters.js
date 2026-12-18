@@ -147,8 +147,14 @@ function buildGidon(o = {}) {
   if (o.pit) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.add('black', box(0.03, 0.08, 0.32), [s * 1.29, 0.36, 1.2 + i * 0.42]);   // side vents
   // canopy: same shape and seat as before
   const canopyGeo = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2); canopyGeo.scale(0.98, 0.62, 2.1);
+  const rim = new THREE.TorusGeometry(1, 0.035, 6, 48); rim.scale(0.98, 2.1, 1); rim.rotateX(Math.PI / 2);
+  /* CG (Tov, Tour flight 18 Dec, of Shofar Two: "the front of the canopy extended over the lip of the cockpit"): on the round hulls the glass ran 40 cm past the front of the
+     cockpit tub, over a nose that had already dropped 20 cm below its rim. Their windscreen now ends at 3.75 m (front half 1.55 m long), the tub floor tapers inside the glass,
+     and a cowl fairs the hull crown up to the sill. Your own ship keeps its canopy. */
+  if (!o.pit) { for (const g of [canopyGeo, rim]) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getZ(i) < 0) P.setZ(i, P.getZ(i) * 1.55 / 2.1); P.needsUpdate = true; g.computeVertexNormals(); }
+    k.add('gun', loft([{ z: -4.55, w: 0.14, top: 0.02, bot: 0.05, y: 0.64, c: 0.02 }, { z: -4.1, w: 0.46, top: 0.04, bot: 0.2, y: 0.79, c: 0.03 }, { z: -3.68, w: 0.6, top: 0.03, bot: 0.26, y: 0.855, c: 0.03 }])); }
   k.add('glass', canopyGeo, [0, 0.86, -2.2]);
-  const rim = new THREE.TorusGeometry(1, 0.035, 6, 48); rim.scale(0.98, 2.1, 1); rim.rotateX(Math.PI / 2); k.add('gunDark', rim, [0, 0.87, -2.2]);
+  k.add('gunDark', rim, [0, 0.87, -2.2]);
   const hoop = new THREE.TorusGeometry(1, 0.04, 6, 32, Math.PI); hoop.scale(0.98, 0.62, 1); k.add('gunDark', hoop, [0, 0.87, -0.9]);
   // a pilot in every Gidon but your own, where you are the pilot: helmet with a dark visor, shoulders, a seat back and an instrument hood. Merged into the hull meshes, so it costs two draw calls a ship.
   if (!o.pit) { k.add('gunDark', bbox(0.52, 0.62, 0.1, 0.03), [0, 1.0, -1.82], [0.12, 0, 0]); k.add('gunDark', bbox(0.3, 0.2, 0.08, 0.03), [0, 1.33, -1.78]);
@@ -158,7 +164,7 @@ function buildGidon(o = {}) {
     k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]);
     /* CB (Tov, CA flight, looking across at Shofar Two: "more detail inside his cockpit"): a floor, side consoles with lit screens and lamps, an instrument panel with three displays
        and a sight glass, stick and throttle with the pilot's arms on them, seat rails and an avionics shelf behind the seat. All in materials the hull already uses, so no new draw calls. */
-    k.add('gunDark', bbox(1.5, 0.05, 3.3, 0.02), [0, 0.875, -2.25]);
+    k.add('gunDark', bbox(1.5, 0.05, 2.3, 0.02), [0, 0.875, -1.75]); k.add('gunDark', bbox(0.8, 0.05, 0.62, 0.02), [0, 0.875, -3.2]);
     for (const sx of [-1, 1]) { k.add('gunDark', bbox(0.2, 0.15, 1.5, 0.03), [sx * 0.62, 0.96, -2.3]); k.add('lensB', box(0.13, 0.012, 0.3), [sx * 0.62, 1.042, -2.62]); k.add('lensA', box(0.1, 0.012, 0.1), [sx * 0.62, 1.042, -2.3]);
       for (let i = 0; i < 4; i++) k.add('steel', box(0.03, 0.03, 0.03), [sx * 0.62 + (i % 2 ? 0.04 : -0.04), 1.05, -2.02 + (i >> 1) * 0.08]);
       k.add('steel', box(0.035, 0.56, 0.035), [sx * 0.2, 1.16, -1.74], [0.12, 0, 0]); k.add('suit', bbox(0.1, 0.1, 0.4, 0.03), [sx * 0.3, 1.02, -2.3], [0.25, sx * -0.35, 0]); }

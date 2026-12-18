@@ -89,7 +89,10 @@ const planetMat = new THREE.ShaderMaterial({
           vec3 t1 = normalize(cross(sm.xyz, vec3(0.0, 0.0, 1.0))), t2 = cross(sm.xyz, t1); float ph = atan(dot(vO, t2), dot(vO, t1));
           arm = max(arm, st*smoothstep(1.0, 0.5, u)*(0.5 + 0.5*sin(2.0*ph + (sm.y > 0.0 ? 1.0 : -1.0)*16.0*u)));   // two spiral arms
           sto = max(sto, st*smoothstep(1.0, 0.35, u)); eye = max(eye, st*smoothstep(0.11, 0.05, u));
-          bolt = max(bolt, st*smoothstep(0.08,0.16,u)*smoothstep(0.55,0.3,u)*step(0.9, hash3(vec3(floor(uT*5.0), float(i), floor(u*6.0)))) ); } }
+          { /* CG: lightning is small patches of cloud lit from inside. In CD-CF a whole ring of the storm flashed at once, and neighbouring rings one after another: Tov's "white circle on the dark side that flashed and expanded in three stages" (Tour flight, 18 Dec). */
+            vec2 lc = vec2(ph*2.5464791, u*9.0), li = floor(lc), lf = lc - li; float lh = hash3(vec3(li, float(i)*7.0 + floor(uT*4.0)));
+            vec2 lo = vec2(hash3(vec3(li.yx, 3.0 + float(i))), hash3(vec3(li, 9.0 + float(i))))*0.5 + 0.25;
+            bolt = max(bolt, st*smoothstep(0.08,0.16,u)*smoothstep(0.55,0.3,u)*step(0.965, lh)*smoothstep(0.3, 0.0, length(lf - lo))*(0.5 + 0.5*fract(lh*37.0))); } } }
       vec3 cp = q*vec3(4.0, 5.5, 4.0) + vec3(uT*0.002, 0.0, 0.0);
       float winter = max(sg, 0.0)/0.03*smoothstep(0.68, 0.9, lat);
       float c0 = 0.5 - 0.08*smoothstep(0.2, 0.0, lat) + 0.07*exp(-pow((lat-0.42)/0.11, 2.0)) - 0.03*exp(-pow((lat-0.75)/0.08, 2.0)) - 0.025*winter - 0.12*sto - 0.3*arm + 0.12*(sto - arm);
@@ -110,7 +113,7 @@ const planetMat = new THREE.ShaderMaterial({
       if (night > 0.0 && land*(1.0-ice)*(1.0-cl) > 0.0 && h > 0.33 && wpx < 0.03) { float reg = smoothstep(0.55, 0.75, vnoise(vO*14.0+7.0))*smoothstep(0.33, 0.45, h)*land*(1.0-ice)*(1.0-cl);
         if (reg > 0.0) { float r1 = vnoise(vO*vec3(9.0,13.0,9.0)+3.0) - 0.5, r2 = vnoise(vO*vec3(13.0,8.0,11.0)+11.0) - 0.5;
           hw = max(1.0 - smoothstep(0.0, 1.2*wpx, abs(r1)), 1.0 - smoothstep(0.0, 1.2*wpx, abs(r2))) * smoothstep(0.03, 0.008, wpx) * reg; } }
-      col += (mix(vec3(1.0,0.74,0.36), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + vec3(0.55,0.65,1.0)*bolt*cl*night*1.4;
+      col += (mix(vec3(1.0,0.74,0.36), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + vec3(0.55,0.65,1.0)*bolt*cl*night*0.9;
       col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       col += vec3(0.22,0.42,0.8)*fr*smoothstep(-0.25,0.35,ndl)*0.5;
@@ -171,7 +174,10 @@ const MT_GLSL = (() => { const f = v => (Math.round(v * 1e6) / 1e6).toFixed(6), 
   MT.roll.forEach((k, i) => { g += '  h += ' + (i >= 4 ? 'fine * ' : '') + f(k[0]) + ' * sin(dot(d, ' + a3(k.slice(1, 4)) + ') + ' + f(k[4]) + ');\n'; });
   g += '  float c = dot(d, ' + v3(MT.N1) + ') + 0.012 * sin(40.0 * dot(d, ' + v3(MT.T1) + ')) + 0.005 * sin(95.0 * dot(d, ' + v3(MT.T2) + '));\n  float rift = 1.0 - smoothstep(' + f(MT.rift.in) + ', ' + f(MT.rift.out) + ', abs(c)); float mt = 0.0, m, sn, r;\n';
   for (const q of MT.range) g += '  m = smoothstep(' + f(q.lo) + ', ' + f(q.hi) + ', sin(dot(d, ' + a3(q.m) + ') + ' + f(q.m[3]) + ')); sn = sin(dot(d, ' + a3(q.r) + ') + ' + f(q.r[3]) + ' + ' + f(q.w[3]) + ' * sin(dot(d, ' + a3(q.w) + '))); r = max(0.0, 1.0 - sqrt(sn*sn + 0.012)); mt += ' + f(q.h) + ' * m * r * r;\n';
-  return g + '  return b * (h - ' + f(MT.rift.depth) + ' * rift) + b2 * mt * (1.0 - rift); }\n'; })();
+  g += '  return b * (h - ' + f(MT.rift.depth) + ' * rift) + b2 * mt * (1.0 - rift); }\n';
+  // CG: how far into the Rift a point lies (0 on the plain, 1 on the floor) and its angle along the Rift, for the rock of the walls
+  g += 'vec3 mtRiftA(vec3 d){ vec3 n = ' + v3(MT.N1) + '; return normalize(d - n * dot(d, n)); }\n';   /* the point of the Rift's centre circle abreast of d: the same all the way down a wall, so noise read there runs in streaks down the fall line */
+  return g + 'vec2 mtRiftF(vec3 d){ float gb = acos(clamp(dot(d, ' + v3(MT.B) + '), -1.0, 1.0)) * MT_R, b = smoothstep(4000.0, 11000.0, gb); float t1 = dot(d, ' + v3(MT.T1) + '), t2 = dot(d, ' + v3(MT.T2) + ');\n  float c = dot(d, ' + v3(MT.N1) + ') + 0.012 * sin(40.0 * t1) + 0.005 * sin(95.0 * t2);\n  return vec2(b * (1.0 - smoothstep(' + f(MT.rift.in) + ', ' + f(MT.rift.out) + ', abs(c))), atan(t2, t1)); }\n'; })();
 // BS: the moon is a place you fly to now, so its surface carries detail down to a few hundred metres: maria, craters with bright rims, and shading from the slope
 const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.ShaderMaterial({ uniforms: { uSun: { value: SUN }, uHoleC: { value: new THREE.Vector3(0, 1, 0) }, uHoleT1: { value: new THREE.Vector3(1, 0, 0) }, uHoleT2: { value: new THREE.Vector3(0, 0, 1) }, uHoleL: { value: 0 }, uMacro: { value: 1 }, uMoonC: { value: new THREE.Vector3() }, uMoonM: { value: new THREE.Matrix4() } },
   vertexShader: LOGV + 'attribute float aH; varying float vH; varying vec3 vS; varying vec3 vO; varying vec3 vN; varying vec3 vW; void main(){ vH = aH; vO = normalize(position); vS = normalize(mat3(modelMatrix)*vO); vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
@@ -182,8 +188,9 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.
   // CA (BZ flight, 17 Dec: 19 to 20 frames a second at the moon with the graphics card at 25 to 28 ms and only 162 draws): the height was worked out three times a pixel
   // to get the slope. It is now worked out once and the slope comes from the neighbouring pixels (screen derivatives); the night side is skipped.
   // CB: each layer of detail fades out before a pixel grows wider than its craters (dist in m), or the slope taken from neighbouring pixels turns to grain
-  float hgt(vec3 o, float dist, out float c31){ float f0 = 1.0 - smoothstep(50000.0, 140000.0, dist); c31 = f0 > 0.0 ? crat(o*31.0)*f0 : 0.0; float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + c31*0.18;
-    float f1 = 1.0 - smoothstep(9000.0, 30000.0, dist), f2 = 1.0 - smoothstep(2500.0, 8000.0, dist), f3 = 1.0 - smoothstep(800.0, 3000.0, dist);
+  // CG: cw is 1 on open ground and falls to 0 on the Rift's walls, where the crater layers fade out (Tov, Tour flight 18 Dec: craters may lie along the bottom, the walls should be rock)
+  float hgt(vec3 o, float dist, out float c31, float cw){ float f0 = (1.0 - smoothstep(50000.0, 140000.0, dist))*cw; c31 = f0 > 0.0 ? crat(o*31.0)*f0 : 0.0; float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35*(0.4 + 0.6*cw) + c31*0.18;
+    float f1 = (1.0 - smoothstep(9000.0, 30000.0, dist))*cw, f2 = (1.0 - smoothstep(2500.0, 8000.0, dist))*cw, f3 = 1.0 - smoothstep(800.0, 3000.0, dist);
     if (f1 > 0.0) h += f1*crat(o*110.0)*0.07; if (f2 > 0.0) h += f2*crat(o*380.0)*0.03; if (f3 > 0.0) h += f3*vnoise(o*900.0)*0.02; return h; }
   void main(){
     vec3 oN = normalize(vO);   /* CB: the direction is interpolated across each triangle and comes out a little short inside it; left as it was, every triangle edge drew a dotted line from afar */
@@ -191,7 +198,20 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.
     #include <logdepthbuf_fragment>
     vec3 n0 = normalize(vN); float day = dot(normalize(vS), uSun);
     float dist = length(cameraPosition - vW), lod = 1.0 - smoothstep(30000.0, 90000.0, dist);
-    float c31, h0 = hgt(oN*2.2, dist / max(0.15, dot(n0, normalize(cameraPosition - vW))), c31); float hm = uMacro > 0.5 ? mtH(oN, lod) : vH;
+    float hm = uMacro > 0.5 ? mtH(oN, lod) : vH;
+    /* CG, the Rift's walls (Tov, Tour flight 18 Dec: "the walls of the canyon should look more rocky and canyon-like"): layered rock in beds about 42 m thick with a ledge at the
+       foot of each bed, broad benches every 280 m, gullies running down the fall line, and a pale fan of scree where the wall meets the floor. The floor keeps its craters.
+       The beds fade to one rock tone before a pixel grows as tall as a bed, so the walls do not shimmer from afar. */
+    vec2 rfa = mtRiftF(oN); float rf = rfa.x, wall = smoothstep(0.03, 0.2, rf)*(1.0 - smoothstep(0.82, 0.97, rf)), scree = smoothstep(0.6, 0.88, rf)*(1.0 - smoothstep(0.93, 1.0, rf));
+    float hw = fwidth(hm), sF = 1.0 - smoothstep(0.3, 0.85, hw/42.0), bF = 1.0 - smoothstep(0.3, 0.85, hw/280.0);
+    float c31, h0 = hgt(oN*2.2, dist / max(0.15, dot(n0, normalize(cameraPosition - vW))), c31, 1.0 - wall);
+    float sTone = 0.5, sTint = 0.0, gul = 0.5;
+    if (wall > 0.01) { vec3 ra = mtRiftA(oN); float wob = (vnoise(ra*50.0 + 6.3) - 0.5)*4.0 + (vnoise(ra*260.0 + 1.7) - 0.5)*1.6 + (vnoise(ra*1900.0 + 9.1) - 0.5)*0.5, s = hm/42.0 + wob, si = floor(s), sf = s - si;
+      float nx = smoothstep(0.84, 1.0, sf); sTone = mix(hash3(vec3(si, 3.0, 11.0)), hash3(vec3(si + 1.0, 3.0, 11.0)), nx); sTint = mix(step(0.78, hash3(vec3(si, 8.0, 5.0))), step(0.78, hash3(vec3(si + 1.0, 8.0, 5.0))), nx);
+      float g1 = 1.0 - smoothstep(2500.0, 7000.0, dist), g2 = 1.0 - smoothstep(700.0, 2200.0, dist);
+      gul = 0.5 + (vnoise(ra*5200.0 + oN*hm*0.006) - 0.5)*0.6*g1 + (vnoise(ra*17000.0 + oN*hm*0.02) - 0.5)*0.4*g2;
+      float bs = fract(hm/280.0 + wob*0.12);   /* every bump below returns to zero at both ends of its bed, so the slope taken from neighbouring pixels has no step to turn into grain */
+      h0 += wall*(sF*((0.3 + 0.7*hash3(vec3(si, 5.0, 2.0)))*smoothstep(0.0, 0.22, sf)*(1.0 - smoothstep(0.7, 1.0, sf))*0.004 + (gul - 0.5)*0.006) + bF*smoothstep(0.0, 0.16, bs)*(1.0 - smoothstep(0.55, 1.0, bs))*0.008); }
     vec3 dpx = dFdx(oN), dpy = dFdy(oN); float dhx = dFdx(h0), dhy = dFdy(h0), dmx = dFdx(hm), dmy = dFdy(hm);
     if (day < -0.08) { gl_FragColor = vec4(vec3(0.0035), 1.0);
     #include <tonemapping_fragment>
@@ -202,7 +222,11 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.
     vec3 g2 = (uMacro > 0.5 && abs(det) > 1e-14) ? (dmx*r1 + dmy*r2) / det : vec3(0.0); float g2l = length(g2) / MT_R; if (g2l > 1.5) g2 *= 1.5 / g2l; g2 *= smoothstep(0.08, 0.3, dot(n0, normalize(cameraPosition - vW))) * (1.0 - 0.85*smoothstep(110000.0, 320000.0, dist));   /* CB: from hundreds of km a ridge is a pixel wide and its shaded side drew dotted lines; far off the ranges show by their paler colour */   /* at the limb a pixel spans whole ridges: no slope from them there */
     vec3 n = normalize(n0 - g * 0.012 - mat3(uMoonM) * g2 / MT_R);
     float mare = smoothstep(0.52, 0.6, fbm(oN*2.2 + 5.0)); vec3 alb = mix(vec3(0.46,0.44,0.41), vec3(0.24,0.235,0.23), mare) * (0.8 + 0.35*mix(0.5, fbm(oN*40.0), 1.0 - smoothstep(40000.0, 120000.0, dist)));
-    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31); alb *= 0.72 + 0.4 * smoothstep(-1400.0, 2600.0, hm);
+    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31);
+    if (wall > 0.01) { vec3 rock = mix(mix(vec3(0.2,0.19,0.185), vec3(0.47,0.43,0.38), sTone), vec3(0.4,0.31,0.24), sTint*0.55) * (0.76 + 0.48*gul);
+      alb = mix(alb, mix(vec3(0.3,0.275,0.25), rock, sF), wall*0.92); }
+    alb = mix(alb, alb*1.1 + 0.025, scree*(0.35 + 0.65*gul));
+    alb *= 0.72 + 0.4 * smoothstep(-1400.0, 2600.0, hm);
     float l = max(dot(n, uSun), 0.0) * smoothstep(-0.05, 0.1, day);
     gl_FragColor = vec4(alb*l*1.25 + alb*0.012, 1.0);
     #include <tonemapping_fragment>

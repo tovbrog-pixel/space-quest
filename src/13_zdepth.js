@@ -72,7 +72,7 @@ function drawScene(cam, opt = {}) {
   for (const [o, d] of dpFarBodies()) if (o.visible && d > DEPTH.sky) sky.add(o);
   const mSky = sky.has(moon), mR2 = (MOON_R + 8000) * (MOON_R + 8000);   /* CB: whatever stands or flies low on the moon is drawn in the moon's own pass, or the ground would paint over it */
   for (const c of CONTACTS) { const o = c.obj; if (o.parent !== world || !o.visible) continue; if (o.position.distanceToSquared(moon.position) < mR2) { if (mSky) sky.add(o); } else if (o.position.distanceTo(S.pos) - (c.r || 0) > DEPTH.sky) sky.add(o); }
-  const clr = dpClear(), merged = !opt.pod && clr < 25;   /* the target camera: depth starts at half the gap to the nearest hull or 30% of the range to its target, whichever is nearer */
+  const clr = dpClear(); DEPTH.clr = clr; const merged = !opt.pod && clr < 25;   /* the target camera: depth starts at half the gap to the nearest hull or 30% of the range to its target, whichever is nearer */
   const nearW = opt.pod ? Math.min(2000, Math.max(0.5, Math.min(clr * 0.5, opt.pod * 0.3))) : merged ? 0.03 : Math.min(10, Math.max(0.3, clr * 0.5));
   DEPTH.merged = merged; DEPTH.nearW = nearW;
   // in a bay the world pass reaches in to 3 cm, so ships and stations over 2 km away get their own pass first

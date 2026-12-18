@@ -413,7 +413,10 @@ const planetMat = new THREE.ShaderMaterial({
           vec3 t1 = normalize(cross(sm.xyz, vec3(0.0, 0.0, 1.0))), t2 = cross(sm.xyz, t1); float ph = atan(dot(vO, t2), dot(vO, t1));
           arm = max(arm, st*smoothstep(1.0, 0.5, u)*(0.5 + 0.5*sin(2.0*ph + (sm.y > 0.0 ? 1.0 : -1.0)*16.0*u)));   // two spiral arms
           sto = max(sto, st*smoothstep(1.0, 0.35, u)); eye = max(eye, st*smoothstep(0.11, 0.05, u));
-          bolt = max(bolt, st*smoothstep(0.08,0.16,u)*smoothstep(0.55,0.3,u)*step(0.9, hash3(vec3(floor(uT*5.0), float(i), floor(u*6.0)))) ); } }
+          { /* CG: lightning is small patches of cloud lit from inside. In CD-CF a whole ring of the storm flashed at once, and neighbouring rings one after another: Tov's "white circle on the dark side that flashed and expanded in three stages" (Tour flight, 18 Dec). */
+            vec2 lc = vec2(ph*2.5464791, u*9.0), li = floor(lc), lf = lc - li; float lh = hash3(vec3(li, float(i)*7.0 + floor(uT*4.0)));
+            vec2 lo = vec2(hash3(vec3(li.yx, 3.0 + float(i))), hash3(vec3(li, 9.0 + float(i))))*0.5 + 0.25;
+            bolt = max(bolt, st*smoothstep(0.08,0.16,u)*smoothstep(0.55,0.3,u)*step(0.965, lh)*smoothstep(0.3, 0.0, length(lf - lo))*(0.5 + 0.5*fract(lh*37.0))); } } }
       vec3 cp = q*vec3(4.0, 5.5, 4.0) + vec3(uT*0.002, 0.0, 0.0);
       float winter = max(sg, 0.0)/0.03*smoothstep(0.68, 0.9, lat);
       float c0 = 0.5 - 0.08*smoothstep(0.2, 0.0, lat) + 0.07*exp(-pow((lat-0.42)/0.11, 2.0)) - 0.03*exp(-pow((lat-0.75)/0.08, 2.0)) - 0.025*winter - 0.12*sto - 0.3*arm + 0.12*(sto - arm);
@@ -434,7 +437,7 @@ const planetMat = new THREE.ShaderMaterial({
       if (night > 0.0 && land*(1.0-ice)*(1.0-cl) > 0.0 && h > 0.33 && wpx < 0.03) { float reg = smoothstep(0.55, 0.75, vnoise(vO*14.0+7.0))*smoothstep(0.33, 0.45, h)*land*(1.0-ice)*(1.0-cl);
         if (reg > 0.0) { float r1 = vnoise(vO*vec3(9.0,13.0,9.0)+3.0) - 0.5, r2 = vnoise(vO*vec3(13.0,8.0,11.0)+11.0) - 0.5;
           hw = max(1.0 - smoothstep(0.0, 1.2*wpx, abs(r1)), 1.0 - smoothstep(0.0, 1.2*wpx, abs(r2))) * smoothstep(0.03, 0.008, wpx) * reg; } }
-      col += (mix(vec3(1.0,0.74,0.36), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + vec3(0.55,0.65,1.0)*bolt*cl*night*1.4;
+      col += (mix(vec3(1.0,0.74,0.36), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + vec3(0.55,0.65,1.0)*bolt*cl*night*0.9;
       col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       col += vec3(0.22,0.42,0.8)*fr*smoothstep(-0.25,0.35,ndl)*0.5;
@@ -495,7 +498,10 @@ const MT_GLSL = (() => { const f = v => (Math.round(v * 1e6) / 1e6).toFixed(6), 
   MT.roll.forEach((k, i) => { g += '  h += ' + (i >= 4 ? 'fine * ' : '') + f(k[0]) + ' * sin(dot(d, ' + a3(k.slice(1, 4)) + ') + ' + f(k[4]) + ');\n'; });
   g += '  float c = dot(d, ' + v3(MT.N1) + ') + 0.012 * sin(40.0 * dot(d, ' + v3(MT.T1) + ')) + 0.005 * sin(95.0 * dot(d, ' + v3(MT.T2) + '));\n  float rift = 1.0 - smoothstep(' + f(MT.rift.in) + ', ' + f(MT.rift.out) + ', abs(c)); float mt = 0.0, m, sn, r;\n';
   for (const q of MT.range) g += '  m = smoothstep(' + f(q.lo) + ', ' + f(q.hi) + ', sin(dot(d, ' + a3(q.m) + ') + ' + f(q.m[3]) + ')); sn = sin(dot(d, ' + a3(q.r) + ') + ' + f(q.r[3]) + ' + ' + f(q.w[3]) + ' * sin(dot(d, ' + a3(q.w) + '))); r = max(0.0, 1.0 - sqrt(sn*sn + 0.012)); mt += ' + f(q.h) + ' * m * r * r;\n';
-  return g + '  return b * (h - ' + f(MT.rift.depth) + ' * rift) + b2 * mt * (1.0 - rift); }\n'; })();
+  g += '  return b * (h - ' + f(MT.rift.depth) + ' * rift) + b2 * mt * (1.0 - rift); }\n';
+  // CG: how far into the Rift a point lies (0 on the plain, 1 on the floor) and its angle along the Rift, for the rock of the walls
+  g += 'vec3 mtRiftA(vec3 d){ vec3 n = ' + v3(MT.N1) + '; return normalize(d - n * dot(d, n)); }\n';   /* the point of the Rift's centre circle abreast of d: the same all the way down a wall, so noise read there runs in streaks down the fall line */
+  return g + 'vec2 mtRiftF(vec3 d){ float gb = acos(clamp(dot(d, ' + v3(MT.B) + '), -1.0, 1.0)) * MT_R, b = smoothstep(4000.0, 11000.0, gb); float t1 = dot(d, ' + v3(MT.T1) + '), t2 = dot(d, ' + v3(MT.T2) + ');\n  float c = dot(d, ' + v3(MT.N1) + ') + 0.012 * sin(40.0 * t1) + 0.005 * sin(95.0 * t2);\n  return vec2(b * (1.0 - smoothstep(' + f(MT.rift.in) + ', ' + f(MT.rift.out) + ', abs(c))), atan(t2, t1)); }\n'; })();
 // BS: the moon is a place you fly to now, so its surface carries detail down to a few hundred metres: maria, craters with bright rims, and shading from the slope
 const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.ShaderMaterial({ uniforms: { uSun: { value: SUN }, uHoleC: { value: new THREE.Vector3(0, 1, 0) }, uHoleT1: { value: new THREE.Vector3(1, 0, 0) }, uHoleT2: { value: new THREE.Vector3(0, 0, 1) }, uHoleL: { value: 0 }, uMacro: { value: 1 }, uMoonC: { value: new THREE.Vector3() }, uMoonM: { value: new THREE.Matrix4() } },
   vertexShader: LOGV + 'attribute float aH; varying float vH; varying vec3 vS; varying vec3 vO; varying vec3 vN; varying vec3 vW; void main(){ vH = aH; vO = normalize(position); vS = normalize(mat3(modelMatrix)*vO); vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
@@ -506,8 +512,9 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.
   // CA (BZ flight, 17 Dec: 19 to 20 frames a second at the moon with the graphics card at 25 to 28 ms and only 162 draws): the height was worked out three times a pixel
   // to get the slope. It is now worked out once and the slope comes from the neighbouring pixels (screen derivatives); the night side is skipped.
   // CB: each layer of detail fades out before a pixel grows wider than its craters (dist in m), or the slope taken from neighbouring pixels turns to grain
-  float hgt(vec3 o, float dist, out float c31){ float f0 = 1.0 - smoothstep(50000.0, 140000.0, dist); c31 = f0 > 0.0 ? crat(o*31.0)*f0 : 0.0; float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35 + c31*0.18;
-    float f1 = 1.0 - smoothstep(9000.0, 30000.0, dist), f2 = 1.0 - smoothstep(2500.0, 8000.0, dist), f3 = 1.0 - smoothstep(800.0, 3000.0, dist);
+  // CG: cw is 1 on open ground and falls to 0 on the Rift's walls, where the crater layers fade out (Tov, Tour flight 18 Dec: craters may lie along the bottom, the walls should be rock)
+  float hgt(vec3 o, float dist, out float c31, float cw){ float f0 = (1.0 - smoothstep(50000.0, 140000.0, dist))*cw; c31 = f0 > 0.0 ? crat(o*31.0)*f0 : 0.0; float h = fbm(o*5.0)*0.6 + crat(o*9.0)*0.35*(0.4 + 0.6*cw) + c31*0.18;
+    float f1 = (1.0 - smoothstep(9000.0, 30000.0, dist))*cw, f2 = (1.0 - smoothstep(2500.0, 8000.0, dist))*cw, f3 = 1.0 - smoothstep(800.0, 3000.0, dist);
     if (f1 > 0.0) h += f1*crat(o*110.0)*0.07; if (f2 > 0.0) h += f2*crat(o*380.0)*0.03; if (f3 > 0.0) h += f3*vnoise(o*900.0)*0.02; return h; }
   void main(){
     vec3 oN = normalize(vO);   /* CB: the direction is interpolated across each triangle and comes out a little short inside it; left as it was, every triangle edge drew a dotted line from afar */
@@ -515,7 +522,20 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.
     #include <logdepthbuf_fragment>
     vec3 n0 = normalize(vN); float day = dot(normalize(vS), uSun);
     float dist = length(cameraPosition - vW), lod = 1.0 - smoothstep(30000.0, 90000.0, dist);
-    float c31, h0 = hgt(oN*2.2, dist / max(0.15, dot(n0, normalize(cameraPosition - vW))), c31); float hm = uMacro > 0.5 ? mtH(oN, lod) : vH;
+    float hm = uMacro > 0.5 ? mtH(oN, lod) : vH;
+    /* CG, the Rift's walls (Tov, Tour flight 18 Dec: "the walls of the canyon should look more rocky and canyon-like"): layered rock in beds about 42 m thick with a ledge at the
+       foot of each bed, broad benches every 280 m, gullies running down the fall line, and a pale fan of scree where the wall meets the floor. The floor keeps its craters.
+       The beds fade to one rock tone before a pixel grows as tall as a bed, so the walls do not shimmer from afar. */
+    vec2 rfa = mtRiftF(oN); float rf = rfa.x, wall = smoothstep(0.03, 0.2, rf)*(1.0 - smoothstep(0.82, 0.97, rf)), scree = smoothstep(0.6, 0.88, rf)*(1.0 - smoothstep(0.93, 1.0, rf));
+    float hw = fwidth(hm), sF = 1.0 - smoothstep(0.3, 0.85, hw/42.0), bF = 1.0 - smoothstep(0.3, 0.85, hw/280.0);
+    float c31, h0 = hgt(oN*2.2, dist / max(0.15, dot(n0, normalize(cameraPosition - vW))), c31, 1.0 - wall);
+    float sTone = 0.5, sTint = 0.0, gul = 0.5;
+    if (wall > 0.01) { vec3 ra = mtRiftA(oN); float wob = (vnoise(ra*50.0 + 6.3) - 0.5)*4.0 + (vnoise(ra*260.0 + 1.7) - 0.5)*1.6 + (vnoise(ra*1900.0 + 9.1) - 0.5)*0.5, s = hm/42.0 + wob, si = floor(s), sf = s - si;
+      float nx = smoothstep(0.84, 1.0, sf); sTone = mix(hash3(vec3(si, 3.0, 11.0)), hash3(vec3(si + 1.0, 3.0, 11.0)), nx); sTint = mix(step(0.78, hash3(vec3(si, 8.0, 5.0))), step(0.78, hash3(vec3(si + 1.0, 8.0, 5.0))), nx);
+      float g1 = 1.0 - smoothstep(2500.0, 7000.0, dist), g2 = 1.0 - smoothstep(700.0, 2200.0, dist);
+      gul = 0.5 + (vnoise(ra*5200.0 + oN*hm*0.006) - 0.5)*0.6*g1 + (vnoise(ra*17000.0 + oN*hm*0.02) - 0.5)*0.4*g2;
+      float bs = fract(hm/280.0 + wob*0.12);   /* every bump below returns to zero at both ends of its bed, so the slope taken from neighbouring pixels has no step to turn into grain */
+      h0 += wall*(sF*((0.3 + 0.7*hash3(vec3(si, 5.0, 2.0)))*smoothstep(0.0, 0.22, sf)*(1.0 - smoothstep(0.7, 1.0, sf))*0.004 + (gul - 0.5)*0.006) + bF*smoothstep(0.0, 0.16, bs)*(1.0 - smoothstep(0.55, 1.0, bs))*0.008); }
     vec3 dpx = dFdx(oN), dpy = dFdy(oN); float dhx = dFdx(h0), dhy = dFdy(h0), dmx = dFdx(hm), dmy = dFdy(hm);
     if (day < -0.08) { gl_FragColor = vec4(vec3(0.0035), 1.0);
     #include <tonemapping_fragment>
@@ -526,7 +546,11 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(60000, 192, 96), new THREE.
     vec3 g2 = (uMacro > 0.5 && abs(det) > 1e-14) ? (dmx*r1 + dmy*r2) / det : vec3(0.0); float g2l = length(g2) / MT_R; if (g2l > 1.5) g2 *= 1.5 / g2l; g2 *= smoothstep(0.08, 0.3, dot(n0, normalize(cameraPosition - vW))) * (1.0 - 0.85*smoothstep(110000.0, 320000.0, dist));   /* CB: from hundreds of km a ridge is a pixel wide and its shaded side drew dotted lines; far off the ranges show by their paler colour */   /* at the limb a pixel spans whole ridges: no slope from them there */
     vec3 n = normalize(n0 - g * 0.012 - mat3(uMoonM) * g2 / MT_R);
     float mare = smoothstep(0.52, 0.6, fbm(oN*2.2 + 5.0)); vec3 alb = mix(vec3(0.46,0.44,0.41), vec3(0.24,0.235,0.23), mare) * (0.8 + 0.35*mix(0.5, fbm(oN*40.0), 1.0 - smoothstep(40000.0, 120000.0, dist)));
-    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31); alb *= 0.72 + 0.4 * smoothstep(-1400.0, 2600.0, hm);
+    alb += vec3(0.08) * smoothstep(0.1, 0.3, c31);
+    if (wall > 0.01) { vec3 rock = mix(mix(vec3(0.2,0.19,0.185), vec3(0.47,0.43,0.38), sTone), vec3(0.4,0.31,0.24), sTint*0.55) * (0.76 + 0.48*gul);
+      alb = mix(alb, mix(vec3(0.3,0.275,0.25), rock, sF), wall*0.92); }
+    alb = mix(alb, alb*1.1 + 0.025, scree*(0.35 + 0.65*gul));
+    alb *= 0.72 + 0.4 * smoothstep(-1400.0, 2600.0, hm);
     float l = max(dot(n, uSun), 0.0) * smoothstep(-0.05, 0.1, day);
     gl_FragColor = vec4(alb*l*1.25 + alb*0.012, 1.0);
     #include <tonemapping_fragment>
@@ -936,8 +960,14 @@ function buildGidon(o = {}) {
   if (o.pit) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.add('black', box(0.03, 0.08, 0.32), [s * 1.29, 0.36, 1.2 + i * 0.42]);   // side vents
   // canopy: same shape and seat as before
   const canopyGeo = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2); canopyGeo.scale(0.98, 0.62, 2.1);
+  const rim = new THREE.TorusGeometry(1, 0.035, 6, 48); rim.scale(0.98, 2.1, 1); rim.rotateX(Math.PI / 2);
+  /* CG (Tov, Tour flight 18 Dec, of Shofar Two: "the front of the canopy extended over the lip of the cockpit"): on the round hulls the glass ran 40 cm past the front of the
+     cockpit tub, over a nose that had already dropped 20 cm below its rim. Their windscreen now ends at 3.75 m (front half 1.55 m long), the tub floor tapers inside the glass,
+     and a cowl fairs the hull crown up to the sill. Your own ship keeps its canopy. */
+  if (!o.pit) { for (const g of [canopyGeo, rim]) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getZ(i) < 0) P.setZ(i, P.getZ(i) * 1.55 / 2.1); P.needsUpdate = true; g.computeVertexNormals(); }
+    k.add('gun', loft([{ z: -4.55, w: 0.14, top: 0.02, bot: 0.05, y: 0.64, c: 0.02 }, { z: -4.1, w: 0.46, top: 0.04, bot: 0.2, y: 0.79, c: 0.03 }, { z: -3.68, w: 0.6, top: 0.03, bot: 0.26, y: 0.855, c: 0.03 }])); }
   k.add('glass', canopyGeo, [0, 0.86, -2.2]);
-  const rim = new THREE.TorusGeometry(1, 0.035, 6, 48); rim.scale(0.98, 2.1, 1); rim.rotateX(Math.PI / 2); k.add('gunDark', rim, [0, 0.87, -2.2]);
+  k.add('gunDark', rim, [0, 0.87, -2.2]);
   const hoop = new THREE.TorusGeometry(1, 0.04, 6, 32, Math.PI); hoop.scale(0.98, 0.62, 1); k.add('gunDark', hoop, [0, 0.87, -0.9]);
   // a pilot in every Gidon but your own, where you are the pilot: helmet with a dark visor, shoulders, a seat back and an instrument hood. Merged into the hull meshes, so it costs two draw calls a ship.
   if (!o.pit) { k.add('gunDark', bbox(0.52, 0.62, 0.1, 0.03), [0, 1.0, -1.82], [0.12, 0, 0]); k.add('gunDark', bbox(0.3, 0.2, 0.08, 0.03), [0, 1.33, -1.78]);
@@ -947,7 +977,7 @@ function buildGidon(o = {}) {
     k.add('gunDark', bbox(0.7, 0.1, 0.34, 0.03), [0, 1.0, -2.9], [-0.5, 0, 0]);
     /* CB (Tov, CA flight, looking across at Shofar Two: "more detail inside his cockpit"): a floor, side consoles with lit screens and lamps, an instrument panel with three displays
        and a sight glass, stick and throttle with the pilot's arms on them, seat rails and an avionics shelf behind the seat. All in materials the hull already uses, so no new draw calls. */
-    k.add('gunDark', bbox(1.5, 0.05, 3.3, 0.02), [0, 0.875, -2.25]);
+    k.add('gunDark', bbox(1.5, 0.05, 2.3, 0.02), [0, 0.875, -1.75]); k.add('gunDark', bbox(0.8, 0.05, 0.62, 0.02), [0, 0.875, -3.2]);
     for (const sx of [-1, 1]) { k.add('gunDark', bbox(0.2, 0.15, 1.5, 0.03), [sx * 0.62, 0.96, -2.3]); k.add('lensB', box(0.13, 0.012, 0.3), [sx * 0.62, 1.042, -2.62]); k.add('lensA', box(0.1, 0.012, 0.1), [sx * 0.62, 1.042, -2.3]);
       for (let i = 0; i < 4; i++) k.add('steel', box(0.03, 0.03, 0.03), [sx * 0.62 + (i % 2 ? 0.04 : -0.04), 1.05, -2.02 + (i >> 1) * 0.08]);
       k.add('steel', box(0.035, 0.56, 0.035), [sx * 0.2, 1.16, -1.74], [0.12, 0, 0]); k.add('suit', bbox(0.1, 0.1, 0.4, 0.03), [sx * 0.3, 1.02, -2.3], [0.25, sx * -0.35, 0]); }
@@ -5924,7 +5954,7 @@ if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => ai
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for build CF, 18 Dec 2026 (CF is CD with the night lights redone and straight roads, section 4m). CA flew in the headset on 17 Dec for 33 minutes. CB and CC have NOT flown. CB added a larger moon with mountains and a canyon, Mitzpe landing, plain-English wingman flight plans, three radio channels and nine fixes (section 4k). CC added the target camera scaled to distance, moon gravity, shields and armour against four damage types, salvage with a scanner, a mini-game and a tug, service costs and a workshop (section 4l). CD is CC plus what Tov asked on 18 Dec (section 4m): the planet renamed from Gilad to Yerushalayim, smaller ice caps that change with the seasons, weather, highways and mountains on the planet, a simpler start page, and a full save file. Three builds of features are stacked without a flight, so say which section a finding belongs to)
+DESIGN BRIEF (written by the designer for build CG, 18 Dec 2026 (CG is CF plus five fixes from Tov's flight of the Tour page, section 4n; CF is CD with the night lights redone and straight roads, section 4m). CA flew in the headset on 17 Dec for 33 minutes. CB and CC have NOT flown. CB added a larger moon with mountains and a canyon, Mitzpe landing, plain-English wingman flight plans, three radio channels and nine fixes (section 4k). CC added the target camera scaled to distance, moon gravity, shields and armour against four damage types, salvage with a scanner, a mini-game and a tug, service costs and a workshop (section 4l). CD is CC plus what Tov asked on 18 Dec (section 4m): the planet renamed from Gilad to Yerushalayim, smaller ice caps that change with the seasons, weather, highways and mountains on the planet, a simpler start page, and a full save file. Three builds of features are stacked without a flight, so say which section a finding belongs to)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, at 100% VR resolution since 10 Dec (BX adds an 88% choice that matches the Quest 3S panel). He is the only pilot; every flight is a test flight. The test card that hung on the cockpit glass was removed in BZ at his request (15 Dec); its chase drone and threat drill are on the TRAIN menu and on voice.
@@ -6093,6 +6123,12 @@ DESIGN BRIEF (written by the designer for build CF, 18 Dec 2026 (CF is CD with t
 - Save file: Shofar save.json in the flight record folder (Downloads\\Shofar), written at flight end, on every docking or landing, on F9 and on "Computer, save game", with a dated copy in Shofar\\Saves. It holds credits, scanner, hold, base store, fits, charted and stripped wrecks, beacon tags, ship place, heading, speed, missiles, decoys, shield, armour, gun charge, the docked base and the sky clock. It does not hold other ships, a tug job, a training flight or settings. Load saved game on the start page restores it: docked saves come back parked outside that base (3 km over Mitzpe), flight saves exactly where he was. Log lines: "SAVE: saved ...", "SAVE: loaded ...".
 - Report: what he said about the planet's look by day and night, any storm he saw, whether the caps and snow read right, fps with the planet in view, whether saves landed in the folder and a load put him where he expected.
 
+4n. New in CG (Tov flew the Tour page in the headset on 18 Dec; the Tour keeps no flight record, so these come from his words). None has flown.
+- "Jittering on the surface of Shilo": when he flew under 20 m/s the sun's shadow map was redrawn every fifth frame, so shadows on Shilo's turning drum and on hulls he drifted past lagged and snapped back. CG redraws it every frame whenever a hull is within 600 m. WATCH: is the jitter on Shilo gone, and what does the frame rate do on the Shilo approach (this adds work at one of the two 23 fps spots).
+- "A white circle on the dark side of the planet that flashed and expanded in three stages": CD's storm lightning lit a whole ring of the storm at once. CG lights small patches of cloud, dimmer.
+- The Rift: "the walls of the canyon should look more rocky and canyon-like", craters may stay on the bottom. The walls now show beds of rock about 42 m thick, benches every 280 m, gullies down the fall line and scree at the foot. The crater layers fade out on the walls and stay on the floor.
+- Shofar Two: "the front of the canopy extended over the lip of the cockpit". On every Gidon but Tov's the glass now ends at 3.75 m ahead of the centre, the tub floor tapers inside it, and a cowl joins the nose to the sill.
+- NOT done from that flight: nothing measured. Ask Tov where else he sees jitter, since Shilo is the only place he named.
 5. Carried from builds BM to BQ (flown once, in BY): keep watching these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
 - Other new wingman words: "land at Shilo", "commence landing", "proceed home" (rtb); "guns only" (log "guns only, missile orders refused", then "missile refused" if Tov orders one) and "missiles free"; "cease fire", "hold fire" (back to formation); an order's second half now counts even when it arrives before he has launched; "the Shofar Two" is heard as his name.
@@ -8834,7 +8870,7 @@ function drawScene(cam, opt = {}) {
   for (const [o, d] of dpFarBodies()) if (o.visible && d > DEPTH.sky) sky.add(o);
   const mSky = sky.has(moon), mR2 = (MOON_R + 8000) * (MOON_R + 8000);   /* CB: whatever stands or flies low on the moon is drawn in the moon's own pass, or the ground would paint over it */
   for (const c of CONTACTS) { const o = c.obj; if (o.parent !== world || !o.visible) continue; if (o.position.distanceToSquared(moon.position) < mR2) { if (mSky) sky.add(o); } else if (o.position.distanceTo(S.pos) - (c.r || 0) > DEPTH.sky) sky.add(o); }
-  const clr = dpClear(), merged = !opt.pod && clr < 25;   /* the target camera: depth starts at half the gap to the nearest hull or 30% of the range to its target, whichever is nearer */
+  const clr = dpClear(); DEPTH.clr = clr; const merged = !opt.pod && clr < 25;   /* the target camera: depth starts at half the gap to the nearest hull or 30% of the range to its target, whichever is nearer */
   const nearW = opt.pod ? Math.min(2000, Math.max(0.5, Math.min(clr * 0.5, opt.pod * 0.3))) : merged ? 0.03 : Math.min(10, Math.max(0.3, clr * 0.5));
   DEPTH.merged = merged; DEPTH.nearW = nearW;
   // in a bay the world pass reaches in to 3 cm, so ships and stations over 2 km away get their own pass first
@@ -8969,7 +9005,7 @@ function frameBody() {
   sound.update(dt); sound.listen();
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; K controls &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
   updatePod(dt); renderPod(vr ? 3 : 2);
-  canopyStop(vr && !SHOT); snapPlace(); DEPTH.shadowEvery = S.docked || S.vel.length() < 20 ? (vr ? 5 : 4) : 1;   /* BX: shadows about 15 times a second when docked or slow */
+  canopyStop(vr && !SHOT); snapPlace(); DEPTH.shadowEvery = S.docked || (S.vel.length() < 20 && (DEPTH.clr || 0) > 600) ? (vr ? 5 : 4) : 1;   /* CG: flying slowly within 600 m of a hull the shadow map is redrawn every frame, so shadows on Shilo's turning drum and on hulls you drift past no longer lag and snap (Tov's Tour flight, 18 Dec) */ void 0;   /* BX: shadows about 15 times a second when docked or slow */
   gpuBegin(); drawScene(camera); gpuEnd();
   { const now = performance.now(), gap = now - (GAP.last || now); GAP.last = now; if (gap > GAP.max) GAP.max = gap; if (gap > (vr ? 20 : 34)) GAP.long++; if (gap > (vr ? 25 : 40)) GAP.miss++; }   /* miss: a gap of two display frames or more, a frame truly lost at 72 to 90 Hz; long alone also counts timing jitter */   /* time between frames: in the headset anything over 20 ms is a dropped frame, felt as stutter */
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms${gpuTake()}${DEPTH.on ? ', depth ' + (DEPTH.merged ? 'merged' : 'in passes') + ' near ' + DEPTH.nearW.toFixed(2) + ' m' : ', log depth'}${LOD.on ? ', far views ' + LOD.n[0] + ' points ' + LOD.n[1] + ' pictures' : ''}${typeof placeNow === 'function' ? ', place ' + placeNow() : ''}`); perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
@@ -8991,6 +9027,7 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
   world.position.set(0, 0, 0); world.updateMatrixWorld(true); camera.fov = 50; camera.updateProjectionMatrix();
   switch (name) {
     case 'gidon': hero(showGidon, new THREE.Vector3(500, 200, 3000), 19, 0.45, [-0.7, -0.4, -0.1]); break;
+    case 'gidon_canopy': { hero(showGidon, new THREE.Vector3(500, 200, 3000), 19, 0.45, [-0.7, -0.4, -0.1]); const L = (x, y, z) => showGidon.localToWorld(new THREE.Vector3(x, y, z)); const v = (Q.get('cv') || '3.2,2.0,-6.6').split(',').map(Number); shotSet(L(v[0], v[1], v[2]), L(0, 0.8, -2.8), L(0, 0, 0), 12); break; }
     case 'gidon_rear': hero(showGidon, new THREE.Vector3(400, 300, 3200), 21, -0.55, [-0.4, -0.3, -0.5]); break;
     case 'orev': hero(showOrev, new THREE.Vector3(-3000, -2500, -1000), 17, 0.4, [0.5, -0.35, -0.5]); break;
     case 'gidon_pit': { const P = new THREE.Vector3(500, 200, 3000); hero(showGidon, P, 19, 0.45, [-0.7, -0.4, -0.1]); const q = showGidon.quaternion, L = v => P.clone().add(new THREE.Vector3(...v).applyQuaternion(q)); shotSet(L([2.6, 1.9, -5.8]), L([0, 1.1, -2.2]), P, 20); break; }
@@ -9022,10 +9059,11 @@ function shot(name) { cockpit.visible = name === 'cockpit'; gidon.visible = name
       const dir = w => at(planet, [Math.cos(w.lat) * Math.cos(w.lon), Math.sin(w.lat), Math.cos(w.lat) * Math.sin(w.lon)].map(x => x * PR)).sub(pc).normalize();
       const sw = SKYWX.list.filter(w => w.s > 0.5 && dir(w).dot(SUN) > 0.1).sort((a, b) => b.s - a.s)[0];   // the strongest storm on the day side, toward the dusk line
       const d = sw ? dir(sw).addScaledVector(SUN, -0.9).addScaledVector(pd, +(Q.get('tilt') || 0.35)).normalize() : st.clone().multiplyScalar(k).addScaledVector(side, 1).addScaledVector(pd, +(Q.get('tilt') || 0.55)).normalize(), cp = pc.clone().addScaledVector(d, PR * +(Q.get('dist') || 2.5)); set(cp, pc, cp, 60); break; }
-    case 'gilad_night': case 'gilad_storm': case 'gilad_mtn': { camera.fov = 50; camera.updateProjectionMatrix(); planet.updateMatrixWorld(true); const pc = planet.getWorldPosition(new THREE.Vector3());   /* CD weather stills */
+    case 'gilad_night': case 'gilad_storm': case 'gilad_bolt': case 'gilad_mtn': { camera.fov = 50; camera.updateProjectionMatrix(); planet.updateMatrixWorld(true); const pc = planet.getWorldPosition(new THREE.Vector3());   /* CD weather stills */
       skyWx(clockT + ORB.at); const dir = w => at(planet, [Math.cos(w.lat) * Math.cos(w.lon), Math.sin(w.lat), Math.cos(w.lat) * Math.sin(w.lon)].map(x => x * PR)).sub(pc).normalize();
       const lit = w => dir(w).dot(SUN), HIGH = [[0.7, -2.16], [-0.69, 2.16], [-0.73, -0.5], [-0.5, 1.32], [0.7, 1.49], [0.72, 0.09], [0.89, 2.33], [-0.6, -1.67]].map(([lat, lon]) => ({ lat, lon }));   /* Yerushalayim's highest ground */
       let d = SUN.clone().negate(); if (name === 'gilad_storm') d = dir(SKYWX.list.filter(w => lit(w) > 0.3).reduce((a, b) => b.s > a.s ? b : a, { s: -1, lat: 0.3, lon: 0 }));
+      if (name === 'gilad_bolt') { const nw = SKYWX.list.filter(w => lit(w) < -0.15).reduce((a, b) => b.s > a.s ? b : a, { s: -1, lat: 0.3, lon: 0 }); d = dir(nw); log('SHOT: night storm strength ' + nw.s); }   /* CG: lightning over a night-side storm */
       if (name === 'gilad_mtn') d = dir(Q.has('lat') ? { lat: +Q.get('lat'), lon: +Q.get('lon') } : HIGH.reduce((a, b) => lit(b) > lit(a) ? b : a));
       const up = Q.has('up') ? +Q.get('up') : name === 'gilad_night' ? 2.6 : name === 'gilad_mtn' ? 0.45 : 0.9, cp = pc.clone().addScaledVector(d, PR * (1 + up)); set(cp, pc.clone().addScaledVector(d, PR * (name === 'gilad_mtn' ? 0.9 : 0)), cp, 60); break; }
     case 'icecap': case 'icecap_far': { camera.fov = 60; camera.updateProjectionMatrix(); planet.updateMatrixWorld(true); const pc = planet.getWorldPosition(new THREE.Vector3()), pd = at(planet, [0, PR, 0]).sub(pc).normalize();   /* Yerushalayim's north cap seen from 40 deg off the pole on the sunlit side */
@@ -9060,7 +9098,7 @@ const SAVE = { v: 1, name: 'Shofar save.json', last: 0, dockWas: false, loaded: 
   ship: ['msl', 'decoys', 'shield', 'armor', 'gunE'] };
 function saveState(why) {
   const at = S.docked ? (S.dockAt || 'shilo') : '';
-  return { kind: 'shofar-save', v: SAVE.v, build: 'CF', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
+  return { kind: 'shofar-save', v: SAVE.v, build: 'CG', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
     orbitT: clockT + ORB.at, docked: at, pos: S.pos.toArray().map(x => Math.round(x * 10) / 10), q: S.q.toArray(), vel: S.vel.toArray().map(x => Math.round(x * 100) / 100), thr: S.thr,
     ship: Object.fromEntries(SAVE.ship.filter(k => typeof S[k] === 'number').map(k => [k, S[k]])),
     salv: { has: SALV.has, cr: SALV.cr, hold: SALV.hold, gone: SALV.gone, fits: SALV.fits, charted: SALV.charted, done: SALV.done, tags: SALV.tags, store: SALV.store } }; }
