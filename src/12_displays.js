@@ -149,7 +149,7 @@ function rwrMute() { RWR.mute = clockT + 20; say('Warning sound muted for 20 sec
 const TRK = { t: -99, rows: [] };
 function tracks() { if (clockT - TRK.t < 0.1 && TRK.rows.length) return TRK.rows; TRK.t = clockT; const radar = !S.emcon, link = fleetLink(), rows = TRK.rows = []; _lq.copy(S.q).invert();
   for (const c of CONTACTS) { if (!c.obj.visible) continue; let p = (c.obj === station ? station.localToWorld(BAY.c.clone()) : worldPos(c.obj, new THREE.Vector3())).sub(craft.position), d = p.length();   /* Shilo shows at her fighter bay (build BD: docked, the plot put her hub 1.4 km away) */ if (d > 60000) continue;
-    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < 40000 && rdrHolds(c, p, d);   /* build BW: pulsed loses targets in clutter, Doppler in its notch (12_zzradar.js) */
+    const sq = c.sq || {}, mode = sq.mode || 'on', inRadar = radar && d < RDR_K.range && rdrHolds(c, p, d);   /* build BW: pulsed loses targets in clutter, Doppler in its notch (12_zzradar.js) */
     let src = null, rp = p, id = sq;
     let lnk = link && fleetSees(c.obj), lage = 0;   // the fleet's radars hold this contact and pass it to you
     let lp = null; if (EW.on && link) { const lt = ewLinkTrack(c, p, lnk && EW.link === 'up'); lnk = !!lt; if (lt && lt.age > 0) { lage = lt.age; lp = lt.p; } }   /* link jammed (11_xew.js): the last linked position, ageing */
@@ -169,7 +169,7 @@ function plotAt(u, v) { const x = u * 512, y = (1 - v) * 512; let best = null, b
 // N (gamepad right stick click) steps AUTO, then each fixed range. Passive radar still reaches 20 km at most.
 const RSTEPS = [2000, 5000, 10000, 20000, 40000], radarZ = { mode: 'auto', i: 3 }, _rz = new THREE.Vector3();
 function stepRadarRange() { if (radarZ.mode === 'auto') { radarZ.mode = 'fixed'; radarZ.i = 0; } else if (++radarZ.i >= RSTEPS.length) { radarZ.mode = 'auto'; radarZ.i = 3; } say('Radar range: ' + (radarZ.mode === 'auto' ? 'AUTO' : RSTEPS[radarZ.i] / 1000 + ' km')); }
-function radarRange() { const cap = S.emcon ? 20000 : 40000; if (radarZ.mode === 'auto') { const dist = c => worldPos(c.obj, _rz).distanceTo(craft.position); let need = 0;
+function radarRange() { const cap = S.emcon ? 20000 : RSTEPS[RSTEPS.length - 1];   /* CC: 50 km once the sensor lens array is fitted */ if (radarZ.mode === 'auto') { const dist = c => worldPos(c.obj, _rz).distanceTo(craft.position); let need = 0;
     if (target && target.obj.visible) need = dist(target) * 1.2;
     else { let h = 1e9; const ds = []; for (const c of CONTACTS) { if (!c.obj.visible) continue; const d = dist(c); if (d > cap) continue; ds.push(d); if (c.ent && c.ent.fac === 'mid' && !c.ent.dead && !c.ent.gone) h = Math.min(h, d); }
       ds.sort((a, b) => a - b); need = h < 1e9 ? h * 1.2 : (ds[Math.min(3, ds.length - 1)] || cap) * 1.1; }

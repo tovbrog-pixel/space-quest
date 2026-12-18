@@ -78,7 +78,7 @@ function kill(e, by) { if (by === 'player' && hurtSrc === 'msl') log('missile ki
   if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter' && !e.drone) { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
   if (e.onKill) e.onKill(by);
   if (e.fac === 'isr' && e.kind === 'fighter') { e.respawn = clockT + 90; } }
-function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const sh = S.shield * 600, sp = armSplit(sh, dmg, hurtCls), s = sp.s; S.shield = (sh - s) / 600; dmg = sp.h; armSurge(S, s, 600); { const T = ARM.tally[hurtCls]; if (T) { T.n++; T.sh += s; T.hl += dmg; } }
+function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const cap = shopShield(), sh = S.shield * cap, sp = armSplit(sh, dmg, hurtCls), s = sp.s; S.shield = (sh - s) / cap; dmg = sp.h; armSurge(S, s, cap);   /* CC: 600, or 750 with the shield coil fitted */ { const T = ARM.tally[hurtCls]; if (T) { T.n++; T.sh += s; T.hl += dmg; } }
   S.armor = Math.max(0, S.armor - dmg / 800); spark(at, 8, 25, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.4); sound.cue(dmg > 0 ? 'hitIn' : 'shieldHit');
   if (S.armor <= 0) eject(); }
 function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. Escape pod away. Your Gidon is lost.');
