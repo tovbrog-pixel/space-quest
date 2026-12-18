@@ -90,6 +90,10 @@ node tools/flytest.js
 npm run render     # concept stills into renders/
 ```
 
+## The guided tour (18 December 2026)
+
+`npm run build` also writes `dist/tour.html`, titled "Shofar: The Tour": the same game in a page of its own for guests with no time to learn it. The autopilot flies Shofar One out of Shilo's bay, past Benayahu, down the side of the Yehoshua and over the Yoav, low over Gilad toward the terminator, through the ring rocks, over Mitzpe and down the Rift, to a derelict frigate where three raiders attack, then home to pad three. Shofar Two flies formation the whole way, with a crossover and two rolls, and takes a raider of his own in the fight. A narrator speaks at each stop through the browser's voices, with captions on the HUD glass. The guest only looks around: B (or N on the keyboard) skips a stop, A held recentres the seat. The route lives in `TOUR_STOPS` in `src/14_ztour.js`; the comment at the top says how to add or change a stop. `node tools/tourtest.js` checks hull and ground clearance on every leg and runs the whole tour headless. `?tour` on the game page gives the same mode.
+
 ## Layout
 
 - `src/shell.html`: the page shell and menu
