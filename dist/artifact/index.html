@@ -346,7 +346,7 @@ vec2 cityLights(vec3 o, float px, bool lights){
     vec3 pt = normalize((c + 0.25 + 0.5*h3(c + 7.1))/7.0), dv = o - pt; float d = length(dv), sz = 0.004 + 0.012*r.y*r.y, w = max(sz, px);
     float k = smoothstep(w*1.6, w*0.2, d)*min(1.0, sz/w + 0.35); core = max(core, k); near = max(near, smoothstep(0.075, 0.01, d)*(0.5 + 0.5*r.y));
     if (lights) { vec3 t1 = normalize(cross(pt, vec3(0.31, 0.89, 0.33))), t2 = cross(pt, t1);
-      float N = 4.0 + floor(r.z*4.0), da = (fract((atan(dot(dv, t2), dot(dv, t1)) + 0.12*sin(d*90.0 + r.z*40.0) + 0.05*sin(d*260.0 + r.y*20.0))*N/6.2832 + r.y) - 0.5)*6.2832/N, rw = max(0.0005, px*0.8);
+      float N = 4.0 + floor(r.z*4.0), da = (fract((atan(dot(dv, t2), dot(dv, t1)))*N/6.2832 + r.y) - 0.5)*6.2832/N, rw = max(0.0005, px*0.8);
       float road = smoothstep(rw, rw*0.3, d*abs(sin(da)))*smoothstep(sz*6.0 + 0.04, sz*1.5, d)*min(1.0, 0.0007/rw);
       L += k*1.3 + exp(-d*d/(sz*sz*5.0))*0.22 + road*0.2; } }
   if (lights) { for (int j = 0; j < 2; j++) { float sc = j == 0 ? 40.0 : 95.0; vec3 c = floor(o*sc), r = h3(c + float(j)*5.0);
@@ -5924,7 +5924,7 @@ if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => ai
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for build CE, 18 Dec 2026 (CE is CD with the night lights redone, section 4m). CA flew in the headset on 17 Dec for 33 minutes. CB and CC have NOT flown. CB added a larger moon with mountains and a canyon, Mitzpe landing, plain-English wingman flight plans, three radio channels and nine fixes (section 4k). CC added the target camera scaled to distance, moon gravity, shields and armour against four damage types, salvage with a scanner, a mini-game and a tug, service costs and a workshop (section 4l). CD is CC plus what Tov asked on 18 Dec (section 4m): the planet renamed from Gilad to Yerushalayim, smaller ice caps that change with the seasons, weather, highways and mountains on the planet, a simpler start page, and a full save file. Three builds of features are stacked without a flight, so say which section a finding belongs to)
+DESIGN BRIEF (written by the designer for build CF, 18 Dec 2026 (CF is CD with the night lights redone and straight roads, section 4m). CA flew in the headset on 17 Dec for 33 minutes. CB and CC have NOT flown. CB added a larger moon with mountains and a canyon, Mitzpe landing, plain-English wingman flight plans, three radio channels and nine fixes (section 4k). CC added the target camera scaled to distance, moon gravity, shields and armour against four damage types, salvage with a scanner, a mini-game and a tug, service costs and a workshop (section 4l). CD is CC plus what Tov asked on 18 Dec (section 4m): the planet renamed from Gilad to Yerushalayim, smaller ice caps that change with the seasons, weather, highways and mountains on the planet, a simpler start page, and a full save file. Three builds of features are stacked without a flight, so say which section a finding belongs to)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, at 100% VR resolution since 10 Dec (BX adds an 88% choice that matches the Quest 3S panel). He is the only pilot; every flight is a test flight. The test card that hung on the cockpit glass was removed in BZ at his request (15 Dec); its chase drone and threat drill are on the TRAIN menu and on voice.
@@ -9060,7 +9060,7 @@ const SAVE = { v: 1, name: 'Shofar save.json', last: 0, dockWas: false, loaded: 
   ship: ['msl', 'decoys', 'shield', 'armor', 'gunE'] };
 function saveState(why) {
   const at = S.docked ? (S.dockAt || 'shilo') : '';
-  return { kind: 'shofar-save', v: SAVE.v, build: 'CE', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
+  return { kind: 'shofar-save', v: SAVE.v, build: 'CF', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
     orbitT: clockT + ORB.at, docked: at, pos: S.pos.toArray().map(x => Math.round(x * 10) / 10), q: S.q.toArray(), vel: S.vel.toArray().map(x => Math.round(x * 100) / 100), thr: S.thr,
     ship: Object.fromEntries(SAVE.ship.filter(k => typeof S[k] === 'number').map(k => [k, S[k]])),
     salv: { has: SALV.has, cr: SALV.cr, hold: SALV.hold, gone: SALV.gone, fits: SALV.fits, charted: SALV.charted, done: SALV.done, tags: SALV.tags, store: SALV.store } }; }

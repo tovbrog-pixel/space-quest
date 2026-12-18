@@ -22,7 +22,7 @@ vec2 cityLights(vec3 o, float px, bool lights){
     vec3 pt = normalize((c + 0.25 + 0.5*h3(c + 7.1))/7.0), dv = o - pt; float d = length(dv), sz = 0.004 + 0.012*r.y*r.y, w = max(sz, px);
     float k = smoothstep(w*1.6, w*0.2, d)*min(1.0, sz/w + 0.35); core = max(core, k); near = max(near, smoothstep(0.075, 0.01, d)*(0.5 + 0.5*r.y));
     if (lights) { vec3 t1 = normalize(cross(pt, vec3(0.31, 0.89, 0.33))), t2 = cross(pt, t1);
-      float N = 4.0 + floor(r.z*4.0), da = (fract((atan(dot(dv, t2), dot(dv, t1)) + 0.12*sin(d*90.0 + r.z*40.0) + 0.05*sin(d*260.0 + r.y*20.0))*N/6.2832 + r.y) - 0.5)*6.2832/N, rw = max(0.0005, px*0.8);
+      float N = 4.0 + floor(r.z*4.0), da = (fract((atan(dot(dv, t2), dot(dv, t1)))*N/6.2832 + r.y) - 0.5)*6.2832/N, rw = max(0.0005, px*0.8);
       float road = smoothstep(rw, rw*0.3, d*abs(sin(da)))*smoothstep(sz*6.0 + 0.04, sz*1.5, d)*min(1.0, 0.0007/rw);
       L += k*1.3 + exp(-d*d/(sz*sz*5.0))*0.22 + road*0.2; } }
   if (lights) { for (int j = 0; j < 2; j++) { float sc = j == 0 ? 40.0 : 95.0; vec3 c = floor(o*sc), r = h3(c + float(j)*5.0);
