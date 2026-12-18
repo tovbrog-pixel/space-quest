@@ -31,8 +31,9 @@ const planetMat = new THREE.ShaderMaterial({
       ground = mix(ground, vec3(0.24,0.21,0.16), smoothstep(0.45,0.8,h + (rough-0.5)*0.2)) * (0.7+0.6*rough);
       ground = mix(ground, vec3(0.05,0.07,0.035), smoothstep(0.55,0.75,fbm(vO*25.0+3.0))*0.6);
       // CB (Tov, CA flight: "ice caps for the planet"): a cap over each pole, on sea and land alike, with a ragged edge and loose pack ice on the sea below it
-      float ice = smoothstep(0.76, 0.82, lat + h*0.10 + (rough-0.5)*0.06);
-      ice = max(ice, 0.6*smoothstep(0.58,0.66,rough)*smoothstep(0.68,0.76,lat)*(1.0-land));
+      // CD (Tov 18 Dec, of the CC cap: "Cap looks pretty big. Can we shrink it down some?"): edge moved 0.13 poleward, about half the area it had
+      float ice = smoothstep(0.89, 0.94, lat + h*0.10 + (rough-0.5)*0.06);
+      ice = max(ice, 0.6*smoothstep(0.58,0.66,rough)*smoothstep(0.82,0.89,lat)*(1.0-land));
       vec3 alb = mix(sea, ground, land);
       alb = mix(alb, vec3(0.74,0.80,0.86)*(0.82+0.3*rough), ice); land = max(land, ice);
       vec3 cp = vO*4.0 + vec3(uT*0.002, 0.0, 0.0);
