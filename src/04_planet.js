@@ -11,6 +11,25 @@ const RING_GLSL = `float ringA(float r){ float t = (r - ${RING_IN}.0) / (${RING_
   float gap = smoothstep(0.012,0.0,abs(t-0.58)) + smoothstep(0.02,0.0,abs(t-0.81))*0.8;
   return clamp(b*0.75*(1.0-gap)*smoothstep(0.0,0.05,t)*smoothstep(1.0,0.9,t), 0.0, 0.92); }`;
 const LOGV = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOGF = '#include <logdepthbuf_pars_fragment>\n';
+const CITY_GLSL = `
+// CD2 (Tov 18 Dec, with a night photograph of the eastern United States: "redo the cities from space to resemble this photograph ... but less dense"):
+// lights are points. Metros: one may sit in each 17 km cell (4 in 10 do), a white-hot core 0.5 to 2 km across with a soft glow round it and 4 to 7
+// roads running out of it. Towns: small dots in 3 km cells, villages in 1.3 km cells, thick round a metro and thin far from one. x: light, y: built-up ground by day.
+vec3 h3(vec3 c){ return vec3(hash3(c), hash3(c + 17.3), hash3(c + 41.7)); }
+vec2 cityLights(vec3 o, float px, bool lights){
+  float L = 0.0, core = 0.0, near = 0.0; vec3 c0 = floor(o*7.0 - 0.5);
+  for (int i = 0; i < 8; i++) { vec3 c = c0 + vec3(float(i & 1), float((i >> 1) & 1), float((i >> 2) & 1)), r = h3(c); if (r.x > 0.4) continue;
+    vec3 pt = normalize((c + 0.25 + 0.5*h3(c + 7.1))/7.0), dv = o - pt; float d = length(dv), sz = 0.004 + 0.012*r.y*r.y, w = max(sz, px);
+    float k = smoothstep(w*1.6, w*0.2, d)*min(1.0, sz/w + 0.35); core = max(core, k); near = max(near, smoothstep(0.075, 0.01, d)*(0.5 + 0.5*r.y));
+    if (lights) { vec3 t1 = normalize(cross(pt, vec3(0.31, 0.89, 0.33))), t2 = cross(pt, t1);
+      float N = 4.0 + floor(r.z*4.0), da = (fract((atan(dot(dv, t2), dot(dv, t1)) + 0.12*sin(d*90.0 + r.z*40.0) + 0.05*sin(d*260.0 + r.y*20.0))*N/6.2832 + r.y) - 0.5)*6.2832/N, rw = max(0.0005, px*0.8);
+      float road = smoothstep(rw, rw*0.3, d*abs(sin(da)))*smoothstep(sz*6.0 + 0.04, sz*1.5, d)*min(1.0, 0.0007/rw);
+      L += k*1.3 + exp(-d*d/(sz*sz*5.0))*0.22 + road*0.2; } }
+  if (lights) { for (int j = 0; j < 2; j++) { float sc = j == 0 ? 40.0 : 95.0; vec3 c = floor(o*sc), r = h3(c + float(j)*5.0);
+      if (r.x < (j == 0 ? 0.22 : 0.14) + (j == 0 ? 0.6 : 0.45)*near) { vec3 pt = normalize((c + 0.2 + 0.6*h3(c + 3.3))/sc); float ts = (j == 0 ? 0.0012 : 0.0007)*(0.6 + r.y), w = max(ts, px*0.7);
+        L += smoothstep(w, w*0.3, length(o - pt))*sqrt(min(1.0, ts/w))*(0.45 + 0.55*r.z)*(j == 0 ? 1.0 : 0.75); } } }
+  return vec2(L, core); }
+`;
 const planetMat = new THREE.ShaderMaterial({
   uniforms: { uSun: { value: SUN }, uAxis: { value: AXIS }, uC: { value: new THREE.Vector3() }, uT: { value: 0 }, uSeason: { value: 0 }, uStorm: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 1, 0, 0)) }, uStormS: { value: [0, 0, 0, 0] } },
   vertexShader: LOGV + `varying vec3 vW; varying vec3 vN; varying vec3 vO;
@@ -18,7 +37,7 @@ const planetMat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix*viewMatrix*w;
       #include <logdepthbuf_vertex>
     }`,
-  fragmentShader: LOGF + NOISE_GLSL + RING_GLSL + `varying vec3 vW; varying vec3 vN; varying vec3 vO; uniform vec3 uSun; uniform vec3 uAxis; uniform vec3 uC; uniform float uT; uniform float uSeason; uniform vec4 uStorm[4]; uniform float uStormS[4];
+  fragmentShader: LOGF + NOISE_GLSL + RING_GLSL + CITY_GLSL + `varying vec3 vW; varying vec3 vN; varying vec3 vO; uniform vec3 uSun; uniform vec3 uAxis; uniform vec3 uC; uniform float uT; uniform float uSeason; uniform vec4 uStorm[4]; uniform float uStormS[4];
     void main(){
       #include <logdepthbuf_fragment>
       vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
@@ -51,7 +70,10 @@ const planetMat = new THREE.ShaderMaterial({
       ice = max(ice, 0.6*smoothstep(0.58,0.66,rough)*smoothstep(0.82 - sg,0.89 - sg,lat)*(1.0-land));
       vec3 alb = mix(sea, ground, land);
       // CD (Tov 18 Dec, "on the day side? Do any of those show?"): by day a city shows as a faint grey-brown smudge on the ground, no lights, no roads
-      float cityN = smoothstep(0.62,0.78, fbm(vO*60.0))*smoothstep(0.35,0.5,h)*land;
+      float settle = 0.0; vec2 cityL = vec2(0.0);
+      if (land > 0.0) { settle = max(smoothstep(0.38, 0.6, vnoise(vO*4.0+9.0)), 0.55*smoothstep(0.42, 0.36, h))*smoothstep(0.31, 0.36, h)*land;   // settled regions, and the coasts
+        if (settle > 0.0) cityL = cityLights(vO, length(fwO), dot(n, uSun) < 0.05); }
+      float cityN = cityL.y*settle;
       alb = mix(alb, vec3(0.20,0.18,0.15)*(0.8+0.4*rough), cityN*0.5);
       alb = mix(alb, vec3(0.80,0.83,0.87)*(0.85+0.25*rough), snow*land);
       alb = mix(alb, vec3(0.74,0.80,0.86)*(0.82+0.3*rough), ice); land = max(land, ice);
@@ -81,14 +103,14 @@ const planetMat = new THREE.ShaderMaterial({
       float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 60.0)*(1.0-land)*(1.0-cl)*0.6;
       col = col*max(ndl,0.0)*1.25*rs + spec*rs*lit;
       float night = (1.0 - smoothstep(-0.15, 0.05, ndl));
-      float city = (1.0-ice)*(1.0-cl)*cityN;
+      float city = (1.0-ice)*(1.0-cl*0.85)*cityL.x*settle;
       // CD (Tov 18 Dec, highways at night, "Yes, please"): faint lit threads that wind between the cities in the settled regions. Each is the 0.5 contour
       // of a one-octave noise, drawn about 1.5 pixels wide at any range and faded out when the planet is too far for a thread to read
       float hw = 0.0, wpx = length(fwO)*11.0;   // about how far the road noise changes across one pixel
       if (night > 0.0 && land*(1.0-ice)*(1.0-cl) > 0.0 && h > 0.33 && wpx < 0.03) { float reg = smoothstep(0.55, 0.75, vnoise(vO*14.0+7.0))*smoothstep(0.33, 0.45, h)*land*(1.0-ice)*(1.0-cl);
         if (reg > 0.0) { float r1 = vnoise(vO*vec3(9.0,13.0,9.0)+3.0) - 0.5, r2 = vnoise(vO*vec3(13.0,8.0,11.0)+11.0) - 0.5;
           hw = max(1.0 - smoothstep(0.0, 1.2*wpx, abs(r1)), 1.0 - smoothstep(0.0, 1.2*wpx, abs(r2))) * smoothstep(0.03, 0.008, wpx) * reg; } }
-      col += vec3(1.0,0.72,0.35)*(city*0.9 + hw*0.16)*night + vec3(0.55,0.65,1.0)*bolt*cl*night*1.4;
+      col += (mix(vec3(1.0,0.74,0.36), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + vec3(0.55,0.65,1.0)*bolt*cl*night*1.4;
       col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       col += vec3(0.22,0.42,0.8)*fr*smoothstep(-0.25,0.35,ndl)*0.5;

@@ -12,7 +12,7 @@ const SAVE = { v: 1, name: 'Shofar save.json', last: 0, dockWas: false, loaded: 
   ship: ['msl', 'decoys', 'shield', 'armor', 'gunE'] };
 function saveState(why) {
   const at = S.docked ? (S.dockAt || 'shilo') : '';
-  return { kind: 'shofar-save', v: SAVE.v, build: 'CD', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
+  return { kind: 'shofar-save', v: SAVE.v, build: 'CE', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
     orbitT: clockT + ORB.at, docked: at, pos: S.pos.toArray().map(x => Math.round(x * 10) / 10), q: S.q.toArray(), vel: S.vel.toArray().map(x => Math.round(x * 100) / 100), thr: S.thr,
     ship: Object.fromEntries(SAVE.ship.filter(k => typeof S[k] === 'number').map(k => [k, S[k]])),
     salv: { has: SALV.has, cr: SALV.cr, hold: SALV.hold, gone: SALV.gone, fits: SALV.fits, charted: SALV.charted, done: SALV.done, tags: SALV.tags, store: SALV.store } }; }
