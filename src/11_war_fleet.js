@@ -82,7 +82,7 @@ const ZEV = { active: false, next: 240, obj: null, ent: null, called: false, hol
   ZEV.contact = { name: 'Zevach', he: 'זבח', cls: 'Midianite raider frigate, 200 m', hostileShip: true, sq: { mode: 'silent', code: '', call: 'ZEVACH', type: 'Frigate', fac: 'Midian' }, obj: o, kind: 'W', emit: 0.75, sweep: 3.4, r: 110, plan: 'frigate' };
   ZEV.ent = ZEV.contact.ent = addEnt(o, { fac: 'mid', kind: 'corvette', contact: ZEV.contact, shMax: 30000, hlMax: 140000, r: 80, dead: true, onKill: by => { ZEV.active = false; ZEV.next = 480 + Math.random() * 240;
     for (let i = 0; i < 5; i++) { const p = o.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 160, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 60)); flash(p, 500 + Math.random() * 500, 0xffb060, 1.6 + Math.random()); spark(p, 120, 220, 0xff8a3a, 2.4); }
-    radioQ.length = 0; radioId('w_zevD'); if ((ZEV.ent.byPlayer || 0) > 600) { S.money += 1500; say('Zevach destroyed. Assist bounty +1,500 shekels'); } else say('Zevach destroyed by the fleet'); } }); }
+    radioQ.length = 0; radioId('w_zevD'); if ((ZEV.ent.byPlayer || 0) > 600) { S.money += 1500; say('Zevach destroyed.'); } else say('Zevach destroyed by the fleet'); } }); }
 function spawnZevach() { if (ZEV.active) return; const o = ZEV.obj, e = ZEV.ent; ZEV.mounts ||= (o.userData.guns || []).filter(m => m.kind === 'heavy' || m.kind === 'twin').slice(0, 4).map(m => ({ p: m.p, s: m.s, yaw: m.yaw })); damageReset(e);
   o.visible = true; o.position.copy(ZEV.from); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), ZEV.hold.clone().sub(ZEV.from).normalize());
   if (!CONTACTS.includes(ZEV.contact)) CONTACTS.push(ZEV.contact);

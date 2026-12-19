@@ -424,7 +424,7 @@ const planetMat = new THREE.ShaderMaterial({
       vec3 alb = mix(sea, ground, land);
       // CD (Tov 18 Dec, "on the day side? Do any of those show?"): by day a city shows as a faint grey-brown smudge on the ground, no lights, no roads
       float settle = 0.0; vec2 cityL = vec2(0.0);
-      if (land > 0.0) { settle = max(smoothstep(0.38, 0.6, vnoise(vO*4.0+9.0)), 0.55*smoothstep(0.42, 0.36, h))*smoothstep(0.31, 0.36, h)*land;   // settled regions, and the coasts
+      if (land > 0.0) { settle = max(smoothstep(0.38, 0.6, vnoise(vO*4.0+9.0)), 0.55*smoothstep(0.42, 0.36, h))*smoothstep(0.31, 0.36, h)*smoothstep(0.55, 0.9, land);   // settled regions, and the coasts. CK (CJ flight, Tov: "Have we accidentally put cities and towns in the water?"): no lights on the soft shore band, where the sea colour still shows
         if (settle > 0.0) cityL = cityLights(vO, length(fwO), dot(n, uSun) < 0.05); }
       float cityN = cityL.y*settle;
       alb = mix(alb, vec3(0.20,0.18,0.15)*(0.8+0.4*rough), cityN*0.5);
@@ -2383,7 +2383,7 @@ function buzz(strength, ms, both) { try { const ses = renderer.xr.isPresenting &
 // Collision damage. Below 3 m/s you only bump. Above that, damage rises with the speed you hit at: about 150 at 20 m/s (a quarter of your shield),
 // 650 at 60 m/s (shield gone, armour scratched) and 1,450 at 125 m/s, which is the whole ship. share scales it for what you hit.
 const crashDmg = v => Math.max(0, v - 6) * (10 + v * 0.02);
-function crash(v, at, share, what) { const dmg = crashDmg(v) * share; if (dmg <= 0) return; playerHurt(dmg, at); buzz(clamp(v / 60, 0.3, 1), 180, true);
+function crash(v, at, share, what) { const dmg = crashDmg(v) * share; if (dmg <= 0) return; S.lastHurt = { t: clockT, why: 'collision with ' + (what || 'something') + ' at ' + Math.round(v) + ' m/s' }; if (v > 20) log('COLLISION: ' + S.lastHurt.why + ', damage ' + Math.round(dmg));   /* CK: every hard hit is in the log, and the cause of a loss is named */ playerHurt(dmg, at); buzz(clamp(v / 60, 0.3, 1), 180, true);
   if (!S.dead) say('Collision' + (what ? ' with ' + what : '') + ' at ' + Math.round(v) + ' m/s. ' + (S.shield > 0.02 ? 'Shield ' + Math.round(S.shield * 100) + '%' : 'Shield down, armour ' + Math.round(S.armor * 100) + '%')); }
 function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cruiseOn ? 'Cruise engine spooling' : 'Cruise off'); sound.cue(S.cruiseOn ? 'spool' : 'thunk'); }
 // ----- targeting -----
@@ -2713,13 +2713,15 @@ function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = 
 function kill(e, by) { if (by === 'player' && hurtSrc === 'msl') log('missile kill: ' + ((e.contact && e.contact.name) || e.kind) + (e.gHits ? ', after ' + e.gHits + ' gun hits' : '')); else if (by === 'player' && e.gT0 != null) log('gun kill: ' + ((e.contact && e.contact.name) || e.kind) + ' in ' + (clockT - e.gT0).toFixed(1) + ' s from first hit, ' + e.gHits + ' hits of ' + ((S.shots || 0) - e.gS0) + ' shots'); e.gT0 = null; e.gHits = 0; e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
   sound.cue('boom', p); e.obj.visible = false; if (e.F) { e.F.state = 'away'; e.F.t = 120; e.hl = e.hlMax; e.sh = e.shMax; e.dead = false; }
   if (e.contact) { const i = CONTACTS.indexOf(e.contact); if (e.fac === 'mid' && i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; }
-  if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter' && !e.drone) { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
+  if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter' && !e.drone) { S.kills++; S.money += 400; say('Raider destroyed.'); }
   if (e.onKill) e.onKill(by);
   if (e.fac === 'isr' && e.kind === 'fighter') { e.respawn = clockT + 90; } }
 function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const cap = shopShield(), sh = S.shield * cap, sp = armSplit(sh, dmg, hurtCls), s = sp.s; S.shield = (sh - s) / cap; dmg = sp.h; armSurge(S, s, cap);   /* CC: 600, or 750 with the shield coil fitted */ { const T = ARM.tally[hurtCls]; if (T) { T.n++; T.sh += s; T.hl += dmg; } }
   S.armor = Math.max(0, S.armor - dmg / 800); spark(at, 8, 25, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.4); sound.cue(dmg > 0 ? 'hitIn' : 'shieldHit');
   if (S.armor <= 0) eject(); }
-function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. Escape pod away. Your Gidon is lost.');
+function eject() { const why = S.lastHurt && clockT - S.lastHurt.t < 2 ? S.lastHurt.why : 'hit by ' + ({ en: 'energy fire', ki: 'kinetic rounds', ex: 'an explosion', th: 'heat' }[hurtCls] || 'fire'); S.lostWhy = why; S.lostAt = S.pos.clone();
+  log('YOU: Gidon lost, ' + why + ', at ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(1) + ' km from Shilo; escape pod away, recovery to Shilo in 4 s');   /* CK (CJ flight: Tov died with no line in the log and found himself beside Yehoshua: "How did I suddenly end up right next to the battleship?") */
+  S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. ' + S.lostWhy.charAt(0).toUpperCase() + S.lostWhy.slice(1) + '. Your Gidon is lost. Recovery to Shilo.');
   radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
@@ -2799,7 +2801,7 @@ function updateWar(dt) {
   guard('flights', updateFlights, dt); guard('damage', updateDamage, dt);   /* CJ: own guards, so a fault in one fighter or flight cannot skip damage or the rest */
   for (const e of ENTS) if (e.kind === 'fighter') guard('ai', aiFighter, e, dt); else if (e.F) e.vel.copy(e.F.vel);
   guard('raid', updateRaid, dt);
-  if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
+  if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo after the loss (' + (S.lostWhy || 'unknown cause') + '). A replacement Gidon is waiting.'); msgT = 10; log('YOU: recovered to Shilo in a replacement Gidon'); }
   // bolts: move, test along the path, draw
   const counts = {}; for (const k in BOLT) counts[k] = 0;
   for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.life -= dt; if (b.life <= 0) { bolts.splice(i, 1); continue; }
@@ -2907,7 +2909,7 @@ const ZEV = { active: false, next: 240, obj: null, ent: null, called: false, hol
   ZEV.contact = { name: 'Zevach', he: 'זבח', cls: 'Midianite raider frigate, 200 m', hostileShip: true, sq: { mode: 'silent', code: '', call: 'ZEVACH', type: 'Frigate', fac: 'Midian' }, obj: o, kind: 'W', emit: 0.75, sweep: 3.4, r: 110, plan: 'frigate' };
   ZEV.ent = ZEV.contact.ent = addEnt(o, { fac: 'mid', kind: 'corvette', contact: ZEV.contact, shMax: 30000, hlMax: 140000, r: 80, dead: true, onKill: by => { ZEV.active = false; ZEV.next = 480 + Math.random() * 240;
     for (let i = 0; i < 5; i++) { const p = o.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 160, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 60)); flash(p, 500 + Math.random() * 500, 0xffb060, 1.6 + Math.random()); spark(p, 120, 220, 0xff8a3a, 2.4); }
-    radioQ.length = 0; radioId('w_zevD'); if ((ZEV.ent.byPlayer || 0) > 600) { S.money += 1500; say('Zevach destroyed. Assist bounty +1,500 shekels'); } else say('Zevach destroyed by the fleet'); } }); }
+    radioQ.length = 0; radioId('w_zevD'); if ((ZEV.ent.byPlayer || 0) > 600) { S.money += 1500; say('Zevach destroyed.'); } else say('Zevach destroyed by the fleet'); } }); }
 function spawnZevach() { if (ZEV.active) return; const o = ZEV.obj, e = ZEV.ent; ZEV.mounts ||= (o.userData.guns || []).filter(m => m.kind === 'heavy' || m.kind === 'twin').slice(0, 4).map(m => ({ p: m.p, s: m.s, yaw: m.yaw })); damageReset(e);
   o.visible = true; o.position.copy(ZEV.from); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), ZEV.hold.clone().sub(ZEV.from).normalize());
   if (!CONTACTS.includes(ZEV.contact)) CONTACTS.push(ZEV.contact);
@@ -4384,7 +4386,7 @@ function drawScreens() {
   { const { g, c, t } = SCR.stat, W = c.width, H = c.height; g.fillStyle = '#04090d'; g.fillRect(0, 0, W, H); g.font = "700 20px Oxanium"; g.fillStyle = DIM; g.fillText('SHOFAR 1  STATUS', 14, 28);
     const bars = [['Shield', S.shield, CY], ['Armor', S.armor, '#9fb0c0'], ['Guns', S.gunE, '#7fd4ff'], ['Boost', S.boost, AM]];
     bars.forEach(([n, v, col], i) => { const y = 64 + i * 66; g.fillStyle = DIM; g.font = '18px Exo2'; g.fillText(n, 14, y); g.fillStyle = '#13202a'; g.fillRect(14, y + 10, 300, 14); g.fillStyle = col; g.fillRect(14, y + 10, 300 * v, 14); if (n === 'Boost' && EW.heatLock) { g.fillStyle = (clockT % 1) < 0.6 ? '#ff5040' : '#7a2018'; g.font = '700 18px Oxanium'; g.fillText('HEAT LOCK', 208, y); g.fillRect(14, y + 10, 300, 3); } });   /* CB: why boost is dead, beside its bar */
-    g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + S.money.toLocaleString('en-US') + ' shekels', 14, 340); g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
+    g.fillStyle = TXT; g.font = "700 20px Oxanium"; g.fillText('BALANCE  ' + (typeof SALV !== 'undefined' ? SALV.cr.toLocaleString('en-US') + ' credits' : '--'), 14, 340);   /* CK: one balance, the credits that bases bill (it showed the old shekel count) */ g.fillStyle = DIM; g.font = '16px Exo2'; g.fillText('Raiders downed: ' + S.kills + '    Missiles: ' + (S.msl ?? 0) + (S.rogue ? '   HOSTILE TO FLEET' : ''), 14, 368);
     g.font = "700 18px Oxanium"; // the first three tiles are touch buttons in the headset (12_point.js): radar on or off, radar range, jammer
     [['RADAR', S.emcon ? 'PASSIVE' : 'ACTIVE', !S.emcon], ['RANGE', radarRange() / 1000 + ' KM' + (radarZ.mode === 'auto' ? ' AUTO' : ''), false], ['JAMMER', S.jam ? (EW.mode === 'spot' ? 'SPOT ' + EW.band : 'BARRAGE') : 'OFF', S.jam], ['ASSIST', S.coast ? 'COAST' : S.assist ? 'ON' : 'OFF', !S.assist || S.coast], ['DECOYS', String(S.decoys), false]].forEach(([a, b, hot], i) => { const x = 340, y = 62 + i * 68, btn = i < 4;   /* five tiles at a 68 px pitch; the first four are touch buttons */
       if (btn) { g.fillStyle = 'rgba(111,200,255,0.08)'; g.fillRect(x, y - 24, 156, 56); } g.strokeStyle = btn ? '#6fc8ff' : '#3a4a58'; g.lineWidth = btn ? 2 : 1; g.strokeRect(x, y - 24, 156, 56); g.fillStyle = DIM; g.fillText(a, x + 10, y); g.fillStyle = hot ? AM : CY; g.fillText(b, x + 10, y + 24);
@@ -5991,7 +5993,7 @@ if (Q.has('debug')) window.__ai = { AI, state: () => aiState(), refill: () => ai
 // should be complete enough to represent previous state, issues, and prompt keener observations and recommendations to pass back".
 // This text goes with every question to Claude and with the end-of-flight review. REWRITE IT FOR EVERY BUILD: state, last flights, open issues, watch list.
 const NOTE_BRIEF = `
-DESIGN BRIEF (written by the designer for build CJ, 18 Dec 2026 (CJ is CI with a crash-proof frame loop: every part of each frame runs under its own guard, and a caught fault writes \"Frame error (recovered) in <part>\" with its module and line to the log, 5 lines per run of repeats; list every such line in the DESIGNER REVIEW as a bug to fix. CI is CH with the night cities varied, after Tov said \"the cities look too uniform\": metros differ in size, shape, brightness, tint, districts and roads; CH is CG with the lightning redone from Tov's orbit photographs; CG is CF plus the fixes from Tov's flight of the Tour page, both in section 4n; CF is CD with the night lights redone and straight roads, section 4m). CA flew in the headset on 17 Dec for 33 minutes. CB and CC have NOT flown. CB added a larger moon with mountains and a canyon, Mitzpe landing, plain-English wingman flight plans, three radio channels and nine fixes (section 4k). CC added the target camera scaled to distance, moon gravity, shields and armour against four damage types, salvage with a scanner, a mini-game and a tug, service costs and a workshop (section 4l). CD is CC plus what Tov asked on 18 Dec (section 4m): the planet renamed from Gilad to Yerushalayim, smaller ice caps that change with the seasons, weather, highways and mountains on the planet, a simpler start page, and a full save file. Three builds of features are stacked without a flight, so say which section a finding belongs to)
+DESIGN BRIEF (written by the designer for build CK, 19 Dec 2026 (CK is CJ plus the fixes from Tov's CJ headset flight, listed in section 4o: watch those first. CJ is CI with a crash-proof frame loop: every part of each frame runs under its own guard, and a caught fault writes \"Frame error (recovered) in <part>\" with its module and line to the log, 5 lines per run of repeats; list every such line in the DESIGNER REVIEW as a bug to fix. CI is CH with the night cities varied, after Tov said \"the cities look too uniform\": metros differ in size, shape, brightness, tint, districts and roads; CH is CG with the lightning redone from Tov's orbit photographs; CG is CF plus the fixes from Tov's flight of the Tour page, both in section 4n; CF is CD with the night lights redone and straight roads, section 4m). CA flew in the headset on 17 Dec for 33 minutes. CB and CC have NOT flown. CB added a larger moon with mountains and a canyon, Mitzpe landing, plain-English wingman flight plans, three radio channels and nine fixes (section 4k). CC added the target camera scaled to distance, moon gravity, shields and armour against four damage types, salvage with a scanner, a mini-game and a tug, service costs and a workshop (section 4l). CD is CC plus what Tov asked on 18 Dec (section 4m): the planet renamed from Gilad to Yerushalayim, smaller ice caps that change with the seasons, weather, highways and mountains on the planet, a simpler start page, and a full save file. Three builds of features are stacked without a flight, so say which section a finding belongs to)
 
 1. Where the project stands
 - Shofar is a three.js WebXR space combat sim in one HTML file. Tov opens it in Edge on a Windows laptop and flies it on a Quest 3S over Link, at 100% VR resolution since 10 Dec (BX adds an 88% choice that matches the Quest 3S panel). He is the only pilot; every flight is a test flight. The test card that hung on the cockpit glass was removed in BZ at his request (15 Dec); its chase drone and threat drill are on the TRAIN menu and on voice.
@@ -6000,6 +6002,9 @@ DESIGN BRIEF (written by the designer for build CJ, 18 Dec 2026 (CJ is CI with a
 - Combat design has not started. Heat, radar cross-section, gun, signature, wingman (AI_TAC) and raid numbers are first pass and expected to change.
 
 2. What the last flights showed
+- 18 Dec, build CJ (headset, 33 min, 100% VR resolution). Median 28 fps (lowest tenth 22); 21-23 fps near Yerushalayim at 500-700 s with GPU 16-20 ms on about 150 draws; 24 low over the moon and over Mitzpe; 33 docked. CA flew at 88% resolution, which explains most of the drop. 0 frame faults caught by the CJ guards. Worked: Mitzpe landing on pad three, service and the 20-credit bay fee, launch, both intruders killed by the base defences, Shofar Two covering the pad, a scout plan of 7 looks. Whisper 1.5-1.9 s. AI $0.26 for 33 calls.
+- CJ faults: time compression refused 20 times for "a hull within 5 km" (Shofar Two counted as a hull) and never engaged; at 2,023 s Tov and Shofar Two died together, 5 s after "station 20 m ahead" then "5 km ahead" while Tov coasted at 1,101 m/s (Two flew through him, as in BY), with no log line and no message, and Tov woke up beside Yehoshua; over the moon Two sat 150-270 m off his slot for 11 minutes; "do not get in front of me" was read as station ahead; "move out 20 meters" came back 42 m ahead; "just fly around me" became steady; two "Yes." answers to Two's questions were ignored; a bare "so far" was ignored four times; "go to the training range" was cut off at the token limit and then refused; Shilo Control did not know Shofar Two was up; no record zip was written because it waited for your review and the page closed first, so you wrote no review.
+- CJ notes from Tov: "I keep losing Shofar Two and he's not following directions very well"; "I can't speed up time"; "Have we accidentally put cities and towns in the water?"; "How come I don't show a balance of money?"; "The word is blocked on the panel in that last picture" (the snapshot was lost); "How come I'm not seeing Shofar Two on the radar scope?"; "How did I suddenly end up right next to the battleship?"
 - 17 Dec, build CA (headset, 33 min, 88% VR resolution, buffer 3660 x 1844). Median 33 fps (lowest tenth 28), GPU 8.4 ms. Moon approach from 45 to 20 km: 31 fps, GPU 10.4 ms (BZ: 19-20 fps and 25-28 ms at 100% resolution, so the resolution change confounds the shader gain). Over Mitzpe 29 median, lowest 23. Back at Shilo with the wingman 24-33 at about 1,500 draws. Cost $0.429 for 38 calls, 0 raid commander calls (BZ: 40 and $0.661). Voice was on: 39 phrases, 13 ignored. Time compression used 6 times and dropped by the game for ring rocks, a raider within 40 km and a hull within 5 km. T1 and T2 won by missile. Guns 258 shots, 0 hits, most of them at a range buoy that took no hits by design. Two dockings at Gilgal. No Mitzpe probe came (he stayed 4 minutes). No collisions and no CLIP lines.
 - CA wingman: joined from Shilo, held 0-3 m off his slot at 200 m and at 20 m; stop, radiators out, status and return home all worked. "Fly a racetrack pattern" was refused as unable. A stop order while Tov flew on left him at rest 8 km behind within seconds.
 - CA faults: the hand save 19 s after the flight did not wait for your review, so the zip Tov sent first had none; your review said the moon was never reached and no TIME line existed, because the digest dropped MOON BASE, TIME and SKY lines; "Mitzpe, request landing" three times had no station to answer; "Shilo, request landing" near Gilgal got a Gilgal clearance; "track" missed Shilo (see low, shield up), Yoav (yoga), Gilgal (go go, Yulgau) and moonbase; TIME was refused 12 times 35 km from Gilgal for a raider within 40 km and Tov read it as broken; boost was heat-locked from 1735 to 1855 s and he read that as broken too; notes spoken on the X button without the word Claude went to Shilo Control as unclear commands.
@@ -6166,6 +6171,18 @@ DESIGN BRIEF (written by the designer for build CJ, 18 Dec 2026 (CJ is CI with a
 - The Rift: "the walls of the canyon should look more rocky and canyon-like", craters may stay on the bottom. The walls now show beds of rock about 42 m thick, benches every 280 m, gullies down the fall line and scree at the foot. The crater layers fade out on the walls and stay on the floor.
 - Shofar Two: "the front of the canopy extended over the lip of the cockpit". On every Gidon but Tov's the glass now ends at 3.75 m ahead of the centre, the tub floor tapers inside it, and a cowl joins the nose to the sill.
 - NOT done from that flight: nothing measured. Ask Tov where else he sees jitter, since Shilo is the only place he named.
+4o. New in CK: the CJ-flight fixes (watch each and report)
+- Time compression ignores Shofar Two. Count "TIME:" lines: any refusal should name a real ship, raider, the moon or the rings.
+- Shofar Two's path to a new slot goes round Tov: log "WINGMAN: going round you to reach his slot". Any "COLLISION:" line, and any "YOU: Gidon lost, <cause>" line, is a fault to report with what was said just before.
+- A loss is logged as "YOU: Gidon lost, <cause>, at N km from Shilo" and the recovery as "YOU: recovered to Shilo"; the cockpit names the cause.
+- Over the moon Shofar Two should log "WINGMAN formation" lines with small offsets; a run of "WINGMAN rejoin" lines at 150-300 m means the moon fix failed.
+- New order words: "do not get in front of me" puts him abeam; "move out N metres" adds N to his distance on his own bearing; "fly around me" (optionally "within N km") is a flight plan circling Tov; "go to the range" means Gilgal, "the EW range" the Range Setter.
+- A one-word answer ("yes", "negative", "roger") goes to the station whose last line was a question, for 12 s. A bare "so far" now calls Shofar Two and waits for the order.
+- Every station's picture now holds Shofar Two's state, Tov's radar (active or EMCON passive) and his credit balance.
+- A CREDITS strip sits above the HEAT plate on the right and shows the last change for 8 s.
+- Night city lights sit only on full land; the soft shore band shows none.
+- The record zip is written at flight end before your review starts, and again with it. End-of-flight summary lines appear once.
+
 5. Carried from builds BM to BQ (flown once, in BY): keep watching these and report on each
 - Stop and steady: "Shofar Two, stop" (also hold still, stand still, stay put, hold position, cut speed, stop following, do not keep station) brakes him to rest with his attitude held; the log says "WINGMAN order: stop" and then "WINGMAN stopped: at rest N m from you". "maintain heading", "do not maneuver", "fly straight" give steady. Both are in the AI's list now. Report every hold-still request and whether the first try worked.
 - Other new wingman words: "land at Shilo", "commence landing", "proceed home" (rtb); "guns only" (log "guns only, missile orders refused", then "missile refused" if Tov orders one) and "missiles free"; "cease fire", "hold fire" (back to formation); an order's second half now counts even when it arrives before he has launched; "the Shofar Two" is heard as his name.
@@ -6211,7 +6228,8 @@ const AI_TAC = {
     lockR: 150, lockK: 2, lockV: 120, lockTurn: 4, // BK formation hold: inside lockR of his slot he flies your velocity plus a closing term (lockK per s, at most lockV m/s) and rolls to your attitude (lockTurn per s)
     followS: 8, msl: 4, mslR: 9000,            // a pause inside an order: words within followS s still go to him; he carries msl missiles, fired inside mslR metres
     rejoinK: 0.6, rejoinV: 320, rejoinA: 220, rejoinTurn: 2.5, // BL rejoin from outside the hold: closing speed rejoinK per s of the gap, at most rejoinV m/s on top of your own speed; he changes velocity by at most rejoinA m/s2 and turns his nose at rejoinTurn per s
-    keepOut: 18,                               // the two hulls touch at 15 m between centres (11_sim.js ship to ship): he never comes inside keepOut of you
+    keepOut: 18, passR: 120,                    // CK: on his way to a slot his path never passes nearer than passR metres to you (see pwHold)
+                                  // the two hulls touch at 15 m between centres (11_sim.js ship to ship): he never comes inside keepOut of you
     escortR: 300, scoutR: 3000, stationMin: 20, stationMax: 5000, stackShare: 0.2, // "take station": distance limits in metres; "high" / "low" puts him this share of the distance above or below
     recall: 90 },                             // seconds after he is lost before Shilo sends another
   raid: { every: 10, rallyR: 4000, rallyDone: 1500, farKm: 60 } };   // commander re-plans every N s; regroup point within rallyR of their gate
@@ -6361,7 +6379,12 @@ function pwFollow(n) { if ((!pwUp() && PW.pend == null) || !PW.heardT || perform
 const _pwS = new THREE.Vector3();
 function pwHold(e, dt) { const W = AI_TAC.wing, P = e.obj.position, s = pwSlot(_pw1), d = P.distanceTo(s), lock = Math.max(W.lockR, (PW.slot ? PW.slot.d : 200) * 0.3);
   if (d > lock) { PW.locked = false;   /* BL (BK flight: he never reached his slot behind a lead at 260 m/s, and flew wings-level to the world while the lead was rolled): outside the hold he flies your velocity plus a closing speed straight at the slot, with your "up" */
-    const cv = Math.min(d * W.rejoinK, W.rejoinV), tv = _pw2.copy(s).sub(P).multiplyScalar(cv / d).add(S.vel), dv = tv.sub(e.vel), a = W.rejoinA * dt; if (dv.length() > a) dv.setLength(a); e.vel.add(dv); P.addScaledVector(e.vel, dt);
+    /* CK (CJ flight, 2023 s: "station 20 m ahead" then "5 km ahead" while you coasted at 1,101 m/s; he flew straight at the new slot, through you, and the hit killed you both;
+       BY had the same death after a 22 m order). Seen from your ship he moves along the line to his slot, so when that line passes within passR of you he aims first
+       for a point passR out to the side, and goes on to the slot once he is past you. */
+    { const a = _pw3.copy(P).sub(S.pos), b = _pw4.copy(s).sub(S.pos), ab = b.sub(a), L2 = ab.lengthSq(); if (L2 > 1) { const k = -a.dot(ab) / L2;
+      if (k > 0 && k < 1) { const c = a.addScaledVector(ab, k), cl = c.length(); if (cl < W.passR) { if (cl < 0.5) c.set(0, 1, 0).applyQuaternion(S.q); else c.divideScalar(cl); s.copy(S.pos).addScaledVector(c, W.passR * 1.3); if (!PW.passSaid || clockT - PW.passSaid > 10) { PW.passSaid = clockT; log('WINGMAN: going round you to reach his slot (his straight path passed ' + Math.round(cl) + ' m from you)'); } } } } }
+    const cv = Math.min(d * W.rejoinK, W.rejoinV), tv = _pw2.copy(s).sub(P).multiplyScalar(cv / Math.max(1, P.distanceTo(s))).add(S.vel), dv = tv.sub(e.vel), a = W.rejoinA * dt; if (dv.length() > a) dv.setLength(a); e.vel.add(dv); P.addScaledVector(e.vel, dt);
     { const r = _pw2.copy(P).sub(S.pos), rl = r.length(); if (rl < W.keepOut && rl > 0.1) P.copy(S.pos).addScaledVector(r, W.keepOut / rl); }
     e.spd = e.vel.length(); if (e.spd > 5) { _pwm.lookAt(_pw2.set(0, 0, 0), _pw3.copy(e.vel), _pw4.set(0, 1, 0).applyQuaternion(S.q)); _pwq2.setFromRotationMatrix(_pwm); e.obj.quaternion.slerp(_pwq2, 1 - Math.exp(-dt * W.rejoinTurn)); }
     e.w.set(0, 0, 0); e.calm = true; fighterAvoid(e, dt);
@@ -6542,7 +6565,7 @@ Rules:
 - If he is only talking, order is none: answer as a wingman would, from the picture. If you are not sure what he wants, order is none and you ask.` + AI_UNCLEAR;
     const st = pwState() + (PW.plan ? '\nHis standing order to you: ' + PW.plan.goal : '');
     const user = 'Live picture now:\n' + aiState() + '\n' + st + '\nContacts from the pilot: ' + aiContacts() + '\nPlaces he may name: Shilo Station, Lane gate 1 to Lane gate 9 (gate 3 is where raiders arrive).\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"' + (unclear ? '\n(These words matched no command. Speech recognition may have garbled them. Ask him naturally, or stay silent with an empty reply if he plainly is not talking to anyone.)' : '');
-    const out = await aiCall(sys, [...(AI.histS.wing || []).slice(-6), { role: 'user', content: user }], PW_SCHEMA, 800, 'Shofar Two');
+    const out = await aiCall(sys, [...(AI.histS.wing || []).slice(-6), { role: 'user', content: user }], PW_SCHEMA, 1600, 'Shofar Two');
     if (!out) { if (pwUp()) aiLine('wing', 'Two, say again.', true); return; }
     (AI.histS.wing = AI.histS.wing || []).push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) });
     log('AI TALK Shofar Two: "' + heard + '" -> ' + out.order + (out.target ? ' ' + out.target : ''));
@@ -7191,7 +7214,7 @@ async function noteReview() { if (NOTES.reviewed || !aiReady() || AI.bad || cloc
   log('DESIGNER REVIEW (written by the AI from this log; it saw no picture):\n  Observations:\n' + (out.observations || []).map(o => '   - ' + o).join('\n') + '\n  Recommendations:\n' +
     (out.recommendations || []).map((r, i) => '   ' + (i + 1) + '. [' + r.priority + '] ' + r.title + '\n      evidence: ' + r.evidence + '\n      fix: ' + r.fix).join('\n')); }
 // the record waits for the review (25 s at most), so the review is inside the saved log
-{ const f = voiceSave; voiceSave = async function (why, final, manual) { if (final && !NOTES.reviewed) { try { await Promise.race([noteReview(), new Promise(r => setTimeout(r, 60000))]); } catch (e) { log('DESIGNER REVIEW failed: ' + e.message); } }
+{ const f = voiceSave; voiceSave = async function (why, final, manual) { if (final && !NOTES.reviewed) { if (aiReady() && !AI.bad && clockT >= 60) { await f.call(this, why + ', saved before the review', false, manual); say('Flight record saved. Claude is writing the review: keep the page open for up to a minute.'); msgT = 60; }   /* CK (CJ flight: the record waited up to 60 s for the review and was never written; the page closed first) */ try { await Promise.race([noteReview(), new Promise(r => setTimeout(r, 60000))]); } catch (e) { log('DESIGNER REVIEW failed: ' + e.message); } }
     return f.call(this, why, final, manual); }; }
 if (window.__notes) Object.assign(window.__notes, { digest: () => noteDigest(), review: () => noteReview(), ask: (t, id) => noteAsk(id || 975, t) });
 // BL (Tov, 12 Dec: "a separate doc with just the recommendations as part of the whole log"): the saved zip holds recommendations.txt beside log.txt.
@@ -7773,7 +7796,7 @@ const TMC = { f: 1, steps: [1, 2, 4, 8], hull: 5000, foe: 40000, foeNear: 15000,
 function tmcBlock() { if (S.docked || S.dead) return 'docked'; if (S.lane) return 'in a lane'; if (typeof gunDocking === 'function' && gunDocking()) return 'docking';
   if (typeof TUT !== 'undefined' && TUT.on) return 'the tutorial is running'; if (RWR.lvl >= 2) return 'weapons warning'; if (RING.n > 0 && Math.abs(RING.h) < RING.H + 500) return 'ring rocks';
   if (ORB.moonD < TMC.moon && !gravStable()) return 'the moon is ' + Math.round(ORB.moonD / 1000) + ' km below';
-  if (dpClear() < TMC.hull) return 'a hull within ' + TMC.hull / 1000 + ' km';
+  if (dpClear(true) < TMC.hull)   /* CK (CJ flight: refused 20 times for "a hull within 5 km" with the nearest ship 98 km off: Shofar Two on your wing counted as a hull) */ return 'a hull within ' + TMC.hull / 1000 + ' km';
   for (const c of CONTACTS) { const o = c.obj; if (!o || o.parent !== world || !o.visible || o === gidon) continue; const e = c.ent || o.userData.ent, d = o.position.distanceTo(S.pos); if (d < TMC.hull && !(e && e.pw)) return (c.name || 'a ship') + ' within ' + TMC.hull / 1000 + ' km'; if (e && e.fac === 'mid' && !e.dead && !e.gone) { const hunt = e.tgt && e.tgt.isPlayer; if (d < TMC.foeNear || (hunt && d < TMC.foe)) return (c.name || 'a raider') + ' at ' + Math.round(d / 1000) + ' km' + (hunt ? ', hunting you' : ''); } }   /* CB: a raider blocks only inside 15 km, or inside 40 km while it hunts you, and the message names it */
   return ''; }
 function tmcSet(f, how) { const why = f > 1 ? tmcBlock() : ''; if (why) { const k = why.replace(/\d+/g, ''); if (TMC.saidWhy !== k || clockT - (TMC.saidT ?? -99) > 30) { TMC.saidWhy = k; TMC.saidT = clockT; say('Time compression unavailable: ' + why); } log('TIME: refused (' + why + ')'); sound.cue('thunk'); return false; }
@@ -7814,7 +7837,7 @@ function mdPlace() { for (const B of MD.bats) { mdAt(...B.l, B.o.position); B.o.
 // the ride: fighters and rounds inside the moon's ride-along zone move with it; nothing but your own ship may come below MD.floor m
 function mdCarry() { const M = ORB.moon; if (!ORB.cOn) return;
   const k = p => 1 - THREE.MathUtils.smoothstep(p.distanceTo(M) - MOON_R, 35000, 55000);
-  for (const e of ENTS) { if (e.kind !== 'fighter' || e.bay || e.down || !e.obj.visible) continue; const P = e.obj.position, c = k(P); if (c <= 0) continue; moonCarry(P, c);
+  for (const e of ENTS) { if (e.kind !== 'fighter' || e.bay || e.down || !e.obj.visible) continue; if (e.pw && typeof PW !== 'undefined' && PW.locked && clockT - (PW.lockT ?? -9) < 0.5) continue;   /* CK (CJ flight: 150-270 m off his slot for 11 min over the moon): held on his slot he moves with it, and the slot already rides with you, so a second carry threw him out of the hold every frame */ const P = e.obj.position, c = k(P); if (c <= 0) continue; moonCarry(P, c);
     const al = moonAlt(P), fl = e.pw ? 60 : MD.floor;   /* CB: Shofar Two may follow you low along the Rift */ if (al < fl) { const r = _md1.copy(P).sub(M).normalize(); P.addScaledVector(r, fl - al); const vn = e.vel.dot(r); if (vn < 0) e.vel.addScaledVector(r, -vn); } }
   for (const b of bolts) { const c = k(b.p); if (c > 0) moonCarry(b.p, c); } }
 // the batteries: on any Midianite craft that is not part of an exercise
@@ -8855,8 +8878,8 @@ const _dpqI = new THREE.Quaternion();
 // distance from you to the nearest surface of each far body
 function dpFarBodies() { const p = S.pos; return [[planet, p.distanceTo(planet.position) - PR], [atmo, p.distanceTo(atmo.position) - PR * 1.03], [ring, dpRing(p)], [moon, Math.min(ORB.moonD, p.distanceTo(moon.position) - MOON_R)], [sunSprite, 1e6]]; }
 // the gap to the nearest thing outside your craft: hulls, ships, the moon's ground
-function dpClear() { let c = 1e9; for (const so of SOLIDS) if (so.o.visible) c = Math.min(c, hullSd(so, S.pos));
-  for (const e of ENTS) if (!e.dead && e.obj.visible && e.obj !== gidon) c = Math.min(c, e.obj.position.distanceTo(S.pos) - 16);
+function dpClear(noWing) { let c = 1e9;   /* CK: noWing leaves Shofar Two out (time compression); the depth planes still count him */ for (const so of SOLIDS) if (so.o.visible) c = Math.min(c, hullSd(so, S.pos));
+  for (const e of ENTS) if (!e.dead && e.obj.visible && e.obj !== gidon && !(noWing && e.pw)) c = Math.min(c, e.obj.position.distanceTo(S.pos) - 16);
   c = Math.min(c, ORB.moonD, S.pos.distanceTo(planet.position) - PR); return c; }
 // a perspective matrix keeps its field of view; only the two depth terms change
 function dpNF(cam, n, f) { const e = cam.projectionMatrix.elements; e[10] = -(f + n) / (f - n); e[14] = -2 * f * n / (f - n); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
@@ -9135,7 +9158,7 @@ const SAVE = { v: 1, name: 'Shofar save.json', last: 0, dockWas: false, loaded: 
   ship: ['msl', 'decoys', 'shield', 'armor', 'gunE'] };
 function saveState(why) {
   const at = S.docked ? (S.dockAt || 'shilo') : '';
-  return { kind: 'shofar-save', v: SAVE.v, build: 'CJ', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
+  return { kind: 'shofar-save', v: SAVE.v, build: 'CK', saved: new Date().toISOString(), why, flightS: Math.round(clockT),
     orbitT: clockT + ORB.at, docked: at, pos: S.pos.toArray().map(x => Math.round(x * 10) / 10), q: S.q.toArray(), vel: S.vel.toArray().map(x => Math.round(x * 100) / 100), thr: S.thr,
     ship: Object.fromEntries(SAVE.ship.filter(k => typeof S[k] === 'number').map(k => [k, S[k]])),
     salv: { has: SALV.has, cr: SALV.cr, hold: SALV.hold, gone: SALV.gone, fits: SALV.fits, charted: SALV.charted, done: SALV.done, tags: SALV.tags, store: SALV.store } }; }
@@ -9502,6 +9525,86 @@ function tourHud() { if (!TOUR.run && TOUR.began) return; const g = hudG; g.save
   g.restore(); hudT.needsUpdate = true; }
 if (Q.has('debug')) window.__tour = { TOUR, TOUR_STOPS, go: (i, t) => { TOUR.run = true; TOUR.began = true; TOUR.done = false; tourCleanFight(); tourLeg(i); TOUR.t = 0; tourPlace(0); const step = 1 / 15; while (TOUR.t < t - 1e-6) { const d = Math.min(step, t - TOUR.t); clockT += d; TOUR.t += d; updatePlanet(clockT); tourPlace(d); } TOUR.alpha = 0; tourPlace(0); } };
 
+// ===== 14_zzck.js =====
+// ===== CK: fixes from the CJ headset flight (Tov, 18 Dec 2026, 33 min; he picked "All CJ fixes" on 19 Dec) =====
+// Loaded last, so its log wrapper is the outermost one. In-place fixes live where the code they change lives, each marked "CK":
+//   13_zdepth.js / 12_zztime.js  time compression no longer counts Shofar Two as a hull
+//   12_zcrew.js pwHold           on his way to a new slot his path goes round you (the CJ and BY deaths)
+//   12_zzzmoondef.js mdCarry     no double moon carry while he is held on his slot (11 min stuck 150-270 m off over the moon)
+//   11_sim.js / 11_war.js        every hard collision is logged; a loss names its cause and the recovery says why you are at Shilo
+//   04_planet.js                 night city lights only where the ground is fully land
+//   12_znotes.js voiceSave       the record is written before the review starts, then again with it
+// This file: end-of-flight summary lines once, wingman order words, short answers to a question, bare "so far", the range by name,
+// the live picture for every station, and a CREDITS strip on the cockpit.
+
+// ----- 1. the end-of-flight summaries once (CJ log: every summary line twice, for "flight ended from the cockpit" and again for "session ended") -----
+const CK = { endT: -99 };
+{ const f = log; log = function (m) { const s = String(m);
+    if (/^flight ended from the cockpit/.test(s)) CK.endT = performance.now();
+    else if (s === 'session ended' && performance.now() - CK.endT < 5000) m = 'session ended (after END)';   /* the summary wrappers match the exact words, so they stay quiet the second time */
+    else if (/^session opened after/.test(s)) CK.endT = -99;
+    return f.call(this, m); }; }
+
+// ----- 2. Shofar Two's order words (CJ flight) -----
+// "do not get in front of me" was read as "station ahead"; "move out 20 meters" went to the AI and came back 42 m ahead
+const CK_NOTAHEAD = /\b(?:do not|never|stop|quit|stay out of|get out of|keep out of|not)\b(?: \w+){0,3}? ?(?:in front|ahead|my nose|in my way|front of me)\b/;
+const CK_OUT = /\b(?:move out|step out|spread out|open up|widen out|move away|back off|give me (?:some |more )?room)\b/;
+{ const f = pwStation; pwStation = function (t, loose) { const W = AI_TAC.wing, cur = PW.slot || W, curD = cur.d || Math.hypot(cur.right, cur.back), curB = (Math.atan2(cur.right, -cur.back) * 180 / Math.PI + 360) % 360;
+    const nearNose = curB < 50 || curB > 310;
+    if (CK_NOTAHEAD.test(t)) return pwMakeSlot(nearNose ? (curB > 180 ? 270 : 90) : curB, Math.max(curD, 40), 0);   /* out of your nose: abeam on the side he was nearer, else stay where he is */
+    if (CK_OUT.test(t) && !/\b(?:o ?clock|ahead|front|behind|astern|left|right|port|starboard|above|below|high|low)\b/.test(t)) {
+      const dm = t.match(/\b(\d+(?:\.\d+)?) ?(km|kilometers?|kilometres?|k|m|meters?|metres?)?\b/); let add = null; if (dm) { add = +dm[1]; if (/^k/.test(dm[2] || '')) add *= 1000; }
+      return pwMakeSlot(nearNose ? (curB > 180 ? 315 : 45) : curB, add === null ? Math.max(curD * 2, 60) : curD + add, 0); }   /* "move out 20 m": 20 m farther out on the same bearing, never onto your nose */
+    return f(t, loose); }; }
+// "fly around me" became "steady"; "fly around me but stay within 5 km" split into two station orders and the second sent him 5 km ahead
+const CK_AROUND = /^(?:just )?(?:fly|circle|orbit|go|wander|roam|weave|keep)(?: loose| free)?(?: a)? ?(?:around|round|about|circles round|circles around) me\b(.*)$/;
+{ const f = pwFast; pwFast = function (t, addressed) { if (addressed && pwUp()) { const m = CK_AROUND.exec(t); if (m) { const dm = m[1].match(/\b(\d+(?:\.\d+)?) ?(km|kilometers?|kilometres?|k|m|meters?|metres?)?\b/); let r = 1500;
+      if (dm) { r = +dm[1]; if (/^k/.test(dm[2] || '') || (!dm[2] && r < 10)) r *= 1000; r = /within|inside|under|no more than|less than/.test(m[1]) ? r * 0.6 : r; }
+      return { o: 'aroundme', tp: String(Math.round(clamp(r, 300, 20000))) }; } } return f(t, addressed); }; }
+{ const f = pwOrder; pwOrder = function (o, tp, quiet) { if (o !== 'aroundme') return f(o, tp, quiet); if (!pwUp()) return false; const r = +tp || 1500;
+    const ok = rtStart({ steps: [{ do: 'orbit', place: 'me', bearing_deg: 0, distance_m: r, height_m: 0, count: 0 }], repeat: -1, speed: 260, on_hostile: 'report', hull_abort_pct: 0 }, 'fly around me, ' + r + ' m');
+    if (ok && !quiet) aiLine('wing', 'Two, circling you at ' + (r >= 1000 ? +(r / 1000).toFixed(1) + ' kilometres' : r + ' metres') + '.', true); return ok; }; }
+// "go to the training range" had no place: the range is Gilgal, and the EW test range station is the Range Setter
+{ const f = pwPlace; pwPlace = function (name) { const n = String(name || '').toLowerCase();
+    if (/\b(?:ew|test|electronic)\b.*\brange\b/.test(n)) { const c = CONTACTS.find(x => x.name === 'Range Setter'); if (c) return c; }
+    if (/\b(?:training|tactical|gunnery|firing|weapons|practice)? ?range\b|\bgilgal\b/.test(n)) { const c = CONTACTS.find(x => x.name === 'Gilgal'); if (c) return c; }
+    return f(name); }; }
+
+// ----- 3. hearing -----
+// a bare "so far" (Whisper's "Shofar" with the "two" lost) was dropped four times, and the order that followed went with it
+{ const f = hfWake; hfWake = function (t) { const w = f(t); if (w) return w; const l = pwLight(t); if (pwUp() && /^(?:shofar|wingman)(?: two)?$/.test(l)) return { kind: 'radio', text: 'Shofar Two.' }; return null; }; }
+// a station's question opens the talk window afresh, and a one-word answer ("Yes.") counts: Shofar Two asked "Shall I join your right wing?" twice and both yeses were dropped
+const CK_YESNO = /^(?:yes|yeah|yep|affirmative|affirm|correct|that s right|please|yes please|do it|go ahead|roger|negative|no|nope|no thanks|not now|wilco|sure)$/;
+const CK_VOICE_TO = { wing: 'wing', ctlA: 'shilo', ctlB: 'shilo' };
+{ const f = aiLine; aiLine = function (voice, text, first) { const r = f.apply(this, arguments); const to = CK_VOICE_TO[voice] || (AI_SHIPS[voice] ? voice : null);
+    if (to && /\?\s*$/.test(String(text || ''))) AI.conv = { to, t: performance.now(), q: true }; return r; }; }
+{ const f = aiConvOpen; aiConvOpen = function (n) { const v = f(n); if (v) return v; const c = AI.conv;
+    if (c && c.q && n && CK_YESNO.test(n) && performance.now() - c.t < AI_CONV_S * 1000 && aiReady() && !AI.bad) return c.to === 'wing' ? (pwUp() ? 'Shofar Two, ' : null) : c.to === 'shilo' ? 'Shilo Control, ' : AI_SHIPS[c.to] ? AI_SHIPS[c.to].name + ', ' : null;
+    return null; }; }
+
+// ----- 4. the live picture every station reads -----
+// Shilo Control said "I have no Shofar Two on my board", and Shofar Two made up an answer about the money ("the Exchange board keeps the balance")
+{ const f = aiState; aiState = function () { const t = (g, d = '') => { try { return g(); } catch (e) { return d; } };
+    return f() + '\nWingman: ' + t(() => pwUp() ? pwState() : 'Shofar Two is not up (call him with "Shofar Two, join on me")', '?') +
+      '\nPlayer account: ' + t(() => SALV.cr + ' credits, shown on the CREDITS strip above the HEAT plate; Mitzpe and Shilo bill services from it', '?'); }; }
+
+// ----- 5. CREDITS on the cockpit (Tov, CJ flight: "How come I don't show a balance of money?") -----
+// A strip above the HEAT plate, where the WAKE meter sits above GUNS on the left. It shows the balance and, for 8 s, the last change.
+const ckC = document.createElement('canvas'); ckC.width = 256; ckC.height = 72; const ckG = ckC.getContext('2d'), ckT = new THREE.CanvasTexture(ckC); ckT.colorSpace = THREE.SRGBColorSpace;
+const ckPanel = arcPlace(new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.028), new THREE.MeshBasicMaterial({ map: ckT, transparent: true, toneMapped: false })), 17.5, -0.183, 0.8); ckPanel.renderOrder = 5; cockpit.add(ckPanel);
+{ const plate = new THREE.Mesh(bbox(0.112, 0.04, 0.02, 0.006), M.pit); plate.quaternion.copy(ckPanel.quaternion); plate.position.copy(ckPanel.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(ckPanel.quaternion), 0.012); cockpit.add(plate); }
+const CKCR = { key: '', last: null, d: 0, dT: -99 };
+function ckDraw() { const cr = typeof SALV !== 'undefined' ? SALV.cr : 0; if (CKCR.last !== null && cr !== CKCR.last) { CKCR.d = cr - CKCR.last; CKCR.dT = clockT; } CKCR.last = cr;
+  const show = clockT - CKCR.dT < 8, key = cr + '|' + (show ? CKCR.d : ''); if (key === CKCR.key) return; CKCR.key = key;
+  const g = ckG, W = 256, H = 72; g.clearRect(0, 0, W, H); g.fillStyle = '#0a141c'; g.fillRect(0, 0, W, H); g.strokeStyle = '#6fc8ff'; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
+  g.textAlign = 'left'; g.font = '700 22px Oxanium, sans-serif'; g.fillStyle = DIM; g.fillText('CREDITS', 14, 45);
+  g.textAlign = 'right'; g.font = '700 30px Oxanium, sans-serif'; g.fillStyle = '#ffd98a'; g.fillText(String(cr), W - 14, 47);
+  if (show && CKCR.d) { g.font = '600 18px Oxanium, sans-serif'; g.fillStyle = CKCR.d < 0 ? '#ffb347' : '#9fe0a0'; g.textAlign = 'center'; g.fillText((CKCR.d > 0 ? '+' : '') + CKCR.d, 148, 45); }
+  ckT.needsUpdate = true; }
+ckDraw();
+{ let acc = 0; const f = heatDraw; heatDraw = function () { f.apply(this, arguments); if ((acc += 1) % 15 === 0) ckDraw(); }; }
+if (Q.has('debug')) window.__ck = { CK, CKCR, ckDraw, ckPanel, station: t => { const x = pwStation(vcNorm(t)); return x && [Math.round(x.b), Math.round(x.d), Math.round(x.up)]; }, fast: t => pwFast(pwLight(t), true), wake: t => hfWake(t), conv: n => aiConvOpen(n), place: n => { const c = pwPlace(n); return c && c.name; }, state: () => aiState() };
+
 </script>
-<script>window.SHOFAR_SRC=[[77,"00_boot.js"],[145,"01_textures.js"],[211,"02_material.js"],[299,"03_sky.js"],[346,"04_planet.js"],[683,"04_planet_terrain.js"],[722,"05_geom.js"],[851,"06_fighters.js"],[1067,"06_fighters_x.js"],[1110,"07_capital.js"],[1261,"07_yehoshua.js"],[1403,"08_station.js"],[1511,"09_cockpit.js"],[1721,"10_world.js"],[1770,"10_world_life.js"],[2034,"10_world_life_crew.js"],[2146,"11_sim.js"],[2568,"11_tutor.js"],[2639,"11_war.js"],[2826,"11_war_fleet.js"],[2930,"11_wing.js"],[3046,"11_xbay.js"],[3181,"11_xbayshield.js"],[3216,"11_xdamage.js"],[3253,"11_xew.js"],[3420,"11_xew_train.js"],[3542,"11_xewbg.js"],[3604,"11_xinstr.js"],[3749,"11_xrange.js"],[3878,"11_xring.js"],[3938,"11_xyeh.js"],[4074,"11_xzmoonbase.js"],[4143,"12_displays.js"],[4532,"12_ew_panel.js"],[4633,"12_note.js"],[4669,"12_point.js"],[4728,"12_voice.js"],[4929,"12_xmic.js"],[4981,"12_xnav.js"],[5040,"12_xtrain.js"],[5085,"12_xtrain_brief.js"],[5189,"12_xtrain_tac.js"],[5391,"12_xvoice.js"],[5665,"12_xwhisper.js"],[5754,"12_xwhisper_wasm.js"],[5758,"12_zai.js"],[5989,"12_zbrief.js"],[6193,"12_zcrew.js"],[6632,"12_zcrew_route.js"],[6717,"12_zgun.js"],[6877,"12_zhf.js"],[6979,"12_zkokoro.js"],[7096,"12_znotes.js"],[7211,"12_zsig.js"],[7278,"12_zzclip.js"],[7298,"12_zzheat.js"],[7405,"12_zzlive.js"],[7446,"12_zzmic.js"],[7464,"12_zzradar.js"],[7563,"12_zzrange.js"],[7758,"12_zzsky.js"],[7767,"12_zztime.js"],[7792,"12_zzzmoondef.js"],[7845,"12_zzzzmitzpe.js"],[7956,"12_zzzzzcb.js"],[8012,"12_zzzzzzradio.js"],[8055,"12_zzzzzzzgrav.js"],[8124,"12_zzzzzzzzarm.js"],[8169,"12_zzzzzzzzzsalv.js"],[8291,"12_zzzzzzzzzzshop.js"],[8337,"12_zzzzzzzzzzzmini.js"],[8512,"13_audio.js"],[8656,"13_testcard.js"],[8836,"13_zdepth.js"],[8941,"14_main.js"],[9124,"14_zsave.js"],[9182,"14_zstart.js"],[9213,"14_ztour.js"]];</script>
+<script>window.SHOFAR_SRC=[[77,"00_boot.js"],[145,"01_textures.js"],[211,"02_material.js"],[299,"03_sky.js"],[346,"04_planet.js"],[683,"04_planet_terrain.js"],[722,"05_geom.js"],[851,"06_fighters.js"],[1067,"06_fighters_x.js"],[1110,"07_capital.js"],[1261,"07_yehoshua.js"],[1403,"08_station.js"],[1511,"09_cockpit.js"],[1721,"10_world.js"],[1770,"10_world_life.js"],[2034,"10_world_life_crew.js"],[2146,"11_sim.js"],[2568,"11_tutor.js"],[2639,"11_war.js"],[2828,"11_war_fleet.js"],[2932,"11_wing.js"],[3048,"11_xbay.js"],[3183,"11_xbayshield.js"],[3218,"11_xdamage.js"],[3255,"11_xew.js"],[3422,"11_xew_train.js"],[3544,"11_xewbg.js"],[3606,"11_xinstr.js"],[3751,"11_xrange.js"],[3880,"11_xring.js"],[3940,"11_xyeh.js"],[4076,"11_xzmoonbase.js"],[4145,"12_displays.js"],[4534,"12_ew_panel.js"],[4635,"12_note.js"],[4671,"12_point.js"],[4730,"12_voice.js"],[4931,"12_xmic.js"],[4983,"12_xnav.js"],[5042,"12_xtrain.js"],[5087,"12_xtrain_brief.js"],[5191,"12_xtrain_tac.js"],[5393,"12_xvoice.js"],[5667,"12_xwhisper.js"],[5756,"12_xwhisper_wasm.js"],[5760,"12_zai.js"],[5991,"12_zbrief.js"],[6210,"12_zcrew.js"],[6655,"12_zcrew_route.js"],[6740,"12_zgun.js"],[6900,"12_zhf.js"],[7002,"12_zkokoro.js"],[7119,"12_znotes.js"],[7234,"12_zsig.js"],[7301,"12_zzclip.js"],[7321,"12_zzheat.js"],[7428,"12_zzlive.js"],[7469,"12_zzmic.js"],[7487,"12_zzradar.js"],[7586,"12_zzrange.js"],[7781,"12_zzsky.js"],[7790,"12_zztime.js"],[7815,"12_zzzmoondef.js"],[7868,"12_zzzzmitzpe.js"],[7979,"12_zzzzzcb.js"],[8035,"12_zzzzzzradio.js"],[8078,"12_zzzzzzzgrav.js"],[8147,"12_zzzzzzzzarm.js"],[8192,"12_zzzzzzzzzsalv.js"],[8314,"12_zzzzzzzzzzshop.js"],[8360,"12_zzzzzzzzzzzmini.js"],[8535,"13_audio.js"],[8679,"13_testcard.js"],[8859,"13_zdepth.js"],[8964,"14_main.js"],[9147,"14_zsave.js"],[9205,"14_zstart.js"],[9236,"14_ztour.js"],[9529,"14_zzck.js"]];</script>
 </body></html>

@@ -238,7 +238,7 @@ function buzz(strength, ms, both) { try { const ses = renderer.xr.isPresenting &
 // Collision damage. Below 3 m/s you only bump. Above that, damage rises with the speed you hit at: about 150 at 20 m/s (a quarter of your shield),
 // 650 at 60 m/s (shield gone, armour scratched) and 1,450 at 125 m/s, which is the whole ship. share scales it for what you hit.
 const crashDmg = v => Math.max(0, v - 6) * (10 + v * 0.02);
-function crash(v, at, share, what) { const dmg = crashDmg(v) * share; if (dmg <= 0) return; playerHurt(dmg, at); buzz(clamp(v / 60, 0.3, 1), 180, true);
+function crash(v, at, share, what) { const dmg = crashDmg(v) * share; if (dmg <= 0) return; S.lastHurt = { t: clockT, why: 'collision with ' + (what || 'something') + ' at ' + Math.round(v) + ' m/s' }; if (v > 20) log('COLLISION: ' + S.lastHurt.why + ', damage ' + Math.round(dmg));   /* CK: every hard hit is in the log, and the cause of a loss is named */ playerHurt(dmg, at); buzz(clamp(v / 60, 0.3, 1), 180, true);
   if (!S.dead) say('Collision' + (what ? ' with ' + what : '') + ' at ' + Math.round(v) + ' m/s. ' + (S.shield > 0.02 ? 'Shield ' + Math.round(S.shield * 100) + '%' : 'Shield down, armour ' + Math.round(S.armor * 100) + '%')); }
 function toggleCruise() { if (S.lane) return; S.cruiseOn = !S.cruiseOn; say(S.cruiseOn ? 'Cruise engine spooling' : 'Cruise off'); sound.cue(S.cruiseOn ? 'spool' : 'thunk'); }
 // ----- targeting -----

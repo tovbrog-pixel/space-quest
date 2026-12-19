@@ -75,13 +75,15 @@ function friendlyFire(e, dmg) { S.ff += dmg; if (clockT - S.ffT > 20) { S.ffT = 
 function kill(e, by) { if (by === 'player' && hurtSrc === 'msl') log('missile kill: ' + ((e.contact && e.contact.name) || e.kind) + (e.gHits ? ', after ' + e.gHits + ' gun hits' : '')); else if (by === 'player' && e.gT0 != null) log('gun kill: ' + ((e.contact && e.contact.name) || e.kind) + ' in ' + (clockT - e.gT0).toFixed(1) + ' s from first hit, ' + e.gHits + ' hits of ' + ((S.shots || 0) - e.gS0) + ' shots'); e.gT0 = null; e.gHits = 0; e.dead = true; const p = e.obj.position.clone(); flash(p, e.r * 9, 0xffb060, 1.2); flash(p, e.r * 4, 0xffffff, 0.35); spark(p, 90, e.r * 6, 0xff8a3a, 1.6); spark(p, 40, e.r * 3, 0x9a9a9a, 2.5);
   sound.cue('boom', p); e.obj.visible = false; if (e.F) { e.F.state = 'away'; e.F.t = 120; e.hl = e.hlMax; e.sh = e.shMax; e.dead = false; }
   if (e.contact) { const i = CONTACTS.indexOf(e.contact); if (e.fac === 'mid' && i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null; }
-  if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter' && !e.drone) { S.kills++; S.money += 400; say('Raider destroyed. +400 shekels'); }
+  if (by === 'player' && e.fac === 'mid' && e.kind === 'fighter' && !e.drone) { S.kills++; S.money += 400; say('Raider destroyed.'); }
   if (e.onKill) e.onKill(by);
   if (e.fac === 'isr' && e.kind === 'fighter') { e.respawn = clockT + 90; } }
 function playerHurt(dmg, at) { if (S.dead) return; S.hurtT = clockT; S.hurtDir = at.clone().sub(S.pos).applyQuaternion(S.q.clone().invert()).normalize(); const cap = shopShield(), sh = S.shield * cap, sp = armSplit(sh, dmg, hurtCls), s = sp.s; S.shield = (sh - s) / cap; dmg = sp.h; armSurge(S, s, cap);   /* CC: 600, or 750 with the shield coil fitted */ { const T = ARM.tally[hurtCls]; if (T) { T.n++; T.sh += s; T.hl += dmg; } }
   S.armor = Math.max(0, S.armor - dmg / 800); spark(at, 8, 25, dmg > 0 ? 0xffa040 : 0x8fd8ff, 0.4); sound.cue(dmg > 0 ? 'hitIn' : 'shieldHit');
   if (S.armor <= 0) eject(); }
-function eject() { S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. Escape pod away. Your Gidon is lost.');
+function eject() { const why = S.lastHurt && clockT - S.lastHurt.t < 2 ? S.lastHurt.why : 'hit by ' + ({ en: 'energy fire', ki: 'kinetic rounds', ex: 'an explosion', th: 'heat' }[hurtCls] || 'fire'); S.lostWhy = why; S.lostAt = S.pos.clone();
+  log('YOU: Gidon lost, ' + why + ', at ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(1) + ' km from Shilo; escape pod away, recovery to Shilo in 4 s');   /* CK (CJ flight: Tov died with no line in the log and found himself beside Yehoshua: "How did I suddenly end up right next to the battleship?") */
+  S.dead = Math.max(clockT, 0.001); flash(S.pos.clone(), 60, 0xffb060, 1.2); spark(S.pos.clone(), 80, 50, 0xff8a3a, 1.6); sound.cue('boom'); say('EJECT. ' + S.lostWhy.charAt(0).toUpperCase() + S.lostWhy.slice(1) + '. Your Gidon is lost. Recovery to Shilo.');
   radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
@@ -161,7 +163,7 @@ function updateWar(dt) {
   guard('flights', updateFlights, dt); guard('damage', updateDamage, dt);   /* CJ: own guards, so a fault in one fighter or flight cannot skip damage or the rest */
   for (const e of ENTS) if (e.kind === 'fighter') guard('ai', aiFighter, e, dt); else if (e.F) e.vel.copy(e.F.vel);
   guard('raid', updateRaid, dt);
-  if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo. A replacement Gidon is waiting.'); }
+  if (S.dead && clockT - S.dead > 4) { S.dead = 0; S.shield = S.armor = 1; S.gunE = 1; S.rogue = false; S.ff = 0; reset(); say('Recovered to Shilo after the loss (' + (S.lostWhy || 'unknown cause') + '). A replacement Gidon is waiting.'); msgT = 10; log('YOU: recovered to Shilo in a replacement Gidon'); }
   // bolts: move, test along the path, draw
   const counts = {}; for (const k in BOLT) counts[k] = 0;
   for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.life -= dt; if (b.life <= 0) { bolts.splice(i, 1); continue; }

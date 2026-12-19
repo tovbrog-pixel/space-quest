@@ -19,7 +19,8 @@ const AI_TAC = {
     lockR: 150, lockK: 2, lockV: 120, lockTurn: 4, // BK formation hold: inside lockR of his slot he flies your velocity plus a closing term (lockK per s, at most lockV m/s) and rolls to your attitude (lockTurn per s)
     followS: 8, msl: 4, mslR: 9000,            // a pause inside an order: words within followS s still go to him; he carries msl missiles, fired inside mslR metres
     rejoinK: 0.6, rejoinV: 320, rejoinA: 220, rejoinTurn: 2.5, // BL rejoin from outside the hold: closing speed rejoinK per s of the gap, at most rejoinV m/s on top of your own speed; he changes velocity by at most rejoinA m/s2 and turns his nose at rejoinTurn per s
-    keepOut: 18,                               // the two hulls touch at 15 m between centres (11_sim.js ship to ship): he never comes inside keepOut of you
+    keepOut: 18, passR: 120,                    // CK: on his way to a slot his path never passes nearer than passR metres to you (see pwHold)
+                                  // the two hulls touch at 15 m between centres (11_sim.js ship to ship): he never comes inside keepOut of you
     escortR: 300, scoutR: 3000, stationMin: 20, stationMax: 5000, stackShare: 0.2, // "take station": distance limits in metres; "high" / "low" puts him this share of the distance above or below
     recall: 90 },                             // seconds after he is lost before Shilo sends another
   raid: { every: 10, rallyR: 4000, rallyDone: 1500, farKm: 60 } };   // commander re-plans every N s; regroup point within rallyR of their gate
@@ -169,7 +170,12 @@ function pwFollow(n) { if ((!pwUp() && PW.pend == null) || !PW.heardT || perform
 const _pwS = new THREE.Vector3();
 function pwHold(e, dt) { const W = AI_TAC.wing, P = e.obj.position, s = pwSlot(_pw1), d = P.distanceTo(s), lock = Math.max(W.lockR, (PW.slot ? PW.slot.d : 200) * 0.3);
   if (d > lock) { PW.locked = false;   /* BL (BK flight: he never reached his slot behind a lead at 260 m/s, and flew wings-level to the world while the lead was rolled): outside the hold he flies your velocity plus a closing speed straight at the slot, with your "up" */
-    const cv = Math.min(d * W.rejoinK, W.rejoinV), tv = _pw2.copy(s).sub(P).multiplyScalar(cv / d).add(S.vel), dv = tv.sub(e.vel), a = W.rejoinA * dt; if (dv.length() > a) dv.setLength(a); e.vel.add(dv); P.addScaledVector(e.vel, dt);
+    /* CK (CJ flight, 2023 s: "station 20 m ahead" then "5 km ahead" while you coasted at 1,101 m/s; he flew straight at the new slot, through you, and the hit killed you both;
+       BY had the same death after a 22 m order). Seen from your ship he moves along the line to his slot, so when that line passes within passR of you he aims first
+       for a point passR out to the side, and goes on to the slot once he is past you. */
+    { const a = _pw3.copy(P).sub(S.pos), b = _pw4.copy(s).sub(S.pos), ab = b.sub(a), L2 = ab.lengthSq(); if (L2 > 1) { const k = -a.dot(ab) / L2;
+      if (k > 0 && k < 1) { const c = a.addScaledVector(ab, k), cl = c.length(); if (cl < W.passR) { if (cl < 0.5) c.set(0, 1, 0).applyQuaternion(S.q); else c.divideScalar(cl); s.copy(S.pos).addScaledVector(c, W.passR * 1.3); if (!PW.passSaid || clockT - PW.passSaid > 10) { PW.passSaid = clockT; log('WINGMAN: going round you to reach his slot (his straight path passed ' + Math.round(cl) + ' m from you)'); } } } } }
+    const cv = Math.min(d * W.rejoinK, W.rejoinV), tv = _pw2.copy(s).sub(P).multiplyScalar(cv / Math.max(1, P.distanceTo(s))).add(S.vel), dv = tv.sub(e.vel), a = W.rejoinA * dt; if (dv.length() > a) dv.setLength(a); e.vel.add(dv); P.addScaledVector(e.vel, dt);
     { const r = _pw2.copy(P).sub(S.pos), rl = r.length(); if (rl < W.keepOut && rl > 0.1) P.copy(S.pos).addScaledVector(r, W.keepOut / rl); }
     e.spd = e.vel.length(); if (e.spd > 5) { _pwm.lookAt(_pw2.set(0, 0, 0), _pw3.copy(e.vel), _pw4.set(0, 1, 0).applyQuaternion(S.q)); _pwq2.setFromRotationMatrix(_pwm); e.obj.quaternion.slerp(_pwq2, 1 - Math.exp(-dt * W.rejoinTurn)); }
     e.w.set(0, 0, 0); e.calm = true; fighterAvoid(e, dt);
@@ -350,7 +356,7 @@ Rules:
 - If he is only talking, order is none: answer as a wingman would, from the picture. If you are not sure what he wants, order is none and you ask.` + AI_UNCLEAR;
     const st = pwState() + (PW.plan ? '\nHis standing order to you: ' + PW.plan.goal : '');
     const user = 'Live picture now:\n' + aiState() + '\n' + st + '\nContacts from the pilot: ' + aiContacts() + '\nPlaces he may name: Shilo Station, Lane gate 1 to Lane gate 9 (gate 3 is where raiders arrive).\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"' + (unclear ? '\n(These words matched no command. Speech recognition may have garbled them. Ask him naturally, or stay silent with an empty reply if he plainly is not talking to anyone.)' : '');
-    const out = await aiCall(sys, [...(AI.histS.wing || []).slice(-6), { role: 'user', content: user }], PW_SCHEMA, 800, 'Shofar Two');
+    const out = await aiCall(sys, [...(AI.histS.wing || []).slice(-6), { role: 'user', content: user }], PW_SCHEMA, 1600, 'Shofar Two');
     if (!out) { if (pwUp()) aiLine('wing', 'Two, say again.', true); return; }
     (AI.histS.wing = AI.histS.wing || []).push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) });
     log('AI TALK Shofar Two: "' + heard + '" -> ' + out.order + (out.target ? ' ' + out.target : ''));

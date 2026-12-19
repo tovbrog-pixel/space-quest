@@ -23,7 +23,7 @@ function mdPlace() { for (const B of MD.bats) { mdAt(...B.l, B.o.position); B.o.
 // the ride: fighters and rounds inside the moon's ride-along zone move with it; nothing but your own ship may come below MD.floor m
 function mdCarry() { const M = ORB.moon; if (!ORB.cOn) return;
   const k = p => 1 - THREE.MathUtils.smoothstep(p.distanceTo(M) - MOON_R, 35000, 55000);
-  for (const e of ENTS) { if (e.kind !== 'fighter' || e.bay || e.down || !e.obj.visible) continue; const P = e.obj.position, c = k(P); if (c <= 0) continue; moonCarry(P, c);
+  for (const e of ENTS) { if (e.kind !== 'fighter' || e.bay || e.down || !e.obj.visible) continue; if (e.pw && typeof PW !== 'undefined' && PW.locked && clockT - (PW.lockT ?? -9) < 0.5) continue;   /* CK (CJ flight: 150-270 m off his slot for 11 min over the moon): held on his slot he moves with it, and the slot already rides with you, so a second carry threw him out of the hold every frame */ const P = e.obj.position, c = k(P); if (c <= 0) continue; moonCarry(P, c);
     const al = moonAlt(P), fl = e.pw ? 60 : MD.floor;   /* CB: Shofar Two may follow you low along the Rift */ if (al < fl) { const r = _md1.copy(P).sub(M).normalize(); P.addScaledVector(r, fl - al); const vn = e.vel.dot(r); if (vn < 0) e.vel.addScaledVector(r, -vn); } }
   for (const b of bolts) { const c = k(b.p); if (c > 0) moonCarry(b.p, c); } }
 // the batteries: on any Midianite craft that is not part of an exercise

@@ -96,7 +96,7 @@ async function noteReview() { if (NOTES.reviewed || !aiReady() || AI.bad || cloc
   log('DESIGNER REVIEW (written by the AI from this log; it saw no picture):\n  Observations:\n' + (out.observations || []).map(o => '   - ' + o).join('\n') + '\n  Recommendations:\n' +
     (out.recommendations || []).map((r, i) => '   ' + (i + 1) + '. [' + r.priority + '] ' + r.title + '\n      evidence: ' + r.evidence + '\n      fix: ' + r.fix).join('\n')); }
 // the record waits for the review (25 s at most), so the review is inside the saved log
-{ const f = voiceSave; voiceSave = async function (why, final, manual) { if (final && !NOTES.reviewed) { try { await Promise.race([noteReview(), new Promise(r => setTimeout(r, 60000))]); } catch (e) { log('DESIGNER REVIEW failed: ' + e.message); } }
+{ const f = voiceSave; voiceSave = async function (why, final, manual) { if (final && !NOTES.reviewed) { if (aiReady() && !AI.bad && clockT >= 60) { await f.call(this, why + ', saved before the review', false, manual); say('Flight record saved. Claude is writing the review: keep the page open for up to a minute.'); msgT = 60; }   /* CK (CJ flight: the record waited up to 60 s for the review and was never written; the page closed first) */ try { await Promise.race([noteReview(), new Promise(r => setTimeout(r, 60000))]); } catch (e) { log('DESIGNER REVIEW failed: ' + e.message); } }
     return f.call(this, why, final, manual); }; }
 if (window.__notes) Object.assign(window.__notes, { digest: () => noteDigest(), review: () => noteReview(), ask: (t, id) => noteAsk(id || 975, t) });
 // BL (Tov, 12 Dec: "a separate doc with just the recommendations as part of the whole log"): the saved zip holds recommendations.txt beside log.txt.

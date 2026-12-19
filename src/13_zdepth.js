@@ -20,8 +20,8 @@ const _dpqI = new THREE.Quaternion();
 // distance from you to the nearest surface of each far body
 function dpFarBodies() { const p = S.pos; return [[planet, p.distanceTo(planet.position) - PR], [atmo, p.distanceTo(atmo.position) - PR * 1.03], [ring, dpRing(p)], [moon, Math.min(ORB.moonD, p.distanceTo(moon.position) - MOON_R)], [sunSprite, 1e6]]; }
 // the gap to the nearest thing outside your craft: hulls, ships, the moon's ground
-function dpClear() { let c = 1e9; for (const so of SOLIDS) if (so.o.visible) c = Math.min(c, hullSd(so, S.pos));
-  for (const e of ENTS) if (!e.dead && e.obj.visible && e.obj !== gidon) c = Math.min(c, e.obj.position.distanceTo(S.pos) - 16);
+function dpClear(noWing) { let c = 1e9;   /* CK: noWing leaves Shofar Two out (time compression); the depth planes still count him */ for (const so of SOLIDS) if (so.o.visible) c = Math.min(c, hullSd(so, S.pos));
+  for (const e of ENTS) if (!e.dead && e.obj.visible && e.obj !== gidon && !(noWing && e.pw)) c = Math.min(c, e.obj.position.distanceTo(S.pos) - 16);
   c = Math.min(c, ORB.moonD, S.pos.distanceTo(planet.position) - PR); return c; }
 // a perspective matrix keeps its field of view; only the two depth terms change
 function dpNF(cam, n, f) { const e = cam.projectionMatrix.elements; e[10] = -(f + n) / (f - n); e[14] = -2 * f * n / (f - n); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }

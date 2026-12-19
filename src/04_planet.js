@@ -79,7 +79,7 @@ const planetMat = new THREE.ShaderMaterial({
       vec3 alb = mix(sea, ground, land);
       // CD (Tov 18 Dec, "on the day side? Do any of those show?"): by day a city shows as a faint grey-brown smudge on the ground, no lights, no roads
       float settle = 0.0; vec2 cityL = vec2(0.0);
-      if (land > 0.0) { settle = max(smoothstep(0.38, 0.6, vnoise(vO*4.0+9.0)), 0.55*smoothstep(0.42, 0.36, h))*smoothstep(0.31, 0.36, h)*land;   // settled regions, and the coasts
+      if (land > 0.0) { settle = max(smoothstep(0.38, 0.6, vnoise(vO*4.0+9.0)), 0.55*smoothstep(0.42, 0.36, h))*smoothstep(0.31, 0.36, h)*smoothstep(0.55, 0.9, land);   // settled regions, and the coasts. CK (CJ flight, Tov: "Have we accidentally put cities and towns in the water?"): no lights on the soft shore band, where the sea colour still shows
         if (settle > 0.0) cityL = cityLights(vO, length(fwO), dot(n, uSun) < 0.05); }
       float cityN = cityL.y*settle;
       alb = mix(alb, vec3(0.20,0.18,0.15)*(0.8+0.4*rough), cityN*0.5);
