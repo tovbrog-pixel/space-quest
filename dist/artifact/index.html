@@ -4568,8 +4568,8 @@ function drawEW() { const { g, c, t } = SCR.nav, W = c.width, H = c.height, hv =
   // signature: one bar per sensor type, and the range at which a raider picks you up on it
   // build AM: the text reads SEEN INSIDE, a range (Tov read SEEN 2.4 KM as "you have been seen")
   [['RDR', sg.rdr, R.heard ? 'HEARD INSIDE ' + Math.round(R.heard / 1000) + ' KM' : 'SILENT', R.heard ? AM : '#9fe0a0'], ['IR', sg.ir, 'SEEN INSIDE ' + (R.ir / 1000).toFixed(1) + ' KM', sg.ir > 0.6 ? AM : CY], ['EO', sg.eo, 'SEEN INSIDE ' + (R.eo / 1000).toFixed(1) + ' KM', sg.eo > 0.5 ? AM : CY]].forEach(([n, v, txt, col], i) => {
-    const y = EWP.sigY + i * 24; g.textAlign = 'left'; g.font = '700 15px Oxanium'; g.fillStyle = DIM; g.fillText(n, 12, y + 14); g.fillStyle = '#16232c'; g.fillRect(50, y + 4, 150, 11); g.fillStyle = col; g.fillRect(50, y + 4, 150 * clamp(v, 0, 1), 11);
-    g.textAlign = 'right'; g.font = '700 14px Oxanium'; g.fillStyle = col; g.fillText(txt, W - 10, y + 15); });
+    const y = EWP.sigY + i * 24; g.textAlign = 'left'; g.font = '700 15px Oxanium'; g.fillStyle = DIM; g.fillText(n, 24, y + 14); g.fillStyle = '#16232c'; g.fillRect(62, y + 4, 138, 11); g.fillStyle = col; g.fillRect(62, y + 4, 138 * clamp(v, 0, 1), 11);
+    g.textAlign = 'right'; g.font = '700 14px Oxanium'; g.fillStyle = col; g.fillText(txt, W - 24, y + 15); });   /* CK (CJ flight, snapshot 8, Tov: "The word is blocked on the panel"): the screen's frame covered RDR and the right ends of SEEN INSIDE; both moved 12-14 px in */
   // the bottom line: who has you and how, else the running training flight, else what the bars mean
   { const L = EW.seenL || [], y = H - 10; g.textAlign = 'left'; g.font = '700 15px Oxanium';
     if (L.length) { const e = L[0], src = e._ewK === 'CUE' ? ewCueSrc(e) : null, who = src ? src.e : e, how = src ? src.how : e._ewK, fl = clockT - (EW.seenLast?.t ?? -99) < 3 && (clockT * 4 | 0) % 2 === 0;
@@ -4577,7 +4577,7 @@ function drawEW() { const { g, c, t } = SCR.nav, W = c.width, H = c.height, hv =
       g.fillText((who.contact.name + ' BY ' + EW_HOW[how] + ' ' + (who.obj.position.distanceTo(S.pos) / 1000).toFixed(1) + ' KM' + (L.length > 1 ? ' +' + (L.length - 1) : '')).toUpperCase(), 80, y); }
     else if ((EW.heardL || []).length) { const e = EW.heardL[0]; g.fillStyle = AM; g.fillRect(10, y - 15, 70, 20); g.fillStyle = '#04090d'; g.fillText('HEARD', 15, y); g.fillStyle = AM; g.fillText((e.contact.name + ' HAS A BEARING' + (EW.heardL.length > 1 ? ' +' + (EW.heardL.length - 1) : '')).toUpperCase(), 88, y); }
     else if (EWT.id) { g.fillStyle = '#9fe0a0'; g.fillText(ewtName(EWT.id).split(':')[0] + ' RUNNING ' + Math.floor(EWT.t / 60) + ':' + String(Math.floor(EWT.t % 60)).padStart(2, '0') + (EWT.spotted ? '  (SEEN)' : '  UNSEEN'), 12, y); }
-    else { g.font = '600 13px Exo2'; g.fillStyle = DIM; g.fillText(ewPow('L') ? 'Their link cut within ' + (ewPow('L') >= 1 ? 20 : 10) + ' km: raiders fight as singles' : 'Not seen. Bars: how close a raider must come to find you', 12, y); } }
+    else { g.font = '600 13px Exo2'; g.fillStyle = DIM; g.fillText(ewPow('L') ? 'Their link cut within ' + (ewPow('L') >= 1 ? 20 : 10) + ' km: raiders fight as singles' : 'Not seen. Bars: how close a raider must come to find you', 24, y); } }
   ewTip(g, W, hv);
   t.needsUpdate = true; }
 // ----- tooltips (build AM): point at or touch a mode or band button and a short note says what it does, then fades after three seconds -----
