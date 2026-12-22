@@ -62,7 +62,7 @@ async function warmShaders() { const t0 = performance.now(), rt = renderer.getRe
 // a graphics context loss empties the baked sky and every shader: hold the frames, rebuild, then carry on
 renderer.domElement.addEventListener('webglcontextlost', () => { glBusy = true; glLostAt = performance.now(); log('graphics context lost' + (vrPending ? ' while opening the headset session' : '')); });
 renderer.domElement.addEventListener('webglcontextrestored', async () => { log('graphics context restored; rebuilding sky and shaders');
-  try { bakeSky(); await warmShaders(); } catch (e) { log('rebuild failed: ' + e.message); }
+  try { bakeSky(); bakePlanet(); await warmShaders(); } catch (e) { log('rebuild failed: ' + e.message); }
   glBusy = false; clock.getDelta(); log('rebuild done ' + ((performance.now() - glLostAt) / 1000).toFixed(1) + ' s after the loss'); });
 let vrFrames = 0;
 const clock = new THREE.Clock(); let clockT = 0, scrT = 0, hudT0 = 0, perfT = 0, frames = 0, ftSum = 0;

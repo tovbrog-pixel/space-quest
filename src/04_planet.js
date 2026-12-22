@@ -38,38 +38,60 @@ vec2 cityLights(vec3 o, float px, bool lights){
         L += smoothstep(w, w*0.3, length(o - pt))*sqrt(min(1.0, ts/w))*(0.45 + 0.55*r.z)*(j == 0 ? 1.0 : 0.75); } } }
   return vec2(L, core); }
 `;
+// CL (Tov, 22 Dec 2026: "improving the look"): the ground and the clouds are painted once into three cube maps at load, and the planet reads them each frame.
+// Until CK every planet pixel worked out some 90 layers of noise again on every frame, which cost four fifths of the picture's drawing time.
+//   A: summer ground colour (square root), height.   B: roughness, mountain height with ridges (what snow lies on), settled regions, city cores.   C: cloud, cloud detail.
+const PB_N = [512, 1536, 2048][quality];
+const PB = { a: null, b: null, c: null, scene: new THREE.Scene(), mats: [] };
+{ const vs = 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
+  const GROUND = `vec3 vO = normalize(vD); float h = fbm(vO*3.1) + 0.5*fbm(vO*11.0+4.0) - 0.42; float hj = h + (fbm(vO*90.0)-0.5)*0.03; float land = smoothstep(0.30, 0.37, hj); float rough = fbm(vO*40.0+2.0);
+    float mtn = 0.0, ridge = 0.0, soft = 0.0;
+    if (land > 0.0) { float chain = 1.0 - abs(2.0*vnoise(vO*vec3(5.0,6.0,5.0)+21.0) - 1.0); mtn = smoothstep(0.62, 0.95, chain + (rough-0.5)*0.12)*smoothstep(0.34, 0.42, h)*land; }
+    if (mtn > 0.0) { float rw = 1.0, ra = 0.55; vec3 rp = vO*28.0 + 5.0 + (rough-0.5)*0.9;   // ridged noise, five octaves: broad crests that branch into spurs, with valleys between
+      for (int i = 0; i < 5; i++) { float r = 1.0 - abs(2.0*vnoise(rp) - 1.0); r = r*r*(0.4 + 0.6*r); ridge += r*rw*ra; rw = 0.35 + 0.65*r; rp = rp*2.17 + vec3(3.1, 7.7, 1.3); ra *= 0.58; } ridge = clamp(ridge*1.15, 0.0, 1.0); }`;
+  const mk = main => { const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: vs, fragmentShader: NOISE_GLSL + CITY_GLSL + 'varying vec3 vD; void main(){' + main + '}' }); PB.mats.push(m); return m; };
+  PB.mA = mk(GROUND + `
+    vec3 ground = mix(vec3(0.19,0.155,0.10), vec3(0.075,0.10,0.05), smoothstep(0.4,0.65,fbm(vO*7.0+9.0)));
+    ground = mix(ground, vec3(0.27,0.225,0.155), smoothstep(0.45,0.8,h + (rough-0.5)*0.2)) * (0.7+0.6*rough);
+    ground = mix(ground, vec3(0.045,0.07,0.032), smoothstep(0.55,0.75,fbm(vO*25.0+3.0))*0.65);
+    ground = mix(ground, mix(vec3(0.075,0.068,0.05), vec3(0.25,0.235,0.22), smoothstep(0.15, 0.85, ridge))*(0.75+0.5*rough), mtn*0.85);
+    gl_FragColor = vec4(sqrt(ground), clamp((hj + 0.1)/0.9, 0.0, 1.0));`);
+  PB.mB = mk(GROUND + `
+    float settle = max(smoothstep(0.38, 0.6, vnoise(vO*4.0+9.0)), 0.55*smoothstep(0.42, 0.36, h))*smoothstep(0.31, 0.36, h)*smoothstep(0.55, 0.9, land);
+    float core = settle > 0.0 ? cityLights(vO, ${(1.6 / PB_N).toFixed(6)}, false).y : 0.0;
+    gl_FragColor = vec4(rough, mtn*(0.3 + 0.7*ridge), settle, core);`);
+  PB.mC = mk(`vec3 cp = normalize(vD)*vec3(4.0, 5.5, 4.0); float w = fbm(cp + vec3(fbm(cp*2.0), fbm(cp*2.3+5.0), 0.0)*0.9), d = fbm(cp*6.0), f = fbm(cp*24.0); gl_FragColor = vec4(w, d, f, 1.0);`);
+  PB.ball = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), PB.mA); PB.scene.add(PB.ball); }
+function bakePlanet() { for (const [k, m, n] of [['a', PB.mA, PB_N], ['b', PB.mB, PB_N], ['c', PB.mC, PB_N >> 1]]) {
+    PB[k] ||= new THREE.WebGLCubeRenderTarget(n, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false, anisotropy: 4 });
+    PB.ball.material = m; const cam = new THREE.CubeCamera(1, 1000, PB[k]); cam.update(renderer, PB.scene); } }
+bakePlanet();
+// the colour of sunlit air by the sun's height over the ground below it: blue by day, a thin orange band at sunset, dark at night
+const AIR_GLSL = `vec3 airCol(float s){ float day = smoothstep(-0.12, 0.3, s), dusk = smoothstep(-0.2, -0.02, s)*smoothstep(0.22, 0.02, s); return vec3(0.17,0.36,0.74)*day*0.85 + vec3(0.75,0.30,0.10)*dusk*0.28; }\n`;
 const planetMat = new THREE.ShaderMaterial({
-  uniforms: { uSun: { value: SUN }, uAxis: { value: AXIS }, uC: { value: new THREE.Vector3() }, uT: { value: 0 }, uSeason: { value: 0 }, uStorm: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 1, 0, 0)) }, uStormS: { value: [0, 0, 0, 0] } },
+  uniforms: { tA: { value: PB.a.texture }, tB: { value: PB.b.texture }, tC: { value: PB.c.texture }, uSun: { value: SUN }, uSunO: { value: new THREE.Vector3(1, 0, 0) }, uAxis: { value: AXIS }, uC: { value: new THREE.Vector3() }, uT: { value: 0 }, uSeason: { value: 0 }, uStorm: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 1, 0, 0)) }, uStormS: { value: [0, 0, 0, 0] } },
   vertexShader: LOGV + `varying vec3 vW; varying vec3 vN; varying vec3 vO;
     void main(){ vO = normalize(position); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal);
       gl_Position = projectionMatrix*viewMatrix*w;
       #include <logdepthbuf_vertex>
     }`,
-  fragmentShader: LOGF + NOISE_GLSL + RING_GLSL + CITY_GLSL + `varying vec3 vW; varying vec3 vN; varying vec3 vO; uniform vec3 uSun; uniform vec3 uAxis; uniform vec3 uC; uniform float uT; uniform float uSeason; uniform vec4 uStorm[4]; uniform float uStormS[4];
+  fragmentShader: LOGF + NOISE_GLSL + RING_GLSL + CITY_GLSL + AIR_GLSL + `varying vec3 vW; varying vec3 vN; varying vec3 vO; uniform vec3 uSun; uniform vec3 uAxis; uniform vec3 uC; uniform float uT; uniform float uSeason; uniform vec4 uStorm[4]; uniform float uStormS[4]; uniform samplerCube tA; uniform samplerCube tB; uniform samplerCube tC; uniform vec3 uSunO;
     void main(){
       #include <logdepthbuf_fragment>
       vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
-      float h = fbm(vO*3.1) + 0.5*fbm(vO*11.0+4.0) - 0.42;
-      float land = smoothstep(0.30, 0.37, h + (fbm(vO*90.0)-0.5)*0.03);
-      float lat = abs(vO.y);
+      vec4 A = textureCube(tA, vO), B = textureCube(tB, vO); vec3 fwO = fwidth(vO);   // fwO: the pixel's footprint
+      float h = A.a*0.9 - 0.1, land = smoothstep(0.30, 0.37, h), rough = B.r, lat = abs(vO.y);
       float sg = uSeason * (vO.y > 0.0 ? 1.0 : -1.0);   // CD seasons: see the ice cap below
-      vec3 sea = mix(vec3(0.004,0.014,0.03), vec3(0.012,0.04,0.06), smoothstep(0.2,0.3,h));
-      float rough = fbm(vO*40.0+2.0);
-      vec3 ground = mix(vec3(0.16,0.13,0.08), vec3(0.07,0.09,0.05), smoothstep(0.4,0.65,fbm(vO*7.0+9.0)));
-      ground = mix(ground, vec3(0.24,0.21,0.16), smoothstep(0.45,0.8,h + (rough-0.5)*0.2)) * (0.7+0.6*rough);
-      ground = mix(ground, vec3(0.05,0.07,0.035), smoothstep(0.55,0.75,fbm(vO*25.0+3.0))*0.6);
-      // CD (Tov 18 Dec, "mountain ranges with snow caps?", "Yes"): ridged ranges on the highlands, grey rock on the crests and brown slopes below, snow
-      // along the highest ridgelines; the snow line falls toward the poles and drops lower in each hemisphere's winter (sg)
-      vec3 fwO = fwidth(vO);   // pixel footprint, taken here where every pixel runs it (the mountain and highway noise below only runs where needed)
-      float mtn = 0.0, ridge = 0.0;
-      if (land > 0.0) { float chain = 1.0 - abs(2.0*vnoise(vO*vec3(5.0,6.0,5.0)+21.0) - 1.0);
-        mtn = smoothstep(0.8, 0.94, chain)*smoothstep(0.34, 0.4, h)*land; }     // long chains that wind across the continents, clear of the coasts
-      if (mtn > 0.0) { float rw = 1.0, ra = 0.55; vec3 rp = vO*28.0 + 5.0 + (rough-0.5)*0.6;   // ridged noise, four octaves: crests that branch into spurs
-      for (int i = 0; i < 4; i++) { float r = 1.0 - abs(2.0*vnoise(rp) - 1.0); r = pow(r, 8.0); ridge += r*rw*ra; rw = 0.5 + 0.5*r; rp = rp*2.17 + vec3(3.1, 7.7, 1.3); ra *= 0.62; }
-      ridge = clamp(ridge*1.4, 0.0, 1.0); }
-      ground = mix(ground, mix(vec3(0.07,0.06,0.05), vec3(0.31,0.30,0.29), smoothstep(0.1, 0.8, ridge))*(0.75+0.5*rough), mtn*0.9);
-      float snowLine = 0.5 - 0.25*smoothstep(0.15, 0.8, lat) - 4.0*sg;
-      float snow = 0.8*smoothstep(snowLine, snowLine + 0.3, mtn*ridge + (rough-0.5)*0.06);
+      float fine = vnoise(vO*2600.0)*0.6 + vnoise(vO*6100.0)*0.4;   // two cheap layers for detail finer than the painted maps, seen from low passes
+      vec3 sea = mix(vec3(0.0035,0.012,0.028), vec3(0.012,0.045,0.062), smoothstep(0.18,0.31,h));
+      vec3 ground = A.rgb*A.rgb*(0.82 + 0.36*fine);
+      // CL: the land has relief. The height a short way toward the sun is compared with the height here, so slopes that face the light brighten and the far sides darken
+      vec3 st = normalize(uSunO - vO*dot(uSunO, vO) + 1e-5); vec4 B2 = textureCube(tB, normalize(vO + st*0.0045)); float slope = (B.g - B2.g)*2.4 + (B.r - B2.r)*0.35;
+      ground *= clamp(1.0 + slope*land, 0.35, 1.8);
+      // CD mountains with snow (Tov 18 Dec), CL (the CK stills: "snow looks like cracks"): snow lies over the whole high ground and thins down the slopes; the snow line
+      // falls toward the poles and drops in each hemisphere's winter (sg)
+      float snowLine = 0.66 - 0.3*smoothstep(0.15, 0.8, lat) - 4.0*sg;
+      float snow = 0.9*smoothstep(snowLine - 0.1, snowLine + 0.2, B.g + (rough-0.5)*0.22 + (fine-0.5)*0.08);
       // CB (Tov, CA flight: "ice caps for the planet"): a cap over each pole, on sea and land alike, with a ragged edge and loose pack ice on the sea below it
       // CD (Tov 18 Dec, of the CC cap: "Cap looks pretty big. Can we shrink it down some?"): edge moved 0.13 poleward, about half the area it had
       // CD (Tov 18 Dec: seasons, "Yes"): each cap creeps out in its winter and pulls back in its summer, the two poles opposite; uSeason is the north's
@@ -78,12 +100,11 @@ const planetMat = new THREE.ShaderMaterial({
       ice = max(ice, 0.6*smoothstep(0.58,0.66,rough)*smoothstep(0.82 - sg,0.89 - sg,lat)*(1.0-land));
       vec3 alb = mix(sea, ground, land);
       // CD (Tov 18 Dec, "on the day side? Do any of those show?"): by day a city shows as a faint grey-brown smudge on the ground, no lights, no roads
-      float settle = 0.0; vec2 cityL = vec2(0.0);
-      if (land > 0.0) { settle = max(smoothstep(0.38, 0.6, vnoise(vO*4.0+9.0)), 0.55*smoothstep(0.42, 0.36, h))*smoothstep(0.31, 0.36, h)*smoothstep(0.55, 0.9, land);   // settled regions, and the coasts. CK (CJ flight, Tov: "Have we accidentally put cities and towns in the water?"): no lights on the soft shore band, where the sea colour still shows
-        if (settle > 0.0) cityL = cityLights(vO, length(fwO), dot(n, uSun) < 0.05); }
+      float settle = 0.0; vec2 cityL = vec2(0.0, B.a);
+      if (land > 0.0) { settle = B.b; if (settle > 0.004 && dot(n, uSun) < 0.05) cityL.x = cityLights(vO, length(fwO), true).x; }   // no lights on the soft shore band (CK)
       float cityN = cityL.y*settle;
       alb = mix(alb, vec3(0.20,0.18,0.15)*(0.8+0.4*rough), cityN*0.5);
-      alb = mix(alb, vec3(0.80,0.83,0.87)*(0.85+0.25*rough), snow*land);
+      alb = mix(alb, vec3(0.74,0.79,0.86)*clamp(0.72 + 0.25*rough + slope*1.5, 0.28, 1.05), snow*land);
       alb = mix(alb, vec3(0.74,0.80,0.86)*(0.82+0.3*rough), ice); land = max(land, ice);
       // CD weather (Tov 18 Dec, "Yes, for the whole planet"). No extra noise calls: the CC cloud noise is sampled through a moved and twisted point.
       // Bands: the tropics drift one way and the middle latitudes the other, and the pattern is stretched east-west. Climate: a cloudy belt at the
@@ -104,24 +125,26 @@ const planetMat = new THREE.ShaderMaterial({
             vec2 lo = vec2(hash3(vec3(li.yx, 3.0 + float(i) + slot)), hash3(vec3(li, 9.0 + float(i) + slot)))*0.36 + 0.32; float ld = length(lf - lo)*(0.5 + 1.0*vnoise(vO*260.0 + 3.0)), lg = smoothstep(0.3, 0.0, ld);
             float lm = st*smoothstep(0.08,0.16,u)*smoothstep(0.75,0.4,u)*step(0.84, lh)*(0.45 + 0.55*fract(lh*37.0));
             bolt = max(bolt, lm*lg*lg); core = max(core, lm*smoothstep(0.07, 0.0, ld)); } } }
-      vec3 cp = q*vec3(4.0, 5.5, 4.0) + vec3(uT*0.002, 0.0, 0.0);
+      vec3 cp = q*vec3(4.0, 5.5, 4.0); vec4 C = textureCube(tC, q);
       float winter = max(sg, 0.0)/0.03*smoothstep(0.68, 0.9, lat);
       float c0 = 0.5 - 0.08*smoothstep(0.2, 0.0, lat) + 0.07*exp(-pow((lat-0.42)/0.11, 2.0)) - 0.03*exp(-pow((lat-0.75)/0.08, 2.0)) - 0.025*winter - 0.12*sto - 0.3*arm + 0.12*(sto - arm);
-      float cl = smoothstep(c0, c0 + 0.35, fbm(cp + vec3(fbm(cp*2.0), fbm(cp*2.3+5.0), 0.0)*0.9)) * (0.8 + 0.15*sto) * (0.6 + 0.4*fbm(cp*6.0));
+      float cl = smoothstep(c0, c0 + 0.35, C.r + (C.b - 0.5)*0.10) * (0.8 + 0.15*sto) * (0.5 + 0.5*C.g + 0.25*(C.b - 0.5));
       cl *= 1.0 - 0.95*eye;
       float ndl = dot(n, uSun), lit = smoothstep(-0.05, 0.25, ndl);
       // ring shadow on the planet: march toward the sun to the ring plane
       vec3 p = vW - uC; float dn = dot(uSun, uAxis); float rs = 1.0;
       if (abs(dn) > 1e-3) { float t = -dot(p, uAxis)/dn; if (t > 0.0) rs = 1.0 - ringA(length(p + uSun*t))*0.85; }
-      vec3 col = alb*(1.0-cl) + vec3(0.6,0.61,0.63)*cl; col *= 1.0 - 0.35*smoothstep(0.5,0.8,fbm(cp*1.02+vec3(0.02,0.0,0.0)))*(1.0-cl);
-      float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 60.0)*(1.0-land)*(1.0-cl)*0.6;
+      vec3 col = alb*(1.0-cl) + vec3(0.6,0.61,0.63)*cl; { float cs = textureCube(tC, normalize(q + st*0.006)).r; col *= 1.0 - 0.55*smoothstep(c0 + 0.03, c0 + 0.3, cs)*(1.0-cl); col *= 1.0 + 0.5*cl*clamp((C.r - cs)*5.0, -0.5, 0.5); }   // CL: each cloud's shadow falls away from the sun, and its sunlit edge is brighter
+      // CL: sun on water (it was one white disc). A small bright core inside a wide low sheen, broken by wind lanes and cloud, warm where the sun is low
+      float gl = max(dot(reflect(-uSun, n), v), 0.0), wind = 0.45 + 1.1*smoothstep(0.35, 0.7, C.g)*(0.6 + 0.8*fine), fz = 0.35 + 0.65*pow(1.0 - max(dot(n, v), 0.0), 2.0);
+      vec3 spec = mix(vec3(1.0,0.74,0.48), vec3(1.0,0.95,0.86), smoothstep(0.05, 0.6, dot(n, uSun)))*(pow(gl, 1400.0)*0.5*(0.5 + fine) + pow(gl, 170.0)*0.5*wind + pow(gl, 26.0)*0.10*wind)*fz*(1.0-land)*pow(1.0-cl, 2.0);
       col = col*max(ndl,0.0)*1.25*rs + spec*rs*lit;
       float night = (1.0 - smoothstep(-0.15, 0.05, ndl));
       if (night > 0.0) {   /* CG2: thunderstorms away from the four big systems flash too, wherever the cloud is thick, about one cell in 60 at any moment */
         if (cl > 0.55) { vec3 gc = vO*46.0, gi = floor(gc), gf = gc - gi; float gs = floor(uT*3.0 + hash3(gi)*3.0), gh = hash3(gi + gs*0.37 + 5.0);
           if (gh > 0.976) { float gd = length(gf - (h3(gi + gs)*0.36 + 0.32))*(0.5 + 1.0*vnoise(vO*260.0 + 3.0)), gg = smoothstep(0.3, 0.0, gd), gm = smoothstep(0.55, 0.8, cl)*(0.4 + 0.6*fract(gh*91.0)); bolt = max(bolt, gm*gg*gg); core = max(core, gm*smoothstep(0.06, 0.0, gd)); } }
         float lfz = fract(uT*3.0), env = max(exp(-lfz*10.0), 0.75*exp(-abs(lfz - 0.5)*16.0));   /* the strike and its restrike */
-        bolt *= env*(0.55 + 0.45*fbm(cp*14.0)); core *= env; }
+        bolt *= env*(0.55 + 0.45*C.b); core *= env; }
       float city = (1.0-ice)*(1.0-cl*0.85)*cityL.x*settle;
       // CD (Tov 18 Dec, highways at night, "Yes, please"): faint lit threads that wind between the cities in the settled regions. Each is the 0.5 contour
       // of a one-octave noise, drawn about 1.5 pixels wide at any range and faded out when the planet is too far for a thread to read
@@ -130,21 +153,27 @@ const planetMat = new THREE.ShaderMaterial({
         if (reg > 0.0) { float r1 = vnoise(vO*vec3(9.0,13.0,9.0)+3.0) - 0.5, r2 = vnoise(vO*vec3(13.0,8.0,11.0)+11.0) - 0.5;
           hw = max(1.0 - smoothstep(0.0, 1.2*wpx, abs(r1)), 1.0 - smoothstep(0.0, 1.2*wpx, abs(r2))) * smoothstep(0.03, 0.008, wpx) * reg; } }
       col += (mix(mix(vec3(1.0,0.66,0.28), vec3(0.95,0.9,0.8), smoothstep(0.35, 0.7, vnoise(vO*23.0 + 40.0))), vec3(1.0,0.93,0.72), clamp(city - 0.5, 0.0, 1.0))*city*0.95 + vec3(1.0,0.72,0.35)*hw*0.05)*night + (vec3(0.42,0.52,1.0)*bolt*1.1 + vec3(0.9,0.94,1.0)*core*2.4)*(0.2 + 0.8*cl)*night;
-      col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.18);
-      float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-      col += vec3(0.22,0.42,0.8)*fr*smoothstep(-0.25,0.35,ndl)*0.5;
+      col = mix(col, vec3(0.07,0.12,0.22)*max(ndl+0.2,0.0), 0.14);
+      // CL: the air over the ground thickens toward the edge of the disc and hands over at the same brightness to the shell outside it (AIR_GLSL), so the edge has no line
+      float mu = max(dot(n, v), 0.0); col = mix(col, airCol(ndl), (1.0 - exp(-0.055/(mu + 0.05)))*0.62);
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
 const planet = new THREE.Mesh(new THREE.SphereGeometry(PR, 256, 128), planetMat); planet.position.copy(PC); world.add(planet);
+const AIR_H = 950;   // metres for the air to thin to a third, at game scale
 const atmo = new THREE.Mesh(new THREE.SphereGeometry(PR * 1.03, 128, 64), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
   uniforms: { uSun: { value: SUN } },
-  vertexShader: LOGV + 'varying vec3 vW; varying vec3 vN; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
-  fragmentShader: LOGF + `varying vec3 vW; varying vec3 vN; uniform vec3 uSun; void main(){
+  vertexShader: LOGV + 'varying vec3 vW; varying vec3 vK; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vK = modelMatrix[3].xyz; gl_Position = projectionMatrix*viewMatrix*w;\n#include <logdepthbuf_vertex>\n}',
+  // CL: the air outside the planet's edge, by how high the line of sight passes over the ground: brightest at the ground, half as bright each ${(AIR_H * 0.69).toFixed(0)} m up, nothing at the shell
+  fragmentShader: LOGF + AIR_GLSL + `varying vec3 vW; varying vec3 vK; uniform vec3 uSun; void main(){
     #include <logdepthbuf_fragment>
-    vec3 n = normalize(vN), v = normalize(cameraPosition - vW); float f = 1.0 - max(dot(n, v), 0.0);
-    float glow = pow(f, 3.5) * smoothstep(-0.3, 0.4, dot(n, uSun)); gl_FragColor = vec4(vec3(0.30,0.52,0.95)*glow*0.65, 1.0); }` }));
+    vec3 d = normalize(vW - cameraPosition), o = cameraPosition - vK; float t = -dot(o, d); vec3 p = o + d*t; float alt = length(p) - ${PR}.0; if (t < 0.0 || alt < -300.0) discard;
+    float a = exp(-max(alt, 0.0)/${AIR_H}.0)*smoothstep(${(PR * 0.03).toFixed(1)}, ${(PR * 0.012).toFixed(1)}, alt), s = dot(normalize(p), uSun);
+    vec3 c = airCol(s)*a*0.36 + vec3(0.10,0.20,0.55)*pow(a, 0.4)*0.13*smoothstep(-0.1, 0.3, s); gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }` }));
 atmo.position.copy(PC); world.add(atmo);
 const ringGeo = new THREE.RingGeometry(RING_IN, RING_OUT, 512, 1);
 const ring = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -290,7 +319,8 @@ function skyWx(t) { const U = planetMat.uniforms;
     const lat = hemi * (lat0 + (trop ? 0.2 : 0.1) * f * f), lon = lon0 + (trop ? -0.35 : 0.5) * f, ang = (trop ? 0.28 + 0.1 * R(k, i, 4) : 0.4 + 0.12 * R(k, i, 4)) * (0.7 + 0.3 * Math.sin(Math.PI * f));
     const s = Math.pow(Math.sin(Math.PI * f), 0.7) * (trop ? 1 : 0.55), w = SKYWX.list[i]; w.lat = lat; w.lon = lon; w.s = s; w.deg = ang * 57.3;
     U.uStorm.value[i].set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon), 1 - Math.cos(ang)); U.uStormS.value[i] = s; } }
-function updatePlanet(t) { planetMat.uniforms.uT.value = t; planetMat.uniforms.uSeason.value = SEASON.at(SEASON.day + (t + ORB.at) / 86400); skyWx(t + ORB.at); planet.getWorldPosition(_pc); planetMat.uniforms.uC.value.copy(_pc); ring.material.uniforms.uC.value.copy(_pc);
+const _plq = new THREE.Quaternion();
+function updatePlanet(t) { planetMat.uniforms.uSunO.value.copy(SUN).applyQuaternion(planet.getWorldQuaternion(_plq).invert()); planetMat.uniforms.uT.value = t; planetMat.uniforms.uSeason.value = SEASON.at(SEASON.day + (t + ORB.at) / 86400); skyWx(t + ORB.at); planet.getWorldPosition(_pc); planetMat.uniforms.uC.value.copy(_pc); ring.material.uniforms.uC.value.copy(_pc);
   ORB.t = t + ORB.at; const w = ORB.per > 0 ? 2 * Math.PI / ORB.per : 0; ORB.ang = w * ORB.t;
   ORB.R.setFromAxisAngle(ORB.N, ORB.ang); ORB.Ri.copy(ORB.R).invert();
   SUN.copy(ORB.SUN0).applyQuaternion(ORB.R);                                       // every shader and the EW code hold this same vector
@@ -319,7 +349,9 @@ function updatePlanet(t) { planetMat.uniforms.uT.value = t; planetMat.uniforms.u
   const lit = ORB.lit; sunLight.intensity = 4.2 * lit;   // the light stays switched on at zero: turning it off would rebuild every shader mid-flight
   { _mv.copy(S.pos).sub(PC); const b = _mv.dot(SUN), q = b > 0 ? 1e9 : Math.sqrt(Math.max(0, _mv.lengthSq() - b * b));
     sunLight.color.copy(SUN_COL).lerp(SUN_DUSK, 1 - THREE.MathUtils.smoothstep(q, PR + 3000, PR + 30000)); }
-  fill.intensity = 0.4 + 0.35 * lit; }
+  // CL: light off the planet. The faint fill light now comes from Yerushalayim's side, blue, and as strong as the sunlit part of her that you can see, so the dark side of every hull near her has a colour and a shape
+  { _mv.copy(PC).sub(S.pos); const d = _mv.length(); _mv.multiplyScalar(1 / d); const ph = 0.5 - 0.5 * _mv.dot(SUN), k = ph * Math.min(1, 2.2 * (PR / d) ** 2); fill.position.copy(_mv);
+    fill.color.setRGB(0.045 + 0.10 * k, 0.07 + 0.24 * k, 0.13 + 0.56 * k); fill.intensity = 0.4 + 0.25 * lit + 1.5 * k; } }
 // Shilo's day and night: orbit-time minutes when she enters and leaves Yerushalayim's shadow, a line in the log at load so a debrief can place the sunsets,
 // and a plain sentence for the radio crew and the in-game Claude
 { const per = ORB.per / 60, a0 = ORB.SUN0.angleTo(toPlanet) / D2R, half = Math.asin(PR / 200000) / D2R; ORB.inM = (a0 - half) / 360 * per; ORB.outM = (a0 + half) / 360 * per;

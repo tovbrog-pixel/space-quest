@@ -19,22 +19,42 @@ float tGrime = clamp(max(tD.b, tM.b * 0.8) * uGrime, 0.0, 1.0);
 float tChip = clamp(tD.a * uChip, 0.0, 1.0);
 float tH = tD.g;
 `;
+const TEKHELET = 0x3a6fb4;
+// CL liveries (Tov, 22 Dec 2026: "Go-ahead and put it all in cl"; every large hull shared one grey). A livery adds, in the ship's own metres: a second paint on some plates,
+// darker decks, painted bands across the hull and rows of lit cabin windows inside given boxes. Only hulls with a livery carry this code, so fighters and the cockpit pay nothing.
+const LIV_PARS = `uniform vec3 uPaint2; uniform vec3 uTrim; uniform vec4 uBand[3]; uniform vec4 uWinBox[3]; uniform vec4 uWinK; uniform vec4 uLiv;   // uLiv: plate size m, share in the second paint, deck darkening, 1 when the ship lies along x
+float lh(vec2 p){ p = fract(p*vec2(0.1031,0.1137)+vec2(0.13,0.71)); p += dot(p, p.yx + 19.19); return fract((p.x+p.y)*p.x*7.31); }
+vec3 livWin = vec3(0.0);
+vec3 livPaint(vec3 paint, vec3 P, vec3 N){ float L = mix(P.z, P.x, uLiv.w), W = mix(P.x, P.z, uLiv.w); bool top = abs(N.y) > 0.6; vec2 q = top ? vec2(L, W) : vec2(L, P.y*1.7);
+  vec2 c = floor(q/uLiv.x + vec2(0.0, 40.0)); c.x += floor(lh(vec2(c.y, 3.0))*3.0)*0.33; c.x = floor(q.x/uLiv.x/(0.8 + 0.9*lh(vec2(c.y, 7.0))) + 60.0); float r = lh(c + (top ? 11.0 : 0.0));
+  paint = r < uLiv.y ? uPaint2 : paint*(0.86 + 0.26*lh(c + 5.0)); if (N.y > 0.6) paint *= uLiv.z;
+  for (int i = 0; i < 3; i++) { float a = abs(L + abs(W)*uBand[i].z - uBand[i].x), e = fwidth(a) + 0.01; paint = mix(paint, uTrim, (1.0 - smoothstep(uBand[i].y - e, uBand[i].y + e, a))*uBand[i].w); }
+  if (abs(N.y) < 0.4) { float on = 0.0; for (int i = 0; i < 3; i++) { vec4 b = uWinBox[i]; on = max(on, step(b.x, P.y)*step(P.y, b.y)*step(b.z, L)*step(L, b.w)); }
+    vec2 g = vec2(abs(N.x) > abs(N.z) ? P.z : P.x, P.y)/uWinK.xy, fw = fwidth(g); if (on > 0.0) { vec2 id = floor(g), f = fract(g) - 0.5; float row = step(lh(vec2(id.y, 2.0)), 0.6)*step(lh(vec2(floor(id.x/11.0), id.y)), 0.62), lit = step(lh(id), uWinK.z);
+      float px = max(fw.x, fw.y), box = (1.0 - smoothstep(0.30 - fw.x, 0.30 + fw.x, abs(f.x)))*(1.0 - smoothstep(0.17 - fw.y, 0.17 + fw.y, abs(f.y)));
+      float w = mix(box*lit, 0.20*uWinK.z, smoothstep(0.35, 0.9, px))*row*on; livWin = mix(vec3(1.0,0.72,0.40), vec3(0.72,0.86,1.0), step(0.78, lh(id + 9.0)))*w*uWinK.w; paint = mix(paint, vec3(0.02), box*row*on*(1.0 - smoothstep(0.35, 0.9, px))); } }
+  return paint; }`;
 function hullMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 1, envMapIntensity: o.env ?? 0.9 });
   const set = o.big ? HT2 : o.set || HT;
   const U = { tAlb: { value: set.alb }, tDet: { value: set.det }, uScale: { value: o.scale ?? 3 }, uMacro: { value: o.macro ?? 0.13 },
     uPaint: { value: new THREE.Color(o.paint ?? 0x5d646b) }, uBare: { value: new THREE.Color(o.bare ?? 0x9aa0a6) }, uGrimeCol: { value: new THREE.Color(o.grimeCol ?? 0x231d16) },
     uGrime: { value: o.grime ?? 0.8 }, uChip: { value: o.chip ?? 0.8 }, uMetal: { value: o.metal ?? 0.06 }, uRough: { value: o.rough ?? 1 }, uBump: { value: o.bump ?? 0.0035 } };
+  const lv = o.livery; if (lv) { const v4 = a => new THREE.Vector4(...a), pad = (a, z) => [0, 1, 2].map(i => v4(a && a[i] || z));
+    Object.assign(U, { uPaint2: { value: new THREE.Color(lv.paint2 ?? o.paint) }, uTrim: { value: new THREE.Color(lv.trim ?? TEKHELET) }, uBand: { value: pad(lv.bands, [0, -9, 0, 0]) }, uWinBox: { value: pad(lv.boxes, [1, 0, 1, 0]) },
+      uWinK: { value: v4(lv.win || [3, 4, 0.5, 1.6]) }, uLiv: { value: v4([lv.plate ?? 20, lv.share ?? 0, lv.deck ?? 1, lv.ax ?? 0]) } }); }
   m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
+    const src = lv ? LIV_PARS : '';
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + TRI_VS_PARS).replace('#include <begin_vertex>', TRI_VS);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + TRI_FS_PARS)
-      .replace('#include <map_fragment>', TRI_FS_PRE + `
-        vec3 base = uPaint * tA.rgb;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + TRI_FS_PARS + '\n' + src)
+      .replace('#include <map_fragment>', (lv ? TRI_FS_PRE.replace('triS(tDet, tp * uMacro + 0.37, tw)', 'tD') : TRI_FS_PRE) + `   /* a livery's painted plates break up the tiling, so it skips the macro pass: three texture reads fewer */
+        vec3 base = ${lv ? 'livPaint(uPaint, vObjP, normalize(vObjN))' : 'uPaint'} * tA.rgb;
         base = mix(base, uBare * (0.85 + 0.3 * tA.r), tChip);
         base = mix(base, uGrimeCol, tGrime * 0.85);
         diffuseColor.rgb *= base;`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + (lv ? '\n totalEmissiveRadiance += livWin;' : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(tD.r * uRough + tGrime * 0.15, 0.06, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(uMetal, 0.95, tChip) * (1.0 - tGrime * 0.6);')
       .replace('#include <normal_fragment_maps>', `
@@ -42,11 +62,10 @@ function hullMat(o = {}) {
           vec3 R1 = cross(dpy, normal), R2 = cross(normal, dpx); float det = dot(dpx, R1) * faceDirection;
           vec3 grad = sign(det) * (hx * R1 + hy * R2); normal = normalize(abs(det) * normal - grad * uBump * 6.0); }`);
   };
-  m.customProgramCacheKey = () => 'hull';
+  m.customProgramCacheKey = () => lv ? 'hullL' : 'hull';
   return m;
 }
 // palette: Israelite gunmetal with tekhelet; Midianite rust; civilian freight colours
-const TEKHELET = 0x3a6fb4;
 const M = {
   gun: hullMat({ paint: 0x8d949b, scale: 5.5, grime: 0.55, chip: 0.7, metal: 0.5, rough: 0.7, env: 1.2 }),                                  // fighter gunmetal
   radiator: new THREE.MeshStandardMaterial({ color: 0x241410, emissive: 0xb82a0c, emissiveIntensity: 0.3, roughness: 0.85, metalness: 0.2, side: THREE.DoubleSide }),   /* BM: radiator panels on the Gidon */
@@ -70,7 +89,7 @@ const M = {
   frtBlu: hullMat({ paint: 0x4a6a88, scale: 8, big: true, grime: 1.1, chip: 1.3 }),
 };
 M.hangar.emissive.set(0x1e1c18);   // the decks carry their own light, so they read inside the shadow of the roof
-const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fb6c8, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.16, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
+const glass = new THREE.MeshPhysicalMaterial({ color: 0x141b21, /* CL: was 0x9fb6c8, which caught the light like milk and turned the night sky grey from the cockpit */ metalness: 0, roughness: 0.04, transparent: true, opacity: 0.16, envMapIntensity: 0.7, side: THREE.DoubleSide, depthWrite: false });
 const blackMat = new THREE.MeshStandardMaterial({ color: 0x0a0c0f, roughness: 0.6, metalness: 0.4 });
 const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.45, metalness: 0.9 });
 // weapons: blued gun steel for barrels, copper for energy-weapon coils, a black bore, and lit emitter lenses

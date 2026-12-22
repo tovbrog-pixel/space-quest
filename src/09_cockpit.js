@@ -56,6 +56,7 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
     m.position.set(-0.62, 0.8235, -2.0); m.rotation.set(-Math.PI / 2, 0, 0); cockpit.add(m);
     for (const [bx, bz] of [[-0.049, -0.0215], [0.049, -0.0215], [-0.049, 0.0215], [0.049, 0.0215]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 6), steelMat); b.position.set(-0.62 + bx, 0.825, -2.0 + bz); cockpit.add(b); } }
   // the glass itself, made faintly visible from inside: a touch of tint where you look along it, fine scratches, and a glint that swings round as you turn toward the sun
+  // CL: the tint and the standing scratches are a fifth of what they were. They lifted black sky to a mid grey from your seat; the glint toward the sun is unchanged
   { const scr = canvasTex(1024, 512, (g, W, H) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); SEED = 91; g.lineWidth = 1; for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(255,255,255,${0.12 + rnd() * 0.5})`; const x = rnd() * W, y = rnd() * H, r = 20 + rnd() * 260, a0 = rnd() * 7; g.beginPath(); g.arc(x, y, r, a0, a0 + 0.04 + rnd() * 0.22); g.stroke(); } });
     scr.wrapS = scr.wrapT = THREE.RepeatWrapping;
     const geo = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2); geo.scale(0.965, 0.61, 2.07);
@@ -66,7 +67,7 @@ suitMat.emissive.set(0x0e120c);   // the legs carry a little of their own light 
       fragmentShader: LOGF + `uniform sampler2D uScr; uniform vec3 uSun; varying vec3 vW; varying vec3 vN; varying vec2 vU; void main(){
         #include <logdepthbuf_fragment>
         vec3 V = normalize(vW - cameraPosition); float edge = 1.0 - abs(dot(normalize(vN), V)), d = max(dot(V, uSun), 0.0), s = texture2D(uScr, vU * vec2(3.0, 1.5)).r;
-        vec3 c = vec3(0.5, 0.7, 0.86) * (0.05 * edge * edge) + vec3(1.0, 0.95, 0.86) * (0.2 * pow(d, 28.0) + s * (0.55 * pow(d, 7.0) + 0.012));
+        vec3 c = vec3(0.5, 0.7, 0.86) * (0.010 * edge * edge * edge) + vec3(1.0, 0.95, 0.86) * (0.2 * pow(d, 28.0) + s * (0.55 * pow(d, 7.0) + 0.0025));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
         }` });

@@ -13,23 +13,23 @@ const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: fals
   void main(){ vec3 d = normalize(vD);
     float band = exp(-pow(dot(d, normalize(vec3(0.25,0.9,0.35)))*2.2, 2.0));          // a faint galactic band
     float n1 = fbm(d*2.2 + 3.0), n2 = fbm(d*4.5 + vec3(5.0,1.0,2.0)), dust = fbm(d*9.0+11.0);
-    vec3 neb = vec3(0.10,0.05,0.16)*smoothstep(0.42,0.85,n1)*1.4 + vec3(0.03,0.09,0.12)*smoothstep(0.5,0.9,n2)*1.3;
-    neb *= 0.35 + band*0.9; neb *= 1.0 - smoothstep(0.45,0.75,dust)*0.7;
-    vec3 col = neb + vec3(0.012,0.014,0.02)*band;
+    vec3 neb = vec3(0.034,0.021,0.042)*smoothstep(0.42,0.9,n1) + vec3(0.012,0.028,0.036)*smoothstep(0.5,0.95,n2);   // CL: a third of CK's strength, and nearer grey, so hulls and stars carry the picture
+    neb *= 0.14 + band*0.5; neb *= 1.0 - smoothstep(0.45,0.75,dust)*0.7;
+    vec3 col = neb + vec3(0.024,0.022,0.021)*band*(1.0 - 0.85*smoothstep(0.42,0.66,dust))*(0.6 + 0.8*n2);   // the galactic band, warm and split by dust lanes
     float s = max(dot(d, uSun), 0.0); col += vec3(1.0,0.85,0.6)*pow(s,350.0)*1.5 + vec3(0.25,0.18,0.12)*pow(s,8.0)*0.08;
     gl_FragColor = vec4(col, 1.0); }` });
 const skyScene = new THREE.Scene();
 skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 64, 32), skyMat));
 { // stars: magnitude-weighted points, a few bright ones with tint
-  const N = 9000, p = new Float32Array(N * 3), c = new Float32Array(N * 3), s = new Float32Array(N); SEED = 42;
-  for (let i = 0; i < N; i++) { const u = rnd() * 2 - 1, t = rnd() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+  const N = [12000, 26000, 26000][quality], k0 = quality ? 1 : 0.55, p = new Float32Array(N * 3), c = new Float32Array(N * 3), s = new Float32Array(N); SEED = 42;
+  for (let i = 0; i < N; i++) { let u = rnd() * 2 - 1, t = rnd() * Math.PI * 2; if (i % 5 < 2) { const a = rnd() * 6.2832, w = (rnd() + rnd() + rnd() - 1.5) * 0.34, q = Math.sqrt(1 - w * w), n = new THREE.Vector3(0.25, 0.9, 0.35).normalize(), e1 = new THREE.Vector3(1, 0, 0).cross(n).normalize(), e2 = n.clone().cross(e1); const d = e1.multiplyScalar(Math.cos(a) * q).addScaledVector(e2, Math.sin(a) * q).addScaledVector(n, w).normalize(); u = d.y; t = Math.atan2(d.z, d.x); }   /* CL: two in five crowd the galactic band */ const r = Math.sqrt(1 - u * u);
     p.set([r * Math.cos(t) * 90, u * 90, r * Math.sin(t) * 90], i * 3);
-    const m = Math.pow(rnd(), 6), tint = rnd(); const b = 0.25 + m * 2.5;
-    c.set(tint < 0.2 ? [b, b * 0.85, b * 0.7] : tint > 0.85 ? [b * 0.8, b * 0.9, b] : [b, b, b], i * 3); s[i] = 1.2 + m * 4.5; }
+    const m = Math.pow(rnd(), 22), tint = rnd(); const b = 0.10 + 0.5 * Math.pow(rnd(), 5) + m * 3.2;   /* CL: many faint points, and about one in fifty bright (CK drew 9,000 of much the same size) */
+    c.set(tint < 0.2 ? [b, b * 0.85, b * 0.7] : tint > 0.85 ? [b * 0.8, b * 0.9, b] : [b, b, b], i * 3); s[i] = (1.9 + m * 3.4) * k0; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('size', new THREE.BufferAttribute(s, 1));
   skyScene.add(new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
     vertexShader: 'attribute float size; varying vec3 vC; void main(){ vC = color; gl_PointSize = size; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: 'varying vec3 vC; void main(){ float d = length(gl_PointCoord-0.5); float a = smoothstep(0.5,0.0,d); gl_FragColor = vec4(vC*a*a, 1.0); }' })));
+    fragmentShader: 'varying vec3 vC; void main(){ float d = length(gl_PointCoord-0.5); float a = smoothstep(0.5,0.0,d); gl_FragColor = vec4(vC*a*a*1.5, 1.0); }' })));
 }
 const cubeRT = new THREE.WebGLCubeRenderTarget([1024, 2048, 2048][quality], { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 const cubeCam = new THREE.CubeCamera(1, 1000, cubeRT); skyScene.add(cubeCam);
