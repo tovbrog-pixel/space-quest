@@ -1,7 +1,7 @@
 // ===== CC: CREDITS AND THE WORKSHOP (Tov, 17 Dec: "First, we need to earn credits. Second, we need a path to getting recovered tech"; recovered tech should give
 // "better weapons, better sensors, shields, improved engines, maybe better jamming if we get intel on enemy systems, maps to other sectors when we finally develop them") =====
 // He then kept CC to a first slice ("let's not get ahead of ourselves"): missions, trade routes and salvageable raider wrecks wait for a later build and for other sectors.
-// EARNING: a bounty for each hostile you kill (SHOP.pay: raider 60, range raider 25, range drone 10, the Zevach 1500) and salvage sales (12_zzzzzzzzzsalv.js).
+// EARNING: a bounty for each hostile you kill (SHOP.pay: raider 200 since CL, 60 before, range raider 25, range drone 10, the Zevach 1500) and salvage sales (12_zzzzzzzzzsalv.js).
 // Tov turned down a fee for winning range exercises (17 Dec: "No, I don't like that idea"). Credits show on the glass for a few seconds when they change.
 // THE PATH TO RECOVERED TECH: strip a derelict, dock anywhere, and choose for each item: sell it, or pay the base workshop to fit it. Each kind fits once and stays
 // fitted between flights. Comm menu "Workshop: fit ...", or "Computer, fit upgrades" (fits everything aboard you can pay for), "Computer, workshop" (what is fitted).
@@ -9,7 +9,7 @@
 //   shield coil -> SHIELDS: capacity up 25%.                               reactor core -> ENGINES: boost lasts 30% longer.
 //   ship's log memory -> JAMMING: burn-through distances down 20%.         navigation core -> MAPS: fixes the nearest uncharted derelict; sector maps later.
 // First-pass numbers, all in SHOP. Log lines start "CREDITS" and "WORKSHOP".
-const SHOP = { pay: { raider: 60, rangeRaider: 25, drone: 10, zevach: 1500, range: 150, rangeAgain: 50 }, won: new Set(), earned: { bounty: 0, range: 0 }, flashT: -99, flash: '',
+const SHOP = { pay: { raider: 200, pod: 40, rangeRaider: 25, drone: 10, zevach: 1500, range: 150, rangeAgain: 50 }, won: new Set(), earned: { bounty: 0, range: 0 }, flashT: -99, flash: '',
   fit: { cap: ['WEAPONS', 'a gun burst costs less energy', 150], lens: ['SENSORS', 'radar range 50 kilometres', 200], coil: ['SHIELDS', 'shield capacity up a quarter', 250], core: ['ENGINES', 'boost lasts longer', 300], log: ['JAMMING', 'burn-through distances down a fifth', 100], nav: ['MAPS', 'the nearest uncharted derelict fixed', 0] },
   k: { gun: 1.3, radar: 1.25, shield: 1.25, boost: 1.3, burn: 0.8 } };
 const shopHas = k => SALV.fits.includes(k);
@@ -38,7 +38,7 @@ for (const id of SALV.charted) { const s = SALV.sites.find(x => x.id === id); if
 { const f = commOptions; commOptions = function () { const o = f(); if (!S.docked || !o || !o.list) return o; const c = shopCan(); if (!c.length) return o; const k = c[0], F = SHOP.fit[k];
     const x = { label: 'Workshop: fit ' + SALV_ITEMS[k][0] + ' as ' + F[0] + ' (' + F[2] + ' cr)', p: 'p_radio', r: 'r_radio', act: () => shopFit(k, 'comm') }; const list = o.list.slice(); list.push(x); while (list.length > 5) list.splice(1, 1); return { who: o.who, list }; }; }
 // credits on the glass for six seconds after they change, and always while docked
-{ const f = drawHud; drawHud = function () { guard('hud', f); const show = clockT - SHOP.flashT < 6; if (!show || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '600 22px Oxanium, sans-serif'; g.fillStyle = '#ffd27a'; g.fillText(SHOP.flash, 512, 206); g.restore(); hudT.needsUpdate = true; }; }
+{ const f = drawHud; drawHud = function () { guard('hud', f); const show = clockT - SHOP.flashT < 6; if (!show || S.dead || armSurged(S)) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '600 22px Oxanium, sans-serif'; g.fillStyle = '#ffd27a'; g.fillText(SHOP.flash, 512, 112);   /* CL: 206 sat on the message line, which speaks at every kill; the CREDITS strip carries it during a surge */ g.restore(); hudT.needsUpdate = true; }; }
 VC_CMDS.push(['SENSORS', 'fit upgrades (docked: the workshop fits recovered technology)', /^(?:fit|install)(?: the| all| my)? (?:upgrades?|technology|tech|salvage|everything)$/, () => shopFitAll('voice')],
   ['SENSORS', 'workshop (what is fitted, what can be)', /^(?:workshop|upgrades|what is fitted|workshop (?:report|status))$/, () => shopReport()]);
 if (Q.has('debug')) window.__shop = SHOP;

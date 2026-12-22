@@ -1237,23 +1237,28 @@ function buildCapital(type, L, name, num) {
   return grp;
 }
 function buildFreighter(seed) {
-  SEED = seed * 31 + 7; const k = new Kit(), grp = new THREE.Group(), L = 130;
+  const k = new Kit(), grp = new THREE.Group(), L = 130;
+  /* CL: six pods on the upper deck are the ones raiders can strip. The hull is drawn whole until a raid stops this hauler; then raidPods() (14_zzcl.js) swaps in the
+     same hull without those six and hangs them on as separate boxes */
+  const podAt = (x, y, z) => y === 7 && z > -12 && z < 20, pods = [], fill = (k, bare) => { SEED = seed * 31 + 7;
   k.add('frt', bbox(5, 5, 96, 0.4), [0, 0, 6]); k.add('frt', bbox(7, 2, 96, 0.3), [0, -4.5, 6]);       // spine
   const cm = ['frtRed', 'frtYel', 'frtBlu', 'frt'];
-  for (let z = -36; z <= 48; z += 13) for (const [x, y] of [[-7, 0], [7, 0], [-7, 7], [7, 7], [0, 9]]) if (rnd() > 0.15) k.add(cm[(rnd() * 4) | 0], bbox(6.6, 6.6, 12.4, 0.12), [x, y, z]);
+  for (let z = -36; z <= 48; z += 13) for (const [x, y] of [[-7, 0], [7, 0], [-7, 7], [7, 7], [0, 9]]) { const on = rnd() > 0.15, pod = podAt(x, y, z); if (!on && !pod) continue; const col = cm[on ? (rnd() * 4) | 0 : (z + 40) & 3];
+    if (pod && !bare) pods.push({ col, p: [x, y, z] }); if (!(pod && bare)) k.add(col, bbox(6.6, 6.6, 12.4, 0.12), [x, y, z]); }
   k.add('frt', bbox(16, 12, 20, 1.2), [0, 2, -56]); k.add('frt', bbox(10, 6, 8, 0.8), [0, 9, -60]);   // command module
   k.add('hazard', box(16.2, 1.2, 20.2), [0, -3.8, -56]);
   k.add('frt', bbox(22, 14, 14, 1.2), [0, 0, 60]);
-  const glows = [];
-  for (const x of [-6, 0, 6]) { k.add('nozzle', cylZ(2.4, 3.1, 6, 20, true), [x, 0, 70]); const d = new THREE.Mesh(new THREE.CircleGeometry(2.3, 20), emissive(0xffb070, 1.8)); d.position.set(x, 0, 73); grp.add(d);
+  for (const x of [-6, 0, 6]) k.add('nozzle', cylZ(2.4, 3.1, 6, 20, true), [x, 0, 70]);
+  for (const s of [-1, 1]) k.add('frt', box(0.6, 18, 10), [s * 12, 0, 58]); return k; };
+  fill(k, false); const glows = [];
+  for (const x of [-6, 0, 6]) { const d = new THREE.Mesh(new THREE.CircleGeometry(2.3, 20), emissive(0xffb070, 1.8)); d.position.set(x, 0, 73); grp.add(d);
     glows.push(glow(0xff9a50, 14, [x, 0, 74], grp, 0.85)); }
-  for (const s of [-1, 1]) k.add('frt', box(0.6, 18, 10), [s * 12, 0, 58]);
-  grp.add(k.build());
+  const hull = k.build(); grp.add(hull);
   const bw = [], bn = []; for (let x = -6; x <= 6; x += 1.2) { bw.push(new THREE.Vector3(x, 4, -66.05)); bn.push(new THREE.Vector3(0, 0, -1)); } windowsInst(bw, bn, [0.8, 1.2], 0xffe0b0, grp);
   const nt = hullTex('זבולון', 'ZEVULUN', '7' + (seed + 1), { color: '#e8e2d0', wear: 0.35 });
   for (const s of [-1, 1]) decal(nt, 22, 3.44, [s * 8.05, 2, -52], [0, s * Math.PI / 2, 0], grp);
   glow(0xff4a3a, 1.6, [-11, 0, 0], grp); glow(0x4aff8a, 1.6, [11, 0, 0], grp); glow(0xffffff, 1.4, [0, 12, -60], grp);
-  grp.userData = { glows, L, radius: 80 };
+  grp.userData = { glows, L, radius: 80, hull, pods, bare: () => { const s0 = SEED, g = fill(new Kit(), true).build(); SEED = s0; return g; } };
   return grp;
 }
 
@@ -2153,7 +2158,8 @@ const START = [
   { id: 'gate', name: 'Lane gate one', pos: [LANE_S.x - LANE_D.x * 1500, LANE_S.y - LANE_D.y * 1500 + 60, LANE_S.z - LANE_D.z * 1500], look: [LANE_S.x, LANE_S.y, LANE_S.z], thr: 0.5 },
   { id: 'gilad', name: 'Above Yerushalayim, lane end', pos: [LANE_E.x, LANE_E.y, LANE_E.z], look: [PC.x, PC.y, PC.z], thr: 0.4 } ];
 // VR resolution: the share of Link's requested picture size the game draws, per side. 0.75 since 7 Dec 2026: at 100% (4160 x 2096) the RTX 4060 drew about 30 frames a second.
-let vrRes = (() => { try { const v = +localStorage.getItem('shofarVRres'); return [1, 0.88, 0.75, 0.5].includes(v) ? v : 0.88; } catch (e) { return 0.88; } })();   /* BX: 88% matches the Quest 3S panel; the headset buffer at 100% holds 24% more pixels than the panel shows */
+let vrRes = (() => { try { if (!localStorage.getItem('shofarVR88')) { localStorage.setItem('shofarVR88', '1'); if (localStorage.getItem('shofarVRres') === '1') localStorage.removeItem('shofarVRres'); }   /* CL: a saved 100% goes to 88% once (CJ flew at 100% and a median of 28 fps); pick 100% again on the start page and it stays */
+  const v = +localStorage.getItem('shofarVRres'); return [1, 0.88, 0.75, 0.5].includes(v) ? v : 0.88; } catch (e) { return 0.88; } })();   /* BX: 88% matches the Quest 3S panel; the headset buffer at 100% holds 24% more pixels than the panel shows */
 let pitchInv = (() => { try { return localStorage.getItem('shofarInv') === '1'; } catch (e) { return false; } })();   /* INVERT PITCH, right stick only */
 let startId = (() => { try { return localStorage.getItem('shofarStart') || 'off'; } catch (e) { return 'off'; } })();
 function reset() { const st = START.find(s => s.id === startId) || START[0]; S.pos.set(...st.pos); const m = new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...st.look), new THREE.Vector3(0, 1, 0));
@@ -2237,7 +2243,7 @@ function readPad() { const gp = navigator.getGamepads ? [...navigator.getGamepad
   const o = { pitch: dz(gp.axes[3]), roll: dz(gp.axes[2]), yaw: dz(gp.axes[0]), thrD: -dz(gp.axes[1]), boost: (gp.buttons[6]?.value || 0) > 0.5, fire: (gp.buttons[7]?.value || 0) > 0.5 };
   const edge = i => { const p = b(i), was = readPad['b' + i]; readPad['b' + i] = p; return p && !was; };
   if (edge(0)) { if (comm.open) commSend(comm.sel); else pickTarget(null); } if (edge(1)) toggleCruise(); if (edge(3)) toggleMatch();
-  if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide(); if (edge(5)) fireMissile(); if (edge(4)) stepRearCam(); if (edge(11)) stepRadarRange(); if (edge(9)) nextFriendly();
+  if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide(); if (edge(5)) fireMissile(); if (edge(4)) stepRearCam(); if (edge(11)) stepRadarRange(); if (edge(9)) nextFriendly(); if (edge(10)) twoButton('left stick click');
   if (edge(12)) toggleList(); if (edge(13)) toggleCaps(); if (edge(14)) toggleEmcon(); if (edge(15)) toggleJam(); return o; }
 // VR: grip-and-move stick and throttle as in the SPAD
 const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [], ctrls = [];
@@ -2258,9 +2264,9 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.yaw += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
       if (edge(3)) fireMissile(); out.fire = !!pressed(0);   /* the trigger always fires: panels take A (8 Dec 2026) */   /* the trigger fires, unless the hand is pointed at a panel; comms options are sent by touch */
       if (pressed(4)) { if (aHold.t0 == null) { aHold.t0 = performance.now(); aHold.fired = false; aHold.panel = !!pt; } else if (!aHold.fired && !aHold.panel && performance.now() - aHold.t0 > 1500) { aHold.fired = true; recenter(); say('Seat recentred'); } }   /* a hold that starts on a panel never recentres */
-      else aHold.t0 = null;   /* A: hold to recentre the seat. Targeting moved to touch (list rows and plot symbols) on 7 Dec 2026. */
+      else { if (aHold.t0 != null && !aHold.panel && !aHold.fired && performance.now() - aHold.t0 < 400) nextHostile(1); aHold.t0 = null; }   /* CL: a tap of A picks the next hostile (14_zzcm.js). A: hold to recentre the seat. Targeting moved to touch (list rows and plot symbols) on 7 Dec 2026. */
       if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
-      else bHold.t0 = null; }   /* B: hold to restart. Comms moved to the COMMS button and touch. */
+      else { if (bHold.t0 != null && !bHold.fired && performance.now() - bHold.t0 < 400) twoButton('B'); bHold.t0 = null; } }   /* CL: a tap of B gives Shofar Two his next order (14_zzcm.js). B: hold to restart. Comms moved to the COMMS button and touch. */
     if (h === 'left') { out.roll += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise();
@@ -2640,7 +2646,8 @@ function updateTutor(dt) { if (!TUT.on) return; const s = TUT_STEPS[TUT.i], vr =
 // Everything that can be shot is an entity: { obj, fac: 'isr' | 'mid', kind, sh, shMax, hl, hlMax, r, ... }. The player is S.
 // Positions are world coordinates (the world group is shifted by -S.pos), so bolts live in the world group too.
 // gun: the player's guns, faster than the AI lasers since 7 Dec 2026 (1600 m/s, 3.5 km reach) and lighter per shot, so a raider takes 5 to 10 s of good shooting
-const BOLT = { gun: { speed: 1600, life: 2.2, dmg: 45, len: 26, col: 0x7fd4ff, cls: 'en' }, laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff, cls: 'en' }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a, cls: 'ki' } };   /* CC: cls is the damage class, energy or kinetic (12_zzzzzzzzarm.js) */
+const BOLT = { gun: { speed: 1600, life: 2.2, dmg: 45, len: 26, col: 0x7fd4ff, cls: 'en' }, laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff, cls: 'en' }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a, cls: 'ki' },
+  pulse: { speed: 900, life: 2.4, dmg: 34, len: 16, col: 0xff5a9a, cls: 'en' } };   /* pulse (CL): the energy gun one raider in three carries. CC: cls is the damage class, energy or kinetic (12_zzzzzzzzarm.js) */
 const bolts = []; const boltMesh = {};
 const boltHalo = {};
 function boltKind(k) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(5), toneMapped: false }), 400);
@@ -2725,15 +2732,17 @@ function eject() { const why = S.lastHurt && clockT - S.lastHurt.t < 2 ? S.lastH
   radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
-function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.fleeCalled = false; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
-  for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3000, (Math.random() - 0.5) * 1200, (Math.random() - 0.5) * 3000));
-    o.position.copy(p); o.lookAt(station.position); o.rotateY(Math.PI);
-    const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
-    CONTACTS.push(c); const e = makeFighter(o, 'mid', { contact: c, spd: 240, st: 'hunt' }); c.ent = e; raid.list.push(e); } }
-function raidCalls() { radioQ.length = 0; radioId('w_raid'); setTimeout(() => radioId('w_kinor'), 200); }
+// CL (Tov, 22 Dec: "Combat fixes"): raidPlan() in 14_zzcl.js picks how many raiders come, from where, and which hauler they stop. Until CK it was always three raiders at gate three.
+function spawnRaid() { const R = raidPlan(), n = R.n; raid.active = true; raid.fleeCalled = false; raid.list = []; raidSet(R); raidCalls(); scrambleAlert(); listRaid(true);
+  const off = Math.floor(Math.random() * 3);   /* which of each three raiders carries the energy gun */
+  for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = R.from.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2000, (Math.random() - 0.5) * 900, (Math.random() - 0.5) * 2000)), en = (i + off) % 3 === 0;
+    o.position.copy(p); o.lookAt(R.site); o.rotateY(Math.PI);
+    const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: en ? 'Midianite raider with energy guns, 12 m' : 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
+    CONTACTS.push(c); const e = makeFighter(o, 'mid', { contact: c, spd: 240, st: 'hunt', en, raider: true }); c.ent = e; raid.list.push(e); } }
+function raidCalls() { radioQ.length = 0; raidSay(); }   /* the recorded lines all said "gate three"; 14_zzcl.js names the place */
 function updateRaid(dt) { if (paused || SHOT) return;
-  if (!raid.active) { if (!TUT.on) raid.next -= dt; if (raid.next <= 0) spawnRaid(); return; }
-  if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; listRaid(false); radioId('w_clear');
+  if (!raid.active) { if (!TUT.on) raid.next -= dt; if (raid.next <= 0 && raidReady(dt)) spawnRaid(); return; }
+  if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; listRaid(false); radioId('w_clear'); raidOver();
     raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (raid.list.includes(ENTS[i])) ENTS.splice(i, 1); } }   /* only this raid's own ships: clearing every Midianite here used to drop the Zevach from play, so nothing could hit her */
 // ----- AI brain -----
 const _ap = new THREE.Vector3(), _ad = new THREE.Vector3();
@@ -2759,7 +2768,7 @@ function aiFighter(e, dt) {
   else if (e.st === 'patrol' || !e.tgt) { const LP = e.loop || LOOP; e.wp = e.wp || 0; if (P.distanceTo(LP[e.wp]) < 400) e.wp = (e.wp + 1) % 8; want = _ad.copy(LP[e.wp]).sub(P).normalize().clone(); spd = 190; }
   else if (e.st === 'break') { want = e.breakDir; spd = FIGHTER.max; if (e.t < -2.6) { e.st = 'attack'; e.t = 0; } }
   else { // attack: lead the target, fire in bursts when the nose is on
-    const T = e.tgt, tp = T.obj.position, d = tp.distanceTo(P), B = BOLT[e.fac === 'mid' ? 'tracer' : 'laser'], tof = d / B.speed;
+    const T = e.tgt, tp = T.obj.position, d = tp.distanceTo(P), gunK = e.fac === 'mid' ? (e.en ? 'pulse' : 'tracer') : 'laser', B = BOLT[gunK], tof = d / B.speed;
     _ap.copy(tp).addScaledVector(T.vel || new THREE.Vector3(), tof).sub(e.vel.clone().multiplyScalar(tof)); want = _ad.copy(_ap).sub(P).normalize().clone();
     spd = d > 1800 ? FIGHTER.max : clamp(((T.vel && T.vel.length()) || 0) + 60, 140, FIGHTER.max);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(e.obj.quaternion), off = Math.acos(clamp(f.dot(want), -1, 1));
@@ -2769,7 +2778,7 @@ function aiFighter(e, dt) {
       const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 3.35 : -3.35, -0.6, -2.6];
       const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = (e.fac === 'mid' ? 0.016 : 0.01) * ewAimErr(e);   /* ewAimErr: your jamming on its fire-control band (11_xew.js); 1 when not jammed */
       const dir = want.clone().add(new THREE.Vector3((Math.random() - 0.5) * err, (Math.random() - 0.5) * err, (Math.random() - 0.5) * err)).normalize();
-      shoot(e.fac === 'mid' ? 'tracer' : 'laser', p, dir, e.vel, e); sound.cue(e.fac === 'mid' ? 'tracer' : 'laser', p); }
+      shoot(gunK, p, dir, e.vel, e); sound.cue(gunK === 'tracer' ? 'tracer' : 'laser', p); }
       if (e.burst <= 0) e.fireT = 0.5 + Math.random() * 0.5; }
     if (d < 260 || (clockT - e.lastHit < 0.6 && Math.random() < dt * 2)) { e.st = 'break'; e.t = 0; const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
       e.breakDir = r.addScaledVector(want, -r.dot(want)).normalize().addScaledVector(want, 0.3).normalize(); } }
@@ -2850,7 +2859,8 @@ function updateHomers(dt) {
     const live = T && !T.dead && !T.gone, tp = live ? T.obj.position : null; let boom = false;
     if (h.free > 0) h.free -= dt; if (live) { const dist = tp.distanceTo(h.p), tof = dist / Math.max(60, h.spd); _fhv.copy(tp).addScaledVector(T.vel || _fhw.set(0, 0, 0), tof * 0.9).sub(h.p).normalize();
       const ang = Math.acos(clamp(h.d.dot(_fhv), -1, 1)), k = h.free > 0 ? 0 : ang < 1e-4 ? 1 : Math.min(1, K.turn * dt / ang); h.d.lerp(_fhv, k).normalize();
-      if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurtCls = 'ex'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; hurtCls = 'ram'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
+      if (T.decoy && dist < K.fuse + T.r) { boom = true; T.dead = true; if (h.owner === 'player') { say('Missile took a decoy'); log('missile took a decoy from ' + T.from); } }   /* CL */
+      else if (dist < K.fuse + (T.r || 0) * 0.6) { hurtSrc = 'msl'; hurtCls = 'ex'; hurt(T, K.dmg, h.owner === 'player' ? 'player' : 'ai', h.p.clone()); hurtSrc = 'gun'; hurtCls = 'ram'; boom = true; if (h.owner === 'player') { say('Missile hit: ' + known(T.contact || { name: 'target' }).name); log('missile hit: ' + ((T.contact && T.contact.name) || T.kind)); } } }
     h.spd = Math.min(K.vmax, h.spd + K.acc * dt); h.p.addScaledVector(h.d, h.spd * dt);
     if (!boom && h.life <= 0 && h.owner === 'player') { say('Missile missed'); log('missile missed'); }
     if (boom || h.life <= 0) { if (boom) { flash(h.p, K.fuse * 5, 0xffb060, 0.9); flash(h.p, K.fuse * 2, 0xffffff, 0.3); spark(h.p, 40, K.fuse * 4, 0xff9a4a, 1.2); sound.cue('boom', h.p); }
@@ -2937,7 +2947,8 @@ function updateFleet(dt) { updateLock(dt); updateHomers(dt); fleetFire(dt); upda
 //   Magen 1-2 sit on alert in Shilo's fighter bay and scramble when a raid is called.
 //   Nevel 1-2 (Yehoshua) and Tof 1-2 (Yoav) patrol near their ships, recover, rest and launch again.
 //   Dror 7 is a single ship on a training run: it does not look for a fight and turns for home when raiders come near.
-const WING = { list: [], homes: [], ready: false, R: 1800, LEG: 40000, CAP: 190, OUT: 210 };
+const WING = { list: [], homes: [], ready: false, R: 1800, LEG: 40000, CAP: 190, OUT: 210,
+  alertReach: 9000, raidReach: 14000 }   /* CL (Tov, 22 Dec): the alert pair covers Shilo and the gate patrol keeps to its own ground, so a raid elsewhere is the player's. Until CK: 30000 and 26000, and the fleet beat 8 raids of 8 with the player not firing */;
 const _wga = new THREE.Vector3(), _wgb = new THREE.Vector3(), _wgc = new THREE.Vector3(), _wgd = new THREE.Vector3(), _wgq = new THREE.Quaternion(), _wUp = new THREE.Vector3(0, 1, 0);
 // racetrack geometry: centre c, axis a (unit, level), side b. s is distance along the track, 0 at the start of the outbound leg.
 function trackAt(F, s, out, tan) { const L = F.leg, R = WING.R, arc = Math.PI * R, P = 2 * L + 2 * arc; s = ((s % P) + P) % P; const a = F.a, b = F.b, c = F.c;
@@ -2990,7 +3001,7 @@ function wingInit() { WING.ready = true; const gate = gates[2].position, toGate 
   // the alert pair: the two fighters parked in the bay, flown off their pads when a raid is called
   { const m = BAY.parked.map((g, i) => { world.attach(g); const contact = { name: 'Magen ' + (i + 1), he: 'מגן', cls: 'Gidon fighter, 14 m', sq: { code: String(2071 + i), call: 'MAGEN ' + (i + 1), type: 'Fighter', fac: 'Israelite' }, obj: g, kind: 'F', emit: 0.25, sweep: 2.3, r: 9, plan: 'fighter' };
       CONTACTS.push(contact); return (contact.ent = makeFighter(g, 'isr', { contact, spd: 0 })); });
-    const M = makeFlight({ name: 'Magen', lead: m[0], wing: m[1], c: capC, axis: across, home: bayHome, alert: true, note: 'Alert pair', onLaunch: () => radioId('f_scramble') }); flightDown(M, 0); WING.alert = M; }
+    const M = makeFlight({ name: 'Magen', lead: m[0], wing: m[1], c: station.position.clone().addScaledVector(toGate, 5000).add(new THREE.Vector3(0, 900, 0)), leg: 7000, axis: across, home: bayHome, alert: true, note: 'Alert pair', onLaunch: () => aiLine('ctlA', 'Magen flight, Shilo Control. Scramble, scramble. Cover the station.') }); flightDown(M, 0); WING.alert = M; }
   // the warships' own flights: a racetrack 4 km off the ship, then recover, rest and launch again
   for (const [ship, call, frac, vul] of [[yehoshua, 'Nevel', 0.1, 560], [yoav, 'Tof', 0.6, 820]]) { const f = FLIGHTS.filter(x => x.ship === ship).map(x => x.contact.ent), ax = new THREE.Vector3(1, 0, 0).applyQuaternion(ship.quaternion);
     const sh = shipHome(ship, ship === yoav ? 1 : -1); WING.homes.push(sh);
@@ -3003,8 +3014,8 @@ function wingNote(c) { const F = c.wing, e = c.ent, own = F.lead === e ? 'lead' 
   const ph = e.st !== 'patrol' && e.tgt ? 'Engaged' : F.phase === 'out' ? 'Outbound to station' : F.phase === 'cap' ? (F.alert ? 'Scrambled' : 'On station') : F.phase === 'rtb' ? 'Returning to base' : 'On alert in the bay';
   return F.note + (F.single ? '' : ', ' + own) + '. ' + ph; }
 // how far a flight member will go for a fight; 0 means it will not pick one
-function flightReach(e) { const F = e.flt; if (!wingUp(e)) return 0; if (F.single) return clockT - e.lastHit < 12 ? 2500 : 0; if (F.phase === 'rtb') return clockT - e.lastHit < 12 ? 3000 : 0; if (clockT < (F.recallT || 0)) return 0; if (F.alert) return 30000;
-  return F.partner ? (raid.active ? 26000 : 9000) : 5000; }   // the gate patrol is vectored onto a raid; a ship's flight fights only what comes to it
+function flightReach(e) { const F = e.flt; if (!wingUp(e)) return 0; if (F.single) return clockT - e.lastHit < 12 ? 2500 : 0; if (F.phase === 'rtb') return clockT - e.lastHit < 12 ? 3000 : 0; if (clockT < (F.recallT || 0)) return 0; if (F.alert) return WING.alertReach;
+  return F.partner ? (raid.active ? WING.raidReach : 9000) : 5000; }   // the gate patrol is vectored onto a raid; a ship's flight fights only what comes to it
 // the wingman's target: whoever is attacking his lead; failing that, his lead's target once it is close
 function wingTarget(e, list) { const L = e.flt.lead; let best = null, bd = 1e9; for (const x of list) if (x.tgt === L) { const d = x.obj.position.distanceTo(e.obj.position); if (d < bd) { bd = d; best = x; } }
   if (!best && L.tgt && !L.tgt.dead && L.st !== 'patrol' && L.tgt.obj.position.distanceTo(e.obj.position) < 2200) best = L.tgt; return best; }
@@ -3015,7 +3026,7 @@ function flightSteer(e, dt) { const F = e.flt, P = e.obj.position, L = F.lead; e
     const to = _wgc.copy(slot).sub(P), d = to.length(), along = to.dot(tf), want = new THREE.Vector3(); e.calmRate = fight ? 0.9 : 0.45; e.noAvoid = L.noAvoid;
     if (d > 500) want.copy(to).normalize(); else { want.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 140); if (want.length() > 0.6) want.setLength(0.6); want.add(tf).normalize(); }
     return { want, spd: clamp(L.spd + clamp(along * 0.4, -60, 110), 60, FIGHTER.max), calm: !fight }; }
-  if (F.phase === 'out') { if (F.alert && raid.active) { const r = raid.list.find(x => !x.dead && !x.gone); if (r) return { want: _wga.copy(r.obj.position).sub(P).normalize().clone(), spd: FIGHTER.max, calm: true }; }
+  if (F.phase === 'out') { if (F.alert && raid.active) { const r = raid.list.find(x => !x.dead && !x.gone && x.obj.position.distanceTo(station.position) < WING.alertReach); if (r) return { want: _wga.copy(r.obj.position).sub(P).normalize().clone(), spd: FIGHTER.max, calm: true }; }
     if (clockT < (e.launchT || 0) + 14) { e.noAvoid = true; return { want: F.home.out(_wga).clone().sub(P).normalize(), spd: 150, calm: true }; }   // straight out of the door first
     if (F.ferry) { F.home = F.ferry; F.ferry = null; F.phase = 'rtb'; return { want: F.home.out(_wga).clone().sub(P).normalize(), spd: WING.OUT, calm: true }; }   // a ferry run: straight to the other deck
     const entry = trackAt(F, 0, _wga); if (P.distanceTo(entry) < 1500) { F.phase = 'cap'; F.vulT = F.vul; e.s = 0; if (F.partner && F.partner.phase === 'cap' && F.onRelief) F.onRelief(); }
@@ -4473,7 +4484,7 @@ function listRaid(on) { if (on && LISTV.tab === 0) { LISTV.tab = 1; LISTV.page =
 function listGroup(r) { const e = r.c.ent || (r.c === ZEV.contact ? ZEV.ent : null); if (r.c.hostileShip || (e && e.fac === 'mid')) return 1; return !r.id || r.mismatch ? 3 : 2; }
 function intentOf(c) { const F = c.F; if (c.hostileShip) return 'Hostile, closing on Shilo'; if (c.life) return c.life.note; if (c.note) return c.note; if (c.wing) return wingNote(c); if (c.flight) return 'Close patrol, ' + CONTACTS.find(x => x.obj === c.flight).name;
   if (F) return { docked: 'Berthed Shilo, berth ' + F.berthNo, request: 'Departure requested, berth ' + F.berthNo, depart: 'Departing berth ' + F.berthNo, toLane: 'Outbound for lane 1', lineUp: 'Lining up, lane 1',
-    laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo }[F.state] || '';
+    laneOut: 'In lane 1, outbound', laneIn: 'In lane 1, inbound', arrive: 'Inbound, berth ' + F.berthNo, turn: 'Holding off berth ' + F.berthNo, final: 'Docking, berth ' + F.berthNo, held: 'Stopped in lane 1, under attack' }[F.state] || '';
   if (c.obj === station) return 'Traffic control, lane 1 open'; if (c.kind === 'W') return 'Holding station off Shilo'; if (c.plan === 'gate') return 'Lane 1 open'; return ''; }
 // Fleet data link: Shilo, Yehoshua and Yoav pass their radar tracks to friendly ships. A contact inside one of their radars shows on your list
 // with its true position, tagged LNK, even when it is not squawking and your own radar is off. Turn on the fleet and the link is cut.
@@ -5843,8 +5854,8 @@ function aiState() { const L = []; const t = (f, d = '') => { try { return f(); 
     'flying, ' + (S.pos.distanceTo(BAY.c) / 1000).toFixed(1) + ' km from Shilo, ' + Math.round(S.vel.length()) + ' m/s', '?'));
   L.push('Player docking clearance at Shilo: ' + t(() => BAY.cleared ? 'cleared, pad ' + PAD_WORD[BAY.my] : 'none', '?'));
   L.push('Player target: ' + t(() => target ? known(target).name : 'none', 'none') + '. Shields ' + t(() => Math.round(S.shield * 100) + '%', '?'));
-  L.push('Raid: ' + t(() => raid.active ? raid.list.filter(e => !e.dead && !e.gone).length + ' Midianite raiders inbound near gate three; Kinor flight engaging; Zevulun traffic holding at the ring' : 'none, sector quiet', 'none'));
-  const fs = { docked: 'docked at berth', request: 'docked, asking to leave', depart: 'leaving the berth', toLane: 'heading out to the lane', lane: 'on lane one, outbound', away: 'away down the lane', laneIn: 'on lane one, inbound', arrive: 'arriving at Shilo', turn: 'turning in at its berth', final: 'backing onto its berth' };
+  L.push('Raid: ' + t(() => raid.active ? raid.list.filter(e => !e.dead && !e.gone).length + ' Midianite raiders ' + raidWhere() + '; Magen flight covers Shilo, Kinor flight holds the gate three patrol' : 'none, sector quiet', 'none'));
+  const fs = { docked: 'docked at berth', request: 'docked, asking to leave', depart: 'leaving the berth', toLane: 'heading out to the lane', lane: 'on lane one, outbound', away: 'away down the lane', laneIn: 'on lane one, inbound', arrive: 'arriving at Shilo', turn: 'turning in at its berth', final: 'backing onto its berth', held: 'STOPPED by raiders in the lane and calling for help' };
   L.push('Haulers: ' + t(() => freighters.map(F => 'Zevulun ' + F.callEn + ' ' + (fs[F.state] || F.state) + (/dock|berth|request/.test(F.state) ? ' ' + F.berthNo : '')).join('; '), '?'));
   L.push('Sky: ' + t(() => orbitStatus(), '?'));
   L.push('Training: ' + t(() => EWT.id ? 'player flying EW range case ' + EWT.id : 'none', 'none'));
@@ -6278,7 +6289,7 @@ function pwOrder(o, tgtPhrase, quiet) { let slot = null;
   if (o === 'resume') { if (!pwUp()) return pwOrder('join', '', quiet); if (!PW.planning && PW.plan) { log('WINGMAN plan: "' + PW.plan.goal + '" ended by a new order'); PW.plan = null; } PW.anchor = null; PW.scout = null; PW.order = 'join'; PW.tgt = null; PW.holdAt = null; PW.stopSaid = false;
     log('WINGMAN order: resume station' + (PW.slot ? ' ' + PW.slot.say : ', close on the right wing')); if (!quiet) { if (PW.slot) pwSay('station', PW.slot.say); else pwSay('join'); } return true; }   /* BZ (BY flight: "resume station" waited for more words twice): back to the station he last held */
   if (o === 'ack') { if (!pwUp()) return false; log('WINGMAN: radio check answered'); if (!quiet) pwSay('ack'); return true; }
-  if (o === 'status') { if (!pwUp()) return false; const e = PW.e, d = Math.round(e.obj.position.distanceTo(S.pos)), hp = Math.round(100 * Math.max(0, e.hp) / (e.hpMax || e.hp || 1));
+  if (o === 'status') { if (!pwUp()) return false; const e = PW.e, d = Math.round(e.obj.position.distanceTo(S.pos)), hp = Math.round(100 * Math.max(0, e.hl) / e.hlMax);   /* CL: read e.hp, which no ship has, so he always reported 100 percent */
     const line = 'Two, hull ' + (isFinite(hp) ? Math.min(100, hp) : 100) + ' percent, ' + (PW.msl > 0 ? PW.msl + (PW.msl === 1 ? ' missile' : ' missiles') : 'no missiles') + ', ' + (PW.plan ? 'working your order' : PW.order === 'join' ? (d < 1000 ? d + ' metres off you' : (d / 1000).toFixed(1) + ' kilometres off you') : PW.order === 'engage' ? 'engaged' : PW.order === 'cover' ? 'covering you' : PW.order === 'steady' ? 'holding steady' : PW.order === 'stop' ? 'stopped' : PW.order) + (PW.gunsOnly ? ', guns only' : '') + '.';
     log('WINGMAN status: ' + line); if (!quiet) aiLine('wing', line, true); return true; }
   if (o === 'missile') { if (!pwUp()) return false; const e = PW.e, W = AI_TAC.wing, t = (tgtPhrase && pwTarget(String(tgtPhrase))) || (PW.tgt && !PW.tgt.dead && !PW.tgt.gone ? PW.tgt : null) || pwTarget('my target') || pwTarget('lead') || pwHostiles(false).filter(x => x.obj.position.distanceTo(e.obj.position) < W.mslR).sort((a, b) => a.obj.position.distanceTo(e.obj.position) - b.obj.position.distanceTo(e.obj.position))[0] || null;   /* BL: no target named: yours, then the nearest hostile in range */
@@ -6496,7 +6507,7 @@ async function aiTalkShip(k, heard) { const s = AI_SHIPS[k]; if (AI.talkBusy) { 
   } finally { AI.talkBusy = false; } }
 AI.histS = {};
 // the wingman by AI: what the fixed phrases did not catch
-const PW_ACTS = ['none', 'unable', 'join', 'station', 'missile', 'escort', 'scout', 'radar_off', 'radar_on', 'cover', 'engage', 'jam', 'hold', 'free', 'rtb', 'steady', 'stop', 'guns_only', 'missiles_free', 'resume', 'radiators_in', 'radiators_out', 'route'];   /* BM: steady was missing in BL, so the AI could never pick it */
+const PW_ACTS = ['none', 'unable', 'join', 'station', 'missile', 'escort', 'scout', 'radar_off', 'radar_on', 'cover', 'engage', 'jam', 'hold', 'free', 'rtb', 'steady', 'stop', 'guns_only', 'missiles_free', 'resume', 'radiators_in', 'radiators_out', 'guard_cargo', 'split', 'break_away', 'route'];   /* BM: steady was missing in BL, so the AI could never pick it */
 // CB (Tov, 17 Dec 2026: "I want Claude to control the wingman and obey my orders, even if spoken in plain english. I asked for him to fly a racetrack and he refused"):
 // order "route" carries a flight plan the AI writes from building blocks; the game flies it (12_zcrew_route.js). An empty plan goes with every other order.
 const RT_DO = ['goto', 'leg', 'orbit', 'follow_rift', 'wait', 'report', 'engage', 'missile', 'radiators_in', 'radiators_out', 'radar_on', 'radar_off', 'join', 'station', 'cover', 'rtb'];
@@ -6518,7 +6529,7 @@ const pwState = () => pwUp() ? 'Shofar Two is up: order ' + PW.order + (PW.route
 const PW_PLAN_SCHEMA = { type: 'object', additionalProperties: false, required: ['order', 'target', 'bearing_deg', 'distance_m', 'height_m', 'say', 'why', 'done'], properties: { order: { type: 'string', enum: ['keep', ...PW_ACTS.filter(a => a !== 'none' && a !== 'unable' && a !== 'route')] }, target: { type: 'string' }, bearing_deg: { type: 'number' }, distance_m: { type: 'number' }, height_m: { type: 'number' }, say: { type: 'string' }, why: { type: 'string' }, done: { type: 'boolean' } } };
 const PW_PLAN_SYS = AI_WORLD + `
 Your job now: you are Shofar Two, the player's wingman. He gave you a standing order and trusts you to carry it out on your own judgement. Every few seconds the game shows you the picture and you choose your next move.
-Moves the game can fly: join (close on his right wing), station (bearing_deg clockwise from his nose, distance_m 20 to 5000, height_m), missile (one missile at a named hostile; you carry four, reach 9 km), steady (fly straight at constant speed, no turns), stop (brake to rest and stay there, attitude held), guns_only (missile orders refused until missiles_free), missiles_free, cover (take whoever threatens the pilot), engage (attack one named hostile), jam (jam one named hostile), hold (orbit where you are), free (hunt the nearest hostile on your own), rtb (fly home to Shilo and land), escort (hold station on a named friendly ship: target is its name), scout (fly to a named ship, station or lane gate and orbit there: target is its name, distance_m the standoff), radar_off, radar_on, and keep (carry on with the present move).
+Moves the game can fly: join (close on his right wing), station (bearing_deg clockwise from his nose, distance_m 20 to 5000, height_m), missile (one missile at a named hostile; you carry four, reach 9 km), steady (fly straight at constant speed, no turns), stop (brake to rest and stay there, attitude held), guns_only (missile orders refused until missiles_free), missiles_free, cover (take whoever threatens the pilot), engage (attack one named hostile), jam (jam one named hostile), hold (orbit where you are), free (hunt the nearest hostile on your own), rtb (fly home to Shilo and land), escort (hold station on a named friendly ship: target is its name), scout (fly to a named ship, station or lane gate and orbit there: target is its name, distance_m the standoff), radar_off, radar_on, guard_cargo (go to the hauler the raiders have stopped and fight them, any raider running with a pod first), split (hunt raiders the pilot is not on), break_away (a hard evasive turn), and keep (carry on with the present move).
 Rules:
 - Answer keep unless the picture calls for a change. A move needs time to work: do not swap back and forth.
 - For engage or jam, target is a hostile's name from the list exactly. For every move but station, escort and scout, the three numbers are 0.
@@ -6530,7 +6541,7 @@ function pwHostPic() { if (!pwUp()) return ''; const P = PW.e.obj.position, a = 
   const L = pwHostiles(false).map(x => { const q = x.obj.position; return { d: q.distanceTo(P), s: pwName(x) + ': ' + (q.distanceTo(P) / 1000).toFixed(1) + ' km from you, ' + (q.distanceTo(S.pos) / 1000).toFixed(1) + ' km from the pilot' + (a ? ', ' + (q.distanceTo(a) / 1000).toFixed(1) + ' km from ' + PW.anchor.name : '') + ', hull ' + Math.round(100 * x.hl / x.hlMax) + '%' + (x.st === 'flee' ? ', running' : x.tgt ? ', attacking ' + (x.tgt.isPlayer ? 'the pilot' : x.tgt === PW.e ? 'you' : x.tgt.contact ? x.tgt.contact.name : 'someone') : '') }; });
   return L.length ? L.sort((x, y) => x.d - y.d).slice(0, 8).map(x => x.s).join('; ') : 'none in sight'; }
 async function pwReplan() { const p = PW.plan; if (!p || p.busy) return; p.busy = true;
-  try { const user = 'Standing order: ' + p.goal + '\nHis words: "' + p.heard.replace(/"/g, "'") + '"\nGiven ' + Math.round(clockT - p.t0) + ' s ago. Your moves so far: ' + p.moves.slice(-6).join(' > ') + '\n\nLive picture now:\n' + aiState() + '\n' + pwState() + '\nHostiles: ' + pwHostPic() + '\nContacts from the pilot: ' + aiContacts() + '\nPlaces: Shilo Station, Lane gate 1 to Lane gate 9 (gate 3 is where raiders arrive).\n\nYour next move?';
+  try { const user = 'Standing order: ' + p.goal + '\nHis words: "' + p.heard.replace(/"/g, "'") + '"\nGiven ' + Math.round(clockT - p.t0) + ' s ago. Your moves so far: ' + p.moves.slice(-6).join(' > ') + '\n\nLive picture now:\n' + aiState() + '\n' + pwState() + '\nHostiles: ' + pwHostPic() + '\nContacts from the pilot: ' + aiContacts() + '\nPlaces: Shilo Station, Lane gate 1 to Lane gate 9 (raids come from different gates and from deep space: the Raid line in the picture says where).\n\nYour next move?';
     const out = await aiCall(PW_PLAN_SYS, [{ role: 'user', content: user }], PW_PLAN_SCHEMA, 600, 'Shofar Two plan'); if (!out || PW.plan !== p || !pwUp()) return; p.n++;
     let ok = true; const mv = out.order + (out.target ? ' ' + out.target : ''); if (out.order !== 'keep') { PW.planning = true; try { ok = pwApply(out, p.heard); } finally { PW.planning = false; } if (ok) p.moves.push(mv); }
     log('WINGMAN plan ' + p.n + ' ("' + p.goal + '"): ' + mv + (ok ? '' : ' (the game refused it)') + (out.done ? ', order finished' : '') + ' | ' + String(out.why || '').slice(0, 120));
@@ -6542,7 +6553,7 @@ function pwPlanTick(dt) { const p = PW.plan; if (!p) return; if (!pwUp()) { log(
 async function aiTalkWing(heard, unclear) { if (AI.talkBusy) { say('Still waiting on the last answer'); return; } AI.talkBusy = true; aiConv('wing'); say('To Shofar Two: ' + heard);
   try { const sys = AI_WORLD + `
 Your job now: you are Shofar Two, the player's wingman, flying a Gidon on his right wing. You answer him on the radio and may take an order.
-Orders the game can fly: join (form close on his right wing), station (hold a set position relative to him: bearing_deg clockwise from his nose, so 90 is his starboard beam, 135 his starboard quarter, 180 astern, 225 his port quarter, 270 his port beam; distance_m from 20 to 5000; height_m above him, negative for below; in station and join you match his attitude and roll with him), missile (fire one missile at a named hostile, or with an empty target at his tracked contact or the nearest hostile; they reach 9 km), steady (fly straight at constant speed with no turns, so he can fly around you or look you over: for "maintain heading", "do not maneuver"), stop (brake to rest and hold your attitude until his next order: for "stop", "hold still", "stand still", "cut speed", "stop following me"), guns_only (you refuse missile orders until missiles_free), missiles_free, cover (take whoever threatens him), engage (attack one named hostile), jam (jam one named hostile from formation), hold (orbit where you are), free (hunt on your own), rtb (fly home to Shilo), escort (hold station on a named friendly ship in place of the pilot: target is its name; bearing_deg and distance_m optional, 0 for the default 300 m off its starboard beam), scout (fly to a named ship, station or lane gate, orbit there and report: target is its name, distance_m the standoff, 0 for 3 km), radar_off and radar_on (your own radar), radiators_in and radiators_out (fold or deploy your own radiator panels; left alone they follow his), resume (go back to the station you last held: for "resume station", "as you were"), none (he is only talking), unable (he wants something these orders cannot do).
+Orders the game can fly: join (form close on his right wing), station (hold a set position relative to him: bearing_deg clockwise from his nose, so 90 is his starboard beam, 135 his starboard quarter, 180 astern, 225 his port quarter, 270 his port beam; distance_m from 20 to 5000; height_m above him, negative for below; in station and join you match his attitude and roll with him), missile (fire one missile at a named hostile, or with an empty target at his tracked contact or the nearest hostile; they reach 9 km), steady (fly straight at constant speed with no turns, so he can fly around you or look you over: for "maintain heading", "do not maneuver"), stop (brake to rest and hold your attitude until his next order: for "stop", "hold still", "stand still", "cut speed", "stop following me"), guns_only (you refuse missile orders until missiles_free), missiles_free, cover (take whoever threatens him), engage (attack one named hostile), jam (jam one named hostile from formation), hold (orbit where you are), free (hunt on your own), rtb (fly home to Shilo), escort (hold station on a named friendly ship in place of the pilot: target is its name; bearing_deg and distance_m optional, 0 for the default 300 m off its starboard beam), scout (fly to a named ship, station or lane gate, orbit there and report: target is its name, distance_m the standoff, 0 for 3 km), radar_off and radar_on (your own radar), radiators_in and radiators_out (fold or deploy your own radiator panels; left alone they follow his), resume (go back to the station you last held: for "resume station", "as you were"), guard_cargo (go to the hauler the raiders have stopped and fight them, any raider running with a cargo pod first), split (hunt raiders the pilot is not on), break_away (a hard evasive turn, then back to what you were doing), none (he is only talking), unable (he wants something these orders cannot do).
 Rules:
 - For an order, reply in one short radio sentence starting "Two", twelve words at most: he waits for every word. When he is only talking, two short sentences are fine. Use only the facts in the picture.
 - You carry four missiles; your state line says how many are left.
@@ -6564,7 +6575,7 @@ Rules:
 - If nothing here can do what he wants, order is unable: say so in character, briefly, with the reason, and offer the nearest thing you can do. Never claim to be doing something the orders cannot fly.
 - If he is only talking, order is none: answer as a wingman would, from the picture. If you are not sure what he wants, order is none and you ask.` + AI_UNCLEAR;
     const st = pwState() + (PW.plan ? '\nHis standing order to you: ' + PW.plan.goal : '');
-    const user = 'Live picture now:\n' + aiState() + '\n' + st + '\nContacts from the pilot: ' + aiContacts() + '\nPlaces he may name: Shilo Station, Lane gate 1 to Lane gate 9 (gate 3 is where raiders arrive).\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"' + (unclear ? '\n(These words matched no command. Speech recognition may have garbled them. Ask him naturally, or stay silent with an empty reply if he plainly is not talking to anyone.)' : '');
+    const user = 'Live picture now:\n' + aiState() + '\n' + st + '\nContacts from the pilot: ' + aiContacts() + '\nPlaces he may name: Shilo Station, Lane gate 1 to Lane gate 9 (raids come from different gates and from deep space: the Raid line in the picture says where).\n\nThe pilot said: "' + heard.replace(/"/g, "'") + '"' + (unclear ? '\n(These words matched no command. Speech recognition may have garbled them. Ask him naturally, or stay silent with an empty reply if he plainly is not talking to anyone.)' : '');
     const out = await aiCall(sys, [...(AI.histS.wing || []).slice(-6), { role: 'user', content: user }], PW_SCHEMA, 1600, 'Shofar Two');
     if (!out) { if (pwUp()) aiLine('wing', 'Two, say again.', true); return; }
     (AI.histS.wing = AI.histS.wing || []).push({ role: 'user', content: 'Pilot: ' + heard }, { role: 'assistant', content: JSON.stringify(out) });
@@ -6614,7 +6625,7 @@ const RC_SCHEMA = { type: 'object', additionalProperties: false, required: ['int
   properties: { raider: { type: 'string' }, task: { type: 'string', enum: RC_TASKS }, radar: { type: 'string', enum: ['on', 'off'] } } } } } };
 const RC_SYS = AI_WORLD + `
 Your job now: you are the Midianite raid commander, leading a small group of Orev raiders against Shilo's traffic. You see only what your raiders' sensors see (listed per raider, fused over your data link while it works). Every few seconds you give each raider a task and a radar setting.
-Tasks: attack_player (the Israelite fighter that is hunting you; only if someone has him on a sensor), attack_haulers (Zevulun cargo ships: your real prize), attack_fighters (patrol fighters), regroup (pull back to your gate and gather), withdraw (run for deep space; use when badly hurt or outnumbered).
+Tasks: attack_player (the Israelite fighter that is hunting you; only if someone has him on a sensor), attack_haulers (go alongside the stopped Zevulun cargo ship, strip a cargo pod and run with it: your real prize), attack_fighters (patrol fighters), regroup (pull back to your gate and gather), withdraw (run for deep space; use when badly hurt or outnumbered).
 Radar off makes a raider hard to find (no emissions) but it then sees only by heat and flash at short range; radar on finds targets out to 12 km but warns your enemies.
 Think like a cunning raider: prefer the haulers, avoid even fights, use the dark, gang up on a lone fighter, run when the odds turn. Intent is one short sentence for the debrief.`;
 function rcPicture() { const R = raid.list.filter(e => !e.dead && !e.gone), L = [];
@@ -6637,7 +6648,7 @@ function rcUpdate(dt) { if (!raid.active) { if (RC.plan) { RC.plan = null; } RC.
   rcPlan(); }
 // a raider under orders: pick targets of the kind it was told, or fly to the rally point
 function rcFly(e, dt) { const c = e.cmd; if (!raid.list.includes(e) || e.st === 'flee' || e.dead || e.gone) return false;
-  if (c.task === 'regroup') { const g = gates[2].position, P = e.obj.position, d = P.distanceTo(g); if (d < AI_TAC.raid.rallyDone) { e.tgt = null; e.calm = true; flyFighter(e, dt, _pw1.copy(g).sub(P).normalize().cross(_pw2.set(0, 1, 0)).normalize(), 180); return true; }
+  if (c.task === 'regroup') { const g = raid.rally || gates[2].position, P = e.obj.position, d = P.distanceTo(g); if (d < AI_TAC.raid.rallyDone) { e.tgt = null; e.calm = true; flyFighter(e, dt, _pw1.copy(g).sub(P).normalize().cross(_pw2.set(0, 1, 0)).normalize(), 180); return true; }
     e.tgt = null; e.calm = false; flyFighter(e, dt, _pw1.copy(g).sub(P).normalize(), FIGHTER.max); fighterAvoid(e, dt); return true; }
   const want = c.task === 'attack_player' ? 'player' : c.task === 'attack_haulers' ? 'freighter' : c.task === 'attack_fighters' ? 'fighter' : null; if (!want) return false;
   const ok = x => want === 'player' ? x && x.isPlayer : x && x.kind === want && !x.isPlayer;
@@ -8183,7 +8194,7 @@ function armSurged(who) { return ARM.on && (who.surgeT || 0) > clockT; }
     else if (ARM.base) { RDR_K.range = ARM.base.range; RADIO_FX.hiss = ARM.base.hiss; RADIO_FX.crackle = ARM.base.crackle; ARM.base = null; if (!S.dead) { say('Shield steady. Radar, jammer and radio back.'); log('SHIELD: surge over'); } } }; }
 // the status screen: a SURGE flag beside the shield bar while it lasts
 { const f = drawHud; drawHud = function () { guard('hud', f); if (!armSurged(S) || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = (clockT * 3 % 1) < 0.6 ? '#ff6b5a' : '#7a2018';
-    g.fillText('SHIELD SURGE  RADAR / JAM / RADIO WEAK  ' + Math.ceil(S.surgeT - clockT) + ' s', 512, 236); g.restore(); hudT.needsUpdate = true; }; }
+    g.fillText('SHIELD SURGE  RADAR / JAM / RADIO WEAK  ' + Math.ceil(S.surgeT - clockT) + ' s', 512, 112);   /* CL: its own line above the missile warning; at 236 it printed over the target's name */ g.restore(); hudT.needsUpdate = true; }; }
 { const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) { const T = ARM.tally, r = v => Math.round(v);
     f('ARMOUR: hits on you: ' + ['en', 'ki', 'ex', 'th'].map(k => ARM.names[k] + ' ' + T[k].n + ' (shield took ' + r(T[k].sh) + ', armour ' + r(T[k].hl) + ')').join(', ') + '; your hits: ' + ['en', 'ki', 'ex'].map(k => ARM.names[k] + ' ' + T.out[k]).join(', ') + '; shield surges: yours ' + T.surges + ', enemy ' + T.foeSurges); } return f(m); }; }
 if (Q.has('debug')) window.__arm = { ARM, armSplit, set: c => { hurtCls = c; } };
@@ -8314,7 +8325,7 @@ if (Q.has('debug')) window.__salv = SALV;
 // ===== CC: CREDITS AND THE WORKSHOP (Tov, 17 Dec: "First, we need to earn credits. Second, we need a path to getting recovered tech"; recovered tech should give
 // "better weapons, better sensors, shields, improved engines, maybe better jamming if we get intel on enemy systems, maps to other sectors when we finally develop them") =====
 // He then kept CC to a first slice ("let's not get ahead of ourselves"): missions, trade routes and salvageable raider wrecks wait for a later build and for other sectors.
-// EARNING: a bounty for each hostile you kill (SHOP.pay: raider 60, range raider 25, range drone 10, the Zevach 1500) and salvage sales (12_zzzzzzzzzsalv.js).
+// EARNING: a bounty for each hostile you kill (SHOP.pay: raider 200 since CL, 60 before, range raider 25, range drone 10, the Zevach 1500) and salvage sales (12_zzzzzzzzzsalv.js).
 // Tov turned down a fee for winning range exercises (17 Dec: "No, I don't like that idea"). Credits show on the glass for a few seconds when they change.
 // THE PATH TO RECOVERED TECH: strip a derelict, dock anywhere, and choose for each item: sell it, or pay the base workshop to fit it. Each kind fits once and stays
 // fitted between flights. Comm menu "Workshop: fit ...", or "Computer, fit upgrades" (fits everything aboard you can pay for), "Computer, workshop" (what is fitted).
@@ -8322,7 +8333,7 @@ if (Q.has('debug')) window.__salv = SALV;
 //   shield coil -> SHIELDS: capacity up 25%.                               reactor core -> ENGINES: boost lasts 30% longer.
 //   ship's log memory -> JAMMING: burn-through distances down 20%.         navigation core -> MAPS: fixes the nearest uncharted derelict; sector maps later.
 // First-pass numbers, all in SHOP. Log lines start "CREDITS" and "WORKSHOP".
-const SHOP = { pay: { raider: 60, rangeRaider: 25, drone: 10, zevach: 1500, range: 150, rangeAgain: 50 }, won: new Set(), earned: { bounty: 0, range: 0 }, flashT: -99, flash: '',
+const SHOP = { pay: { raider: 200, pod: 40, rangeRaider: 25, drone: 10, zevach: 1500, range: 150, rangeAgain: 50 }, won: new Set(), earned: { bounty: 0, range: 0 }, flashT: -99, flash: '',
   fit: { cap: ['WEAPONS', 'a gun burst costs less energy', 150], lens: ['SENSORS', 'radar range 50 kilometres', 200], coil: ['SHIELDS', 'shield capacity up a quarter', 250], core: ['ENGINES', 'boost lasts longer', 300], log: ['JAMMING', 'burn-through distances down a fifth', 100], nav: ['MAPS', 'the nearest uncharted derelict fixed', 0] },
   k: { gun: 1.3, radar: 1.25, shield: 1.25, boost: 1.3, burn: 0.8 } };
 const shopHas = k => SALV.fits.includes(k);
@@ -8351,7 +8362,7 @@ for (const id of SALV.charted) { const s = SALV.sites.find(x => x.id === id); if
 { const f = commOptions; commOptions = function () { const o = f(); if (!S.docked || !o || !o.list) return o; const c = shopCan(); if (!c.length) return o; const k = c[0], F = SHOP.fit[k];
     const x = { label: 'Workshop: fit ' + SALV_ITEMS[k][0] + ' as ' + F[0] + ' (' + F[2] + ' cr)', p: 'p_radio', r: 'r_radio', act: () => shopFit(k, 'comm') }; const list = o.list.slice(); list.push(x); while (list.length > 5) list.splice(1, 1); return { who: o.who, list }; }; }
 // credits on the glass for six seconds after they change, and always while docked
-{ const f = drawHud; drawHud = function () { guard('hud', f); const show = clockT - SHOP.flashT < 6; if (!show || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '600 22px Oxanium, sans-serif'; g.fillStyle = '#ffd27a'; g.fillText(SHOP.flash, 512, 206); g.restore(); hudT.needsUpdate = true; }; }
+{ const f = drawHud; drawHud = function () { guard('hud', f); const show = clockT - SHOP.flashT < 6; if (!show || S.dead || armSurged(S)) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '600 22px Oxanium, sans-serif'; g.fillStyle = '#ffd27a'; g.fillText(SHOP.flash, 512, 112);   /* CL: 206 sat on the message line, which speaks at every kill; the CREDITS strip carries it during a surge */ g.restore(); hudT.needsUpdate = true; }; }
 VC_CMDS.push(['SENSORS', 'fit upgrades (docked: the workshop fits recovered technology)', /^(?:fit|install)(?: the| all| my)? (?:upgrades?|technology|tech|salvage|everything)$/, () => shopFitAll('voice')],
   ['SENSORS', 'workshop (what is fitted, what can be)', /^(?:workshop|upgrades|what is fitted|workshop (?:report|status))$/, () => shopReport()]);
 if (Q.has('debug')) window.__shop = SHOP;
@@ -9064,9 +9075,10 @@ function frameBody() {
   if (!paused || SHOT) { scrT -= dt; if (scrT < 0) { scrT = 0.12; guard('screens', drawScreens); } if (listOn) { listT0 -= dt; if (listT0 < 0) { listT0 = 0.4; guard('list', drawList); } } hudT0 -= dt; if (hudT0 < 0) { hudT0 = 0.05; guard('hud', drawHud); } guard('bracket', updateBracket); }
   guard('sound', () => { sound.update(dt); sound.listen(); });
   if (!vr) { const sp = Math.round(S.lane ? S.spd : S.vel.length()); $('hud').innerHTML = helpOn ? `${sp} m/s &middot; throttle ${Math.round(S.thr * 100)}% &middot; ${target ? 'target ' + known(target).name : 'no target'}<br><span style="color:#8fa2b4">Mouse steers &middot; W/S throttle &middot; A/D roll &middot; Tab boost &middot; C cruise &middot; T target &middot; K controls &middot; H hides this</span>${msgT > 0 ? '<br><span style="color:#ffd88a">' + msg + '</span>' : ''}` : ''; }
+  gpuBegin();   /* CL: the GPU timer now covers the target camera, the shadow map and every panel upload as well as the main view; it ended at drawScene before */
   guard('pod', () => { updatePod(dt); renderPod(vr ? 3 : 2); });
   canopyStop(vr && !SHOT); snapPlace(); DEPTH.shadowEvery = S.docked || (S.vel.length() < 20 && (DEPTH.clr || 0) > 600) ? (vr ? 5 : 4) : 1;   /* CG: flying slowly within 600 m of a hull the shadow map is redrawn every frame, so shadows on Shilo's turning drum and on hulls you drift past no longer lag and snap (Tov's Tour flight, 18 Dec) */ void 0;   /* BX: shadows about 15 times a second when docked or slow */
-  gpuBegin(); try { drawScene(camera); } finally { gpuEnd(); }
+  try { drawScene(camera); } finally { gpuEnd(); }
   { const now = performance.now(), gap = now - (GAP.last || now); GAP.last = now; if (gap > GAP.max) GAP.max = gap; if (gap > (vr ? 20 : 34)) GAP.long++; if (gap > (vr ? 25 : 40)) GAP.miss++; }   /* miss: a gap of two display frames or more, a frame truly lost at 72 to 90 Hz; long alone also counts timing jitter */   /* time between frames: in the headset anything over 20 ms is a dropped frame, felt as stutter */
   perfT += dt; if (perfT > 5 && !paused) { log(`frame ${(ftSum / frames).toFixed(1)} ms cpu, ${renderer.info.render.calls} draws, ${(renderer.info.render.triangles / 1000) | 0}k tris${vr ? ', VR' : ''}, longest gap ${GAP.max.toFixed(0)} ms, ${GAP.long} dropped, ${frames} frames at ${(frames * 1000 / Math.max(1, performance.now() - (GAP.t0 || performance.now() - 5000))).toFixed(0)} per s, ${GAP.miss} gaps over ${vr ? 25 : 40} ms${gpuTake()}${DEPTH.on ? ', depth ' + (DEPTH.merged ? 'merged' : 'in passes') + ' near ' + DEPTH.nearW.toFixed(2) + ' m' : ', log depth'}${LOD.on ? ', far views ' + LOD.n[0] + ' points ' + LOD.n[1] + ' pictures' : ''}${typeof placeNow === 'function' ? ', place ' + placeNow() : ''}${FAULT.total ? ', ' + FAULT.total + ' faults caught' : ''}`); FAULT.total = 0; perfT = 0; frames = 0; ftSum = 0; GAP.max = 0; GAP.long = 0; GAP.miss = 0; GAP.t0 = performance.now(); }
 }
@@ -9605,6 +9617,253 @@ ckDraw();
 { let acc = 0; const f = heatDraw; heatDraw = function () { f.apply(this, arguments); if ((acc += 1) % 15 === 0) ckDraw(); }; }
 if (Q.has('debug')) window.__ck = { CK, CKCR, ckDraw, ckPanel, station: t => { const x = pwStation(vcNorm(t)); return x && [Math.round(x.b), Math.round(x.d), Math.round(x.up)]; }, fast: t => pwFast(pwLight(t), true), wake: t => hfWake(t), conv: n => aiConvOpen(n), place: n => { const c = pwPlace(n); return c && c.name; }, state: () => aiState() };
 
+// ===== 14_zzcl.js =====
+// ===== BUILD CL (22 Dec 2026): COMBAT FIXES =====
+// Tov picked "Combat fixes (1 to 4)" from the CK analysis. Measured on CK: the fleet beat all three raiders in 8 raids of 8 with the player never firing; a missile hit
+// and killed 36 times in 36; 60 tracer hits killed the player with the shield still at 71%; a raider paid 60 credits and a missile cost 40.
+//   1. RAIDS: two to five raiders, from a gate or from deep space, stop a Zevulun hauler in lane one and strip its cargo pods. The fleet covers Shilo and gate three.
+//   2. MISSILES: one hit strips a raider's shield and takes 60% of its hull. Regulars and veterans break hard and drop a decoy.
+//   3. ENERGY GUNS: one raider in three (BOLT.pulse in 11_war.js). The shield soaks these up whole, so shield strength and the shield coil count.
+//   4. PAY: 200 a raider, a share when somebody else finishes one you damaged, and 40 for each pod saved in a raid you fought in.
+// Log lines start "RAID:" and "MISSILE:". All numbers are first pass, in CL.
+const CL = { sizes: [[2, 0.35], [3, 0.35], [4, 0.2], [5, 0.1]], fromD: 10500, pods: 6, clampT: 22, near: 260, scare: 8, runSpd: 270, goneSite: 12000, goneYou: 6000, goneMax: 26000, guardR: 1500, guardSee: 8000, wait: 90,
+  mslHull: 0.6, notice: 2600, closeShot: 2000, closeK: 0.5, breakT: 2.2, decoyLife: 4,
+  decoy: xp => xp >= 0.8 ? { n: 2, p: 0.55 } : xp >= 0.4 ? { n: 1, p: 0.3 } : { n: 0, p: 0 }, shareMin: 40, n: { raids: 0, lost: 0, saved: 0, share: 0, decoyed: 0 } };
+const _cl1 = new THREE.Vector3(), _cl2 = new THREE.Vector3(), _cl3 = new THREE.Vector3(), _clq = new THREE.Quaternion();
+const CL_NUM = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], clS = (n, w) => CL_NUM[n - 1] + ' ' + w + (n === 1 ? '' : 's');
+
+// ----- 1. raids -----
+// a hauler that can be stopped: down the lane and out of your sight, so nothing jumps in front of you
+function raidHauler() { return freighters.find(F => F.state === 'away') || freighters.find(F => (F.state === 'laneOut' || F.state === 'laneIn') && F.pos.distanceTo(S.pos) > 9000) || null; }
+// the raid clock has run out: hold the raid until there is a hauler to stop, CL.wait seconds at most
+function raidReady(dt) { if (raidHauler()) { raid.wait = 0; return true; } return (raid.wait = (raid.wait || 0) + dt) > CL.wait; }
+function raidPlan() { let r = Math.random(), n = 3; for (const [k, p] of CL.sizes) if ((r -= p) < 0) { n = k; break; }
+  const F = raidHauler(), ks = [1, 2, 3].filter(k => gates[k].position.distanceTo(S.pos) > 7000), k = ks.length ? ks[Math.floor(Math.random() * ks.length)] : 2, across = _cl1.crossVectors(LANE_D, new THREE.Vector3(0, 1, 0)).normalize();
+  const site = gates[k].position.clone().addScaledVector(across, Math.random() < 0.5 ? 700 : -700).addScaledVector(LANE_D, -900), deep = Math.random() < 0.5; let from;
+  if (deep) { const a = Math.random() * Math.PI * 2, up = _cl2.crossVectors(across, LANE_D).normalize(); from = site.clone().addScaledVector(across, Math.cos(a) * CL.fromD * 0.95).addScaledVector(up, Math.sin(a) * CL.fromD * 0.5).addScaledVector(LANE_D, CL.fromD * 0.5); from.sub(site).setLength(CL.fromD).add(site); }
+  else from = gates[k + 1].position.clone();
+  return { n, F, k, site, from, fromName: deep ? 'deep space' : 'gate ' + CL_NUM[k + 1] }; }
+function raidSet(R) { raid.plan = R; raid.rally = R.from; raid.F = R.F; raid.lost = 0; raid.back = 0; raid.wait = 0; raid.t0 = clockT; CL.n.raids++;
+  if (R.F) { const F = R.F; F.state = 'held'; F.t = 0; F.pos.copy(R.site); F.q.setFromUnitVectors(FWD, LANE_D.clone().negate()); F.vel.copy(LANE_D).multiplyScalar(-15); F.spd = 0; F.acc = 0; F.w.set(0, 0, 0); F.obj.visible = true; F.obj.position.copy(F.pos); F.obj.quaternion.copy(F.q); raidPods(F);
+    if (typeof navSet === 'function' && !NAV.cur) { navSet('ZEVULUN ' + F.num, () => F.pos, 1500); NAV.cur.raid = true; } }
+  log('RAID: ' + R.n + ' raiders from ' + R.fromName + ', ' + (R.F ? 'Zevulun ' + R.F.num + ' stopped off gate ' + CL_NUM[R.k] : 'no hauler in the lane') + ', ' + Math.round(R.site.distanceTo(S.pos) / 1000) + ' km from you'); }
+function raidWhere() { const R = raid.plan; if (!R) return 'near the lane'; const n = R.F ? R.F.pods.filter(p => p.on).length : 0;
+  return 'from ' + R.fromName + (R.F ? ', stripping cargo pods from Zevulun ' + R.F.num + ', stopped off gate ' + CL_NUM[R.k] + ', ' + n + ' of ' + CL.pods + ' pods still aboard' : ', hunting near gate ' + CL_NUM[R.k]) + '; the player has been asked to take this raid'; }
+function raidSay() { const R = raid.plan; aiLine('ctlA', R.F ? 'Shofar One, Shilo Control. ' + clS(R.n, 'raider').replace(/^./, c => c.toUpperCase()) + ' from ' + R.fromName + '. Zevulun seven ' + CL_NUM[R.F.num - 71] + ' is stopped off gate ' + CL_NUM[R.k] + '. Our alert pair must cover the station. The raid is yours.'
+  : 'All stations, Shilo Control. ' + clS(R.n, 'raider').replace(/^./, c => c.toUpperCase()) + ' from ' + R.fromName + ', near gate ' + CL_NUM[R.k] + '. Shofar One, the raid is yours.', true);
+  say('Raid: ' + clS(R.n, 'raider') + ' off gate ' + CL_NUM[R.k]); }
+// the stopped hauler: the same hull without its six upper pods, and the six hung on as boxes that can leave
+function raidPods(F) { const U = F.obj.userData; if (!F.bareHull) { F.bareHull = U.bare(); F.obj.add(F.bareHull); F.pods = U.pods.map(P => { const m = new Kit().add(P.col, bbox(6.6, 6.6, 12.4, 0.12)).build(); F.obj.add(m); return { m, p: P.p, on: true }; }); }
+  for (const P of F.pods) { P.on = true; P.by = null; F.obj.add(P.m); P.m.position.set(...P.p); P.m.rotation.set(0, 0, 0); P.m.scale.setScalar(1); P.m.visible = true; } U.hull.visible = false; F.bareHull.visible = true; F.stripped = true; }
+function raidWhole(F) { if (!F.stripped) return; F.stripped = false; F.obj.userData.hull.visible = true; F.bareHull.visible = false; for (const P of F.pods) { F.obj.add(P.m); P.m.visible = false; P.by = null; } }
+const clLive = e => !e.dead && !e.gone, clHeld = () => raid.active && raid.F && raid.F.state === 'held' ? raid.F : null;
+// a raider leaves the fight for good
+function clGone(e) { e.gone = true; e.obj.visible = false; const i = CONTACTS.indexOf(e.contact); if (i >= 0) CONTACTS.splice(i, 1); if (target === e.contact) target = null;
+  if (e.cargo) { e.cargo.m.visible = false; e.cargo = null; raid.lost++; log('RAID: ' + e.contact.name + ' got away with a pod'); } else log('RAID: ' + e.contact.name + ' ran, no cargo'); }
+function clRun(e) { e.st = 'flee'; e.tgt = null; e.fleeDir = e.obj.position.clone().sub(station.position).normalize().addScaledVector(_cl1.copy(e.obj.position).sub(raid.plan.site).normalize(), 0.4).normalize(); }
+// how many should be alongside: two, or one while a pair is all there is
+function clJobs() { const F = clHeld(), L = raid.list.filter(e => clLive(e) && e.st !== 'flee'), left = F ? F.pods.filter(p => p.on && !p.by).length : 0; let g = L.filter(e => e.job === 'grab').length; const want = L.length > 2 ? 2 : 1;
+  for (const e of L) if (g < want && e.job !== 'grab' && left > 0 && !(e.cmd && /player|fighters|regroup/.test(e.cmd.task))) { e.job = 'grab'; g++; }
+  if (!F || !(left > 0 || F.pods.some(p => p.by && p.on))) for (const e of L) if (!(clockT - (e.aggro ?? -99) < CL.scare)) clRun(e); }
+function clGrab(e, dt, F) { const P = e.obj.position; if (!e.pod || !e.pod.on) { e.pod = F.pods.find(p => p.on && !p.by); if (!e.pod) { e.job = 'guard'; return false; } e.pod.by = e; e.clamp = 0; }
+  const slot = _cl1.set(e.pod.p[0] * 1.2, e.pod.p[1] + 8.5, e.pod.p[2]).applyQuaternion(F.obj.quaternion).add(F.pos), to = _cl2.copy(slot).sub(P), d = to.length(); e.tgt = null; e.st = 'hunt'; e.calm = false;
+  if (d > CL.near) { flyFighter(e, dt, to.divideScalar(d).clone(), clamp(d * 0.35, 60, FIGHTER.max)); return true; }
+  const step = Math.min(d, clamp(d * 0.8, 1, 80) * dt); if (d > 1e-3) P.addScaledVector(to, step / d); P.addScaledVector(F.vel, dt); e.vel.copy(F.vel); e.spd = Math.max(40, e.spd - 90 * dt); e.w.set(0, 0, 0); e.obj.quaternion.slerp(F.obj.quaternion, 1 - Math.exp(-dt * 1.5));
+  if (d > 3) return true; e.clamp += dt; if (Math.random() < dt * 5) spark(_cl3.set(...e.pod.p).applyQuaternion(F.obj.quaternion).add(F.pos), 4, 14, 0xffd080, 0.5);   /* cutting the pod loose */
+  if (e.clamp >= CL.clampT) { const pod = e.pod; pod.on = false; pod.by = null; e.pod = null; e.cargo = pod; e.obj.add(pod.m); pod.m.position.set(0, -4.6, 1); pod.m.rotation.set(0, 0, 0); pod.m.scale.setScalar(0.8); clRun(e);
+    log('RAID: ' + e.contact.name + ' has a pod and is running, ' + Math.round(clockT - raid.t0) + ' s into the raid'); if (clockT - (raid.podSay ?? -99) > 12) { raid.podSay = clockT; aiLine(F.voice, 'Mayday, Zevulun seven ' + CL_NUM[F.num - 71] + '. They have a cargo pod and they are running with it.'); say(e.contact.name + ' is running with a cargo pod'); } }
+  return true; }
+function clDrop(e) { if (e.pod) { e.pod.by = null; e.pod = null; } e.clamp = 0; }
+// a raider in a raid: true when this module flew it this frame
+function clRaider(e, dt) { const F = clHeld(), P = e.obj.position; e.sh = Math.min(e.shMax, e.sh + dt * (clockT - e.lastHit > 6 ? e.shMax * 0.05 : 0));
+  if (e.st !== 'flee' && e.hl < e.hlMax * 0.25) clRun(e);
+  if (e.st === 'flee') { clDrop(e); e.calm = false; flyFighter(e, dt, raiderJink(e, dt, e.fleeDir || (clRun(e), e.fleeDir)), e.cargo ? CL.runSpd : FIGHTER.max); fighterAvoid(e, dt); const ds = P.distanceTo(raid.plan.site), dy = S.dead ? 1e9 : P.distanceTo(S.pos);
+    if ((ds > CL.goneSite && dy > CL.goneYou) || ds > CL.goneMax) clGone(e); return true; }
+  if (clockT - e.lastHit < 0.5) e.scare = clockT + CL.scare;
+  const scared = clockT < (e.scare || 0), ordered = e.cmd && !/haulers/.test(e.cmd.task);
+  if (e.job === 'grab' && F && !scared && !ordered) { if (clGrab(e, dt, F)) return true; } else clDrop(e);
+  // everyone else guards: fighters and you first, never the hauler; with nobody near, a wide circle round it
+  if (ordered) return false; if (e.tgt && (e.tgt.kind === 'freighter' || e.tgt.dead || e.tgt.down || e.tgt.gone || (e.tgt.isPlayer && S.dead))) e.tgt = null;
+  if (!e.tgt || clockT > (e.look || 0)) { e.look = clockT + 3; let bd = CL.guardSee, best = null; for (const x of enemiesOf(e)) { if (x.kind === 'freighter') continue; let d = x.obj.position.distanceTo(P); if (x.isPlayer && clockT - (e.aggro ?? -99) < 20) d *= 0.3; if (d < bd) { bd = d; best = x; } } e.tgt = best; if (best && (e.st === 'hunt' || e.st === 'patrol')) { e.st = 'attack'; e.t = 0; } }
+  if (e.tgt) { e.t = Math.max(e.t, -7); return false; }
+  const c = F ? F.pos : raid.plan.site, r = _cl1.copy(P).sub(c), d = r.length() || 1; e.st = 'hunt'; e.calm = false; r.divideScalar(d); const w = d > CL.guardR * 2 ? r.negate().clone() : _cl2.crossVectors(r, new THREE.Vector3(0, 1, 0)).normalize().addScaledVector(r, (CL.guardR - d) / CL.guardR).normalize().clone(); flyFighter(e, dt, w, d > 4000 ? FIGHTER.max : 220); return true; }
+{ const f = aiFighter; aiFighter = function (e, dt) { if (e.fac === 'mid' && clLive(e) && !e.drone && !e.down) { if (clEvade(e, dt)) return;
+      if (e.raider && raid.active && raid.list.includes(e) && e.obj.position.distanceTo(raid.plan.site) < CL.goneMax + 4000 && clRaider(e, dt)) { for (const gl of e.obj.userData.glows || []) gl.material.opacity = 0.5 + 0.5 * clamp(e.spd / FIGHTER.max, 0, 1); return; } }
+    return f.apply(this, arguments); }; }
+{ const f = updateRaid; updateRaid = function (dt) { const F = clHeld(); if (F && !paused && !SHOT) { F.pos.addScaledVector(F.vel, dt); if (Math.random() < dt * 1.5) spark(_cl1.set(0, 0, 68).applyQuaternion(F.obj.quaternion).add(F.pos), 5, 12, 0xff8a4a, 1.2); }
+    if (raid.active && !paused && !SHOT) clJobs(); f.apply(this, arguments); }; }
+{ const f = updateTraffic; updateTraffic = function (dt) { f.apply(this, arguments); for (const F of freighters) if (F.stripped && (F.state === 'docked' || F.state === 'away' || !F.obj.visible)) raidWhole(F); }; }   /* reloaded at the berth */
+// the raid is over: the hauler goes on its way, and you are paid for the pods that stayed
+function raidOver() { const R = raid.plan, F = raid.F; if (!R) return; if (NAV.cur && NAV.cur.raid) navClear('raid over'); if (F && F.state === 'held') { F.state = 'laneIn'; F.spd = 20; F.acc = 0; }
+  const fought = raid.list.some(e => (e.byPlayer || 0) > 0), dead = raid.list.filter(e => e.dead).length, risk = F ? Math.min(R.n, CL.pods) : 0, saved = F && F.state === 'laneIn' ? Math.max(0, risk - raid.lost) : 0; CL.n.lost += raid.lost; CL.n.saved += saved;
+  log('RAID: over in ' + Math.round(clockT - raid.t0) + ' s, ' + dead + ' of ' + R.n + ' raiders destroyed, ' + raid.lost + ' pods lost, ' + saved + ' saved' + (fought ? '' : ', you did not fight'));
+  if (F && fought && saved > 0) { shopCredit(saved * SHOP.pay.pod, clS(saved, 'cargo pod') + ' saved'); aiLine(F.voice, 'Shofar One, Zevulun seven ' + CL_NUM[F.num - 71] + '. ' + (raid.lost ? 'We lost ' + clS(raid.lost, 'pod') + ' and kept the rest.' : 'All our cargo is aboard.') + ' Thank you.'); }
+  else if (F && raid.lost) aiLine(F.voice, 'Shilo, Zevulun seven ' + CL_NUM[F.num - 71] + '. The raiders took ' + clS(raid.lost, 'pod') + '. We are under way again.');
+  raid.F = null; }
+
+// ----- 2. missiles -----
+// a missile hit on a raider: the shield goes, and 60% of a full hull with it. A second hit, or guns, finishes the job. Everything else keeps the CC rules.
+{ const f = hurt; hurt = function (e, dmg, by, at) { if (hurtSrc !== 'msl' || !e || e.fac !== 'mid' || e.kind !== 'fighter' || e.dead || e.simOut || e.sim) return f.apply(this, arguments);
+    const s = e.sh; e.sh = 0; const was = hurtCls; hurtCls = 'ram'; if (by === 'player') ARM.tally.out.ex++; try { f.call(this, e, e.hlMax * CL.mslHull, by, at); } finally { hurtCls = was; } if (!e.dead) armSurge(e, s, e.shMax); }; }
+// each raider with a missile on it: it sees the missile inside CL.notice, breaks across its path, and a regular or veteran drops a decoy, once per missile
+{ const f = updateHomers; updateHomers = function (dt) { for (const h of homers) { const e = h.tgt; if (!e || h.kind !== 'msl' || e.fac !== 'mid' || e.kind !== 'fighter' || !clLive(e) || e.drone || h.seen) continue; const to = _cl1.copy(h.p).sub(e.obj.position), d = to.length(); if (h.d0 == null) h.d0 = d; if (d > CL.notice) continue; h.seen = true;
+      const xp = raiderXp(e), D = CL.decoy(xp); if (e.decoys == null) e.decoys = D.n; if (xp < 0.4) continue;   /* a rookie never looks behind him */
+      const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5); to.normalize(); r.addScaledVector(to, -r.dot(to)).normalize(); e.evade = { dir: r, end: clockT + CL.breakT }; clDrop(e);
+      if (e.decoys > 0) { e.decoys--; const o = { obj: { position: e.obj.position.clone(), visible: true }, vel: e.vel.clone().multiplyScalar(0.4), r: 6, decoy: true, dead: false, from: e.contact ? e.contact.name : 'raider', end: clockT + CL.decoyLife }; CL_DEC.push(o); flash(o.obj.position, 14, 0xffe6b0, 1.4);
+        const p = D.p * (h.d0 < CL.closeShot ? CL.closeK : 1), took = Math.random() < p; if (took) { h.tgt = o; CL.n.decoyed++; } if (h.owner === 'player') { say(known(e.contact || { name: 'Raider' }).name + ' breaking, decoy out'); log('MISSILE: ' + o.from + ' broke and dropped a decoy, missile ' + (took ? 'took it' : 'stayed on')); } }
+      else if (h.owner === 'player') log('MISSILE: ' + (e.contact ? e.contact.name : 'raider') + ' broke, no decoy left'); }
+    for (let i = CL_DEC.length - 1; i >= 0; i--) { const o = CL_DEC[i]; if (o.dead || clockT > o.end) { o.dead = true; CL_DEC.splice(i, 1); continue; } o.obj.position.addScaledVector(o.vel, dt); if (Math.random() < dt * 25) spark(o.obj.position, 3, 16, 0xffe0a0, 0.6); }
+    f.apply(this, arguments); }; }
+const CL_DEC = [];
+function clEvade(e, dt) { const v = e.evade; if (!v) return false; if (clockT > v.end) { e.evade = null; return false; } e.calm = false; flyFighter(e, dt, v.dir, FIGHTER.max); fighterAvoid(e, dt); return true; }
+
+// ----- 4. pay -----
+// yours pay the full bounty (12_zzzzzzzzzzshop.js). A raider somebody else finishes pays you the part you did, and a pod on a dead raider goes back to the hauler.
+{ const f = kill; kill = function (e, by) { const was = !e.dead, r = f.apply(this, arguments); if (!was || e.fac !== 'mid') return r; clDrop(e);
+    if (e.cargo) { e.cargo.m.visible = false; e.cargo = null; raid.back = (raid.back || 0) + 1; log('RAID: pod recovered from ' + e.contact.name); }
+    if (by !== 'player' && e.raider && e.byPlayer > 0) { const n = Math.max(CL.shareMin, Math.round(SHOP.pay.raider * Math.min(1, e.byPlayer / (e.hlMax + e.shMax)) / 10) * 10); CL.n.share += n; SHOP.earned.bounty += n; shopCredit(n, 'share, ' + e.contact.name); } return r; }; }
+{ const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) { const N = CL.n; f('RAIDS: ' + N.raids + ' this flight, pods lost ' + N.lost + ', saved ' + N.saved + ', bounty shares ' + N.share + ' credits, missiles decoyed ' + N.decoyed); } return f(m); }; }
+if (Q.has('debug')) window.__cl = { CL, raid, plan: () => raidPlan() };
+
+// ===== 14_zzcm.js =====
+// ===== BUILD CL: SHOFAR TWO, VOICE AND CONTROLS (22 Dec 2026) =====
+// Tov, 22 Dec: "You should also look at controls, voice commends, and improving AI integration, especially re my wingman." His own priorities (design record): responsiveness, a competent wingman.
+//   1. TWO ACTS ON HIS OWN: he defends you when you are hit in formation, splits targets with you, goes for raiders that carry cargo, and fires his own missiles.
+//      "Hold fire" stops the first of these until you give a fighting order; "guns only" keeps his missiles on the rails.
+//   2. TWO TALKS FIRST: a raider on your tail, the raid when it starts, a runner with a pod, his own hull. At least CM.gap seconds apart.
+//   3. INSTANT ORDERS: 40 more phrases act with no AI wait, and a target can be "the one on my tail", "the runner", "the other one", "the one on the left".
+//   4. THE AI SEES MORE: every station's picture carries your own fight state and the last events, and a standing order is looked at again the moment something happens.
+//   5. COCKPIT VOICE: next target, the raider on me, the raid's place, a vector to any ship or gate, radar zoom, a status report.
+//   6. BUTTONS: tap A for the next hostile, tap B for Shofar Two (attack my target, cover me, rejoin). Holding A or B still does what it did.
+const CM = { gap: 9, hurtS: 5, defR: 4500, defS: 12, mslMin: 1500, mslMax: 5000, mslEvery: 14, mslNose: 0.34, far: 7000, tailR: 2500, avoid: 6000, sayT: -99, said: {}, ev: [], n: { def: 0, msl: 0, call: 0, btn: 0 } };
+const _cm1 = new THREE.Vector3(), _cm2 = new THREE.Vector3(), _cmq = new THREE.Quaternion();
+const cmNum = n => n >= 1 && n <= 9 ? CL_NUM[n - 1] : String(n);
+const cmKm = d => d < 950 ? Math.max(1, Math.round(d / 100)) * 100 + ' metres' : d < 9500 ? String(+(d / 1000).toFixed(1)).replace('.', ' point ') + (d < 1050 ? ' kilometre' : ' kilometres') : Math.round(d / 1000) + ' kilometres';
+// where a point sits from your seat: "two o'clock high"
+function cmClock(P) { const v = _cm1.copy(P).sub(S.pos).applyQuaternion(_cmq.copy(S.q).invert()), h = ((Math.round(Math.atan2(v.x, -v.z) / (Math.PI / 6)) + 12) % 12) || 12, el = Math.atan2(v.y, Math.hypot(v.x, v.z));
+  return ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][h - 1] + " o'clock" + (el > 0.35 ? ' high' : el < -0.35 ? ' low' : ''); }
+const cmBehind = P => _cm1.copy(P).sub(S.pos).normalize().dot(_cm2.set(0, 0, -1).applyQuaternion(S.q)) < -0.35;
+const cmFoes = () => pwHostiles(false);
+const cmMine = () => { const e = target && target.ent; return e && e.fac === 'mid' && !e.dead && !e.gone ? e : null; };
+
+// ----- which one do you mean -----
+{ const f = pwTarget; pwTarget = function (p) { const t = String(p || '').toLowerCase().trim(), H = cmFoes(), near = L => L.slice().sort((a, b) => a.obj.position.distanceTo(S.pos) - b.obj.position.distanceTo(S.pos))[0] || null;
+    if (t && H.length) { let L = null;
+      if (/\b(?:tail|six|behind me|chasing me|on me|shooting (?:at )?me|attacking me|hitting me)\b/.test(t)) L = near(H.filter(x => x.tgt && x.tgt.isPlayer && cmBehind(x.obj.position))) || near(H.filter(x => x.tgt && x.tgt.isPlayer)) || near(H.filter(x => cmBehind(x.obj.position)));
+      else if (/\b(?:runner|running|cargo|pods?|thief|carrying|carrier)\b/.test(t)) L = near(H.filter(x => x.cargo)) || near(H.filter(x => x.job === 'grab')) || near(H.filter(x => x.st === 'flee'));
+      else if (/\b(?:hauler|freighter|zevulun|stripping|alongside)\b/.test(t)) L = near(H.filter(x => x.job === 'grab')) || near(H.filter(x => x.raider));
+      else if (/\b(?:other|another|second)\b/.test(t)) L = near(H.filter(x => x !== cmMine() && x !== (PW.e && PW.e.tgt))) || near(H.filter(x => x !== cmMine()));
+      else if (/\b(?:left|right|high|low|top|bottom)\b/.test(t)) { const s = /left|low|bottom/.test(t) ? -1 : 1, ax = /left|right/.test(t) ? 'x' : 'y'; L = near(H.filter(x => _cm1.copy(x.obj.position).sub(S.pos).applyQuaternion(_cmq.copy(S.q).invert())[ax] * s > 0)); }
+      if (L) return L; }
+    return f(p); }; }
+
+// ----- orders that act at once -----
+Object.assign(PW_ACK, { guard_cargo: ['Two, on the cargo thieves.', 'Two, going for the hauler.'], split: ['Two, splitting. You take yours, I take mine.', 'Two, kibalti. Taking the other one.'], break_away: ['Two, breaking!', 'Two, breaking hard!'],
+  tight: ['Two, holding fire. On your wing.', 'Two, weapons tight.'], defend: ['Two, I see him. Coming in on {t}!', 'Hang on, One. I am on {t}.', 'Two, taking {t} off you.'], back: ['Two, you are clear. Back on your wing.', 'Two, rejoining. You are clean.'] });
+const CM_FIGHT = /^(?:cover|engage|free|missile|guard_cargo|split)$/, CM_SIDE = /^(?:ack|status|report|missile|guns_only|missiles_free|rad_in|rad_out|emcon_on|emcon_off|break_away|pend)$/;
+{ const f = pwOrder; pwOrder = function (o, tp, quiet) {
+    if (CM_FIGHT.test(o)) PW.tight = false; if (!CM_SIDE.test(o)) { PW.focus = null; PW.def = null; }
+    if (o === 'report') { if (!pwUp()) return false; const t = cmReport(); log('WINGMAN report: ' + t); if (!quiet) aiLine('wing', t, true); return true; }
+    if (o === 'tight') { const ok = f('join', '', true); if (ok) { PW.tight = true; log('WINGMAN: weapons tight, he will not defend you on his own'); if (!quiet) pwSay('tight'); } return ok; }
+    if (o === 'break_away') { if (!pwUp()) return false; const s = /left/.test(tp) ? -1 : /right/.test(tp) ? 1 : Math.random() < 0.5 ? -1 : 1; PW.brk = { end: clockT + 3, dir: new THREE.Vector3(s, 0.35, -0.25).normalize().applyQuaternion(PW.e.obj.quaternion) }; PW.locked = false; log('WINGMAN order: break ' + (s < 0 ? 'left' : 'right')); if (!quiet) pwSay('break_away'); return true; }
+    if (o === 'guard_cargo' || o === 'split') { if (!pwUp()) return f('cover', '', quiet); if (!cmFoes().length) { if (!quiet) pwSay('none'); return false; } const ok = f('free', '', true); if (ok) { PW.focus = o === 'split' ? 'split' : 'cargo'; log('WINGMAN: hunting ' + (o === 'split' ? 'raiders you are not on' : 'the raiders at the hauler')); if (!quiet) pwSay(o); } return ok; }
+    return f(o, tp, quiet); }; }
+const CM_FAST = [[/^(?:get|knock|shake|take|clear|pull) (?:this|that|him|them|these|those|it)(?: (?:guy|guys|one|raider|raiders|bandit|bandits))? off(?: of)?(?: me| my (?:tail|six|back))?$|^(?:defend|protect|save|cover) (?:me|my (?:six|tail|back))$|^(?:i need (?:some )?help|help|i am (?:hit|in trouble)|they are on me|he is on (?:me|my tail|my six))$/, 'cover'],
+  [/^break(?: away)?(?: (?:hard ))?(?: ?(left|right))?(?: now)?$|^evade$/, 'break_away'], [/^(?:weapons (?:hold|tight)|hold (?:your )?fire|cease fire|stop (?:shooting|firing|attacking)|do not (?:shoot|fire|engage))$/, 'tight'],
+  [/^(?:cover|protect|guard|defend|save|help|go (?:to|help)) (?:the )?(?:hauler|freighter|cargo(?: ship)?|zevulun)\b|^(?:stop|get|kill|chase|catch|engage|take|attack) (?:the )?(?:runners?|thief|thieves|cargo thieves|raiders? (?:on|at) the hauler)\b|^(?:get|stop|kill|engage) the one (?:with|carrying) (?:the |a )?(?:cargo|pod)|^save the (?:cargo|pods?)/, 'guard_cargo'],
+  [/^(?:split(?: up)?|split (?:them|targets)|pick your own(?: target)?|take (?:the )?(?:others?|other ones?|rest)|you take the (?:others?|other one|rest)|press(?: the)? attack|go get (?:them|one))$/, 'split'],
+  [/^(?:what do you (?:see|have)|what is (?:out )?there|how many(?: are there| raiders| bandits| hostiles)?|where are (?:they|the (?:raiders?|bandits?|hostiles?))|where is (?:the raid|he|the hauler)|picture|give me (?:a |the )?picture|sitrep|situation(?: report)?|report (?:contacts|threats|hostiles)|any(?: (?:hostiles|raiders|bandits|contacts|threats))|talk to me)$/, 'report'],
+  [/^(?:how many missiles(?: do you have| have you got)?(?: left)?|(?:what is your )?(?:fuel|weapons?|ammo|missile|hull)(?: state| status)?|are you (?:hit|damaged|ok|okay|all right|alright))$/, 'status'], [/^(?:stop jamming|jammer off|music off|regroup|follow me|with me|stay with me|on my wing|back to me|abort|never mind|cancel(?: that| my last)?|forget it|belay that)$/, 'join'],
+  [/^(?:go cold|radar silent|go silent|silent running|emcon)$/, 'emcon_on'], [/^(?:anchor(?: here)?|orbit(?: here| this point)|circle here)$/, 'hold']];
+{ const f = pwFast; pwFast = function (t, addressed) { if (addressed && t && !PW_REMARK.test(t)) { for (const [re, o] of CM_FAST) { const m = t.match(re); if (m && (o !== 'guard_cargo' || cmFoes().length)) return { o, tp: m[1] || '' }; }
+      // moves relative to where he already flies
+      const W = PW.slot || AI_TAC.wing, d = Math.hypot(W.right, W.back, W.up), b = (Math.atan2(W.right, -W.back) * 180 / Math.PI + 360) % 360, up = Math.abs(W.up) > 20 ? W.up : 0, st = (B, D, H) => ({ o: 'station', tp: pwMakeSlot(B, D, H) }); let m;
+      if (/^(?:switch|change|swap) sides?$|^(?:cross|go|move) (?:over|across)(?: to the other side)?$|^other (?:side|wing)$/.test(t)) return st(360 - b, d, up);
+      if ((m = t.match(/^(?:cross(?: over)?|move|go|slide|come)(?: over)? to (?:the |my )?(left|right|port|starboard)(?: side| wing)?$/))) return st(/left|port/.test(m[1]) ? 270 - (b > 100 && b < 260 ? 45 : 0) : 90 + (b > 100 && b < 260 ? 45 : 0), d, up);
+      if ((m = t.match(/^(?:fall|drop|move|slide) back(?: (?:by )?(\d+)(?: ?(?:m|meters?|metres?))?)?$/))) return st(180, Math.max(d, 60) + (+m[1] || 100), up);
+      if ((m = t.match(/^(?:go|move|stay|stack|get) (high|low|up|down|higher|lower)(?: (\d+)(?: ?(?:m|meters?|metres?))?)?$/))) return st(b, d, (/high|up/.test(m[1]) ? 1 : -1) * (+m[2] || Math.max(40, d * 0.3)));
+      if (/^(?:lead the way|go on ahead|go ahead of me|take point|get in front)$/.test(t)) return st(0, 300, 0); if (/^(?:scout|sweep|look|check) (?:up )?ahead(?: of me)?$/.test(t)) return st(0, 4000, 0);
+      if ((m = t.match(/^(?:you|two) (?:take|get|have|engage) (.+)$/))) return { o: 'engage', tp: m[1] }; }
+    return f(t, addressed); }; }
+// what he sees, in one breath
+function cmReport() { const H = cmFoes().filter(x => x.st !== 'flee' || x.cargo).sort((a, b) => a.obj.position.distanceTo(S.pos) - b.obj.position.distanceTo(S.pos)), near = H.filter(x => x.obj.position.distanceTo(S.pos) < 60000); if (!near.length) return 'Two, scope is clear.';
+  const x = near[0], on = near.filter(y => y.tgt && y.tgt.isPlayer).length, car = near.filter(y => y.cargo).length, grab = near.filter(y => y.job === 'grab' && !y.cargo).length;
+  return 'Two. ' + clS(near.length, 'raider').replace(/^./, c => c.toUpperCase()) + ', nearest ' + cmClock(x.obj.position) + ', ' + cmKm(x.obj.position.distanceTo(S.pos)) + '.' + (on ? ' ' + cmNum(on).replace(/^./, c => c.toUpperCase()) + ' on you.' : '') + (car ? ' ' + cmNum(car).replace(/^./, c => c.toUpperCase()) + ' running with cargo.' : grab ? ' ' + cmNum(grab).replace(/^./, c => c.toUpperCase()) + ' at the hauler.' : ''); }
+
+// ----- he flies his own fight -----
+function cmPick(e) { const P = e.obj.position, mine = cmMine(), cur = e.tgt && !e.tgt.dead && !e.tgt.gone && e.tgt.fac === 'mid' ? e.tgt : null; let best = null, bd = 1e12;
+  for (const x of cmFoes()) { let d = x.obj.position.distanceTo(P); if (x === mine) d += CM.avoid; if (x.st === 'flee' && !x.cargo) d += 15000; if (PW.focus === 'cargo') { if (x.cargo) d -= 30000; else if (x.job === 'grab') d -= 15000; } else if (x.cargo) d -= 3000; if (x.tgt && x.tgt.isPlayer) d -= 2000; if (x === cur) d -= 1500; if (d < bd) { bd = d; best = x; } } return best; }
+function cmMissile(e) { const T = e.tgt; if (!T || T.fac !== 'mid' || T.dead || T.gone || PW.gunsOnly || !(PW.msl > 0) || clockT < (PW.mslNext || 0) || T.drone || (typeof TAC !== 'undefined' && T.tac)) return; const to = _cm1.copy(T.obj.position).sub(e.obj.position), d = to.length(); if (d < CM.mslMin || d > CM.mslMax) return;
+  if (to.divideScalar(d).angleTo(_cm2.set(0, 0, -1).applyQuaternion(e.obj.quaternion)) > CM.mslNose || homers.some(h => h.tgt === T || (h.tgt && h.tgt.decoy))) return; PW.mslNext = clockT + CM.mslEvery; const was = PW.tgt; PW.tgt = T; try { if (pwOrder('missile', '')) CM.n.msl++; } finally { PW.tgt = was; } if (!PW.msl) setTimeout(() => cmCall('winch', 'Two, that was my last missile. Guns only.', 60), 2500); }
+{ const f = pwFly; pwFly = function (e, dt) { if (PW.brk) { if (clockT < PW.brk.end) { e.calm = false; flyFighter(e, dt, PW.brk.dir, FIGHTER.max); fighterAvoid(e, dt); return true; } PW.brk = null; }
+    if (S.docked || S.dead) { PW.def = null; return f(e, dt); }
+    // you are being hit while he sits on your wing: he goes for whoever is doing it, then comes back
+    if (PW.order === 'join' && !PW.anchor && !PW.route && !PW.tight && !PW.inbound) { const D = PW.def;
+      if (!D && clockT - S.hurtT < CM.hurtS && clockT > (PW.defNext || 0)) { const x = cmFoes().filter(y => y.st !== 'flee' && y.tgt && y.tgt.isPlayer && y.obj.position.distanceTo(S.pos) < CM.defR).sort((a, b) => a.obj.position.distanceTo(S.pos) - b.obj.position.distanceTo(S.pos))[0]; if (x) { PW.def = { x, end: clockT + CM.defS }; PW.locked = false; CM.n.def++; log('WINGMAN: defending you from ' + pwName(x)); if (clockT - (CM.said.def ?? -99) > 20) { CM.said.def = clockT; pwSay('defend', pwName(x)); } } }
+      if (PW.def) { const d = PW.def; if (clockT - S.hurtT < 1) d.end = clockT + CM.defS; if (d.x.dead || d.x.gone || d.x.st === 'flee' || clockT > d.end || e.obj.position.distanceTo(S.pos) > CM.defR * 1.6) { PW.def = null; PW.defNext = clockT + 3; e.tgt = null; e.st = 'patrol'; if (clockT - (CM.said.back ?? -99) > 20) { CM.said.back = clockT; pwSay('back'); } }
+        else { e.tgt = d.x; if (e.st === 'patrol') e.st = 'attack'; e.t = 0; cmMissile(e); return false; } } }
+    if (PW.order === 'free') { const x = cmPick(e); if (x) { const d = _cm1.copy(x.obj.position).sub(e.obj.position), L = d.length(); e.tgt = x; if (L > CM.far) { e.st = 'patrol'; e.calm = true; e.calmRate = 0.9; flyFighter(e, dt, d.divideScalar(L).clone(), AI_TAC.wing.maxSpd); fighterAvoid(e, dt); return true; } if (e.st === 'patrol') e.st = 'attack'; e.t = 0; cmMissile(e); return false; }
+      if (PW.focus) { PW.focus = null; log('WINGMAN: no raiders left, rejoining'); PW.order = 'join'; pwSay('back'); } }
+    const r = f(e, dt); if (!r && (PW.order === 'engage' || PW.order === 'cover')) cmMissile(e); return r; }; }
+
+// ----- he speaks first -----
+function cmCall(key, text, every) { if (!pwUp() || clockT - (CM.said[key] ?? -999) < every) return false; if (key !== 'tail' && (clockT - CM.sayT < CM.gap || radioQ.length > 2 || AI.talkBusy)) return false; CM.said[key] = CM.sayT = clockT; CM.n.call++; log('WINGMAN calls: ' + text); aiLine('wing', text, key === 'tail'); return true; }
+let cmT = 0; function cmWatch(dt) { if ((cmT -= dt) > 0) return; cmT = 0.5; if (!pwUp() || S.docked || S.dead || PW.inbound) return; const H = cmFoes(), e = PW.e;
+  const tail = H.find(x => x.tgt && x.tgt.isPlayer && x.st !== 'flee' && x.obj.position.distanceTo(S.pos) < CM.tailR && cmBehind(x.obj.position)); if (tail && cmCall('tail', 'One, break! Raider on your six, ' + cmKm(tail.obj.position.distanceTo(S.pos)) + '.', 25)) return;
+  if (raid.active && raid.plan && CM.raidT !== raid.t0 && clockT - raid.t0 > 6) { const d = raid.plan.site.distanceTo(S.pos); CM.raidT = raid.t0; if (d < 60000 && cmCall('raid', 'Two. ' + clS(raid.plan.n, 'raider').replace(/^./, c => c.toUpperCase()) + ' off gate ' + CL_NUM[raid.plan.k] + ', ' + cmClock(raid.plan.site) + ', ' + cmKm(d) + '. Your lead, One.', 30)) return; }
+  const run = H.find(x => x.cargo && x.obj.position.distanceTo(S.pos) < 20000); if (run && cmCall('run', 'Runner with a cargo pod, ' + cmClock(run.obj.position) + ', ' + cmKm(run.obj.position.distanceTo(S.pos)) + '.', 40)) return;
+  if (H.length && S.armor < 0.4 && cmCall('you', 'One, you are trailing smoke. Break off and I will cover you.', 90)) return;
+  const h = e.hl / e.hlMax; if (h < 0.5 && !CM.hullSaid) { if (cmCall('hull', 'Two is hit. Hull ' + Math.round(h * 10) * 10 + ' percent. Still with you.', 60)) CM.hullSaid = true; } else if (h > 0.9) CM.hullSaid = false; }
+{ const f = updateRaid; updateRaid = function (dt) { f.apply(this, arguments); if (!paused && !SHOT) guard('wingman calls', cmWatch, dt); }; }
+
+// ----- what every AI voice knows -----
+// The picture held no sign of the fight, so an answer could miss a kill made ten seconds before. These lines go to Shofar Two, the ships and both controllers.
+const CM_EV = /^(?:RAID: |MISSILE: |WINGMAN order: |WINGMAN: (?:defending|Shofar Two shot)|missile (?:hit|fired|missed|took)|missile kill|gun kill|YOU: |CREDITS: \+)/, CM_NOW = /^(?:RAID: |missile kill|gun kill|YOU: |WINGMAN: Shofar Two shot)/;
+{ const f = log; log = function (m) { const s = String(m); if (CM_EV.test(s)) { CM.ev.push([clockT, s.replace(/; balance.*/, '').slice(0, 130)]); if (CM.ev.length > 8) CM.ev.shift(); if (CM_NOW.test(s) && PW.plan) PW.plan.t = Math.min(PW.plan.t, 0.5); }   /* a standing order is looked at again at once */
+    if (m === 'session ended' || /^flight ended from the cockpit/.test(s)) f('WINGMAN TALLY: defended you ' + CM.n.def + ' times, ' + CM.n.msl + ' missiles on his own, ' + CM.n.call + ' calls, ' + CM.n.btn + ' button orders'); return f(m); }; }
+{ const f = aiState; aiState = function () { const t = (g, d = '') => { try { return g(); } catch (e) { return d; } }; return f() +
+    '\nPlayer in the fight: ' + t(() => 'shield ' + Math.round(S.shield * 100) + '%, armour ' + Math.round(S.armor * 100) + '%, ' + (S.msl ?? 0) + ' missiles, ' + (cmMine() ? 'attacking ' + pwName(cmMine()) : 'no hostile targeted') + ', ' + cmFoes().filter(x => x.tgt && x.tgt.isPlayer).length + ' raiders after him' + (clockT - S.hurtT < 6 ? ', being hit now' : ''), '?') +
+    (CM.ev.length ? '\nLast events: ' + CM.ev.map(([a, s]) => Math.round(clockT - a) + ' s ago ' + s).join(' | ') : ''); }; }
+
+// ----- 5. cockpit voice -----
+function cmVector(name) { const n = String(name).replace(/^the /, ''); let P = null, label = ''; if (/^(?:raid|raiders?|fight|hostiles?)$/.test(n)) { if (raid.active && raid.plan) { P = () => (clHeld() ? clHeld().pos : raid.plan ? raid.plan.site : S.pos); label = 'RAID'; } else { say('No raid on'); return; } }
+  else if (/^(?:hauler|freighter|cargo ship)$/.test(n) && clHeld()) { const F = clHeld(); P = () => F.pos; label = 'ZEVULUN ' + F.num; }
+  else if (/^(?:ew range|range setter)$/.test(n)) { navRange(); return; }
+  else { const c = pwPlace(pwShipFix(n)); if (c) { const o = c.obj; P = () => pwWP(o, _cm2).clone(); label = c.name.toUpperCase(); } }
+  if (!P) { say('Nothing called ' + n + ' to steer to'); return; } navSet(label, P, 1500); say('Vector to ' + label + ', ' + cmKm(P().distanceTo(S.pos))); }
+function cmTargetFoe(p, how) { const e = pwTarget(p); if (!e || !e.contact) { say('No ' + how + ' in sight'); return; } listSelect(e.contact, true); }
+function cmZoom(d) { const i = clamp(radarZ.i + d, 0, RSTEPS.length - 1); radarZ.mode = 'fixed'; radarZ.i = i; say('Radar range: ' + RSTEPS[i] / 1000 + ' km'); }
+function cmStatus() { say('Shield ' + Math.round(S.shield * 100) + '%. Armour ' + Math.round(S.armor * 100) + '%. Missiles ' + (S.msl ?? 0) + '. Boost ' + Math.round(S.boost * 100) + '%. ' + SALV.cr + ' credits.'); msgT = Math.max(msgT, 7); }
+VC_CMDS.push(['LIST', 'next target / previous target', /^(next|previous|other|another) (?:target|hostile|raider|bandit|enemy)$|^(?:target|track|select) (?:the )?(next|previous|other) (?:one|target|hostile|raider|bandit|enemy)$/, m => nextHostile((m[1] || m[2]) === 'previous' ? -1 : 1)],
+  ['LIST', 'target the raider on me / the runner', /^(?:target|track|select|find|lock|show me) (?:the )?(?:(?:raider|bandit|hostile|one|guy) )?(on me|on my tail|on my six|behind me|attacking me|shooting me|shooting at me|runner|with the cargo|with the pod|carrying the pod|at the hauler|on the left|on the right)$/, m => cmTargetFoe(m[1], 'raider like that')],
+  ['LIST', 'target the leader', /^(?:target|track|select|lock) (?:the )?(?:lead|leader|lead raider)$/, () => cmTargetFoe('lead', 'raider')],
+  ['LIST', 'target the hauler', /^(?:target|track|select|find) (?:the )?(?:hauler|freighter|cargo ship)$/, () => { const F = clHeld() || freighters.find(x => x.obj.visible), c = F && CONTACTS.find(x => x.F === F); if (c) listSelect(c, true); else say('No hauler in sight'); }],
+  ['DISPLAYS', 'zoom in / zoom out (radar)', /^(?:radar )?zoom (?:the )?(?:radar )?(in|out)(?: (?:the )?radar| on (?:the )?radar)?$/, m => cmZoom(m[1] === 'in' ? -1 : 1)],
+  ['DISPLAYS', 'status report (shield, armour, missiles)', /^(?:status|status report|damage report|ship status|damage|how am i doing|how many missiles(?: do i have)?(?: left)?|(?:what is |what s )?my (?:shield|shields|armor|armour|hull|status|boost)|shields?|missiles?)$/, () => cmStatus()],
+  ['FLIGHT', 'where is the raid', /^where(?: is| s)? (?:the )?(?:raid|raiders?|fight|hostiles?|bandits?)$|^where are (?:the )?(?:raiders?|bandits?|hostiles?)$/, () => { const x = pwTarget('near'); if (x) say('Nearest raider: ' + cmClock(x.obj.position) + ', ' + cmKm(x.obj.position.distanceTo(S.pos))); else say('No raid on'); }],
+  ['FLIGHT', 'vector to the raid / any ship / gate N', /^(?:vector|steer|navigate|take me|set (?:a )?course|course|mark|give me (?:a )?vector)(?: me)?(?: to| for)? (?:the )?(.+)$/, m => cmVector(m[1])],
+  ['LIST', 'distance to target', /^(?:distance|range|how far)(?: is it)?(?: to)? (?:my |the )?target$/, () => { if (!target) { say('No target'); return; } const P = pwWP(target.obj, new THREE.Vector3()); say(known(target).name + ': ' + cmClock(P) + ', ' + cmKm(P.distanceTo(S.pos))); }],
+  ['FLIGHT', 'cancel vector', /^(?:cancel|clear|drop|stop) (?:the )?(?:vector|course|navigation|marker)$/, () => navCancel()], ['FLIGHT', 'match speed', /^match (?:its |his |target )?speed$/, () => { if (S.match) say('Intercept on'); else toggleMatch(); }],
+  ['EW', 'jam everything', /^jam (?:everything|everyone|all|them all|all bands)$/, () => ewSet('barrage', null, 'voice')], ['EW', 'stop jamming', /^(?:stop|cease|quit) jam(?:ming|mer)?$/, () => ewSet('off', null, 'voice')], ['LIST', 'show everything', /^show (?:everything|everyone|me everything)$/, () => listAct({ tab: 0 })],
+  ['COMMS', 'request landing at Shilo / Yehoshua', /^request(?:ing)? (?:a )?(?:landing|docking|clearance)(?: clearance)? (?:at|on|to|with) (shilo|yehoshua)$/, m => { const c = m[1] === 'shilo' ? CONTACTS.find(x => x.obj === station) : CONTACTS.find(x => x.obj === yehoshua); listSelect(c, true); vgComm('docking'); }],
+  ['COMMS', 'say again (last radio call)', /^(?:say again|say that again|what did (?:he|they|she) say|repeat (?:that|the last (?:call|message)|last (?:call|message)))$/, () => { const l = CM.last; if (l) { radioQ.unshift(Object.assign({}, l)); say(l.who + ': ' + l.text); } else say('No radio call to repeat'); }]);
+{ const f = aiLine; aiLine = function (voice, text) { const r = f.apply(this, arguments); if (text) CM.last = { voice, who: AI_SPK[voice] || voice, text: String(text), tts: true }; return r; }; }
+{ const f = radioId; radioId = function (id) { const L = LINES[id]; if (L) CM.last = { id, voice: L.v, who: L.who, text: L.t }; return f.apply(this, arguments); }; }
+
+// ----- 6. buttons -----
+// the next hostile on your sensors: the one nearest your nose first, then outward; the ring starts again after 4 s or at the end
+const NH = { t: -99, seen: [] };
+function nextHostile(dir) { let rows = []; try { rows = tracks().filter(r => r.grp === 1).map(r => r.c); } catch (e) {} if (!rows.length) { say('No hostiles on your sensors'); sound.cue('vcmiss'); return; }
+  const fwd = _cm2.set(0, 0, -1).applyQuaternion(S.q).clone(), off = c => worldPos(c.obj, new THREE.Vector3()).sub(craft.position).normalize().angleTo(fwd); rows.sort((a, b) => off(a) - off(b));
+  if (clockT - NH.t > 4) NH.seen = target && rows.includes(target) ? [target] : []; NH.t = clockT; let c;
+  if (dir < 0 && NH.seen.length > 1) { NH.seen.pop(); c = NH.seen[NH.seen.length - 1]; if (!rows.includes(c)) c = rows[0]; } else { c = rows.find(x => !NH.seen.includes(x)); if (!c) { NH.seen = []; c = rows[0]; } NH.seen.push(c); } if (c === target) { say('Only one hostile: ' + known(c).name); return; } listSelect(c, true); }
+// one button for Shofar Two: attack what you have targeted, else cover you, else come back; not up yet, it calls him
+function twoButton(how) { if (typeof TOUR !== 'undefined' && TOUR.run) return; if (S.dead || paused) return; CM.n.btn++; let o; const mine = cmMine(); if (!pwUp()) o = 'join'; else if (PW.order === 'cover') o = 'join'; else if (mine && !(PW.order === 'engage' && PW.tgt === mine)) o = 'engage'; else if (cmFoes().some(x => x.obj.position.distanceTo(S.pos) < 15000) ) o = 'cover'; else o = 'join';
+  log('WINGMAN button (' + how + '): ' + o); say('Shofar Two: ' + { join: 'on my wing', engage: 'attack my target', cover: 'cover me' }[o]); sound.cue('squelchOn'); pwOrder(o, o === 'engage' ? 'my target' : ''); }
+addEventListener('keydown', e => { if (e.repeat || paused || (typeof comm !== 'undefined' && comm.open) || (typeof KB !== 'undefined' && KB.on)) return; if (e.code === 'Digit0') twoButton('0 key'); if (e.code === 'Period') nextHostile(1); if (e.code === 'Comma') nextHostile(-1); });
+GUIDE.push(['Next hostile', '. (comma goes back)', '', 'Tap A, hand off the panels'], ['Shofar Two', '0', 'Click left stick', 'Tap B: attack my target, cover me, rejoin']); GUIDE_PAGES[1][1].splice(4, 0, 'Next hostile', 'Shofar Two');
+if (Q.has('debug')) window.__cm = { CM, cmReport, cmClock, nextHostile, twoButton, cmPick };
+
 </script>
-<script>window.SHOFAR_SRC=[[77,"00_boot.js"],[145,"01_textures.js"],[211,"02_material.js"],[299,"03_sky.js"],[346,"04_planet.js"],[683,"04_planet_terrain.js"],[722,"05_geom.js"],[851,"06_fighters.js"],[1067,"06_fighters_x.js"],[1110,"07_capital.js"],[1261,"07_yehoshua.js"],[1403,"08_station.js"],[1511,"09_cockpit.js"],[1721,"10_world.js"],[1770,"10_world_life.js"],[2034,"10_world_life_crew.js"],[2146,"11_sim.js"],[2568,"11_tutor.js"],[2639,"11_war.js"],[2828,"11_war_fleet.js"],[2932,"11_wing.js"],[3048,"11_xbay.js"],[3183,"11_xbayshield.js"],[3218,"11_xdamage.js"],[3255,"11_xew.js"],[3422,"11_xew_train.js"],[3544,"11_xewbg.js"],[3606,"11_xinstr.js"],[3751,"11_xrange.js"],[3880,"11_xring.js"],[3940,"11_xyeh.js"],[4076,"11_xzmoonbase.js"],[4145,"12_displays.js"],[4534,"12_ew_panel.js"],[4635,"12_note.js"],[4671,"12_point.js"],[4730,"12_voice.js"],[4931,"12_xmic.js"],[4983,"12_xnav.js"],[5042,"12_xtrain.js"],[5087,"12_xtrain_brief.js"],[5191,"12_xtrain_tac.js"],[5393,"12_xvoice.js"],[5667,"12_xwhisper.js"],[5756,"12_xwhisper_wasm.js"],[5760,"12_zai.js"],[5991,"12_zbrief.js"],[6210,"12_zcrew.js"],[6655,"12_zcrew_route.js"],[6740,"12_zgun.js"],[6900,"12_zhf.js"],[7002,"12_zkokoro.js"],[7119,"12_znotes.js"],[7234,"12_zsig.js"],[7301,"12_zzclip.js"],[7321,"12_zzheat.js"],[7428,"12_zzlive.js"],[7469,"12_zzmic.js"],[7487,"12_zzradar.js"],[7586,"12_zzrange.js"],[7781,"12_zzsky.js"],[7790,"12_zztime.js"],[7815,"12_zzzmoondef.js"],[7868,"12_zzzzmitzpe.js"],[7979,"12_zzzzzcb.js"],[8035,"12_zzzzzzradio.js"],[8078,"12_zzzzzzzgrav.js"],[8147,"12_zzzzzzzzarm.js"],[8192,"12_zzzzzzzzzsalv.js"],[8314,"12_zzzzzzzzzzshop.js"],[8360,"12_zzzzzzzzzzzmini.js"],[8535,"13_audio.js"],[8679,"13_testcard.js"],[8859,"13_zdepth.js"],[8964,"14_main.js"],[9147,"14_zsave.js"],[9205,"14_zstart.js"],[9236,"14_ztour.js"],[9529,"14_zzck.js"]];</script>
+<script>window.SHOFAR_SRC=[[77,"00_boot.js"],[145,"01_textures.js"],[211,"02_material.js"],[299,"03_sky.js"],[346,"04_planet.js"],[683,"04_planet_terrain.js"],[722,"05_geom.js"],[851,"06_fighters.js"],[1067,"06_fighters_x.js"],[1110,"07_capital.js"],[1266,"07_yehoshua.js"],[1408,"08_station.js"],[1516,"09_cockpit.js"],[1726,"10_world.js"],[1775,"10_world_life.js"],[2039,"10_world_life_crew.js"],[2151,"11_sim.js"],[2574,"11_tutor.js"],[2645,"11_war.js"],[2837,"11_war_fleet.js"],[2942,"11_wing.js"],[3059,"11_xbay.js"],[3194,"11_xbayshield.js"],[3229,"11_xdamage.js"],[3266,"11_xew.js"],[3433,"11_xew_train.js"],[3555,"11_xewbg.js"],[3617,"11_xinstr.js"],[3762,"11_xrange.js"],[3891,"11_xring.js"],[3951,"11_xyeh.js"],[4087,"11_xzmoonbase.js"],[4156,"12_displays.js"],[4545,"12_ew_panel.js"],[4646,"12_note.js"],[4682,"12_point.js"],[4741,"12_voice.js"],[4942,"12_xmic.js"],[4994,"12_xnav.js"],[5053,"12_xtrain.js"],[5098,"12_xtrain_brief.js"],[5202,"12_xtrain_tac.js"],[5404,"12_xvoice.js"],[5678,"12_xwhisper.js"],[5767,"12_xwhisper_wasm.js"],[5771,"12_zai.js"],[6002,"12_zbrief.js"],[6221,"12_zcrew.js"],[6666,"12_zcrew_route.js"],[6751,"12_zgun.js"],[6911,"12_zhf.js"],[7013,"12_zkokoro.js"],[7130,"12_znotes.js"],[7245,"12_zsig.js"],[7312,"12_zzclip.js"],[7332,"12_zzheat.js"],[7439,"12_zzlive.js"],[7480,"12_zzmic.js"],[7498,"12_zzradar.js"],[7597,"12_zzrange.js"],[7792,"12_zzsky.js"],[7801,"12_zztime.js"],[7826,"12_zzzmoondef.js"],[7879,"12_zzzzmitzpe.js"],[7990,"12_zzzzzcb.js"],[8046,"12_zzzzzzradio.js"],[8089,"12_zzzzzzzgrav.js"],[8158,"12_zzzzzzzzarm.js"],[8203,"12_zzzzzzzzzsalv.js"],[8325,"12_zzzzzzzzzzshop.js"],[8371,"12_zzzzzzzzzzzmini.js"],[8546,"13_audio.js"],[8690,"13_testcard.js"],[8870,"13_zdepth.js"],[8975,"14_main.js"],[9159,"14_zsave.js"],[9217,"14_zstart.js"],[9248,"14_ztour.js"],[9541,"14_zzck.js"],[9621,"14_zzcl.js"],[9729,"14_zzcm.js"]];</script>
 </body></html>

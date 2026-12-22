@@ -8,7 +8,8 @@ const START = [
   { id: 'gate', name: 'Lane gate one', pos: [LANE_S.x - LANE_D.x * 1500, LANE_S.y - LANE_D.y * 1500 + 60, LANE_S.z - LANE_D.z * 1500], look: [LANE_S.x, LANE_S.y, LANE_S.z], thr: 0.5 },
   { id: 'gilad', name: 'Above Yerushalayim, lane end', pos: [LANE_E.x, LANE_E.y, LANE_E.z], look: [PC.x, PC.y, PC.z], thr: 0.4 } ];
 // VR resolution: the share of Link's requested picture size the game draws, per side. 0.75 since 7 Dec 2026: at 100% (4160 x 2096) the RTX 4060 drew about 30 frames a second.
-let vrRes = (() => { try { const v = +localStorage.getItem('shofarVRres'); return [1, 0.88, 0.75, 0.5].includes(v) ? v : 0.88; } catch (e) { return 0.88; } })();   /* BX: 88% matches the Quest 3S panel; the headset buffer at 100% holds 24% more pixels than the panel shows */
+let vrRes = (() => { try { if (!localStorage.getItem('shofarVR88')) { localStorage.setItem('shofarVR88', '1'); if (localStorage.getItem('shofarVRres') === '1') localStorage.removeItem('shofarVRres'); }   /* CL: a saved 100% goes to 88% once (CJ flew at 100% and a median of 28 fps); pick 100% again on the start page and it stays */
+  const v = +localStorage.getItem('shofarVRres'); return [1, 0.88, 0.75, 0.5].includes(v) ? v : 0.88; } catch (e) { return 0.88; } })();   /* BX: 88% matches the Quest 3S panel; the headset buffer at 100% holds 24% more pixels than the panel shows */
 let pitchInv = (() => { try { return localStorage.getItem('shofarInv') === '1'; } catch (e) { return false; } })();   /* INVERT PITCH, right stick only */
 let startId = (() => { try { return localStorage.getItem('shofarStart') || 'off'; } catch (e) { return 'off'; } })();
 function reset() { const st = START.find(s => s.id === startId) || START[0]; S.pos.set(...st.pos); const m = new THREE.Matrix4().lookAt(S.pos, new THREE.Vector3(...st.look), new THREE.Vector3(0, 1, 0));
@@ -92,7 +93,7 @@ function readPad() { const gp = navigator.getGamepads ? [...navigator.getGamepad
   const o = { pitch: dz(gp.axes[3]), roll: dz(gp.axes[2]), yaw: dz(gp.axes[0]), thrD: -dz(gp.axes[1]), boost: (gp.buttons[6]?.value || 0) > 0.5, fire: (gp.buttons[7]?.value || 0) > 0.5 };
   const edge = i => { const p = b(i), was = readPad['b' + i]; readPad['b' + i] = p; return p && !was; };
   if (edge(0)) { if (comm.open) commSend(comm.sel); else pickTarget(null); } if (edge(1)) toggleCruise(); if (edge(3)) toggleMatch();
-  if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide(); if (edge(5)) fireMissile(); if (edge(4)) stepRearCam(); if (edge(11)) stepRadarRange(); if (edge(9)) nextFriendly();
+  if (edge(2)) { if (comm.open) commNext(); else openComm(true); } if (edge(8)) toggleGuide(); if (edge(5)) fireMissile(); if (edge(4)) stepRearCam(); if (edge(11)) stepRadarRange(); if (edge(9)) nextFriendly(); if (edge(10)) twoButton('left stick click');
   if (edge(12)) toggleList(); if (edge(13)) toggleCaps(); if (edge(14)) toggleEmcon(); if (edge(15)) toggleJam(); return o; }
 // VR: grip-and-move stick and throttle as in the SPAD
 const grab = { stick: null, thr: null }; let seatYaw = 0; const lastBtn = {}; let grips = [], ctrls = [];
@@ -113,9 +114,9 @@ function readXR(dt) { const ses = renderer.xr.getSession(); if (!ses) return nul
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.stick) grab.stick = p; out.pitch += clamp(-(p.z - grab.stick.z) / 0.08, -1, 1) * -1; out.yaw += clamp((p.x - grab.stick.x) / 0.08, -1, 1); } else grab.stick = null;
       if (edge(3)) fireMissile(); out.fire = !!pressed(0);   /* the trigger always fires: panels take A (8 Dec 2026) */   /* the trigger fires, unless the hand is pointed at a panel; comms options are sent by touch */
       if (pressed(4)) { if (aHold.t0 == null) { aHold.t0 = performance.now(); aHold.fired = false; aHold.panel = !!pt; } else if (!aHold.fired && !aHold.panel && performance.now() - aHold.t0 > 1500) { aHold.fired = true; recenter(); say('Seat recentred'); } }   /* a hold that starts on a panel never recentres */
-      else aHold.t0 = null;   /* A: hold to recentre the seat. Targeting moved to touch (list rows and plot symbols) on 7 Dec 2026. */
+      else { if (aHold.t0 != null && !aHold.panel && !aHold.fired && performance.now() - aHold.t0 < 400) nextHostile(1); aHold.t0 = null; }   /* CL: a tap of A picks the next hostile (14_zzcm.js). A: hold to recentre the seat. Targeting moved to touch (list rows and plot symbols) on 7 Dec 2026. */
       if (pressed(5)) { if (bHold.t0 == null) { bHold.t0 = performance.now(); bHold.fired = false; } else if (!bHold.fired && performance.now() - bHold.t0 > 2000) { bHold.fired = true; openComm(false); reset(); say('Restarted'); } }
-      else bHold.t0 = null; }   /* B: hold to restart. Comms moved to the COMMS button and touch. */
+      else { if (bHold.t0 != null && !bHold.fired && performance.now() - bHold.t0 < 400) twoButton('B'); bHold.t0 = null; } }   /* CL: a tap of B gives Shofar Two his next order (14_zzcm.js). B: hold to restart. Comms moved to the COMMS button and touch. */
     if (h === 'left') { out.roll += dz(sx); out.thrD += -dz(sy); out.boost = !!pressed(0) && !pt;
       if (pressed(1) && grip) { const p = handInCraft(grip); if (!grab.thr) grab.thr = { p, t0: S.thr }; out.thrAbs = clamp(grab.thr.t0 - (p.z - grab.thr.p.z) / 0.12, 0, 1); } else grab.thr = null;
       if (edge(3)) toggleCruise();

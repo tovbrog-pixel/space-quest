@@ -6,7 +6,8 @@
 //   Magen 1-2 sit on alert in Shilo's fighter bay and scramble when a raid is called.
 //   Nevel 1-2 (Yehoshua) and Tof 1-2 (Yoav) patrol near their ships, recover, rest and launch again.
 //   Dror 7 is a single ship on a training run: it does not look for a fight and turns for home when raiders come near.
-const WING = { list: [], homes: [], ready: false, R: 1800, LEG: 40000, CAP: 190, OUT: 210 };
+const WING = { list: [], homes: [], ready: false, R: 1800, LEG: 40000, CAP: 190, OUT: 210,
+  alertReach: 9000, raidReach: 14000 }   /* CL (Tov, 22 Dec): the alert pair covers Shilo and the gate patrol keeps to its own ground, so a raid elsewhere is the player's. Until CK: 30000 and 26000, and the fleet beat 8 raids of 8 with the player not firing */;
 const _wga = new THREE.Vector3(), _wgb = new THREE.Vector3(), _wgc = new THREE.Vector3(), _wgd = new THREE.Vector3(), _wgq = new THREE.Quaternion(), _wUp = new THREE.Vector3(0, 1, 0);
 // racetrack geometry: centre c, axis a (unit, level), side b. s is distance along the track, 0 at the start of the outbound leg.
 function trackAt(F, s, out, tan) { const L = F.leg, R = WING.R, arc = Math.PI * R, P = 2 * L + 2 * arc; s = ((s % P) + P) % P; const a = F.a, b = F.b, c = F.c;
@@ -59,7 +60,7 @@ function wingInit() { WING.ready = true; const gate = gates[2].position, toGate 
   // the alert pair: the two fighters parked in the bay, flown off their pads when a raid is called
   { const m = BAY.parked.map((g, i) => { world.attach(g); const contact = { name: 'Magen ' + (i + 1), he: 'מגן', cls: 'Gidon fighter, 14 m', sq: { code: String(2071 + i), call: 'MAGEN ' + (i + 1), type: 'Fighter', fac: 'Israelite' }, obj: g, kind: 'F', emit: 0.25, sweep: 2.3, r: 9, plan: 'fighter' };
       CONTACTS.push(contact); return (contact.ent = makeFighter(g, 'isr', { contact, spd: 0 })); });
-    const M = makeFlight({ name: 'Magen', lead: m[0], wing: m[1], c: capC, axis: across, home: bayHome, alert: true, note: 'Alert pair', onLaunch: () => radioId('f_scramble') }); flightDown(M, 0); WING.alert = M; }
+    const M = makeFlight({ name: 'Magen', lead: m[0], wing: m[1], c: station.position.clone().addScaledVector(toGate, 5000).add(new THREE.Vector3(0, 900, 0)), leg: 7000, axis: across, home: bayHome, alert: true, note: 'Alert pair', onLaunch: () => aiLine('ctlA', 'Magen flight, Shilo Control. Scramble, scramble. Cover the station.') }); flightDown(M, 0); WING.alert = M; }
   // the warships' own flights: a racetrack 4 km off the ship, then recover, rest and launch again
   for (const [ship, call, frac, vul] of [[yehoshua, 'Nevel', 0.1, 560], [yoav, 'Tof', 0.6, 820]]) { const f = FLIGHTS.filter(x => x.ship === ship).map(x => x.contact.ent), ax = new THREE.Vector3(1, 0, 0).applyQuaternion(ship.quaternion);
     const sh = shipHome(ship, ship === yoav ? 1 : -1); WING.homes.push(sh);
@@ -72,8 +73,8 @@ function wingNote(c) { const F = c.wing, e = c.ent, own = F.lead === e ? 'lead' 
   const ph = e.st !== 'patrol' && e.tgt ? 'Engaged' : F.phase === 'out' ? 'Outbound to station' : F.phase === 'cap' ? (F.alert ? 'Scrambled' : 'On station') : F.phase === 'rtb' ? 'Returning to base' : 'On alert in the bay';
   return F.note + (F.single ? '' : ', ' + own) + '. ' + ph; }
 // how far a flight member will go for a fight; 0 means it will not pick one
-function flightReach(e) { const F = e.flt; if (!wingUp(e)) return 0; if (F.single) return clockT - e.lastHit < 12 ? 2500 : 0; if (F.phase === 'rtb') return clockT - e.lastHit < 12 ? 3000 : 0; if (clockT < (F.recallT || 0)) return 0; if (F.alert) return 30000;
-  return F.partner ? (raid.active ? 26000 : 9000) : 5000; }   // the gate patrol is vectored onto a raid; a ship's flight fights only what comes to it
+function flightReach(e) { const F = e.flt; if (!wingUp(e)) return 0; if (F.single) return clockT - e.lastHit < 12 ? 2500 : 0; if (F.phase === 'rtb') return clockT - e.lastHit < 12 ? 3000 : 0; if (clockT < (F.recallT || 0)) return 0; if (F.alert) return WING.alertReach;
+  return F.partner ? (raid.active ? WING.raidReach : 9000) : 5000; }   // the gate patrol is vectored onto a raid; a ship's flight fights only what comes to it
 // the wingman's target: whoever is attacking his lead; failing that, his lead's target once it is close
 function wingTarget(e, list) { const L = e.flt.lead; let best = null, bd = 1e9; for (const x of list) if (x.tgt === L) { const d = x.obj.position.distanceTo(e.obj.position); if (d < bd) { bd = d; best = x; } }
   if (!best && L.tgt && !L.tgt.dead && L.st !== 'patrol' && L.tgt.obj.position.distanceTo(e.obj.position) < 2200) best = L.tgt; return best; }
@@ -84,7 +85,7 @@ function flightSteer(e, dt) { const F = e.flt, P = e.obj.position, L = F.lead; e
     const to = _wgc.copy(slot).sub(P), d = to.length(), along = to.dot(tf), want = new THREE.Vector3(); e.calmRate = fight ? 0.9 : 0.45; e.noAvoid = L.noAvoid;
     if (d > 500) want.copy(to).normalize(); else { want.copy(to).addScaledVector(tf, -along).multiplyScalar(1 / 140); if (want.length() > 0.6) want.setLength(0.6); want.add(tf).normalize(); }
     return { want, spd: clamp(L.spd + clamp(along * 0.4, -60, 110), 60, FIGHTER.max), calm: !fight }; }
-  if (F.phase === 'out') { if (F.alert && raid.active) { const r = raid.list.find(x => !x.dead && !x.gone); if (r) return { want: _wga.copy(r.obj.position).sub(P).normalize().clone(), spd: FIGHTER.max, calm: true }; }
+  if (F.phase === 'out') { if (F.alert && raid.active) { const r = raid.list.find(x => !x.dead && !x.gone && x.obj.position.distanceTo(station.position) < WING.alertReach); if (r) return { want: _wga.copy(r.obj.position).sub(P).normalize().clone(), spd: FIGHTER.max, calm: true }; }
     if (clockT < (e.launchT || 0) + 14) { e.noAvoid = true; return { want: F.home.out(_wga).clone().sub(P).normalize(), spd: 150, calm: true }; }   // straight out of the door first
     if (F.ferry) { F.home = F.ferry; F.ferry = null; F.phase = 'rtb'; return { want: F.home.out(_wga).clone().sub(P).normalize(), spd: WING.OUT, calm: true }; }   // a ferry run: straight to the other deck
     const entry = trackAt(F, 0, _wga); if (P.distanceTo(entry) < 1500) { F.phase = 'cap'; F.vulT = F.vul; e.s = 0; if (F.partner && F.partner.phase === 'cap' && F.onRelief) F.onRelief(); }

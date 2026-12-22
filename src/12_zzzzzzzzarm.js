@@ -37,7 +37,7 @@ function armSurged(who) { return ARM.on && (who.surgeT || 0) > clockT; }
     else if (ARM.base) { RDR_K.range = ARM.base.range; RADIO_FX.hiss = ARM.base.hiss; RADIO_FX.crackle = ARM.base.crackle; ARM.base = null; if (!S.dead) { say('Shield steady. Radar, jammer and radio back.'); log('SHIELD: surge over'); } } }; }
 // the status screen: a SURGE flag beside the shield bar while it lasts
 { const f = drawHud; drawHud = function () { guard('hud', f); if (!armSurged(S) || S.dead) return; const g = hudG; g.save(); g.textAlign = 'center'; g.font = '700 24px Oxanium, sans-serif'; g.fillStyle = (clockT * 3 % 1) < 0.6 ? '#ff6b5a' : '#7a2018';
-    g.fillText('SHIELD SURGE  RADAR / JAM / RADIO WEAK  ' + Math.ceil(S.surgeT - clockT) + ' s', 512, 236); g.restore(); hudT.needsUpdate = true; }; }
+    g.fillText('SHIELD SURGE  RADAR / JAM / RADIO WEAK  ' + Math.ceil(S.surgeT - clockT) + ' s', 512, 112);   /* CL: its own line above the missile warning; at 236 it printed over the target's name */ g.restore(); hudT.needsUpdate = true; }; }
 { const f = log; log = function (m) { if (m === 'session ended' || /^flight ended from the cockpit/.test(String(m))) { const T = ARM.tally, r = v => Math.round(v);
     f('ARMOUR: hits on you: ' + ['en', 'ki', 'ex', 'th'].map(k => ARM.names[k] + ' ' + T[k].n + ' (shield took ' + r(T[k].sh) + ', armour ' + r(T[k].hl) + ')').join(', ') + '; your hits: ' + ['en', 'ki', 'ex'].map(k => ARM.names[k] + ' ' + T.out[k]).join(', ') + '; shield surges: yours ' + T.surges + ', enemy ' + T.foeSurges); } return f(m); }; }
 if (Q.has('debug')) window.__arm = { ARM, armSplit, set: c => { hurtCls = c; } };

@@ -2,7 +2,8 @@
 // Everything that can be shot is an entity: { obj, fac: 'isr' | 'mid', kind, sh, shMax, hl, hlMax, r, ... }. The player is S.
 // Positions are world coordinates (the world group is shifted by -S.pos), so bolts live in the world group too.
 // gun: the player's guns, faster than the AI lasers since 7 Dec 2026 (1600 m/s, 3.5 km reach) and lighter per shot, so a raider takes 5 to 10 s of good shooting
-const BOLT = { gun: { speed: 1600, life: 2.2, dmg: 45, len: 26, col: 0x7fd4ff, cls: 'en' }, laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff, cls: 'en' }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a, cls: 'ki' } };   /* CC: cls is the damage class, energy or kinetic (12_zzzzzzzzarm.js) */
+const BOLT = { gun: { speed: 1600, life: 2.2, dmg: 45, len: 26, col: 0x7fd4ff, cls: 'en' }, laser: { speed: 1100, life: 2.2, dmg: 60, len: 22, col: 0x7fd4ff, cls: 'en' }, tracer: { speed: 760, life: 2.6, dmg: 24, len: 10, col: 0xffb35a, cls: 'ki' },
+  pulse: { speed: 900, life: 2.4, dmg: 34, len: 16, col: 0xff5a9a, cls: 'en' } };   /* pulse (CL): the energy gun one raider in three carries. CC: cls is the damage class, energy or kinetic (12_zzzzzzzzarm.js) */
 const bolts = []; const boltMesh = {};
 const boltHalo = {};
 function boltKind(k) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(BOLT[k].col).multiplyScalar(5), toneMapped: false }), 400);
@@ -87,15 +88,17 @@ function eject() { const why = S.lastHurt && clockT - S.lastHurt.t < 2 ? S.lastH
   radioQ.length = 0; radioId('w_eject'); S.spd = 0; S.vel.multiplyScalar(0.1); S.thr = 0; }
 // ----- raids -----
 const raid = { next: 75, active: false, list: [], called: false };
-function spawnRaid() { const g = gates[2].position, n = 3; raid.active = true; raid.fleeCalled = false; raid.list = []; raidCalls(); scrambleAlert(); listRaid(true);
-  for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = g.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3000, (Math.random() - 0.5) * 1200, (Math.random() - 0.5) * 3000));
-    o.position.copy(p); o.lookAt(station.position); o.rotateY(Math.PI);
-    const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
-    CONTACTS.push(c); const e = makeFighter(o, 'mid', { contact: c, spd: 240, st: 'hunt' }); c.ent = e; raid.list.push(e); } }
-function raidCalls() { radioQ.length = 0; radioId('w_raid'); setTimeout(() => radioId('w_kinor'), 200); }
+// CL (Tov, 22 Dec: "Combat fixes"): raidPlan() in 14_zzcl.js picks how many raiders come, from where, and which hauler they stop. Until CK it was always three raiders at gate three.
+function spawnRaid() { const R = raidPlan(), n = R.n; raid.active = true; raid.fleeCalled = false; raid.list = []; raidSet(R); raidCalls(); scrambleAlert(); listRaid(true);
+  const off = Math.floor(Math.random() * 3);   /* which of each three raiders carries the energy gun */
+  for (let i = 0; i < n; i++) { const o = buildOrev(); world.add(o); const p = R.from.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2000, (Math.random() - 0.5) * 900, (Math.random() - 0.5) * 2000)), en = (i + off) % 3 === 0;
+    o.position.copy(p); o.lookAt(R.site); o.rotateY(Math.PI);
+    const c = { name: 'Orev ' + (i + 1), he: 'עורב', cls: en ? 'Midianite raider with energy guns, 12 m' : 'Midianite raider, 12 m', obj: o, kind: 'F', emit: 0.35, sweep: 1.8 + i * 0.3, r: 7, plan: 'fighter', sq: { mode: 'silent', code: '', call: 'OREV', type: 'Raider', fac: 'Midian' } };
+    CONTACTS.push(c); const e = makeFighter(o, 'mid', { contact: c, spd: 240, st: 'hunt', en, raider: true }); c.ent = e; raid.list.push(e); } }
+function raidCalls() { radioQ.length = 0; raidSay(); }   /* the recorded lines all said "gate three"; 14_zzcl.js names the place */
 function updateRaid(dt) { if (paused || SHOT) return;
-  if (!raid.active) { if (!TUT.on) raid.next -= dt; if (raid.next <= 0) spawnRaid(); return; }
-  if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; listRaid(false); radioId('w_clear');
+  if (!raid.active) { if (!TUT.on) raid.next -= dt; if (raid.next <= 0 && raidReady(dt)) spawnRaid(); return; }
+  if (raid.list.every(e => e.dead || e.gone)) { raid.active = false; raid.next = 150 + Math.random() * 120; listRaid(false); radioId('w_clear'); raidOver();
     raid.list.forEach(e => world.remove(e.obj)); for (let i = ENTS.length - 1; i >= 0; i--) if (raid.list.includes(ENTS[i])) ENTS.splice(i, 1); } }   /* only this raid's own ships: clearing every Midianite here used to drop the Zevach from play, so nothing could hit her */
 // ----- AI brain -----
 const _ap = new THREE.Vector3(), _ad = new THREE.Vector3();
@@ -121,7 +124,7 @@ function aiFighter(e, dt) {
   else if (e.st === 'patrol' || !e.tgt) { const LP = e.loop || LOOP; e.wp = e.wp || 0; if (P.distanceTo(LP[e.wp]) < 400) e.wp = (e.wp + 1) % 8; want = _ad.copy(LP[e.wp]).sub(P).normalize().clone(); spd = 190; }
   else if (e.st === 'break') { want = e.breakDir; spd = FIGHTER.max; if (e.t < -2.6) { e.st = 'attack'; e.t = 0; } }
   else { // attack: lead the target, fire in bursts when the nose is on
-    const T = e.tgt, tp = T.obj.position, d = tp.distanceTo(P), B = BOLT[e.fac === 'mid' ? 'tracer' : 'laser'], tof = d / B.speed;
+    const T = e.tgt, tp = T.obj.position, d = tp.distanceTo(P), gunK = e.fac === 'mid' ? (e.en ? 'pulse' : 'tracer') : 'laser', B = BOLT[gunK], tof = d / B.speed;
     _ap.copy(tp).addScaledVector(T.vel || new THREE.Vector3(), tof).sub(e.vel.clone().multiplyScalar(tof)); want = _ad.copy(_ap).sub(P).normalize().clone();
     spd = d > 1800 ? FIGHTER.max : clamp(((T.vel && T.vel.length()) || 0) + 60, 140, FIGHTER.max);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(e.obj.quaternion), off = Math.acos(clamp(f.dot(want), -1, 1));
@@ -131,7 +134,7 @@ function aiFighter(e, dt) {
       const m = e.fac === 'mid' ? [e.gun ? 0.45 : -0.45, -0.25, -6.8] : [e.gun ? 3.35 : -3.35, -0.6, -2.6];
       const p = new THREE.Vector3(...m).applyQuaternion(e.obj.quaternion).add(P), err = (e.fac === 'mid' ? 0.016 : 0.01) * ewAimErr(e);   /* ewAimErr: your jamming on its fire-control band (11_xew.js); 1 when not jammed */
       const dir = want.clone().add(new THREE.Vector3((Math.random() - 0.5) * err, (Math.random() - 0.5) * err, (Math.random() - 0.5) * err)).normalize();
-      shoot(e.fac === 'mid' ? 'tracer' : 'laser', p, dir, e.vel, e); sound.cue(e.fac === 'mid' ? 'tracer' : 'laser', p); }
+      shoot(gunK, p, dir, e.vel, e); sound.cue(gunK === 'tracer' ? 'tracer' : 'laser', p); }
       if (e.burst <= 0) e.fireT = 0.5 + Math.random() * 0.5; }
     if (d < 260 || (clockT - e.lastHit < 0.6 && Math.random() < dt * 2)) { e.st = 'break'; e.t = 0; const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
       e.breakDir = r.addScaledVector(want, -r.dot(want)).normalize().addScaledVector(want, 0.3).normalize(); } }

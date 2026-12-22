@@ -128,22 +128,27 @@ function buildCapital(type, L, name, num) {
   return grp;
 }
 function buildFreighter(seed) {
-  SEED = seed * 31 + 7; const k = new Kit(), grp = new THREE.Group(), L = 130;
+  const k = new Kit(), grp = new THREE.Group(), L = 130;
+  /* CL: six pods on the upper deck are the ones raiders can strip. The hull is drawn whole until a raid stops this hauler; then raidPods() (14_zzcl.js) swaps in the
+     same hull without those six and hangs them on as separate boxes */
+  const podAt = (x, y, z) => y === 7 && z > -12 && z < 20, pods = [], fill = (k, bare) => { SEED = seed * 31 + 7;
   k.add('frt', bbox(5, 5, 96, 0.4), [0, 0, 6]); k.add('frt', bbox(7, 2, 96, 0.3), [0, -4.5, 6]);       // spine
   const cm = ['frtRed', 'frtYel', 'frtBlu', 'frt'];
-  for (let z = -36; z <= 48; z += 13) for (const [x, y] of [[-7, 0], [7, 0], [-7, 7], [7, 7], [0, 9]]) if (rnd() > 0.15) k.add(cm[(rnd() * 4) | 0], bbox(6.6, 6.6, 12.4, 0.12), [x, y, z]);
+  for (let z = -36; z <= 48; z += 13) for (const [x, y] of [[-7, 0], [7, 0], [-7, 7], [7, 7], [0, 9]]) { const on = rnd() > 0.15, pod = podAt(x, y, z); if (!on && !pod) continue; const col = cm[on ? (rnd() * 4) | 0 : (z + 40) & 3];
+    if (pod && !bare) pods.push({ col, p: [x, y, z] }); if (!(pod && bare)) k.add(col, bbox(6.6, 6.6, 12.4, 0.12), [x, y, z]); }
   k.add('frt', bbox(16, 12, 20, 1.2), [0, 2, -56]); k.add('frt', bbox(10, 6, 8, 0.8), [0, 9, -60]);   // command module
   k.add('hazard', box(16.2, 1.2, 20.2), [0, -3.8, -56]);
   k.add('frt', bbox(22, 14, 14, 1.2), [0, 0, 60]);
-  const glows = [];
-  for (const x of [-6, 0, 6]) { k.add('nozzle', cylZ(2.4, 3.1, 6, 20, true), [x, 0, 70]); const d = new THREE.Mesh(new THREE.CircleGeometry(2.3, 20), emissive(0xffb070, 1.8)); d.position.set(x, 0, 73); grp.add(d);
+  for (const x of [-6, 0, 6]) k.add('nozzle', cylZ(2.4, 3.1, 6, 20, true), [x, 0, 70]);
+  for (const s of [-1, 1]) k.add('frt', box(0.6, 18, 10), [s * 12, 0, 58]); return k; };
+  fill(k, false); const glows = [];
+  for (const x of [-6, 0, 6]) { const d = new THREE.Mesh(new THREE.CircleGeometry(2.3, 20), emissive(0xffb070, 1.8)); d.position.set(x, 0, 73); grp.add(d);
     glows.push(glow(0xff9a50, 14, [x, 0, 74], grp, 0.85)); }
-  for (const s of [-1, 1]) k.add('frt', box(0.6, 18, 10), [s * 12, 0, 58]);
-  grp.add(k.build());
+  const hull = k.build(); grp.add(hull);
   const bw = [], bn = []; for (let x = -6; x <= 6; x += 1.2) { bw.push(new THREE.Vector3(x, 4, -66.05)); bn.push(new THREE.Vector3(0, 0, -1)); } windowsInst(bw, bn, [0.8, 1.2], 0xffe0b0, grp);
   const nt = hullTex('זבולון', 'ZEVULUN', '7' + (seed + 1), { color: '#e8e2d0', wear: 0.35 });
   for (const s of [-1, 1]) decal(nt, 22, 3.44, [s * 8.05, 2, -52], [0, s * Math.PI / 2, 0], grp);
   glow(0xff4a3a, 1.6, [-11, 0, 0], grp); glow(0x4aff8a, 1.6, [11, 0, 0], grp); glow(0xffffff, 1.4, [0, 12, -60], grp);
-  grp.userData = { glows, L, radius: 80 };
+  grp.userData = { glows, L, radius: 80, hull, pods, bare: () => { const s0 = SEED, g = fill(new Kit(), true).build(); SEED = s0; return g; } };
   return grp;
 }
