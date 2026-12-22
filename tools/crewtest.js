@@ -79,7 +79,7 @@ const { chromium } = require('playwright'); const path = require('path');
   res.bmFast = await R(`['stop', 'hold still', 'stand still', 'cut speed', 'stop following me', 'do not keep station', 'hold position', 'maintain heading', 'do not maneuver', 'land at shilo', 'commence landing', 'proceed home', 'use guns only', 'missiles free', 'cease fire', 'stop jamming'].map(t => { const x = __crew.fast(t, true); return x ? x.o : null; })`);
   res.bmBare = await R(`[__crew.fast('stop', false), __crew.fast('guns only', false)]`);
   res.bmStop = await fin('Shofar Two, stop.', 371); res.bmStopSt = await R(`PW.order`); await simWait(5); res.bmStopV = await R(`[Math.round(PW.e.vel.length() * 10) / 10, LOG.filter(l => /WINGMAN stopped: at rest/.test(l)).length]`);
-  res.bmGuns = await fin('Shofar Two, use guns only', 372); res.bmGunsSt = await R(`[PW.gunsOnly, pwOrder('missile', '', true), LOG.filter(l => /missile refused/.test(l)).length]`);
+  res.bmGuns = await fin('Shofar Two, use guns only', 372); res.bmGunsSt = await R(`((() => { if (raid.active && raid.list.some(e => !e.dead && !e.gone)) return; spawnRaid(); raid.list.forEach((e, i) => { e.raider = false; e.obj.position.copy(S.pos).add(new THREE.Vector3(9000 + i * 300, 0, -9000)); }); })(), target = raid.list.find(e => !e.dead && !e.gone).contact, [PW.gunsOnly, pwOrder('missile', '', true), LOG.filter(l => /missile refused/.test(l)).length])`);
   res.bmFree = await fin('Shofar Two, missiles free', 373); res.bmFreeSt = await R(`PW.gunsOnly`);
   res.bmAi = await R(`[PW_ACTS.includes('steady') && PW_ACTS.includes('stop'), pwApply({ order: 'steady' }, 'x') && PW.order, pwApply({ order: 'stop' }, 'x') && PW.order]`);
   res.bmClip = await R(`(() => { const e = PW.e, keep = e.obj.position.clone(), n0 = CLIP.near; CLIP.near = 1e9; e.obj.position.copy(station.position); const o = clipScan(); e.obj.position.copy(keep); CLIP.near = n0; return (o || []).filter(l => /Shofar/.test(l)); })()`);
@@ -98,8 +98,9 @@ const { chromium } = require('playwright'); const path = require('path');
   // hesitation: an unfinished command is held and joined to what follows; fillers are dropped
   res.blClean = await R(`[__hf.clean('Computer, uh, radar on'), __hf.unfinished('Computer, set radar range...'), __hf.unfinished('Computer, radar on'), __hf.unfinished('Shilo Control, request')]`);
   await R(`(__hf.heard('Computer, set radar range...', 961), 0)`); res.blHold1 = await R(`!!__hf.HF.hold`); await R(`(__hf.heard('10 kilometers.', 962), 0)`); await wait(300);
-  await R(`(__hf.heard('Shilo Control, request...', 963), 0)`); await R(`(__hf.heard('Computer, radar on', 964), 0)`); await wait(300);
+  /* both phrases in one call: the held words run out on a real clock, and a slow frame between two calls could outlast it */ await R(`(__hf.heard('Shilo Control, request...', 963), __hf.heard('Computer, radar on', 964), 0)`); await wait(300);
   res.blHold = await R(`[!!__hf.HF.hold, LOG.filter(l => /joined to the held words/.test(l)).length, LOG.filter(l => /VOICE CMD: .*radar range/.test(l)).length, LOG.filter(l => /dropped, you started again/.test(l)).length]`);
+  /* CL: a call that opens with the name of the station that just spoke is yours; its line coming back through the mic is still dropped */ res.clEcho = await R(`(__hf.said('Shofar One, Shilo Control. Kibalti, lane one is open.'), __hf.said('Shofar Two, defending you.'), ['Shilo Control, request landing', 'Shofar Two, engage', 'Shilo Control, Kibalti, lane one is open', 'Shofar Two, defending you'].map(t => __hf.echo(t)))`);
   // the brief file and the live notebook, with a stand-in for the picked folder
   res.blLive = await R(`(async () => { const files = { 'brief.md': 'Watch the rejoin at speed.' }, wrote = {}; const fh = (store, n) => ({ getFile: async () => ({ text: async () => store[n] }), createWritable: async () => ({ write: async t => { wrote[n] = String(t); }, close: async () => {} }) });
     const live = { 'claude says.md': '- old line from an earlier flight' }; const dirL = { getFileHandle: async (n, o) => { if (!(n in live) && !(o && o.create)) throw new Error('none'); return fh(live, n); } };
@@ -122,6 +123,7 @@ const { chromium } = require('playwright'); const path = require('path');
   await R(`(radioQ.length = 0, radioCur = null, 0)`); await fin('Yehoshua, Shofar One, is your refit bay open?', 305); await wait(2500);
   res.ship = await R(`radioQ.concat(radioCur ? [radioCur] : []).filter(x => x.tts).map(x => x.voice + ': ' + x.text).concat(LOG.filter(l => /AI TALK Yehoshua|AI RADIO/.test(l)))`);
   // 4. raid commander
+  /* from CL a raid waits for a hauler to stop, so one may not be up yet when this step comes: start it here */ await R(`if (!raid.active || !raid.list.some(e => !e.dead && !e.gone)) { spawnRaid(); raid.list.forEach((e, i) => { e.raider = false; e.obj.position.copy(S.pos).add(new THREE.Vector3(9000 + i * 300, 0, -9000)); }); } 0`);
   rcOrders = await R(`raid.list.filter(e => !e.dead).map((e, i) => ({ raider: e.contact.name, task: i ? 'attack_haulers' : 'regroup', radar: 'off' }))`);
   await R(`(__crew.plan(), 0)`); await wait(2500);
   res.rc = await R(`({ log: LOG.filter(l => /RAID CMD/.test(l)), cmd: raid.list.map(e => [e.contact.name, e.cmd && e.cmd.task, e.dark]) })`);
@@ -175,6 +177,7 @@ const { chromium } = require('playwright'); const path = require('path');
   ex(/^Shilo Control, /.test(res.blConv[0] || '') && res.blConv[1] === 'Shofar Two, you are still in front of me' && !res.blConv[2], 'talk carries on with no name, then lapses: ' + J(res.blConv));
   ex(res.blClean[0] === 'Computer, radar on' && res.blClean[1] && !res.blClean[2] && res.blClean[3], 'fillers dropped, unfinished phrases spotted: ' + J(res.blClean));
   ex(res.blHold1 && !res.blHold[0] && res.blHold[1] === 1 && res.blHold[2] >= 1 && res.blHold[3] === 1, 'held command joined; a fresh start drops the held words: ' + J(res.blHold));
+  ex(J(res.clEcho) === '[false,false,true,true]', 'a call to the station that just spoke is heard, its echo is dropped: ' + J(res.clEcho));
   ex(J(res.blLive) === J([true, true, 1, true, true, true]), 'brief.md read, live note spoken once, log written: ' + J(res.blLive));
   ex(/1\. \[high\] T1/.test(res.blRec) && /Evidence: E1/.test(res.blRec), 'recommendations file');
   ex(res.bkBreak === 'cmd' && res.bkBreakSt === 'join', 'break contact rejoins'); ex(res.bkForm[0] < 25 && res.bkForm[1] < 15 && res.bkForm[2], 'formation hold: on the slot and rolled with the lead: ' + J(res.bkForm));

@@ -19,8 +19,11 @@ const HF_WAKE = /^(?:(?:ok|okay|hey|hi)\s+)?(?:computer|computers|compute|commut
 { const f = insSpeak; insSpeak = function (text, kind, cap) { hfHeardSay(cap || text); return f.apply(this, arguments); }; }
 function hfHeardSay(t) { HF.said.push({ t: performance.now() / 1000, w: hfWords(t) }); if (HF.said.length > 12) HF.said.shift(); }
 function hfWords(t) { return String(t).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 1); }
+// CL: the name at the head of a call is left out of the count. "Shilo Control, request..." said just after Control spoke matched on the name alone and was thrown away.
+const HF_NAMES = /^(?:computer |(?:shiloh?|yerushalayim|gilgal|range) (?:control|approach) |mitzpe (?:base )?|yehoshua |kinor |magen |(?:shofar )?(?:two|2) |shofar )+/;
 function hfEcho(t) { const w = hfWords(t), now = performance.now() / 1000; if (w.length < 2) return false;
-  return HF.said.some(s => now - s.t < HF_VAD.echoS && w.filter(x => s.w.includes(x)).length / w.length >= HF_VAD.echoShare); }
+  const body = (w.join(' ') + ' ').replace(HF_NAMES, '').trim(), b = body ? body.split(' ') : w, share = (l, s) => l.filter(x => s.w.includes(x)).length / l.length;
+  return HF.said.some(s => now - s.t < HF_VAD.echoS && share(w, s) >= HF_VAD.echoShare && share(b, s) >= HF_VAD.echoShare); }
 // is this phrase for us: the wake word, or a station name at its head
 function hfWake(t) { const n = vcNorm(t), raw = t.trim();
   if (HF_WAKE.test(raw) || HF_WAKE.test(n)) return { kind: 'cmd', rest: vcNorm(raw.replace(HF_WAKE, '')).replace(HF_WAKE, '').trim() };
