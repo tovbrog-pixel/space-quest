@@ -1,0 +1,7 @@
+// Runs the test scripts three at a time and prints one line each: node tools/all.js [name ...]
+// A script passes when it exits 0 and prints no FAIL, ERROR or page error. The full output of each goes to /tmp/shofar-tests/<name>.txt.
+const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), OUT = '/tmp/shofar-tests'; fs.mkdirSync(OUT, { recursive: true });
+const SKIP = /^(all|build|render|bayshots|rngshots|depthshot|perfprobe)$/, T = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync(__dirname).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)).filter(n => !SKIP.test(n)), Q = [...T]; let bad = 0;
+const one = n => new Promise(res => { const t = Date.now(), c = spawn('node', [path.join(__dirname, n + '.js')], { cwd: path.join(__dirname, '..') }); let o = '', dead = false; const k = setTimeout(() => { dead = true; c.kill('SIGKILL'); }, 400000); c.stdout.on('data', d => o += d); c.stderr.on('data', d => o += d);
+  c.on('close', code => { clearTimeout(k); fs.writeFileSync(path.join(OUT, n + '.txt'), o); const ok = !dead && code === 0 && !/\bFAIL|\bERRORS? [^0]|pageerror|TypeError|ReferenceError/.test(o); if (!ok) bad++; console.log((ok ? 'pass ' : 'LOOK ') + n.padEnd(14) + ((Date.now() - t) / 1000).toFixed(0) + ' s' + (dead ? ' (stopped at 400 s)' : code ? ' exit ' + code : '')); res(); }); });
+Promise.all([0, 1, 2].map(async () => { while (Q.length) await one(Q.shift()); })).then(() => { console.log(bad ? bad + ' to look at' : 'all passed'); process.exit(bad ? 1 : 0); });

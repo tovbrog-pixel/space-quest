@@ -41,7 +41,7 @@ const { chromium } = require('playwright'); const path = require('path');
     out.bdVoice = ['Camtrack.', 'Request launch.'].map(t => [t, __vc.match([t])]); ok.bdVoice = out.bdVoice[0][1] === 'jam track' && /departure/.test(out.bdVoice[1][1]);
     const sc = CONTACTS.find(c => c.obj === station); target = sc; S.pos.copy(BAY.pad()).add(new THREE.Vector3(0, 3, 0)); S.docked = true; placeWorld(); updateBracket(); updatePod(0.05); TRK.t = -1;
     const row = tracks().find(r => r.c === sc); out.bdDocked = { bracket: bracket.visible, bay: pod.bay, rear: pod.rear, shiloKm: row && +(row.rng / 1000).toFixed(2) };
-    S.docked = false; BAY.cleared = true; S.pos.copy(BAY.c).add(new THREE.Vector3(0, 0, 2500)); placeWorld(); updateBracket(); updatePod(0.05); out.bdCleared = { bracket: bracket.visible, bay: pod.bay, docking: gunDocking() };
+    S.docked = false; S.q.identity(); /* face Shilo: before CL this took its heading from wherever the last raider flew */ BAY.cleared = true; S.pos.copy(BAY.c).add(new THREE.Vector3(0, 0, 2500)); placeWorld(); updateBracket(); updatePod(0.05); out.bdCleared = { bracket: bracket.visible, bay: pod.bay, docking: gunDocking() };
     BAY.cleared = false; updateBracket(); out.bdAfter = bracket.visible; target = null;
     ok.bd = !out.bdDocked.bracket && out.bdDocked.bay && out.bdDocked.shiloKm < 0.2 && !out.bdCleared.bracket && out.bdAfter;
     // build BD: shield and armour bars under a tracked raider on the glass
