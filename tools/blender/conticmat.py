@@ -1,0 +1,25 @@
+"""The brothers' suits in Blender: mesh(bpy, D, Z, who) from suit.npz, with cloth, rubber, enamel and a gold visor. who: 1 orange, 2 white. D: the pictures of conticart.py."""
+import numpy as np, conticvan
+from conticsuit import SLOT
+CLOTH = {1: ((0.62, 0.15, 0.022), (0.012, 0.035, 0.16)), 2: ((0.66, 0.64, 0.58), (0.42, 0.014, 0.014))}
+def _mat(bpy, name): m = bpy.data.materials.new(name); m.use_nodes = True; return m, m.node_tree, next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+def cloth(bpy, who):
+    m, nt, b = _mat(bpy, f'Contic_Cloth{who}'); N = nt.nodes.new; L = nt.links.new; base, trim = CLOTH[who]; a = N('ShaderNodeAttribute'); a.attribute_name = 'paint'; s = N('ShaderNodeSeparateXYZ'); L(a.outputs['Vector'], s.inputs[0]); u = N('ShaderNodeAttribute'); u.attribute_name = 'rest'
+    def step(v, at, e=0.03): q = N('ShaderNodeMapRange'); L(v, q.inputs[0]); q.inputs[1].default_value = at - e; q.inputs[2].default_value = at + e; return q.outputs[0]
+    def mix(f, x, y): q = N('ShaderNodeMix'); q.data_type = 'RGBA'; L(f, q.inputs[0]); [L(v, q.inputs[i]) if hasattr(v, 'node') else setattr(q.inputs[i], 'default_value', (*v, 1)) for i, v in ((6, x), (7, y))]; return q.outputs[2]
+    def noise(sc, d, k=(1, 1, 1)): n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = sc; n.inputs['Detail'].default_value = d; mp = N('ShaderNodeMapping'); mp.inputs['Scale'].default_value = k; L(u.outputs['Vector'], mp.inputs[0]); L(mp.outputs[0], n.inputs['Vector']); return n.outputs[0]
+    t = np.array(base); big = noise(5, 6); c = mix(step(big, 0.52, 0.16), t * 0.80, np.minimum(t * 1.08, 1)); c = mix(step(s.outputs[0], 0.42), c, trim); c = mix(step(s.outputs[1], 0.42), c, (0.085, 0.09, 0.10)); c = mix(step(s.outputs[2], 0.62), c, (0.055, 0.057, 0.062)); stain = step(noise(9, 9, (1, 1, 0.6)), 0.63, 0.05); q = N('ShaderNodeMath'); q.operation = 'MULTIPLY'; L(stain, q.inputs[0]); q.inputs[1].default_value = 0.45; c = mix(q.outputs[0], c, (0.07, 0.06, 0.05)); L(c, b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.82; b.inputs['Sheen Weight'].default_value = 0.15
+    k = N('ShaderNodeAttribute'); k.attribute_name = 'skin'; ks = N('ShaderNodeSeparateXYZ'); L(k.outputs['Vector'], ks.inputs[0]); c = mix(step(ks.outputs[0], 0.5, 0.06), c, mix(step(ks.outputs[1], 0.45, 0.40), (0.80, 0.47, 0.345), (0.24, 0.075, 0.045))); L(c, b.inputs['Base Color'])
+    w = [N('ShaderNodeTexWave') for _ in range(2)]
+    for x, ax in zip(w, 'XZ'): x.bands_direction = ax; x.inputs['Scale'].default_value = 130; L(u.outputs['Vector'], x.inputs['Vector'])
+    ad = N('ShaderNodeMath'); L(w[0].outputs[1], ad.inputs[0]); L(w[1].outputs[1], ad.inputs[1]); wr = noise(28, 5, (1, 1, 1.8)); bu = N('ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.10; bu.inputs['Distance'].default_value = 0.0008; L(ad.outputs[0], bu.inputs['Height']); b2 = N('ShaderNodeBump'); b2.inputs['Strength'].default_value = 0.5; b2.inputs['Distance'].default_value = 0.008; L(wr, b2.inputs['Height']); L(bu.outputs[0], b2.inputs['Normal']); L(b2.outputs[0], b.inputs['Normal']); return m
+def plain(bpy, name, c, r, me=0.0, e=0.0):
+    m, nt, b = _mat(bpy, name); b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Roughness'].default_value = r; b.inputs['Metallic'].default_value = me
+    if e: b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = e
+    return m
+def mesh(bpy, D, Z, who):
+    V, F, S = Z['v'], Z['f'], Z['s']; me = bpy.data.meshes.new(f'Crew_Contic_{who}'); me.from_pydata(V.tolist(), [], F.tolist()); shell = CLOTH[who][0] if who == 1 else (0.72, 0.71, 0.67)
+    pic = lambda k: conticvan.picture(D, k); mats = dict(Cloth=cloth(bpy, who), Rubber=plain(bpy, f'Contic_Rubber{who}', (0.035, 0.036, 0.040), 0.62), Shell=plain(bpy, f'Contic_Shell{who}', shell, 0.24), Visor=plain(bpy, f'Contic_Visor{who}', (0.95, 0.58, 0.16), 0.035, 1.0), Grey=plain(bpy, f'Contic_Grey{who}', (0.17, 0.175, 0.185), 0.45), Metal=plain(bpy, f'Contic_Metal{who}', (0.56, 0.57, 0.59), 0.25, 1.0), Patch=pic('Patch'), Lamp=plain(bpy, f'Contic_Lamp{who}', (1, 0.95, 0.85), 0.3, 0, 7), Glow=plain(bpy, f'Contic_Glow{who}', (0.12, 1.0, 0.35), 0.3, 0, 2.5), Tag=pic(f'Tag{who}')); [me.materials.append(mats[k]) for k in SLOT]
+    me.polygons.foreach_set('material_index', S.astype('i4')); flat = np.isin(S, [SLOT.index(k) for k in ('Patch', 'Tag')]); me.polygons.foreach_set('use_smooth', ~flat); uv = np.zeros((len(F), 3, 2), 'f4')
+    for k in ('Patch', 'Tag'): i = np.where(S == SLOT.index(k))[0]; uv[i[0]] = [(0, 0), (1, 0), (1, 1)]; uv[i[1]] = [(0, 0), (1, 1), (0, 1)]
+    me.uv_layers.new(name='UVMap').data.foreach_set('uv', uv.ravel()); me.attributes.new('paint', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', Z['x'][:, :3].astype('f4').ravel()); me.attributes.new('skin', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.column_stack([Z['x'][:, 3:], 0 * Z['x'][:, 0]]).astype('f4').ravel()); me.attributes.new('rest', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', V.astype('f4').ravel()); me.set_sharp_from_angle(angle=0.9); me.update(); return me

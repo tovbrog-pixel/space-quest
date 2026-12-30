@@ -30,6 +30,9 @@ Turns the game's own meshes into detailed Blender models, 4K renders, labelled s
 | 16. The bay's machines | `python3 machinelight.py <bay>`, then `machinehd.py <bay> [names]`; about 2 minutes a machine |
 | 17. Who and what stands where | `python3 bayset.py` measures every sole, wheel and gap, then writes the three `Bay_*.csv` files |
 | 18. A preview of the bay | `python3 baypic.py`, with motion from `tools/crew/play.cpp` in shofar-unreal |
+| 19. The Contic Bros. repair crew: pictures, suit, motion | `conticart.py <fonts> <pictures>` (Lobster, Anton, Alfa Slab One, Reenie Beanie, Bebas Neue, Permanent Marker from Google Fonts), `conticsuit.py <crew> <suit.npz>`, `conticmotion.py <suit.npz> <motion.npz>` |
+| 20. Their scene on Shilo, stills and film | `conticscene.py build <Shilo.blend> <pictures> <suit.npz> <motion.npz> <scene.blend>`, `conticscene.py sky <SourceAssets> <film> <shot>`, `conticscene.py shoot <scene.blend> <motion.npz> <suit.npz> <film> <shot> <first:step:count> <width> <samples>`. `FAST=1` with `BOX` and a `plate_<shot>.png` renders only the part that moves |
+| 21. Their files for Unreal | `conticpack.py <scene.blend> <pictures> <suit.npz> <motion.npz> <out>`, then `check_contic.py <out> <suit.npz> <motion.npz> <picture.png>` |
 
 Steps 15 to 18 also need `pip install meshoptimizer scipy pillow`. Their files go to `Shofar/SourceAssets/Bay` in shofar-unreal.
 
