@@ -43,8 +43,14 @@ def plain(n, c, r=0.6): m = bpy.data.materials.new(n); m.use_nodes = True; b = m
 s = np.load(SH); v = (s['v'] - [200, 136000, FL]) / 100 * [1, -1, 1]; f = s['f']; c = v[f]; f = f[(np.abs(c[:, :, 0]).min(1) < 130) & (np.abs(c[:, :, 1]).min(1) < 150) & (c[:, :, 2].min(1) < 60) & (c[:, :, 2].max(1) > -15)]; me = bpy.data.meshes.new('Bay'); me.from_pydata(v.tolist(), [], f.tolist()); me.materials.append(plain('Bay', (0.2, 0.21, 0.22), 0.7)); sc.collection.objects.link(bpy.data.objects.new('Bay', me))
 for n, y, z in (('SM_Gidon_Ivory', 136000, -18740), ('SM_Gidon_Wingman_Ivory', 131200, -18780)):
     bpy.ops.import_scene.gltf(filepath=f'{GID}/{n}.glb'); e = bpy.data.objects.new(n, None); sc.collection.objects.link(e); new = list(bpy.context.selected_objects); [setattr(o, 'parent', e) for o in new if o.parent is None]; at(e, 200, y, z, 180)
-for x, w in ((0, 9000), (-48, 7000), (48, 7000)): l = bpy.data.lights.new('L', 'AREA'); l.size = 14; l.energy = w; o = bpy.data.objects.new('L', l); o.location = B(x, 0, 22); sc.collection.objects.link(o)
-w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.10, 0.12, 0.15, 1)
+if os.environ.get('LAMPS'):   # the lamps of shofar_bay_plan.py, as "x y z candelas spot" in Unreal cm, a line each; the sky light stays out
+    for r in open(os.environ['LAMPS']):
+        X, Y, Z, cd, spot = (float(q) for q in r.split()); l = bpy.data.lights.new('L', 'SPOT' if spot else 'POINT'); l.energy = cd * 4 * math.pi; l.shadow_soft_size = 0.5
+        if spot: l.spot_size = math.radians(2 * spot); l.spot_blend = 0.5
+        o = bpy.data.objects.new('L', l); at(o, X, Y, Z, 0); sc.collection.objects.link(o)
+else:
+    for x, w in ((0, 9000), (-48, 7000), (48, 7000)): l = bpy.data.lights.new('L', 'AREA'); l.size = 14; l.energy = w; o = bpy.data.objects.new('L', l); o.location = B(x, 0, 22); sc.collection.objects.link(o)
+w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.10, 0.12, 0.15, 1) if not os.environ.get('LAMPS') else (0.004, 0.007, 0.02, 1); sc.view_settings.exposure = float(os.environ.get('EXPOSE', 0))
 c = bpy.data.cameras.new('c'); c.lens = LENS; o = bpy.data.objects.new('c', c); o.location = B(*eye); o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = (B(*to) - B(*eye)).to_track_quat('-Z', 'Y'); sc.collection.objects.link(o); sc.camera = o
-sc.render.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3; sc.render.resolution_x = WD; sc.render.resolution_y = WD * 9 // 16; sc.view_settings.view_transform = 'AgX'; sc.render.use_persistent_data = True
+sc.render.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3 if not os.environ.get('LAMPS') else 0; sc.render.resolution_x = WD; sc.render.resolution_y = WD * 9 // 16; sc.view_settings.view_transform = 'AgX'; sc.render.use_persistent_data = True
 for f in range(FR[2]): pose(FR[0] + f * FR[1]); sc.render.filepath = PIC if FR[2] == 1 else f'{PIC[:-4]}_{FR[0] + f * FR[1]:04d}.png'; bpy.ops.render.render(write_still=True)
