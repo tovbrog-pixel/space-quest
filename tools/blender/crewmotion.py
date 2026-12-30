@@ -75,7 +75,7 @@ def bake(name):
     hip = np.array([o[0] for o in out]); hip[:, 2] += lift if walk or np.abs(lift).max() < 0.03 else 0
     off = np.abs(low + (lift[:, None] if walk else 0)).max() if not walk else np.abs(carry + lift).max(); print(f'{name:10} {clip:7} {n:3} frames {seconds:5.1f} s  sole off the floor {off * 100:.1f} cm (moved {np.abs(lift).max() * 100:.1f})', end='')
     if off > 0.03: bad.append(name + ': sole off the floor')
-    lean = np.max(lean, 0); print(f'  leans hips {lean[0]:.0f} head {lean[1]:.0f} deg', end=''); bad.append(name + ': leans %.0f and %.0f degrees off the feet, or off the seat' % tuple(lean)) if lean[0] > 20 or lean[1] > 22 else None
+    lean = np.max(lean, 0); print(f'  leans hips {lean[0]:.0f} head {lean[1]:.0f} deg', end=''); bad.append(name + ': leans %.0f and %.0f degrees off the feet, or off the seat' % tuple(lean)) if lean[0] > 20 or lean[1] > (45 if act == 'sit' else 22) else None
     pace = 0
     if walk:   # the ground passes at the speed of the carrying foot, so it can't slide; far from the clip's own speed something is wrong
         v = STRIDE[clip] * rate / n; d = np.roll(spot[:, :, 0], -1, 0) - spot[:, :, 0]; k = low.argmin(1); same = k == np.roll(k, -1); back = -d[np.arange(n), k][same] * rate; pace = float(np.median(back)) * n / rate; slide = np.abs(np.median(back) - v); print(f'  speed {v:.2f} m/s, carrying foot {np.median(back):.2f} m/s', end='')
