@@ -58,7 +58,9 @@ sc.render.engine = 'CYCLES'; c = sc.cycles; c.samples = SPP; c.use_adaptive_samp
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = round(3840 * SCALE), round(2160 * SCALE), 100; sc.render.filepath = f'{OUT}/{SHOT}{"" if SCALE == 1 else "_test"}.png'; t0 = time.time(); OUTP = sc.render.filepath
 if SHOT.startswith('base_'):   # the planet hangs in this sky: planet.py draws it from the same eye, in its own scene
     W_ = lambda p: (np.array([p.x, p.z, -p.y]) + np.array([0, R, 0])) @ F.T / 1000 + np.array([-478.8, 182.4, -296.4]); u0 = W_(eye + Vector((0, 0, 1000))) - W_(eye); f = f'{OUT}/sky_{SHOT}.png'
-    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'planet.py'), SRC, OUT, 'custom', str(SCALE), '10'], env={**os.environ, 'PCUSTOM': json.dumps(dict(p=W_(eye).tolist(), t=(W_(eye) + (W_(look) - W_(eye)) * 100).tolist(), up=u0.tolist(), fov=fov, sun=sun.tolist(), out=f))}, check=True, stdout=subprocess.DEVNULL)
+    PC = json.dumps(dict(p=W_(eye).tolist(), t=(W_(eye) + (W_(look) - W_(eye)) * 100).tolist(), up=u0.tolist(), fov=fov, sun=sun.tolist(), out=f)); STEP = os.environ.get('SKY', '')   # SKY=args writes the sky's camera and stops, SKY=have uses the sky already drawn: two smaller jobs where memory is short
+    if STEP == 'args': open(f + '.json', 'w').write(PC); print('sky camera', f + '.json'); sys.exit()
+    if STEP != 'have': subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'planet.py'), SRC, OUT, 'custom', str(SCALE), '10'], env={**os.environ, 'PCUSTOM': PC}, check=True, stdout=subprocess.DEVNULL)
     sc.render.filepath = OUTP[:-4] + '_fg.png'; sc.render.image_settings.color_mode = 'RGBA'
 bpy.ops.render.render(write_still=True)
 if SHOT.startswith('base_'): import cv2; a = cv2.imread(sc.render.filepath, -1).astype('f4'); b_ = cv2.imread(f).astype('f4'); k = a[..., 3:] / 255; cv2.imwrite(OUTP, (a[..., :3] * k + b_ * (1 - k)).astype('u1'))

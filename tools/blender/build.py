@@ -273,7 +273,7 @@ def build(name):
                 if LV: make(f'{pal["name"]}_letters_{n_}', np.vstack(LV), [len(f_) for f_ in LF], [v_ for f_ in LF for v_ in f_], mat('letter', pal), root); continue
         make(f'{pal["name"]}_{f[:-4]}_{n_}', P, np.full(len(P) // 3, 3), np.arange(len(P)), MATC[key], root, uvs=U)
     # lamps: a small lit dome for each of the game's glows; work lamps also throw light
-    la = K.Acc(); npt = 0
+    la = K.Acc(); npt = 0; moved = []
     def light(kind, loc, energy, col, rad, d=None, **kw):
         l = bpy.data.lights.new(f'{pal["name"]}_{kind.lower()}', kind); l.energy = energy; l.color = col
         for a, b in kw.items(): setattr(l, a, b)
@@ -299,8 +299,14 @@ def build(name):
         if name in ('gidon', 'orev', 'shuttle', 'tug', 'salvagetug', 'freighter', 'platform') and z * UP > A[:, 2].max() - 0.2 * UP: continue   # engine glows hang behind the nozzles in the game; an engine makes its own
         if PART == 'drum' or (PART and name == 'shilo' and abs(z) > 520): continue   # the drum's own windows light it; approach lights hang free in space
         p = np.array([x, y, z]) * UP; rad = sz * 0.03 * UP if name in ('gidon', 'orev', 'shuttle', 'tug', 'salvagetug', 'radarbuoy', 'irbuoy') else min(1.5, max(0.25, sz * 0.032)) * (0.8 if name != 'benayahu' else 0.4); e = 16 * min(1, op); V, S, L = K.gdome((0, 0, 0), rad, 10, 4); f = (V, S, L); V2 = V * [1, 1, -1]
+        engine = b_ > 2 * r_ and b_ > 1.5 * g_ and z * UP > A[:, 2].max() - 0.06 * np.ptp(A[:, 2]) and name in ('yehoshua', 'yoav', 'benayahu', 'zevach')
+        if not (name == 'shilo' and abs(z) > 520) and name != 'mitzpe' and not engine:   # a lamp must sit on something: the game leaves many hanging beside the hull
+            hit, _, _, gap = bvh.find_nearest(Vector(p.tolist()))
+            if hit is not None and gap > 0.9 * rad and not (name == 'shilo' and gap > 30):   # Shilo's approach path is marked by free lights
+                moved.append(gap); p = np.array(hit)
         key = 'emi_%.2g_%.2g_%.2g' % (r_ * e + 0.2, g_ * e + 0.2, b_ * e + 0.2); la.add(key, V + p, S, L); la.add(key, V2[:, [1, 0, 2]] + p, S, L)
         if 40 <= sz <= 95 and r_ > b_ and g_ > 0.5: light('POINT', p, 60000 * (sz / 70) ** 2, (1.0, 0.86, 0.66), 1.5); npt += 1
+    if moved: say(len(moved), 'lamps moved onto the hull, the furthest by %.1f m' % max(moved))
     for (key, sm), (V, S, L) in la.merged().items(): make(f'{pal["name"]}_lamp_{key}', V, S, L, mat(key, pal), root)
     for o_, d_ in D.lamps: light('SPOT', o_, 26000 * c['k'] ** 2, (1.0, 0.88, 0.7), 0.4 * c['k'], d_, spot_size=2.0, spot_blend=0.7); npt += 1
     if name == 'yehoshua':   # the three hangar decks are lit from their ceilings
