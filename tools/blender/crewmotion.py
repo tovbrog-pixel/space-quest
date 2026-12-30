@@ -82,4 +82,6 @@ with open(sys.argv[2], 'w', newline='\n') as o:
     o.write('static const char* const ShofarCrewBones[] = {%s};\nstatic const int ShofarCrewParents[] = {%s};\n' % (', '.join(f'"{b}"' for b in BONES), ', '.join(str(BONES.index(par[b]) if par[b] in BONES else -1) for b in BONES)))
     o.write('static const float ShofarCrewRest[][3] = {%s};\n' % ', '.join('{%.4ff, %.4ff, %.4ff}' % tuple(H[b]) for b in BONES)); o.write('static const FShofarCrewClip ShofarCrewClips[] = {\n' + ''.join('\t{"%s", %d, %d, %.4ff, %.4ff},\n' % t for t in table) + '};\n')
     o.write('static const short ShofarCrewFrames[][%d] = {\n' % A.shape[1] + ''.join('{' + ','.join(map(str, r)) + '},\n' for r in A.tolist()) + '};\n')
+for S, q in (('L', 1), ('R', -1)):   # fingers close toward the palm
+    for b in ('Grip' + S, 'Tip' + S): bad.append(b + ' bends toward the back of the hand') if (A[:, 3 + 4 * BONES.index(b)] * q > 0).any() else None
 print(len(A), 'frames,', os.path.getsize(sys.argv[2]) // 1024, 'KB'); [print('BAD', b) for b in bad]; sys.exit(min(len(bad), 1))
