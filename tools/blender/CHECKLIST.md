@@ -17,8 +17,8 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | Zevulun's name ran off the side of her command module | Claude, 30 Dec 2026 | The game's name plate is wider than the module | `build.py` slides and shrinks the name until every letter has plate behind it; `check_decals.py` lists markings that reach past their plate |
 | A lamp seemed to float before the tugs' cabs | Claude, 30 Dec 2026 | It sat on a window drawn as almost clear glass | Tug windows are dark glass in `build.py` |
 | People sunk into the floor again: 11 on Yehoshua's refit pad, 13 on Shilo's pads, one in a desk on Yoav's bridge, one in a pad's slope at Mitzpe | Tov, 30 Dec 2026 (first time); came back, found by Claude 30 Dec | Hull plates up to a metre thick were laid over the landing pads. `check_feet.py` began its ray 35 cm above the feet, so anyone sunk deeper than that passed | Landing pads stay bare in `build.py` (`PADS`). `check_feet.py` looks down from chest height. Look at a picture of every scene as well as its number |
-
-`python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.
 | Thinning a body grew cloth between arm and chest | Claude, 2026-12-30 | At rest the sleeve touches the jacket, and the thinner merged both | `crewlight.py` thins the body with its arms spread; compare near and far version in one picture |
 | Holes in big panels of the power cart | Claude, 2026-12-30 | The test for hidden faces looked only at the middle of each face | Ten spots per face, and small trim counts as see-through |
 | Machines and routes ran through the pad's edge lights | Claude, 2026-12-30 | The lights stand 45 to 71 cm high about 15 m from the middle of a pad | `bayset.py` tests each piece and each route against Shilo's own mesh |
+
+`python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.
