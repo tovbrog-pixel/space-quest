@@ -15,6 +15,7 @@ def solve(row):   # the same sums as ShofarCrewMath.h
         p = BONES[b][0]
         if p == 'Root': T[b], G[b] = row[:3] / 1e4, q[i]
         else: G[b] = G[p] @ q[i]; T[b] = T[p] + G[p] @ (H[b] - H[p])
+        if b in ('UpperL', 'UpperR'): x = min(1, max(0, (0.75 - q[i][2, 2]) / 1.6)); x *= x * (3 - 2 * x); T[b] = T[b] + G[p] @ np.array([0, -0.03 if b == 'UpperL' else 0.03, 0.05]) * x   # the shoulder follows a raised arm
     return T, G
 
 
