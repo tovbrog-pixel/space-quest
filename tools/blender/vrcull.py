@@ -5,7 +5,8 @@ sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'concep
 from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
 def soup(f): j, B = GP.read(f); return np.concatenate([GP.acc(j, B, p['attributes']['POSITION'])[GP.acc(j, B, p['indices']).reshape(-1, 3).astype(int)] for p in j['meshes'][0]['primitives']]).astype('f4')
 def hidden(T, scene, reach=60.0, rays=32, seed=1):
-    rg = np.random.default_rng(seed); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); l = np.linalg.norm(n, axis=1); n /= np.maximum(l, 1e-12)[:, None]; c = T.mean(1); todo = np.arange(len(T)); sides = [np.eye(3)[i] * 0.88 + (1 - np.eye(3)[i]) * 0.06 for i in range(3)]; pts = [c] + [np.einsum('k,ikj->ij', w, T) for w in sides]
+    rg = np.random.default_rng(seed); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); l = np.linalg.norm(n, axis=1); n /= np.maximum(l, 1e-12)[:, None]; c = T.mean(1); todo = np.where(np.linalg.norm(T - T[:, [1, 2, 0]], axis=2).max(1) < 60)[0];   # four points say too little about a longer one: Mitzpe's 340 m yard went under pad three's edge (30 Dec 2026)
+    sides = [np.eye(3)[i] * 0.88 + (1 - np.eye(3)[i]) * 0.06 for i in range(3)]; pts = [c] + [np.einsum('k,ikj->ij', w, T) for w in sides]
     for r in range(rays):   # a point that sees out leaves the list at once
         for p in pts:
             if not len(todo): break

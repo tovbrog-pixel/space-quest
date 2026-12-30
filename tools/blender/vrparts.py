@@ -30,7 +30,7 @@ SMALL_ONES = dict(Zevulun=(80000, 16000, .4), Freighter_B=(80000, 16000, .4), Fr
 SHIPS.update({k: dict(cut=lambda c: np.full(len(c), 'Hull', 'U12'), bay=None, keep=[]) for k in SMALL_ONES})
 SHIPS['Gilgal']['keep'] = [((-95, -16, -42), (100, 18, 42))]   # her hangar
 UNIT = {k: v[2] for k, v in SMALL_ONES.items()}
-FINER = dict(YardTug=4, SalvageTug=4, Range_Battery=3, Range_Platform=4, Zevulun=2.5, Freighter_B=2.5, Freighter_C=2.5, LaneGate=2, Range_Setter=2, Gilgal=2)   # how much finer the panel picture is drawn
+FINER = dict(YardTug=4, SalvageTug=4, Range_Battery=3, Range_Platform=4, Zevulun=2.5, Freighter_B=2.5, Freighter_C=2.5, LaneGate=1.5, Range_Setter=1.5, Gilgal=1.5)   # how much finer the panel picture is drawn
 PANE = ('litW', 'litC', 'glassOff'); SMALL = ('mech', 'copper', 'rail', 'white')
 NEAR, FAR = dict(Shilo=145000, Shilo_Drum=110000, Yehoshua=165000), dict(Shilo=38000, Shilo_Drum=40000, Yehoshua=45000)   # triangles a section may spend, before buried faces go
 def mitzpe(c): x, y, z = c.T; s = np.array(['CoreA', 'CoreB', 'CoreC', 'CoreD'])[(x > 0) * 2 + (z > 0)]; return np.where((np.abs(x) > 480) | (np.abs(z) > 620), 'Rail', s)
@@ -67,17 +67,18 @@ def one_skin(V, M, L, names):
     pi = np.where(plate)[0]; i = rg.choice(pi, 1200000, p=ar[pi] / ar[pi].sum()); ui = np.where(under)[0]; g = np.round(np.c_[N[ui] * 20, (P[ui, 0] * N[ui]).sum(1) * 4]); g = np.unique(np.c_[L[ui], g], axis=0, return_inverse=True)[1].reshape(-1)   # one flat face, one paint
     u = np.concatenate([np.arange(len(ui)), rg.choice(len(ui), 600000, p=ar[ui] / ar[ui].sum())]); d, q = cKDTree(np.c_[spots(i), N[i] * 6]).query(np.c_[spots(ui[u]), N[ui[u]] * 6], workers=-1); votes = np.zeros((g.max() + 1, len(names)), 'f4'); np.add.at(votes, (g[u], M[i[q]]), 1 / (1 + d)); M = M.copy(); M[ui] = votes.argmax(1)[g]; return M
 PAINTED = lambda x: x.startswith('fp') or x.endswith(('_hullA', '_hullB', '_hullC', '_dark', '_darkB', '_rust'))
-def bare_skin(ship, V, M, L, lo, hi, n, names):
+def bare_skin(ship, V, M, L, n, names, based):
     """small craft lose the rows of thin plates, which look like courses of brick at their size. The picture's own panels, seams and rivets do that work, drawn finer"""
     k = FINER.get(ship)
     if not k: return V, M, L, n
-    d = np.sort(hi - lo, 1); m = np.zeros(len(n), int); m[L[::-1]] = M[::-1]; plate = np.isin(n, (2, 8)) & (d[:, 0] < 0.09) & (d[:, 1] > 0.15) & np.array([PAINTED(x) for x in names])[m]; base_ = np.sqrt(d[:, 1] * d[:, 2]) > 6; t = (~plate | base_)[L]
-    print(ship, 'thin plates taken off', int((plate & ~base_).sum()), flush=True); V = V.copy(); V[np.array([PAINTED(x) for x in names])[M], :, 6:8] *= k; return V[t], M[t], L[t], np.bincount(L[t], minlength=len(n))
+    m = np.zeros(len(n), int); m[L[::-1]] = M[::-1]; own = np.bincount(L, cKDTree(based).query(V[..., :3].mean(1), distance_upper_bound=0.02)[0] < 0.02, len(n)) > 0.5 * n
+    plate = np.isin(n, (2, 8)) & ~own & np.array([PAINTED(x) or x.endswith(('_worn', '_wornD')) for x in names])[m]; t = ~plate[L]   # a plate is a top of 2 triangles, walls of 8 and a rim of 8
+    print(ship, 'thin plates taken off', int(plate.sum()), flush=True); V = V.copy(); V[np.array([PAINTED(x) for x in names])[M], :, 6:8] *= k; return V[t], M[t], L[t], np.bincount(L[t], minlength=len(n))
 def octa(c, r):
     E = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], 'f4'); F = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)]; T = E[np.array(F)]; return np.concatenate([np.concatenate([c + T * r, T, np.zeros((8, 3, 2))], 2)]).astype('f4')
 def main(hd, based, out, ship):
     import vrcull; from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
-    C = SHIPS[ship]; u_ = UNIT.get(ship, 1.0); j, B, V, M, L, lo, hi, n = load(f'{hd}/SM_{ship}_HD.glb'); V, M, L, n = unswept(ship, V, M, L, len(n)); [m.update(name=clean(m['name'])) for m in j['materials']]; names = [m['name'] for m in j['materials']]; M = one_skin(V, M, L, names); V, M, L, n = bare_skin(ship, V, M, L, lo, hi, n, names); assert len({x.lower() for x in names}) == len(names); first = np.zeros(len(n), int); first[L[::-1]] = np.arange(len(L))[::-1]; mat = M[first]; nm = np.array(names)[mat]; d = np.sort(hi - lo, 1); s = np.sqrt(d[:, 2] * d[:, 1]); mid = (lo + hi) / 2
+    C = SHIPS[ship]; u_ = UNIT.get(ship, 1.0); j, B, V, M, L, lo, hi, n = load(f'{hd}/SM_{ship}_HD.glb'); V, M, L, n = unswept(ship, V, M, L, len(n)); [m.update(name=clean(m['name'])) for m in j['materials']]; names = [m['name'] for m in j['materials']]; M = one_skin(V, M, L, names); b = np.load(f'{based}/{ship.replace("_Drum", "")}.npz'); V, M, L, n = bare_skin(ship, V, M, L, n, names, b['T'].mean(1)); assert len({x.lower() for x in names}) == len(names); first = np.zeros(len(n), int); first[L[::-1]] = np.arange(len(L))[::-1]; mat = M[first]; nm = np.array(names)[mat]; d = np.sort(hi - lo, 1); s = np.sqrt(d[:, 2] * d[:, 1]); mid = (lo + hi) / 2
     b = np.load(f'{based}/{ship.replace("_Drum", "")}.npz'); bt = cKDTree(b['T'].mean(1)); base = np.zeros(len(n), bool); hit = bt.query(V[..., :3].mean(1), distance_upper_bound=0.02)[0] < 0.02; base[np.bincount(L, hit, len(n)) > 0.5 * n] = True
     V, M, L = slice_long(V, M, L, (hi - lo).max(1) > 260, ship); n = np.bincount(L, minlength=len(n)); first = np.zeros(len(n), int); first[L[::-1]] = np.arange(len(L))[::-1]
     fn = np.cross(V[:, 1, :3] - V[:, 0, :3], V[:, 2, :3] - V[:, 0, :3]); fa = np.linalg.norm(fn, axis=1); fn /= np.maximum(fa, 1e-12)[:, None]; o_ = np.lexsort((-fa, L)); big1 = o_[np.r_[True, L[o_][1:] != L[o_][:-1]]]; face = np.zeros((len(n), 3), 'f4'); face[L[big1]] = fn[big1]; front = (fn * face[L]).sum(1) > 0.8   # the side of each part that shows most
@@ -135,6 +136,7 @@ def main(hd, based, out, ship):
             if not gone.any(): break
             A, Am, As, Ak = A[~gone], Am[~gone], As[~gone], Ak[~gone]
         i_, _, c_, _, l_ = vrcull.loose(A[..., :3], np.zeros(len(A))); m_ = np.zeros(l_.max() + 1, bool); m_[l_[Ak]] = True; left_ = int((~m_[i_] & (hang.query(c_)[0] > 0.5 if hang and len(i_) else True)).sum()); print(ship, 'LOD%d' % lod, 'loose parts left', left_, flush=True); assert left_ < 3, left_
+        fine = np.isin(As, ('Bay', 'Decks')) & np.array([PAINTED(x) or x.endswith(('_hangar', '_worn', '_wornD', '_under', '_trim')) for x in names])[Am]; A[fine, :, 6:8] *= 3   # you stand here: 2 cm a pixel looks like plaster from a cockpit, 6 mm like steel
         glow = np.array([names[m].startswith(('emi', 'lit', 'glass', 'lamp')) or 'decal' in names[m] for m in Am])
         sc = rs.EmbreeScene(); solid = A[~glow][..., :3]; TriangleMesh(sc, solid.astype('f4')); pane_ = np.array([names[m].startswith(PANE) for m in Am]); cand = np.where((~glow | pane_) & ~Ak)[0]; gone = cand[vrcull.hidden(A[cand][..., :3].astype('f4'), sc)]; see = np.ones(len(A), bool); see[gone] = False; A, Am, As = A[see], Am[see], As[see]
         if lod:   # what vrfar.py starts from: the bare hull, and the lamps and engine glows

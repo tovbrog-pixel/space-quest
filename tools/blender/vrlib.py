@@ -18,6 +18,7 @@ for ship in [k for k in VP.SHIPS if os.path.exists(f'{OUT}/tmp/{k}_far.json')]:
         if m['name'] not in need or m['name'].lower() in low: continue
         for r in refs(m): i = j['images'][j['textures'][r['index']]['source']]; v = j['bufferViews'][i['bufferView']]; r['index'] = picture(i['name'], bytes(b[v.get('byteOffset', 0):][:v['byteLength']]))
         for e in m.get('extensions', {}): e in J['extensionsUsed'] or J['extensionsUsed'].append(e)
+        if m['name'] == 'glass': m['pbrMetallicRoughness']['baseColorFactor'][3] = 0.16   # a pane has two faces, and people stand behind it
         add(m)
     t = {k: picture(f'T_{ship}_Far_{k}', open(f'{OUT}/textures/T_{ship}_Far_{k}.png', 'rb').read()) for k in ('BC', 'Emissive', 'ORM')}; add(dict(name=f'M_{ship}_Far', pbrMetallicRoughness=dict(baseColorTexture=dict(index=t['BC']), metallicRoughnessTexture=dict(index=t['ORM'])), emissiveTexture=dict(index=t['Emissive']), emissiveFactor=[1, 1, 1], extensions=dict(KHR_materials_emissive_strength=dict(emissiveStrength=json.load(open(f'{OUT}/tmp/{ship}_far.json'))['strength']))))
 lost = [n for n in need if n.lower() not in low]; assert not lost, lost; P = []
