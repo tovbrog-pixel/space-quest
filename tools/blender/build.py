@@ -4,7 +4,7 @@ import numpy as np
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import shipkit as K
+import shipkit as K, bridge as BR, crew as CREW
 SRC, OUT, SHIP = [os.path.abspath(p) for p in sys.argv[1:3]] + [sys.argv[3]]; T0 = time.time(); say = lambda *a: print(f'[{time.time() - T0:5.0f}s]', *a, flush=True)
 CFG = {'yehoshua': dict(ax=0, rows=(9, 21), widths=(14, 54), k=1.0, seed=1801, minA=110, minW=6, dens=0.8, lamps=150, tex=30),
        'shilo': dict(ax=1, rows=(9, 22), widths=(14, 50), k=1.15, seed=5000, minA=170, minW=7, dens=0.75, lamps=190, tex=38),
@@ -92,6 +92,7 @@ def mat(key, pal):
     elif key == 'mech': m = metal_paint(nm, (0.17, 0.175, 0.185), 0.8, 0.8, ao=False, tset='hull')
     elif key == 'steel': m = metal_paint(nm, (0.2, 0.21, 0.23), 0.95, 0.7, ao=False, tset='hull')
     elif key == 'copper': m = metal_paint(nm, (0.39, 0.15, 0.06), 0.9, 0.75, ao=False, tset='hull')
+    elif key == 'skin': m = plain(nm, (0.30, 0.18, 0.12), 0.0, 0.7)
     elif key == 'white': m = metal_paint(nm, (0.42, 0.43, 0.43), 0.05, 0.9, ao=False, tset='hull')
     elif key == 'rail': m = plain(nm, (0.55, 0.36, 0.05), 0.1, 0.6)
     elif key == 'nozzle': m = plain(nm, (0.045, 0.04, 0.037), 0.9, 0.42)
@@ -187,6 +188,11 @@ def build(name):
             T = T * UP; solids.append(T); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n /= np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]
             if plate and c['minA'] < 1e6: plated.append((key, T, np.repeat(n[:, None], 3, 1)))
             else: raw.setdefault(key, []).append(T)
+    rooms = []; crew_ = []
+    for r, P, U in flat:
+        if name in BR.DECKS and r['type'] == 'MeshBasicMaterial' and len(P) == 6 and max(r['col']) > 1.5:
+            got, rooms, crew_ = BR.bridge(name, P.mean(0), np.ptp(P[:, 0]), np.ptp(P[:, 1]))
+            for k_, T in got: raw.setdefault(k_, []).append(T); k_ in ('hullA', 'dark', 'fpOrev', 'fpOrevD') and solids.append(T)
     avoid = [(X @ i)[:3, 3] for X, I, _, _ in wins for i in I] + [P.mean(0) for _, P, _ in flat if len(P) == 6]
     D = K.Detail(acc, liv, c['ax'], c['rows'], c['widths'], c['k'], c['seed'], np.array(avoid)); npl = 0
     for key, T, N in plated:
@@ -212,6 +218,12 @@ def build(name):
         h = bvh.ray_cast(Vector(C + n * up), Vector(-n), up + down)[0]; return C if h is None else np.array(h)
     for X, I, P, col in wins:
         w, h = np.ptp(P[:, 0]), np.ptp(P[:, 1])
+        if name in BR.DECKS and h > 3 and (X @ I[0])[2, 2] < -0.9:   # the tall white slits over the bridge become a dark band of cabins, each slit split into panes a person fits behind
+            Q = np.array([(X @ i)[:3, 3] for i in I]); lo_, hi_ = Q.min(0), Q.max(0); zf = min(seat(q_, np.array([0, 0, -1.0]))[2] for q_ in Q); K_ = lambda k_, xa, xb, ya, yb, oa, ob: raw.setdefault(k_, []).append(BR.hexa([[x_, y_, zf - o_] for y_ in (ya, yb) for x_, o_ in ((xa, oa), (xb, oa), (xb, ob), (xa, ob))])); rg = np.random.default_rng(12); K_('dark', lo_[0] - w * 0.75, hi_[0] + w * 0.75, lo_[1] - h / 2 - 0.5, lo_[1] + h / 2 + 0.5, -1.2, 0.7); nr_ = max(2, round(h / 2.5)); dy_ = h / nr_
+            for q_ in Q:
+                for r_ in range(nr_):
+                    y_ = q_[1] - h / 2 + r_ * dy_; K_('mech', q_[0] - w * 0.46, q_[0] + w * 0.46, y_ + 0.12, y_ + dy_ - 0.12, 0.7, 0.82); K_('litW%d' % rg.integers(3) if rg.random() < 0.4 else 'litC' if rg.random() < 0.3 else 'glassOff', q_[0] - w * 0.38, q_[0] + w * 0.38, y_ + 0.45, y_ + dy_ - 0.45, 0.82, 0.85)
+            continue
         for q, i in enumerate(I):
             A = X @ i; u, v, n = [A[:3, a] / np.linalg.norm(A[:3, a]) for a in range(3)]; cc = col[q]; warm = cc[0] > cc[2]
             if abs(n[1]) < 0.5: D.window(seat(A[:3, 3], n) + n * 0.05, n, u, v, w, h, True, 1.0 if warm else 0.0)
@@ -224,6 +236,7 @@ def build(name):
         if len(T): make(f'{pal["name"]}_{key}_base', *weld(T), mat(key, pal), root, texm=tx, angle=32)
     for (key, sm), (V, S, L) in acc.merged().items(): make(f'{pal["name"]}_{key}_{"round" if sm else "detail"}', V, S, L, mat(key, pal), root, texm=tx if key not in ('mech', 'copper', 'white') else 6, angle=40 if sm else None)
     for n_, (r, P, U) in enumerate(flat):
+        if name in BR.DECKS and r['type'] == 'MeshBasicMaterial' and len(P) == 6 and max(r['col']) > 1.5: continue   # the bridge picture: a room stands there
         f = r['map']; src = cv2.imread(f'{SRC}/{f}', cv2.IMREAD_UNCHANGED); cv2.imwrite(f'{TEXD}/{name}_{f}', src); basic = r['type'] == 'MeshBasicMaterial'; key = ('pic', name, f, basic)
         if key not in MATC: MATC[key] = picture(f'{pal["name"]}_{f[:-4]}', f'{name}_{f}', emi=2.6 * max(r['col']) / 1.7 if basic else 0, alpha=not basic or r['tr'])
         if len(P) == 6 and not basic: nn = np.cross(P[1] - P[0], P[2] - P[0]); nn /= np.linalg.norm(nn); P = P + (seat(P.mean(0), nn, 3, 14) - P.mean(0)) + nn * (0.75 * c['k'])   # names lie just clear of the plates
@@ -256,7 +269,11 @@ def build(name):
         ob = bpy.data.objects.new(l.name, l); scn.collection.objects.link(ob); ob.parent = root; ob.location = B2(np.array([loc]))[0] / UP
         if d is not None: ob.rotation_mode = 'QUATERNION'; ob.rotation_quaternion = Vector(B2(np.array([d]))[0]).to_track_quat('-Z', 'Y')
         return ob
+    if crew_ and os.path.exists(CREW.HERE): [CREW.put(bpy, bpy.context.scene.collection, n_, a_, p_, h_, s_, k_, parent=root) for n_, a_, p_, h_, s_, k_ in crew_]
+    for p_, w_, d_ in rooms: light('AREA', p_, 42 * w_ * d_, (1.0, 0.45, 0.3) if name == 'zevach' else (1.0, 0.9, 0.76), 0, (0, -1, 0.15), shape='RECTANGLE', size=w_, size_y=d_)
+    for p_, w_, d_ in rooms: light('AREA', (p_[0], p_[1] - 2.0, p_[2]), 7 * w_ * d_, (1.0, 0.45, 0.3) if name == 'zevach' else (0.8, 0.88, 1.0), 0, (0, 1, 0), shape='RECTANGLE', size=w_, size_y=d_)   # light thrown back up from the floor and desks, so the ceiling shows
     for x, y, z, sz, r_, g_, b_, op in j['lamps']:
+        if rooms and abs(x) < 1 and abs(y - rooms[0][0][1]) < 14 and abs(z - rooms[0][0][2]) < 20 and sz > 10: continue   # the old picture's halo
         if op < 0.04 or sz > 100: continue
         if name in ('gidon', 'orev', 'shuttle', 'tug', 'salvagetug', 'freighter', 'platform') and z * UP > A[:, 2].max() - 0.2 * UP: continue   # engine glows hang behind the nozzles in the game; an engine makes its own
         if PART == 'drum' or (PART and name == 'shilo' and abs(z) > 520): continue   # the drum's own windows light it; approach lights hang free in space

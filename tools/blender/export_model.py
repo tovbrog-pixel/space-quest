@@ -24,7 +24,7 @@ def merge_lamps(o):   # lamps of nearly the same colour and strength share one m
     for m in keep: me.materials.append(m)
     me.polygons.foreach_set('material_index', ix); me.update()
 def write(root, path):
-    obs = [o for o in root.children if o.type == 'MESH']; name = os.path.splitext(os.path.basename(path))[0]
+    obs = [o for o in root.children if o.type == 'MESH' and not o.name.startswith('Crew_')]; name = os.path.splitext(os.path.basename(path))[0]
     for o in list(bpy.data.objects):
         if o.type in ('LIGHT', 'CAMERA'): bpy.data.objects.remove(o)
     for o in obs: o.parent = None; o.matrix_world = Matrix(); o.select_set(True)
