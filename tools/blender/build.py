@@ -130,6 +130,7 @@ def make(name, V, S, L, material, parent, uvs=None, texm=30.0, angle=None):
 def weld(T):
     P = T.reshape(-1, 3); q, i, inv = np.unique(np.round(P * 200).astype('i8'), axis=0, return_index=True, return_inverse=True); L = inv.reshape(-1, 3); ok = (L[:, 0] != L[:, 1]) & (L[:, 1] != L[:, 2]) & (L[:, 0] != L[:, 2]); L = L[ok]; return P[i], np.full(len(L), 3), L.ravel()
 
+PADS = {'shilo': ((1240, 1480), (-190.2, -186), (-24, 24)), 'yehoshua': ((-18, 18), (-22.9, -18), (-234, -198))}
 NAMES = {'stn': 'hullC', 'stnDark': 'dark', 'capHull': 'hullA', 'capDark': 'dark', 'gunDark': 'dark', 'capTek': 'trim', 'hangar': 'hangar', 'stnRust': 'rust', 'gun': 'gun', 'tek': 'tek', 'steel': 'steel', 'coil': 'copper', 'nozzle': 'nozzle', 'black': 'black', 'bore': 'bore', 'red': 'red', 'ord': 'ord', 'suit': 'suit', 'eva': 'suit', 'glass': 'glass', 'radiator': 'emi_0.35_0.05_0.01',
          'lensB': 'emi_2_5.5_9', 'lensA': 'emi_9_4_1', 'stowLamp': 'emi_12_9.5_5.5', 'frtRed': 'red', 'frtYel': 'rust', 'frtBlu': 'tek'}
 PAINTS = {'frt': 'fpA', 'frtRed': 'fpRed', 'frtYel': 'fpYel', 'frtBlu': 'fpBlu', 'orev': 'fpOrev', 'orevDark': 'fpOrevD', 'shWhite': 'fpWhite', 'shRed': 'red'}; FP = {'fpA': (0.235, 0.212, 0.175), 'fpRed': (0.27, 0.06, 0.037), 'fpYel': (0.39, 0.235, 0.042), 'fpBlu': (0.069, 0.144, 0.246), 'fpOrev': (0.105, 0.08, 0.065), 'fpOrevD': (0.061, 0.042, 0.031), 'fpWhite': (0.6, 0.6, 0.58)}
@@ -191,6 +192,9 @@ def build(name):
         if name == 'orev' and r['mat'] == 'orevDark':   # the game strews 14 loose boxes at random on each start and some miss the wing: the plating stands in for them
             ys = T[..., 1] / UP; loose = (ys.min(1) > 0.245) & (ys.max(1) < 0.355) & (np.abs(T[..., 0] / UP).max(1) > 0.01); T = T[~loose]; N = N[np.repeat(~loose, 3)]
         solids.append(T)
+        if name in PADS:   # people and wheels stand on the landing pads: hull plates up to a metre thick stay off them
+            (x0_, x1_), (y0_, y1_), (z0_, z1_) = PADS[name]; on_ = ((T[..., 0] > x0_) & (T[..., 0] < x1_) & (T[..., 1] > y0_) & (T[..., 1] < y1_) & (T[..., 2] > z0_) & (T[..., 2] < z1_)).all(1)
+            if on_.any(): raw.setdefault(key, []).append(T[on_]); T = T[~on_]; N = N[np.repeat(~on_, 3)]; say('pad faces left bare', int(on_.sum()), key)
         if (key in ('hullA', 'dark', 'hullC') or key in FP) and I is None and r['n'] > 60 and c['minA'] < 1e6: plated.append((key, T, (N @ np.linalg.inv(X[:3, :3])).reshape(-1, 3, 3)))
         else: raw.setdefault(key, []).append(T)
     if PART != 'drum' and name != 'gidon':   # mounts for what the game leaves floating

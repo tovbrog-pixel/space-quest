@@ -91,7 +91,7 @@ def bridge(name, C, w, h):
             c = dep * 0.36; box('mech', -1.3, 1.3, y, y + 0.86, c - 0.65, c + 0.65); box('dark', -1.45, 1.45, y + 0.86, y + 0.94, c - 0.8, c + 0.8); box(dim, -1.3, 1.3, y + 0.94, y + 0.95, c - 0.66, c + 0.66)
             for a in range(1, 5): [box(glow[0], a * 0.15 * math.cos(t) * 1.8 - 0.012, a * 0.15 * math.cos(t) * 1.8 + 0.012, y + 0.95, y + 0.956, c + a * 0.15 * math.sin(t) - 0.012, c + a * 0.15 * math.sin(t) + 0.012) for t in np.arange(40) / 40 * 2 * math.pi]
             for _ in range(9): u, v = R.uniform(-1.1, 1.1), R.uniform(-0.55, 0.55); box(glow[int(R.integers(1, 3))], u - 0.03, u + 0.03, y + 0.95, y + 0.99, c + v - 0.03, c + v + 0.03)
-            for a_, x_, o_, tx, to, w_ in (('desk', -0.7, c - 1.15, 0.05, 1, 'OfficerC'), ('point', 0.55, c - 1.2, -0.1, 1, 'OfficerA'), ('listen', 2.05, c + 0.45, -1, 0.1, 'RatingD'), ('tablet', -1.95, c + 0.15, 1, -0.1, 'OfficerB'), ('talk2', 0.3, c + 1.25, -0.1, -1, 'Exec')): man(a_, x_, o_, tx, to, who=w_, desk=(0.95, 0.5))
+            for a_, x_, o_, tx, to, w_ in (('desk', -0.7, c - 1.15, 0.05, 1, 'OfficerC'), ('point', 0.55, c - 1.2, -0.1, 1, 'OfficerA'), (('listen', 1.25, c + 1.3, -0.7, -1, 'RatingD') if name == 'yoav' else ('listen', 2.05, c + 0.45, -1, 0.1, 'RatingD')), ('tablet', -1.95, c + 0.15, 1, -0.1, 'OfficerB'), ('talk2', 0.3, c + 1.25, -0.1, -1, 'Exec')): man(a_, x_, o_, tx, to, who=w_, desk=(0.95, 0.5))
         for k in range(max(1, int(inner / 9))):   # pairs in talk by the back wall screens
             x = R.uniform(-inner, inner) * 0.9
             if abs(x) < 3: x += 4 * (1 if x >= 0 else -1)

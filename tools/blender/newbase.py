@@ -184,6 +184,10 @@ def lay(bpy):
     for x, y, a, m, k in ((-395, 150, 2.0, 'white', 1.3), (-300, 20, 0.3, 'orange', 1.2), (-262, 40, 3.0, 'white', 1.0), (-430, 210, 2.6, 'white', 1.3), (40, -90, 1.4, 'white', 1.2), (150, -110, 0.2, 'orange', 1.3), (0, -215, 0.0, 'white', 1.4), (-60, -160, 2.0, 'white', 1.0), (-330, 95, 2.2, 'orange', 1.6), (-520, 330, 2.45, 'white', 1.5)): rover(x, y, a, m, k)
     for x, y, a, m, act in ((-123.4, -70.5, 0.3, 'suit', 'talk'), (-121.9, -70.0, 3.4, 'orange', 'hips'), (-126.6, -72.5, 1.2, 'suit', 'point'), (-119.0, -61.0, -1.9, 'suit', 'walk'), (-131.5, -62.0, -0.4, 'orange', 'walk2'), (-130.0, -61.2, -0.4, 'suit', 'walk'), (-116.4, -69.0, 2.0, 'suit', 'tablet')): man(x, y, 1.6, a, m, act)   # a work party in the yard
     for i in range(70): x, y = [(-290, 60), (-150, -50), (-335, 130), (60, -60), (200, -150), (-400, 190), (-190, -30)][i % 7]; man(x + RG.normal(0, 16), y + RG.normal(0, 16), 1.6 if math.hypot(x, y) < 320 else 0, rnd(0, 6), 'suit' if i % 5 else 'orange')
+    for k, m_ in enumerate(MEN):   # nobody stands in the sloping side of a pad
+        for px, py, pr in ((-120, 0, 41), (120, 0, 41), (190, -200, 48)):
+            d = math.hypot(m_[0] - px, m_[1] - py)
+            if pr * 0.72 < d < pr: MEN[k] = (px + (m_[0] - px) * pr / d, py + (m_[1] - py) * pr / d, *m_[2:])
     for i in range(170):
         x, y = [(-292, -20), (-205, -130), (40, -130), (160, -262), (280, 170), (-300, 105), (60, 62)][i % 7]; x += RG.normal(0, 9); y += RG.normal(0, 9); s = rnd(1.6, 3.4); box(['orange', 'white', 'grey', 'blue', 'yellowT'][int(rnd(0, 5))], x, y, 1.6, s * 1.9, s, s, round(rnd(0, 4)) * math.pi / 2 + 0.1); rnd(0, 1) < 0.3 and box('grey', x, y, 1.6 + s, s * 1.8, s, s * 0.9, rnd(0, 0.2))
 FL = []
