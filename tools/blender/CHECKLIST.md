@@ -36,6 +36,8 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | A big triangle of a tug wore another paint than its neighbour | Claude, 30 Dec 2026 | Each triangle picked its paint alone, from the nearest bolt | `one_skin` votes per flat face, by plate area |
 | Thinning a body grew cloth between arm and chest | Claude, 2026-12-30 | At rest the sleeve touches the jacket, and the thinner merged both | `crewlight.py` thins the body with its arms spread; compare near and far version in one picture |
 | Holes in big panels of the power cart | Claude, 2026-12-30 | The test for hidden faces looked only at the middle of each face | Ten spots per face, and small trim counts as see-through |
-| Machines and routes ran through the pad's edge lights | Claude, 2026-12-30 | The lights stand 45 to 71 cm high about 15 m from the middle of a pad | `bayset.py` tests each piece and each route against Shilo's own mesh |
+| Machines and routes ran through the pad's edge lights | Claude, 2026-12-30 | A ring of light, 71 cm high, runs round each pad 15 to 16 m from its middle | `bayset.py` tests each piece and each route against Shilo's own mesh |
+| Every finger of the crew bent over the back of the hand, in all crew pictures so far | Claude, 2026-12-30 | `crew.py` turned the finger bones the wrong way round | `crewmotion.py` stops on a wrong sign; look at each held thing from 1 m, from the palm side too. Older stills keep the fault until they are rendered again |
+| Small dark holes in the palms | Claude, 2026-12-30 | The search for hidden skin ran on a resting hand, which covers its own palm | `crewlight.py` keeps every face of the hands |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.

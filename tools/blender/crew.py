@@ -47,7 +47,7 @@ def posed(name, act, seed, desk=(0.98, 0.42), also=(), still=None):   # still: (
     sk = _C['sk']; H = {b: np.array(h, float) for b, (p, h) in sk.items()}; par = {b: p for b, (p, h) in sk.items()}; loc = {b: np.eye(3) for b in sk}
     for i, b in enumerate(B17): loc[b] = Rq(row[3 + 4 * i:7 + 4 * i])
     look = r.uniform(-0.45, 0.45) if not still else r.uniform(-0.15, 0.15) + still[5]; loc['Neck'] = ax((0, 0, 1), look * 0.4) @ loc['Neck']; loc['Head'] = ax((0, 0, 1), look * 0.6) @ ax((0, 1, 0), r.uniform(0.0, 0.22) if hands in ('desk', 'tablet') else r.uniform(-0.05, 0.08)) @ loc['Head']
-    for S, q in (('L', 1), ('R', -1)): k = 0.18 + 0.25 * r.random(); loc['Grip' + S] = ax((1, 0, 0), -q * k * -1) @ np.eye(3); loc['Tip' + S] = ax((1, 0, 0), q * k * 1.4)
+    for S, q in (('L', 1), ('R', -1)): k = 0.18 + 0.25 * r.random(); loc['Grip' + S] = ax((1, 0, 0), -q * k); loc['Tip' + S] = ax((1, 0, 0), -q * k * 1.4)   # toward the palm: minus on the left hand
     G, T = {}, {}
     def run():
         for b in sk:
@@ -74,7 +74,7 @@ def posed(name, act, seed, desk=(0.98, 0.42), also=(), still=None):   # still: (
         for S in 'LR':
             g = still[4] and still[4](S, at, f, l, up, T)
             if g: reach(S, T['Hand' + S] * (1 - g[0]) + g[1] * g[0], g[2] * g[0] + G['Hand' + S] @ np.array([0, 0, -1.0]) * (1 - g[0]) if g[2] is not None else None, g[3] if len(g) > 3 else None)
-            if g and len(g) > 4: loc['Grip' + S] = ax((1, 0, 0), g[4] * (1 if S == 'L' else -1)); loc['Tip' + S] = ax((1, 0, 0), g[4] * 0.9 * (1 if S == 'L' else -1))
+            if g and len(g) > 4: loc['Grip' + S] = ax((1, 0, 0), g[4] * (-1 if S == 'L' else 1)); loc['Tip' + S] = ax((1, 0, 0), g[4] * 0.9 * (-1 if S == 'L' else 1))
         run(); return loc, G, T, O, f
     if hands == 'desk':
         for S, q in (('L', 1), ('R', -1)): reach(S, at(x + j(), q * (0.19 + j()), h + 0.055), f * 0.95 - up * 0.2)
