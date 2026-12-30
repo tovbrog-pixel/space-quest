@@ -181,6 +181,12 @@ def build(name):
         solids.append(T)
         if (key in ('hullA', 'dark', 'hullC') or key in FP) and I is None and r['n'] > 60 and c['minA'] < 1e6: plated.append((key, T, (N @ np.linalg.inv(X[:3, :3])).reshape(-1, 3, 3)))
         else: raw.setdefault(key, []).append(T)
+    if PART != 'drum' and name != 'gidon':   # mounts for what the game leaves floating
+        import mounts
+        for key, T, plate in mounts.cached(SRC, name):
+            T = T * UP; solids.append(T); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n /= np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]
+            if plate and c['minA'] < 1e6: plated.append((key, T, np.repeat(n[:, None], 3, 1)))
+            else: raw.setdefault(key, []).append(T)
     avoid = [(X @ i)[:3, 3] for X, I, _, _ in wins for i in I] + [P.mean(0) for _, P, _ in flat if len(P) == 6]
     D = K.Detail(acc, liv, c['ax'], c['rows'], c['widths'], c['k'], c['seed'], np.array(avoid)); npl = 0
     for key, T, N in plated:

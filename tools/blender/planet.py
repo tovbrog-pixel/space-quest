@@ -65,6 +65,6 @@ if WHAT == 'sheet':   # flat views for the labelled sheet
     moon.hide_render = False; ring.hide_render = True; [setattr(o, 'hide_render', True) for o in P]; m = (SUN * 0.75 + side * 0.66).normalized(); cd.ortho_scale = 126; aim(MOON + m * 400, MOON); shoot('sheet moon', 1000, 1000, f'{OUT}/sheet_sys_moon.png')
 else:
     for k, (p, t, fov) in SH.items():
-        if WHAT not in ('all', k): continue
+        if WHAT != 'all' and k not in WHAT.split(','): continue
         cd.sensor_fit = 'VERTICAL'; cd.angle = math.radians(fov); aim(p, t); shoot(k, round(3840 * SCALE), round(2160 * SCALE), f'{OUT}/{k}{"" if SCALE == 1 else "_test"}.png')
-    if WHAT == 'all' and SCALE == 1: bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/yerushalayim.blend', compress=True)
+    if WHAT in ('all', 'blend') and SCALE == 1: bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/yerushalayim.blend', compress=True)
