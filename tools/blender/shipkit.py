@@ -200,7 +200,7 @@ class Detail:
         if rect and not win and not band and w > 6 * k and d > 4 * k and w * d < 420 * k * k and R.random() < (0.03 if dark else 0.006): s.todo.append(('well', C, n, u, v, w, d)); return
         h = 0.45 * k if win else R.choice([0.3, 0.45, 0.6, 0.95], p=[0.3, 0.35, 0.25, 0.1]) * k * R.uniform(0.9, 1.1); b = min(0.22 * k, 0.12 * min(w, d)); Q = inset(P, b); m = len(P); I = np.arange(m); J = (I + 1) % m
         W = lambda A, z: O + A[:, :1] * u + A[:, 1:] * v + n * z
-        V = np.vstack([W(P, -0.05), W(P, h - b), W(Q, h)]); key = 'trim' if band else ('dark' if R.random() < 0.8 else 'darkB') if dark else s.paint(C) if s.liv else 'hullA'
+        V = np.vstack([W(P, -0.05), W(P, h - b), W(Q, h)]); key = getattr(s, 'key', None) or 'trim' if band or getattr(s, 'key', None) else ('dark' if R.random() < 0.8 else 'darkB') if dark else s.paint(C) if s.liv else ('hullA' if R.random() < 0.72 else 'hullC')
         s.acc.add(key, V, [4] * m + [m], np.r_[np.c_[I, J, m + J, m + I].ravel(), 2 * m + I]); s.acc.add('worn' if not dark else 'wornD', V, [4] * m, np.c_[m + I, m + J, 2 * m + J, 2 * m + I].ravel())
         if not win and w > 5 * k and d > 3.5 * k: s.todo.append(('plate', C + n * h, n, u, v, w, d))
     def windows(s, zone, n, u, v, O, d):

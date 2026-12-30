@@ -8,7 +8,17 @@ import shipkit as K
 SRC, OUT, SHIP = [os.path.abspath(p) for p in sys.argv[1:3]] + [sys.argv[3]]; T0 = time.time(); say = lambda *a: print(f'[{time.time() - T0:5.0f}s]', *a, flush=True)
 CFG = {'yehoshua': dict(ax=0, rows=(9, 21), widths=(14, 54), k=1.0, seed=1801, minA=110, minW=6, dens=0.8, lamps=150, tex=30),
        'shilo': dict(ax=1, rows=(9, 22), widths=(14, 50), k=1.15, seed=5000, minA=170, minW=7, dens=0.75, lamps=190, tex=38),
-       'benayahu': dict(ax=0, rows=(2.2, 5), widths=(4, 12), k=0.32, seed=240, minA=11, minW=2, dens=0.7, lamps=40, tex=12)}
+       'benayahu': dict(ax=0, rows=(2.2, 5), widths=(4, 12), k=0.32, seed=240, minA=11, minW=2, dens=0.7, lamps=40, tex=12),
+       'yoav': dict(ax=0, rows=(5, 12), widths=(8, 30), k=0.62, seed=900, minA=45, minW=4, dens=0.75, lamps=90, tex=20),
+       'gilgal': dict(ax=0, rows=(3, 7), widths=(5, 17), k=0.42, seed=340, minA=22, minW=2.5, dens=0.8, lamps=26, tex=15),
+       'mitzpe': dict(ax=1, rows=(3, 7), widths=(5, 16), k=0.42, seed=60, minA=22, minW=2.5, dens=0.7, lamps=30, tex=15),
+       'gate': dict(ax=0, rows=(3, 8), widths=(5, 18), k=0.4, seed=77, minA=22, minW=3, dens=0.8, lamps=24, tex=15),
+       'freighter': dict(ax=0, rows=(1.4, 3.4), widths=(2.5, 8), k=0.2, seed=71, minA=5, minW=1.2, dens=0.7, lamps=14, tex=8),
+       'battery': dict(ax=0, rows=(1.6, 4), widths=(3, 9), k=0.24, seed=12, minA=8, minW=1.6, dens=0.8, lamps=6, tex=9),
+       'mast': dict(ax=0, rows=(1, 2), widths=(1, 3), k=0.1, seed=13, minA=9e9, minW=9, dens=0, lamps=0, tex=5), 'radarbuoy': dict(ax=0, rows=(1, 2), widths=(1, 3), k=0.1, seed=14, minA=9e9, minW=9, dens=0, lamps=0, tex=5)}
+CFG.update({n_: dict(ax=0, rows=(3.5, 9), widths=(6, 24), k=0.4, seed=q_, minA=30, minW=4, dens=d_, lamps=0, tex=45, up=10.0) for n_, q_, d_ in (('orev', 31, 0.35), ('shuttle', 32, 0.8), ('tug', 33, 0.8))})
+UP = 1.0
+for n_ in ('gidon',): CFG[n_] = dict(ax=0, rows=(0.5, 1), widths=(1, 2), k=0.06, seed=9, minA=9e9, minW=9, dens=0, lamps=0, tex=4.5)
 B2 = lambda V: np.c_[V[:, 0], -V[:, 2], V[:, 1]]   # game axes to Blender's
 bpy.ops.wm.read_factory_settings(use_empty=True); scn = bpy.context.scene
 
@@ -32,7 +42,7 @@ def img(p, data=False):
 PAINT = {}
 def principled(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; return m, nt, next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-def metal_paint(name, col, metal=0.35, rough=1.0, ao=True, tset='plate', jitter=0.05, aodist=5.0):
+def metal_paint(name, col, metal=0.35, rough=1.0, ao=True, tset='plate', jitter=0.05, aodist=None):
     m, nt, bs = principled(name); N, L = nt.nodes, nt.links
     def t(f, data): n = N.new('ShaderNodeTexImage'); n.image = img(f'{TEXD}/{tset}_{f}.png', data); return n
     sh, nr, orm = t('shade', False), t('normal', True), t('orm', True); geo = N.new('ShaderNodeNewGeometry')
@@ -44,7 +54,7 @@ def metal_paint(name, col, metal=0.35, rough=1.0, ao=True, tset='plate', jitter=
     st = N.new('ShaderNodeMapRange'); st.inputs['From Min'].default_value = 0.42; st.inputs['From Max'].default_value = 0.72; st.inputs['To Min'].default_value = 1.0; st.inputs['To Max'].default_value = 0.74; L.new(no.outputs[0], st.inputs['Value'])
     s2 = N.new('ShaderNodeVectorMath'); s2.operation = 'SCALE'; L.new(mul.outputs[0], s2.inputs[0]); last = st.outputs[0]
     if ao:   # dirt gathers where plates and fittings meet
-        o = N.new('ShaderNodeAmbientOcclusion'); o.samples = 3; o.inputs['Distance'].default_value = aodist; p = N.new('ShaderNodeMath'); p.operation = 'POWER'; p.inputs[1].default_value = 1.1; L.new(o.outputs['AO'], p.inputs[0]); q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; L.new(p.outputs[0], q.inputs[0]); L.new(last, q.inputs[1]); last = q.outputs[0]
+        o = N.new('ShaderNodeAmbientOcclusion'); o.samples = 3; o.inputs['Distance'].default_value = aodist or (0.6 if SHIP in ('gidon', 'orev', 'shuttle', 'tug') else 2.5 if SHIP in ('freighter', 'battery') else 5.0); p = N.new('ShaderNodeMath'); p.operation = 'POWER'; p.inputs[1].default_value = 1.1; L.new(o.outputs['AO'], p.inputs[0]); q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; L.new(p.outputs[0], q.inputs[0]); L.new(last, q.inputs[1]); last = q.outputs[0]
     L.new(last, s2.inputs['Scale']); L.new(s2.outputs[0], bs.inputs['Base Color'])
     sep = N.new('ShaderNodeSeparateColor'); L.new(orm.outputs[0], sep.inputs[0]); rr = N.new('ShaderNodeMath'); rr.operation = 'MULTIPLY'; rr.inputs[1].default_value = rough; L.new(sep.outputs[1], rr.inputs[0]); L.new(rr.outputs[0], bs.inputs['Roughness'])
     bs.inputs['Metallic'].default_value = metal; nm = N.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 0.55; L.new(nr.outputs[0], nm.inputs['Color']); L.new(nm.outputs[0], bs.inputs['Normal']); return m
@@ -87,6 +97,8 @@ def mat(key, pal):
     elif key == 'bore': m = plain(nm, (0.002, 0.002, 0.002), 0, 0.9)
     elif key == 'red': m = plain(nm, (0.45, 0.02, 0.012), 0.2, 0.55)
     elif key == 'ord': m = plain(nm, (0.67, 0.69, 0.7), 0.4, 0.45)
+    elif key in FP: m = metal_paint(nm, FP[key], 0.4)
+    elif key.startswith('col_'): m = plain(nm, tuple(float(x) for x in key[4:].split('_')), 0.2, 0.6)
     elif key == 'letter': m = plain(nm, (0.8, 0.82, 0.83), 0, 0.5)
     elif key == 'suit': m = plain(nm, (0.6, 0.62, 0.64), 0, 0.8)
     elif key == 'glassOff': m = plain(nm, (0.012, 0.016, 0.022), 0.0, 0.08)
@@ -102,7 +114,7 @@ def mat(key, pal):
 
 # ---------- Blender meshes from plain arrays ----------
 def make(name, V, S, L, material, parent, uvs=None, texm=30.0, angle=None):
-    V = np.asarray(V, 'f4'); S = np.asarray(S, 'i4'); L = np.asarray(L, 'i4'); W = B2(V); me = bpy.data.meshes.new(name)
+    V = np.asarray(V, 'f4') / UP; texm = texm / UP; S = np.asarray(S, 'i4'); L = np.asarray(L, 'i4'); W = B2(V); me = bpy.data.meshes.new(name)
     me.vertices.add(len(W)); me.vertices.foreach_set('co', W.ravel().astype('f4')); me.loops.add(len(L)); me.loops.foreach_set('vertex_index', L); st = np.r_[0, np.cumsum(S)[:-1]].astype('i4'); me.polygons.add(len(S)); me.polygons.foreach_set('loop_start', st)
     me.update(calc_edges=True); uv = me.uv_layers.new(name='UVMap')
     if uvs is None:   # flat projection along each face's main axis, in metres over the tile size, so any engine can lay the same textures
@@ -116,14 +128,15 @@ def weld(T):
 
 NAMES = {'stn': 'hullC', 'stnDark': 'dark', 'capHull': 'hullA', 'capDark': 'dark', 'gunDark': 'dark', 'capTek': 'trim', 'hangar': 'hangar', 'stnRust': 'rust', 'gun': 'gun', 'tek': 'tek', 'steel': 'steel', 'coil': 'copper', 'nozzle': 'nozzle', 'black': 'black', 'bore': 'bore', 'red': 'red', 'ord': 'ord', 'suit': 'suit', 'eva': 'suit', 'glass': 'glass', 'radiator': 'emi_0.35_0.05_0.01',
          'lensB': 'emi_2_5.5_9', 'lensA': 'emi_9_4_1', 'stowLamp': 'emi_12_9.5_5.5', 'frtRed': 'red', 'frtYel': 'rust', 'frtBlu': 'tek'}
+PAINTS = {'frt': 'fpA', 'frtRed': 'fpRed', 'frtYel': 'fpYel', 'frtBlu': 'fpBlu', 'orev': 'fpOrev', 'orevDark': 'fpOrevD', 'shWhite': 'fpWhite', 'shRed': 'red'}; FP = {'fpA': (0.235, 0.212, 0.175), 'fpRed': (0.27, 0.06, 0.037), 'fpYel': (0.39, 0.235, 0.042), 'fpBlu': (0.069, 0.144, 0.246), 'fpOrev': (0.105, 0.08, 0.065), 'fpOrevD': (0.061, 0.042, 0.031), 'fpWhite': (0.6, 0.6, 0.58)}
 def build(name):
-    c = CFG[name]; j = K.load(SRC, name); LS = [r for r in j['list'] if r['vis'] and not r['add'] and r['type'] != 'ShaderMaterial']; livs = [r for r in LS if r.get('hull') and r['hull']['liv']]; lh = livs[0]['hull']; liv = lh['liv']
+    global UP; c = CFG[name]; UP = c.get('up', 1.0); j = K.load(SRC, name); LS = [r for r in j['list'] if r['vis'] and not r['add'] and r['type'] != 'ShaderMaterial']; livs = [r for r in LS if r.get('hull') and r['hull']['liv']]; lh = livs[0]['hull'] if livs else {'paint': [0.301, 0.327, 0.356]}; liv = lh.get('liv'); LIV = liv or dict(paint2=[0.22, 0.27, 0.32], trim=[0.042, 0.159, 0.456])
     darks = [r for r in LS if r.get('hull') and r['mat'] is None and not r['hull']['liv']]; trims = [r for r in darks if r['hull']['paint'][2] > 0.3]; darks = [r for r in darks if r not in trims]
-    pal = dict(name=name.capitalize(), hull=lh['paint'], hull2=liv['paint2'], trim=liv['trim'], dark=darks[0]['hull']['paint']); root = bpy.data.objects.new(name.capitalize(), None); scn.collection.objects.link(root)
+    pal = dict(name=name.capitalize(), hull=lh['paint'], hull2=LIV['paint2'], trim=LIV['trim'], dark=darks[0]['hull']['paint'] if darks else [0.069, 0.08, 0.093]); root = bpy.data.objects.new(name.capitalize(), None); scn.collection.objects.link(root)
     M = np.array(j['world']).reshape(4, 4).T; C3 = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]]); root.matrix_world = Matrix((C3 @ M @ np.linalg.inv(C3)).tolist())
     acc = K.Acc(); raw = {}; plated = []; wins = []; flat = []; solids = []
     for r in LS:
-        P, N, U = K.arr(j, r, 'P', 3), K.arr(j, r, 'N', 3), K.arr(j, r, 'U', 2); X = np.array(r['m']).reshape(4, 4).T; I = K.arr(j, r, 'I', 16, r['inst']).reshape(-1, 4, 4).transpose(0, 2, 1) if r.get('inst') else None; col = K.arr(j, r, 'C', 3, r['inst']) if r.get('C') is not None else None
+        P, N, U = K.arr(j, r, 'P', 3), K.arr(j, r, 'N', 3), K.arr(j, r, 'U', 2); X = np.diag([UP, UP, UP, 1.0]) @ np.array(r['m']).reshape(4, 4).T; I = K.arr(j, r, 'I', 16, r['inst']).reshape(-1, 4, 4).transpose(0, 2, 1) if r.get('inst') else None; col = K.arr(j, r, 'C', 3, r['inst']) if r.get('C') is not None else None
         xf = lambda A: P @ A[:3, :3].T + A[:3, 3]
         if r['map']:
             if I is not None: P2 = np.vstack([xf(X @ i) for i in I]); U = np.tile(U, (len(I), 1))
@@ -133,7 +146,8 @@ def build(name):
         if I is not None and col is not None:
             for i, cc in zip(I, col): raw.setdefault('emi_%.2g_%.2g_%.2g' % tuple(np.array(cc) * 2), []).append(xf(X @ i).reshape(-1, 3, 3))
             continue
-        T = (np.vstack([xf(X @ i) for i in I]) if I is not None else xf(X)).reshape(-1, 3, 3); key = NAMES.get(r['mat'])
+        T = (np.vstack([xf(X @ i) for i in I]) if I is not None else xf(X)).reshape(-1, 3, 3); key = 'hullA' if r['mat'] == 'stn' and not livs else PAINTS.get(r['mat']) or NAMES.get(r['mat'])
+        if key is None and r['type'] == 'MeshStandardMaterial' and not r.get('hull'): key = 'col_%.3g_%.3g_%.3g' % tuple(r['col'])
         if key is None: key = 'hullA' if r in livs else 'trim' if r in trims else 'dark' if r in darks else 'emi_%.3g_%.3g_%.3g' % tuple(x * (2.6 if r['col'][2] > r['col'][0] else 2) for x in r['col'])
         if np.linalg.det(X[:3, :3]) < 0: T = T[:, ::-1]
         if name == 'yehoshua' and r['type'] == 'MeshBasicMaterial' and r['n'] == 6 and r['col'][0] > 0.27 and np.ptp(T[..., 2]) > 100:
@@ -146,13 +160,14 @@ def build(name):
             for a in range(4): y = c0[1] + a * (c1[1] - c0[1]) / 3; box(y - 0.8, y + 0.8, c0[2], c1[2], 2.2)
             continue
         solids.append(T)
-        if key in ('hullA', 'dark', 'hullC') and I is None and r['n'] > 200: plated.append((key, T, (N @ np.linalg.inv(X[:3, :3])).reshape(-1, 3, 3)))
+        if (key in ('hullA', 'dark', 'hullC') or key in FP) and I is None and r['n'] > 60 and c['minA'] < 1e6: plated.append((key, T, (N @ np.linalg.inv(X[:3, :3])).reshape(-1, 3, 3)))
         else: raw.setdefault(key, []).append(T)
     avoid = [(X @ i)[:3, 3] for X, I, _, _ in wins for i in I] + [P.mean(0) for _, P, _ in flat if len(P) == 6]
     D = K.Detail(acc, liv, c['ax'], c['rows'], c['widths'], c['k'], c['seed'], np.array(avoid)); npl = 0
     for key, T, N in plated:
         used = np.zeros(len(T), bool); index = {T[i].tobytes(): i for i in range(len(T))}; smallround = c['minW'] * 2
         for n, G, area, sm in K.patches(T, N / np.maximum(1e-9, np.linalg.norm(N, axis=2, keepdims=True)), c['minA'], c['minW']):
+            D.key = key if key in FP else None
             e = np.linalg.norm(G - np.roll(G, 1, 1), axis=2)
             if sm and e.min() < smallround: continue   # small round parts (tanks, barrels) stay smooth
             before = sum(x[3] for x in acc.d.values()); D.face(n, G, area, key != 'hullA')
@@ -213,12 +228,12 @@ def build(name):
         l = bpy.data.lights.new(f'{pal["name"]}_{kind.lower()}', kind); l.energy = energy; l.color = col
         for a, b in kw.items(): setattr(l, a, b)
         if kind != 'AREA': l.shadow_soft_size = rad
-        ob = bpy.data.objects.new(l.name, l); scn.collection.objects.link(ob); ob.parent = root; ob.location = B2(np.array([loc]))[0]
+        ob = bpy.data.objects.new(l.name, l); scn.collection.objects.link(ob); ob.parent = root; ob.location = B2(np.array([loc]))[0] / UP
         if d is not None: ob.rotation_mode = 'QUATERNION'; ob.rotation_quaternion = Vector(B2(np.array([d]))[0]).to_track_quat('-Z', 'Y')
         return ob
     for x, y, z, sz, r_, g_, b_, op in j['lamps']:
         if op < 0.04 or sz > 100: continue
-        p = np.array([x, y, z]); rad = min(1.5, max(0.25, sz * 0.032)) * (0.8 if name != 'benayahu' else 0.4); e = 16 * min(1, op); V, S, L = K.gdome((0, 0, 0), rad, 10, 4); f = (V, S, L); V2 = V * [1, 1, -1]
+        p = np.array([x, y, z]) * UP; rad = sz * 0.03 * UP if name in ('gidon', 'orev', 'shuttle', 'tug', 'radarbuoy') else min(1.5, max(0.25, sz * 0.032)) * (0.8 if name != 'benayahu' else 0.4); e = 16 * min(1, op); V, S, L = K.gdome((0, 0, 0), rad, 10, 4); f = (V, S, L); V2 = V * [1, 1, -1]
         key = 'emi_%.2g_%.2g_%.2g' % (r_ * e + 0.2, g_ * e + 0.2, b_ * e + 0.2); la.add(key, V + p, S, L); la.add(key, V2[:, [1, 0, 2]] + p, S, L)
         if 40 <= sz <= 95 and r_ > b_ and g_ > 0.5: light('POINT', p, 60000 * (sz / 70) ** 2, (1.0, 0.86, 0.66), 1.5); npt += 1
     for (key, sm), (V, S, L) in la.merged().items(): make(f'{pal["name"]}_lamp_{key}', V, S, L, mat(key, pal), root)
@@ -230,7 +245,7 @@ def build(name):
     if name == 'shilo':   # the fighter bay is lit from its roof
         for x_ in (-88, -44, 0, 44, 88): light('AREA', (1360 + x_, -100, 20), 60000, (1.0, 0.94, 0.84), 0, (0, -1, 0), shape='RECTANGLE', size=10, size_y=150); npt += 1
     say(name, 'done:', npt, 'lights'); return root
-roots = [build(SHIP)] + ([build('benayahu')] if SHIP == 'shilo' else [])
+roots = [build(SHIP)] if SHIP != 'shilo' else [build('shilo')] + ([build('benayahu')] if SHIP == 'shilo' else [])
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in scn.objects if o.type == 'MESH'); say('triangles', tris, 'objects', len(scn.objects))
 json.dump({'triangles': tris}, open(f'{OUT}/{SHIP}.stats.json', 'w'))
 bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{SHIP}.blend', compress=True); say('saved')
