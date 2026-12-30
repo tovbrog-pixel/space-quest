@@ -14,5 +14,7 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | Blank bright rectangle on a hull (Yehoshua's bridge, then Yoav's side bays) | Tov, 29 Dec 2026; came back on Yoav, found by Claude 30 Dec | The game paints lit areas as one flat glowing face | `build.py` puts panes or a blast door there; `check_glow.py` lists lit faces over 400 m2 |
 | Lettering hovered off the hull | Claude, 30 Dec 2026 | The hull is stepped there and the text used one depth | `eva.py` sets it on a plate |
 | Running lights hung in space beside the hulls, up to 69 m off | Claude, 30 Dec 2026; same family as Tov's "Don't these look detached?" | The game places glows by hand; `check_attached.py` looked at solid parts only | `build.py` moves each lamp to the nearest surface; `check_lamps.py` measures every one |
+| Zevulun's name ran off the side of her command module | Claude, 30 Dec 2026 | The game's name plate is wider than the module | `build.py` slides and shrinks the name until every letter has plate behind it; `check_decals.py` lists markings that reach past their plate |
+| A lamp seemed to float before the tugs' cabs | Claude, 30 Dec 2026 | It sat on a window drawn as almost clear glass | Tug windows are dark glass in `build.py` |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.

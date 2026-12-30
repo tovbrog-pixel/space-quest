@@ -105,6 +105,7 @@ def mat(key, pal):
     elif key == 'letter': m = plain(nm, (0.8, 0.82, 0.83), 0, 0.5)
     elif key == 'suit': m = plain(nm, (0.6, 0.62, 0.64), 0, 0.8)
     elif key == 'glassOff': m = plain(nm, (0.012, 0.016, 0.022), 0.0, 0.08)
+    elif key == 'glass' and SHIP in ('tug', 'salvagetug'): m = plain(nm, (0.012, 0.02, 0.028), 0.0, 0.06, (0.55, 0.75, 0.9), 0.012)   # nothing is modelled in a tug's cab, so its window is dark glass
     elif key == 'glass': m = plain(nm, (0.03, 0.04, 0.05), 0.0, 0.05, alpha=0.35)
     elif key.startswith('litW'): i = int(key[4]); m = plain(nm, (0.02, 0.02, 0.02), 0, 0.12, (1.0, [0.62, 0.7, 0.78][i], [0.27, 0.38, 0.5][i]), [2.6, 1.5, 4.2][i])
     elif key == 'litC': m = plain(nm, (0.02, 0.02, 0.02), 0, 0.12, (0.72, 0.87, 1.0), 1.5)
@@ -251,7 +252,19 @@ def build(name):
         if name in BR.DECKS and r['type'] == 'MeshBasicMaterial' and len(P) == 6 and max(r['col']) > 1.5: continue   # the bridge picture: a room stands there
         f = r['map']; src = cv2.imread(f'{SRC}/{f}', cv2.IMREAD_UNCHANGED); cv2.imwrite(f'{TEXD}/{name}_{f}', src); basic = r['type'] == 'MeshBasicMaterial'; key = ('pic', name, f, basic)
         if key not in MATC: MATC[key] = picture(f'{pal["name"]}_{f[:-4]}', f'{name}_{f}', emi=2.6 * max(r['col']) / 1.7 if basic else 0, alpha=not basic or r['tr'])
-        if len(P) == 6 and not basic: nn = np.cross(P[1] - P[0], P[2] - P[0]); nn /= np.linalg.norm(nn); P = P + (seat(P.mean(0), nn, 3, 14) - P.mean(0)) + nn * (0.75 * c['k'])   # names lie just clear of the plates
+        fitted = False
+        if len(P) == 6 and not basic and SHIP == 'freighter':   # a name wider than its plate slides and shrinks until every letter has steel behind it
+            nn = np.cross(P[1] - P[0], P[2] - P[0]); nn /= np.linalg.norm(nn); al_ = src[..., 3] if src.shape[2] == 4 else np.full(src.shape[:2], 255, 'u1')
+            if (al_ > 60).mean() < 0.45:
+                yy, xx = np.where(cv2.resize(al_, (64, 12), interpolation=cv2.INTER_AREA) > 60); E0 = np.linalg.lstsq(np.c_[U, np.ones(6)], P, rcond=None)[0]; L0 = np.c_[(xx + 0.5) / 64, 1 - (yy + 0.5) / 12, np.ones(len(xx))] @ E0; eu = E0[0] / np.linalg.norm(E0[0]); cen = P.mean(0); wl = np.linalg.norm(E0[0]); best = None
+                dep = lambda q: (lambda h: 1e9 if h is None else (np.array(h) - q) @ nn)(bvh.ray_cast(Vector((q + nn * 1.5).tolist()), Vector((-nn).tolist()), 4)[0]); face = np.median([dep(q) for q in L0]); on = lambda q: abs(dep(q) - face) < 0.25 and abs(dep(q + eu * 0.35) - face) < 0.25 and abs(dep(q - eu * 0.35) - face) < 0.25
+                for sc_ in np.arange(1.0, 0.55, -0.05):
+                    for sh in sorted(np.arange(-0.3, 0.301, 0.03), key=abs):
+                        if all(on(cen + (q - cen) * sc_ + eu * sh * wl) for q in L0): best = (sc_, sh); break
+                    if best: break
+                say('name fitted', best)
+                if best: P = cen + (P - cen) * best[0] + eu * best[1] * wl; P = P + nn * (max(dep(cen + (q - cen) * best[0] + eu * best[1] * wl) for q in L0) + 0.12); fitted = True
+        if len(P) == 6 and not basic and not fitted: nn = np.cross(P[1] - P[0], P[2] - P[0]); nn /= np.linalg.norm(nn); P = P + (seat(P.mean(0), nn, 3, 14) - P.mean(0)) + nn * (0.75 * c['k'])   # names lie just clear of the plates
         if len(P) == 6 and not basic:
             a = src[..., 3].astype('f4') / 255 if src.shape[2] == 4 else np.ones(src.shape[:2], 'f4')
             if a.mean() < 0.45 and np.linalg.norm(P[1] - P[0]) > 15:   # names and signs: raised letters cut from the game's own lettering
