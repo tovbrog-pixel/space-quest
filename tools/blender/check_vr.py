@@ -1,0 +1,26 @@
+"""python3 check_vr.py <hd dir> <out dir of vrparts.py> <Shilo|Yehoshua|...>   the lighter ship against the high-detail file
+floors: pads, decks and lifts at the same height. lane: nothing new in the way out of the bay. loose parts are counted in vrparts.py, before the buried faces go. slots: every name is in the library. sizes: each version lighter than the one before."""
+import sys, os, glob, re, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, 'concepts')]; import gidon_paint as GP, vrparts as VP
+from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
+HD, OUT, SHIP = sys.argv[1:4]; bad = 0
+def soup(fs):
+    T, N = [], []
+    for f in fs:
+        j, B = GP.read(f)
+        for p in j['meshes'][0]['primitives']: t = GP.acc(j, B, p['attributes']['POSITION'])[GP.acc(j, B, p['indices']).reshape(-1, 3).astype(int)]; T.append(t); N += [j['materials'][p['material']]['name']] * len(t)
+    return np.concatenate(T).astype('f4'), np.array(N)
+def tell(ok, *a): global bad; bad += not ok; print('ok ' if ok else 'BAD', SHIP, *a, flush=True)
+def scene(T): s = rs.EmbreeScene(); TriangleMesh(s, T.copy()); return s
+files = [f for f in sorted(glob.glob(f'{OUT}/SM_{SHIP}_VR_*.glb'))]; near = [f for f in files if 'LOD' not in f]; lib = {m['name'] for m in GP.read(f'{OUT}/SM_VR_Materials.glb')[0]['materials']}; used = {m['name'] for f in files for m in GP.read(f)[0]['materials']}
+tell(not used - lib, 'slots', len(used), 'missing from the library', sorted(used - lib)); tell(all(re.fullmatch(r'\w+', n, re.A) for n in used) and len({n.lower() for n in used}) == len(used), 'slot names clean')
+cnt = lambda f: sum(GP.read(f)[0]['accessors'][p['indices']]['count'] for p in GP.read(f)[0]['meshes'][0]['primitives']) // 3
+for f in near: c = [cnt(g) for g in [f] + [f[:-4] + f'_LOD{i}.glb' for i in (1, 2, 3)] if os.path.exists(g)]; all(b < a for a, b in zip(c, c[1:])) or tell(False, os.path.basename(f), 'gets no lighter', c)
+T, N = soup(near); H, _ = soup([f'{HD}/SM_{SHIP}_HD.glb']); a, b = scene(H), scene(T); d = np.abs(np.r_[H.min((0, 1)) - T.min((0, 1)), H.max((0, 1)) - T.max((0, 1))]).max(); tell(d < 6, 'outline within %.1f m of the high-detail file' % d)
+FLOOR = dict(Shilo=((-122, 80, 0.5), (1229, 1491, 0.5), -100), Yehoshua=((60, 330, 0.5), (-54, 54, 0.5), 15)).get(SHIP)
+if FLOOR:
+    X, Z = np.meshgrid(np.arange(*FLOOR[0]) + .013, np.arange(*FLOOR[1]) + .017); o = np.c_[X.ravel(), np.full(X.size, FLOOR[2]), Z.ravel()].astype('f4'); dn = np.tile(np.array([[0, -1, 0]], 'f4'), (len(o), 1)); p, q = (s.run(o, dn, dists=np.full(len(o), 200, 'f4'), query='DISTANCE') for s in (a, b)); off = np.abs(p - q); tell((off > 0.01).mean() < 1e-4, 'floors: %d points, %d differ by more than 1 cm, largest %.2f m' % (len(o), (off > 0.01).sum(), off.max()))
+LANE = dict(Shilo=((-900, -175 - 6, 1360 - 8.5), (10, -175 + 6, 1360 + 8.5)), Yehoshua=((205, -6, -8.5), (1500, 6, 8.5))).get(SHIP)
+if LANE: inlane = lambda S: ((S.max(1) > np.array(LANE[0])) & (S.min(1) < np.array(LANE[1]))).all(1); tell(inlane(T).sum() <= inlane(H).sum(), 'lane out of the bay: parts in the box', int(inlane(T).sum()), 'here and', int(inlane(H).sum()), 'in the high-detail file', sorted(set(N[inlane(T)].tolist())))
+if SHIP == 'Shilo_Drum': z, r = T[..., 2], np.hypot(T[..., 0], T[..., 1]); q = ((z > -145) & (z < 225) & (r > 264)).any(1); tell(not q.any(), 'turning clear of the fixed band:', int(q.sum()), 'triangles reach into it')
+sys.exit(bad > 0)

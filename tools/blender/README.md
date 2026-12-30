@@ -23,6 +23,9 @@ Turns the game's own meshes into detailed Blender models, 4K renders, labelled s
 | 17. Points on the new hulls | `python3 concepts/points_csv.py <out> <csv dir> <concept>=<SM_name>...`, then `concepts/check_points.py <csv dir> <glb dir>`, `concepts/check_mooring.py <pack SourceAssets/> <Spear.glb>` and `concepts/points_view.py` for pictures |
 | 18. Gidon in ivory | `python3 concepts/gidon_paint.py <pack SourceAssets/Models> <out>` |
 | 19. Distance versions of the big ships | `python3 concepts/lod.py <concept.blend> <SM_x_HD.glb> <out> <Short> <atlas px> <smallest fitting kept, m>` (Trident 4096 13, Spear and Jackal 2048 6), then `concepts/check_lods.py <glb dir> <out> <SM_name>...`, `concepts/lod_view.py` for the switches and flicker, and `concepts/check_tables.py <glb dir> <pack SourceAssets/>` for the tables |
+| VR 1. Painted metal instead of stone | `python3 metal.py make <tex>`, then `python3 metal.py swap <tex> <SM_x_HD.glb> <out.glb>` per ship. `vrsister.py` makes the two sister freighters |
+| VR 2. The big and small models light enough for the headset | `vrbase.py <x.blend> <base>/<Ship>.npz`, `vrparts.py <hd> <base> <out> <Ship>` (sections, near and LOD1), `vrfar.py <out> <Ship> <px>` (LOD2, LOD3), then `vrlib.py <hd> <out>` (all paints once) and `vrtable.py <out> <VR_Sections.csv>` |
+| VR 3. Check them | `check_vr.py <hd> <out> <Ship>`: floors to 1 cm, lanes, slots, outline, the turning drum |
 
 Read `CHECKLIST.md` first: it lists past faults and the check that catches each one. `crewmake.py` prepares the people from the San Francisco project and writes them to the folder in `CREW`.
 
