@@ -26,6 +26,12 @@ Turns the game's own meshes into detailed Blender models, 4K renders, labelled s
 | VR 1. Painted metal instead of stone | `python3 metal.py make <tex>`, then `python3 metal.py swap <tex> <SM_x_HD.glb> <out.glb>` per ship. `vrsister.py` makes the two sister freighters |
 | VR 2. The big and small models light enough for the headset | `vrbase.py <x.blend> <base>/<Ship>.npz`, `vrparts.py <hd> <base> <out> <Ship>` (sections, near and LOD1), `vrfar.py <out> <Ship> <px>` (LOD2, LOD3), then `vrlib.py <hd> <out>` (all paints once) and `vrtable.py <out> <VR_Sections.csv>` |
 | VR 3. Check them | `check_vr.py <hd> <out> <Ship>`: floors to 1 cm, lanes, slots, outline, the turning drum |
+| 15. Shilo's working bay for Unreal: people | `python3 crewlight.py <crew> <light> <names>`, `crewmotion.py <crew> <out.inl> <motion.npz>`, `bodyset.py <crew> <light> <motion.npz> <bay>` |
+| 16. The bay's machines | `python3 machinelight.py <bay>`, then `machinehd.py <bay> [names]`; about 2 minutes a machine |
+| 17. Who and what stands where | `python3 bayset.py` measures every sole, wheel and gap, then writes the three `Bay_*.csv` files |
+| 18. A preview of the bay | `python3 baypic.py`, with motion from `tools/crew/play.cpp` in shofar-unreal |
+
+Steps 15 to 18 also need `pip install meshoptimizer scipy pillow`. Their files go to `Shofar/SourceAssets/Bay` in shofar-unreal.
 
 Read `CHECKLIST.md` first: it lists past faults and the check that catches each one. `crewmake.py` prepares the people from the San Francisco project and writes them to the folder in `CREW`.
 

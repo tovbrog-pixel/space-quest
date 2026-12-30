@@ -34,5 +34,8 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | Slot names with dots in the first high-detail files | Claude, 30 Dec 2026; the fault of the concept ships, in older files | The files were made before the rule | `vrparts.py` cleans names; `check_vr.py` fails on any other sign |
 | Masts on Shilo's drum would sweep through the fixed band | Claude, 30 Dec 2026 | Fittings were strewn on the drum without a thought for its turning | `vrparts.py` takes them off; `check_vr.py` measures the clearance |
 | A big triangle of a tug wore another paint than its neighbour | Claude, 30 Dec 2026 | Each triangle picked its paint alone, from the nearest bolt | `one_skin` votes per flat face, by plate area |
+| Thinning a body grew cloth between arm and chest | Claude, 2026-12-30 | At rest the sleeve touches the jacket, and the thinner merged both | `crewlight.py` thins the body with its arms spread; compare near and far version in one picture |
+| Holes in big panels of the power cart | Claude, 2026-12-30 | The test for hidden faces looked only at the middle of each face | Ten spots per face, and small trim counts as see-through |
+| Machines and routes ran through the pad's edge lights | Claude, 2026-12-30 | The lights stand 45 to 71 cm high about 15 m from the middle of a pad | `bayset.py` tests each piece and each route against Shilo's own mesh |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.
