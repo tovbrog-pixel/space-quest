@@ -12,7 +12,8 @@ def tag(p, t, q, a):   # a point, its label, and where the label stands
     g.line([tuple(p), tuple(q)], fill=TEK, width=3); g.ellipse([p[0] - 8, p[1] - 8, p[0] + 8, p[1] + 8], fill=TEK, outline=INK, width=2); text(q[0] + (12 if a[0] == 'l' else -12 if a[0] == 'r' else 0), q[1] + (8 if a == 'ma' else -8 if a == 'md' else 0), t, a)
 def cam(n):   # the same frame as aim() in planet.py
     z = U(n); x = U(np.cross(AX, z)); return x, np.cross(z, x), z
-text(90, 66, 'YERUSHALAYIM, THE RINGS AND THE MOON', f=ft(104, 1)); text(94, 190, 'Rendered in Blender from the 8K surface maps of the Unreal pack. Positions are at time 0 of the orbit clock, build CL.', c=DIM, f=ft(46))
+NDEEP = 2700; NEW = os.environ.get('SYSNEW') == '1'   # the proposed planet and moon
+text(90, 66, 'YERUSHALAYIM, THE RINGS AND THE MOON' + (', PROPOSED' if NEW else ''), f=ft(104, 1)); text(94, 190, ('Rendered in Blender from the proposed 8K maps in SourceAssets/Proposed. Positions' if NEW else 'Rendered in Blender from the 8K surface maps of the Unreal pack. Positions') + ' are at time 0 of the orbit clock, build CL.', c=DIM, f=ft(46))
 h1 = lambda x, y, t: text(x, y, t.upper(), c=TEK, f=ft(38, 1))
 _n = SUN * 0.8 + side * 0.6; a = Image.open(f'{D}/sheet_sys_planet.png'); X, Y = 220, 330; im.paste(a, (X, Y), a); x, y, z = cam(U(_n - AX * (_n @ AX)) * 0.906 + AX * 0.423); s = 3400 / 720; pr = lambda p: np.array([X + 1700 + (np.array(p) @ x) * s, Y + 750 - (np.array(p) @ y) * s])
 h1(90, 300, 'The planet and her rings'); e1 = x; e2 = U(np.cross(AX, x)); e2 = e2 if e2 @ z > 0 else -e2; ring = lambda r, th: pr((e1 * math.cos(math.radians(th)) + e2 * math.sin(math.radians(th))) * r)
@@ -25,7 +26,7 @@ c0 = pr([0, 0, 0]); dim((c0[0] - 120 * s, 1990), (c0[0] + 120 * s, 1990), 'plane
 a = Image.open(f'{D}/sheet_sys_moon.png'); X2, Y2 = 140, 2260; im.paste(a, (X2, Y2), a); h1(90, 2190, 'The moon'); mx, my, mz = cam(SUN * 0.75 + side * 0.66); ms = 1000 / 126; pm = lambda d: np.array([X2 + 500 + (d @ mx) * 60 * ms, Y2 + 500 - (d @ my) * 60 * ms]); vis = lambda d: d @ mz
 print('mitzpe facing', vis(MG.B)); rift = [q for q in (MG.T1 * math.cos(t) + MG.T2 * math.sin(t) for t in np.linspace(0, 2 * math.pi, 361)) if vis(q) > 0.45]; ok = [q for q in rift if q @ MG.B < 0.9]
 if vis(MG.B) > 0.1: tag(pm(MG.B), 'Mitzpe base', (1230, 2420), 'lm')
-if ok: q = max(ok, key=lambda q: q @ mx); tag(pm(q), 'The Rift\n1.4 km deep, all the way round', (1230, 3000), 'lm')
+if ok: q = max(ok, key=lambda q: q @ mx); tag(pm(q), 'The Rift, up to %.1f km deep,\nwith side canyons' % (NDEEP / 1000) if NEW else 'The Rift\n1.4 km deep, all the way round', (1230, 3000), 'lm')
 dim((X2 + 500 - 60 * ms, 3330), (X2 + 500 + 60 * ms, 3330), '120 km across')
 # plan of the system
 h1(2010, 2190, 'The system from above, to scale'); PX0, PY0, PS = 2880, 2860, 0.94; at = lambda p: np.array([PX0 + p[0] / 1000 * PS, PY0 + p[2] / 1000 * PS]); pc, mo = np.array(P['PC']), np.array(P['moon'])
