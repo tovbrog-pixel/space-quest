@@ -47,5 +47,7 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | Small dark holes in the palms | Claude, 2026-12-30 | The search for hidden skin ran on a resting hand, which covers its own palm | `crewlight.py` keeps every face of the hands |
 | Standing people leaned up to 50 degrees while their feet stayed put | Claude, 2026-12-30 | The recorded clip takes a step of 0.6 m, and only the feet were held still | `crewmotion.py` moves the hips with the recorded feet and stops when hips or head lean too far |
 | A shelf of cloth up to 5 cm deep across the small of the back, on 9 of 15 crew | Claude, 2026-12-30 | The jacket cut in San Francisco's `figures.py` bulges 97 to 101 cm up | `crewmake.py` presses it flat and stops when 1.2 cm is left. Look at each body from the side. Older stills keep the shelf, and San Francisco's bellhops may have it too |
+| Rooms behind glass drawn with 10 m decks, so people would look like ants | Tov, 2026-12-30 ("make sure it is all to scale") | The concept was drawn for its outline, without a person in it | `shilo_command.py` builds decks of 3.8 m with `bridge.py`'s desks; every room picture has people in it |
+| Dark, empty rooms with a few lit people | Claude, 2026-12-30 | 700 m of deck and lamps only at the crew | walls, floors and ceilings glow a little (`room_*` paints), desks thinned to fit the crew |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.

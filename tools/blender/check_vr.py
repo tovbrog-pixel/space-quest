@@ -26,7 +26,7 @@ if SHIP == 'Shilo_Drum': z, r = T[..., 2], np.hypot(T[..., 0], T[..., 1]); q = (
 # masonry (window frames, 3 m square, and thin trim strips are left out of the count): small raised plates in rows, or neighbouring panels in different greys, read as a castle wall (Tov, 30 Dec 2026)
 import vrparts as VP; from scipy.spatial import cKDTree
 C = VP.SHIPS[SHIP]; L, lo, hi, n = VP.comps(T); own = np.bincount(L, cKDTree(np.load(f'{BASE}/{SHIP.replace("_Drum", "")}.npz')['T'].mean(1)).query(T.mean(1), distance_upper_bound=0.02)[0] < 0.02, len(n)) > 0.5 * n; stay = np.zeros(len(n), bool)
-for q in [C['bay']] * bool(C['bay']) + list(C['keep']) + ([C['room']] if C.get('room') else []): stay |= VP.box(lo, hi, q)
+for q in [C['bay']] * bool(C['bay']) + list(C['keep']) + list(C.get('rooms', {}).values()): stay |= VP.box(lo, hi, q)
 wall = np.array([VP.PAINTED(x) or x.endswith(('_worn', '_wornD')) for x in N]); w = np.bincount(L, wall, len(n)) > 0.5 * n; blocks = int((np.isin(n, (2, 3, 8, 10)) & ~own & ~stay & w & ((np.sort(hi - lo, 1)[:, 1:] > np.array([2.5, 6.6]) * VP.UNIT.get(SHIP, 1.0)).all(1))).sum()); tell(blocks < 500, "masonry: small raised plates on the open hull (first version: Yehoshua 14,024, Shilo 71,028)", blocks)
 g = [np.mean(m['pbrMetallicRoughness']['baseColorFactor'][:3]) for m in GP.read(f'{OUT}/SM_VR_Materials.glb')[0]['materials'] if m['name'] in {f'{SHIP.replace("_Drum", "")}_hull{k}' for k in 'ABC'}]
 if g: tell(max(g) / min(g) < 1.05, 'masonry: hull greys differ by %.0f%%' % (100 * max(g) / min(g) - 100))

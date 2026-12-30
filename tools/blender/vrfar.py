@@ -43,7 +43,7 @@ def main():
                     L.new(c.outputs[0], e.inputs[0])
                 else:
                     v = val('Base Color' if kind == 'BC' else 'Emission Color'); L.new(v[0], e.inputs[0]) if v[0] else setattr(e.inputs[0], 'default_value', v[1])
-                    if kind == 'Emissive': e.inputs[1].default_value = pb.inputs['Emission Strength'].default_value if m.name.startswith('lit') or (m.name.startswith('emi') and pb.inputs['Emission Strength'].default_value * max(pb.inputs['Emission Color'].default_value[:3]) < 6) else 0   # lamps stay real, so they are left out of the picture
+                    if kind == 'Emissive': e.inputs[1].default_value = pb.inputs['Emission Strength'].default_value if m.name.startswith(('lit', 'room_')) or (m.name.startswith('emi') and pb.inputs['Emission Strength'].default_value * max(pb.inputs['Emission Color'].default_value[:3]) < 6) else 0   # lamps stay real, so they are left out of the picture
                 L.new(e.outputs[0], next(n for n in N if n.type == 'OUTPUT_MATERIAL').inputs[0])
         sc.cycles.samples = 16 if kind == 'Emissive' else 4; px = PX // 2 if kind == 'ORM' else PX; im = bpy.data.images.new('far' + kind, px, px, float_buffer=True, is_data=True)
         for m in mats: nt = m.node_tree; tn = nt.nodes.get('T') or nt.nodes.new('ShaderNodeTexImage'); tn.name = 'T'; tn.image = im; nt.nodes.active = tn
