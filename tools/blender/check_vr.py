@@ -17,7 +17,7 @@ tell(not used - lib, 'slots', len(used), 'missing from the library', sorted(used
 cnt = lambda f: sum(GP.read(f)[0]['accessors'][p['indices']]['count'] for p in GP.read(f)[0]['meshes'][0]['primitives']) // 3
 for f in near: c = [cnt(g) for g in [f] + [f[:-4] + f'_LOD{i}.glb' for i in (1, 2, 3)] if os.path.exists(g)]; all(b < a for a, b in zip(c, c[1:])) or tell(False, os.path.basename(f), 'gets no lighter', c)
 T, N = soup(near); H, _ = soup([f'{HD}/SM_{SHIP}_HD.glb']); a, b = scene(H), scene(T); d = np.abs(np.r_[H.min((0, 1)) - T.min((0, 1)), H.max((0, 1)) - T.max((0, 1))]).max(); tell(d < 6, 'outline within %.1f m of the high-detail file' % d)
-FLOOR = dict(Shilo=((-122, 80, 0.5), (1229, 1491, 0.5), -100), Yehoshua=((60, 330, 0.5), (-54, 54, 0.5), 15)).get(SHIP)
+FLOOR = dict(Shilo=((-122, 80, 0.5), (1229, 1491, 0.5), -100), Yehoshua=((60, 330, 0.5), (-54, 54, 0.5), 15), Mitzpe=((-240, -160, 0.4), (150, 230, 0.4), 25)).get(SHIP)
 if FLOOR:
     X, Z = np.meshgrid(np.arange(*FLOOR[0]) + .013, np.arange(*FLOOR[1]) + .017); o = np.c_[X.ravel(), np.full(X.size, FLOOR[2]), Z.ravel()].astype('f4'); dn = np.tile(np.array([[0, -1, 0]], 'f4'), (len(o), 1)); p, q = (s.run(o, dn, dists=np.full(len(o), 200, 'f4'), query='DISTANCE') for s in (a, b)); off = np.abs(p - q); tell((off > 0.01).mean() < 1e-4, 'floors: %d points, %d differ by more than 1 cm, largest %.2f m' % (len(o), (off > 0.01).sum(), off.max()))
 LANE = dict(Shilo=((-900, -175 - 6, 1360 - 8.5), (10, -175 + 6, 1360 + 8.5)), Yehoshua=((205, -6, -8.5), (1500, 6, 8.5))).get(SHIP)

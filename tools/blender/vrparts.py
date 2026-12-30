@@ -33,6 +33,8 @@ UNIT = {k: v[2] for k, v in SMALL_ONES.items()}
 FINER = dict(YardTug=4, SalvageTug=4, Range_Battery=3, Range_Platform=4, Zevulun=2.5, Freighter_B=2.5, Freighter_C=2.5, LaneGate=2, Range_Setter=2, Gilgal=2)   # how much finer the panel picture is drawn
 PANE = ('litW', 'litC', 'glassOff'); SMALL = ('mech', 'copper', 'rail', 'white')
 NEAR, FAR = dict(Shilo=145000, Shilo_Drum=110000, Yehoshua=165000), dict(Shilo=38000, Shilo_Drum=40000, Yehoshua=45000)   # triangles a section may spend, before buried faces go
+def mitzpe(c): x, y, z = c.T; s = np.array(['CoreA', 'CoreB', 'CoreC', 'CoreD'])[(x > 0) * 2 + (z > 0)]; return np.where((np.abs(x) > 480) | (np.abs(z) > 620), 'Rail', s)
+SHIPS['Mitzpe'] = dict(cut=mitzpe, bay=None, keep=[((-245, -2, 145), (-155, 30, 235))]); NEAR['Mitzpe'], FAR['Mitzpe'] = 130000, 36000   # pad three stays at full shape
 NEAR.update({k: v[0] for k, v in SMALL_ONES.items()}); FAR.update({k: v[1] for k, v in SMALL_ONES.items()})
 clean = lambda n: re.sub(r'[^A-Za-z0-9_]', '_', re.sub(r'(?<=\d)\.(?=\d)', 'p', n))   # as in export_model.py: Unreal keeps letters, digits and underscores only
 def comps(T):

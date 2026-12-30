@@ -3,7 +3,7 @@ The bare hull with plates, windows, stripes and names baked into one set of pict
 import bpy, sys, os, math, json, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, 'concepts')]; import gidon_paint as GP, vrparts as VP
 from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
-OUT, SHIP, PX = sys.argv[1], sys.argv[2], int(sys.argv[3]); PAD = 3; TRI3 = dict(Shilo=9000, Shilo_Drum=1600, Yehoshua=5000).get(SHIP, 700); U = VP.UNIT.get(SHIP, 1.0)
+OUT, SHIP, PX = sys.argv[1], sys.argv[2], int(sys.argv[3]); PAD = 3; TRI3 = dict(Shilo=9000, Shilo_Drum=1600, Yehoshua=5000, Mitzpe=5000).get(SHIP, 700); U = VP.UNIT.get(SHIP, 1.0)
 def islands(T):
     """flat pieces: triangles that share an edge and face the same way"""
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n /= np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]; U, ix = np.unique(np.round(T.reshape(-1, 3), 2), axis=0, return_inverse=True); Q = ix.reshape(-1, 3); E = np.sort(np.r_[Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 0]]], 1); t = np.tile(np.arange(len(T)), 3); o = np.lexsort((E[:, 1], E[:, 0])); E, t = E[o], t[o]; m = (E[1:] == E[:-1]).all(1) & ((n[t[1:]] * n[t[:-1]]).sum(1) > 0.99); return connected_components(coo_matrix((np.ones(m.sum()), (t[1:][m], t[:-1][m])), shape=(len(T),) * 2), False)[1], n
