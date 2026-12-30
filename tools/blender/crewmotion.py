@@ -13,8 +13,16 @@ def pulse(t, a, b, e=0.6):   # 1 between a and b seconds, with soft ends
 
 
 def bar(S, at, f, l, up, T, t, n): return 1, at(0.42, (1 if S == 'L' else -1) * 0.22, 1.045), f * 0.85 - up * 0.5, None, 1.1
-def signal(S, at, f, l, up, T, t, n):   # calls the ship on, rests, calls again
-    q = 1 if S == 'L' else -1; w = pulse(t, 0.4, n - 1.6, 0.9); s = math.sin(tau * t * round(n * 0.8) / n) * pulse(t, 0.8, n - 2.0, 0.5); return 1, at(0.20 + 0.16 * math.sin(math.pi * w) + (0.02 + 0.13 * s) * w, q * (0.30 + 0.05 * w - 0.03 * s), 0.98 + 0.52 * w + 0.10 * s), None, l * q - up * 0.5 - f * 0.3, 1.25
+# The marshaller's signals, after ICAO Annex 2, appendix 1. Each is the way of the upper arm (ahead, outward, up), the way its elbow bends, and by how many degrees.
+SIGNALS = dict(hold=((0.10, 0.66, -0.74), (1, 0, 0.1), 8),            # hold position: arms and wands down at 45 degrees
+               level=((0.10, 0.99, 0.02), (0.6, 0, 0.8), 6), gate=((0.10, 0.20, 0.97), (0.1, -1, 0), 8),   # this gate: both straight up
+               high=((0.25, 0.94, 0.18), (0.1, 0, 1), 98), low=((0.25, 0.95, -0.02), (1, 0, 0.12), 76),   # come ahead: elbows stay, forearms swing from chest to head
+               cross=((0.28, 0.24, 0.93), (0.15, -1, 0), 50))          # stop: from level slowly up until the wands cross
+SHOW = [(0, 'hold'), (12, 'hold'), (13, 'level'), (14, 'gate'), (16.2, 'gate'), (17.4, 'high')] + [(17.4 + 0.6 * k, 'low' if k % 2 else 'high') for k in range(1, 15)] + [(26.8, 'level'), (27.3, 'level'), (29.0, 'cross'), (32.0, 'cross'), (33.1, 'level'), (34.2, 'hold'), (36, 'hold')]
+def signal(S, at, f, l, up, T, t, n):   # returns the turns of upper arm, forearm and hand
+    q = 1 if S == 'L' else -1; t = min(n, max(0, t * SHOW[-1][0] / n - (0 if S == 'L' else 0.05))); k = max(i for i, (a, _) in enumerate(SHOW[:-1]) if a <= t); (a, p), (b, r) = SHOW[k:k + 2]; x = (t - a) / (b - a); x = x * x * (3 - 2 * x)
+    def upper(name): u, h, _ = SIGNALS[name]; w = lambda v: f * v[0] + l * q * v[1] + up * v[2]; z = -w(u) / np.linalg.norm(u); h = w(h); h = h - z * (h @ z); h /= np.linalg.norm(h); return np.stack([h, np.cross(z, h), z], 1)
+    y = lambda d: Ro.from_euler('y', d, degrees=True).as_matrix(); g1 = Slerp([0, 1], Ro.from_matrix([upper(p), upper(r)]))(x).as_matrix(); g2 = g1 @ y(-(SIGNALS[p][2] * (1 - x) + SIGNALS[r][2] * x)); return dict(turns=(g1, g2, g2 @ y(30)), grip=1.25)   # the wrist tips 30 degrees, so the wand carries the forearm's line on
 def tablet(S, at, f, l, up, T, t, n):
     if S == 'L': return 1, at(0.27, 0.13, 1.06 + 0.008 * math.sin(tau * t / n)), f * 0.75 - l * 0.6
     k = max(0, math.sin(tau * t * round(n / 1.1) / n)) * pulse(t, 0.5, n * 0.55, 0.4); return 1, at(0.31 + 0.02 * k, -0.07 + 0.05 * math.sin(tau * t * 2 / n), 1.13 - 0.025 * k), f * 0.6 + l * 0.7 - up * 0.2
@@ -28,10 +36,18 @@ def point(S, at, f, l, up, T, t, n):
     w = pulse(t, 0.8, n * 0.42, 0.7) + pulse(t, n * 0.58, n * 0.9, 0.7); return w, at(0.60, -0.10 + 0.05 * math.sin(tau * t * 2 / n), 1.30 + 0.05 * math.sin(tau * t * 3 / n)), f + up * 0.05
 def hips(S, at, f, l, up, T, t, n): q = 1 if S == 'L' else -1; return 1, at(0.02, q * 0.20, 0.98), f * 0.3 - l * q * 0.7 - up * 0.4, l * q - f * 0.3
 
+# the bridge: seated at a desk 0.76 m high, and the captain
+def sitdesk(S, at, f, l, up, T, t, n): q = 1 if S == 'L' else -1; a = tau * t / n; p = 0 if S == 'L' else 1.7; return 1, at(0.43 + 0.04 * math.sin(3 * a + p), q * 0.17 + 0.07 * math.sin(2 * a + 2 * p), 0.825 + 0.02 * math.sin(5 * a + p)), f * 0.95 - up * 0.2
+def sitpoint(S, at, f, l, up, T, t, n):
+    if S == 'L': return 1, at(0.40, 0.19, 0.82), f * 0.95 - up * 0.2
+    w = pulse(t, 0.8, n * 0.45, 0.7); return 1, at(0.42 + 0.16 * w, -0.17 + 0.06 * w * math.sin(tau * t * 2 / n), 0.825 + 0.30 * w), f * 0.95 - up * 0.1
+def behind(S, at, f, l, up, T, t, n): return (1, at(-0.16, 0.04, 0.90), -l * 0.8 - up * 0.4, -f + l * 0.8) if S == 'L' else (1, at(-0.19, -0.03, 0.93), l * 0.8 - up * 0.4, -f - l * 0.8)
 
 # name: clip, hands, how far the eyes wander. 'walk' in front makes the lower foot carry
-ACTS = dict(Walk=('WalkA', None, 0.12), WalkEasy=('WalkC', None, 0.15), WalkTablet=('WalkD', tablet, 0.05), Push=('WalkA', bar, 0.08), PushRest=('StandA', bar, 0.35), Signal=('StandE', signal, 0.12), Tablet=('StandD', tablet, 0.10), Controls=('StandB', desk, 0.18), Wrench=('StandC', wrench, 0.10),
-    Point=('StandE', point, 0.15), Hips=('StandA', hips, 0.40), Talk=('TalkA', None, 0.10), TalkMore=('TalkC', None, 0.12), Listen=('Listen', None, 0.10), Stand=('StandA', None, 0.45))
+ACTS = dict(Walk=('WalkA', None, 0.12), WalkEasy=('WalkC', None, 0.15), WalkTablet=('WalkD', tablet, 0.05), Push=('WalkA', bar, 0.08), PushRest=('StandA', bar, 0.35), Signal=('StandD', signal, 0.06), Tablet=('StandD', tablet, 0.10), Controls=('StandB', desk, 0.18), Wrench=('StandC', wrench, 0.10),
+    Point=('StandE', point, 0.15), Hips=('StandA', hips, 0.40), Talk=('TalkA', None, 0.10), TalkMore=('TalkC', None, 0.12), Listen=('Listen', None, 0.10), Stand=('StandA', None, 0.45),
+    SitDesk=('SitA', sitdesk, 0.20), SitDeskB=('SitB', sitdesk, 0.25), SitBack=('SitC', None, 0.35), SitPoint=('SitA', sitpoint, 0.10), Behind=('StandB', behind, 0.40))
+LONG = dict(Signal=36); APART = dict(Signal=0.07)   # seconds, where a job needs more than one round of its clip; metres each foot stands further out
 RATE = {k: (30.0001 if v[0].startswith('Walk') else 15.0001) for k, v in ACTS.items()}; STRIDE = dict(WalkA=1.3583, WalkB=1.2694, WalkC=1.2807, WalkD=1.2630, WalkE=1.5404)
 W = crew.who(WHO); sole = crew.shoes(W); V = W['v'][sole].astype(float); left = V[:, 1] > 0; H = {b: np.array(h, float) for b, (p, h) in C['sk'].items()}; rows, table, flat = [], [], 0
 
@@ -43,14 +59,14 @@ ORD = [0, 1, 2, 3] if np.allclose(crew.Rq(np.array([0, 0, 0, 1.0])), np.eye(3)) 
 def bake(name):
     global flat
     clip, hands, wander = ACTS[name]; a, n = C['table'][clip]; R = C['rows'][a:a + n].astype(float); walk = clip.startswith('Walk'); rate = RATE[name]; rep = 1
-    while walk is False and n * rep / rate < 6.5: rep += 1   # a short stand runs twice, so that the hands get time for a job
+    while walk is False and n * rep / rate < LONG.get(name, 6.5) - 0.1: rep += 1   # a short stand runs twice, so that the hands get time for a job
     R = np.concatenate([R] * rep); n = len(R); q = R.copy()
     if walk and hands: pass
     mid = R[:, :2].mean(0) / 1e4; O = np.array([*mid, 0.0]); fs = []
     for r in R: x = crew.Rq(r[3:7]) @ np.array([1.0, 0, 0]); fs.append([x[0], x[1], 0]); 
-    f = np.mean(fs, 0); f /= np.linalg.norm(f); c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); act = 'walk' if walk else 'stand'; seconds = n / rate; low, spot, out, lean = [], [], [], []
+    f = np.mean(fs, 0); f /= np.linalg.norm(f); c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); act = 'walk' if walk else 'sit' if clip.startswith('Sit') else 'stand'; seconds = n / rate; low, spot, out, lean = [], [], [], []
     fixed = 'clip'
-    if not walk:   # the clip steps about; the hips stay over the feet when the feet stay put
+    if act == 'stand':   # the clip steps about; the hips stay over the feet when the feet stay put
         g = [crew.posed(WHO, act, 11, still=(r, O, f, 0, None, 0, None)) for r in R]; way = np.unwrap([math.atan2(*(x[1]['FootL'] + x[1]['FootR'])[[1, 0], 0]) for x in g]); way -= np.median(way); print(f'  turned {np.degrees(np.abs(way).max()):.0f} deg', end='')
         g = [x[2] for x in g]; base = np.array([(x['FootL'] + x['FootR'])[:2] / 2 for x in g]); drift = base - np.median(base, 0); R[:, :2] -= drift * 1e4; mb = np.median(base, 0)
         for r, y in zip(R, -way):   # and it turns on the spot
@@ -58,17 +74,18 @@ def bake(name):
         print(f'  stepped {np.linalg.norm(drift, axis=1).max():.2f} m', end=''); mid = R[:, :2].mean(0) / 1e4; O = np.array([*mid, 0.0]); f = np.mean([(crew.Rq(r[3:7]) @ [1.0, 0, 0]) * [1, 1, 0] for r in R], 0); f /= np.linalg.norm(f); c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
     if not walk:   # someone who stands keeps both feet where they mostly are; the clip's small steps would slide on flat soles
         g = [crew.posed(WHO, act, 11, still=(r, O, f, 0, None, 0, None)) for r in R[::4]]; fixed = {S: (np.median([x[2]['Foot' + S] for x in g], 0), np.mean([x[1]['Foot' + S] @ np.array([1.0, 0, 0]) for x in g], 0)) for S in 'LR'}
+        fixed = {S: (p + APART.get(name, 0) * (1 if S == 'L' else -1) * np.array([-f[1], f[0], 0]), d) for S, (p, d) in fixed.items()}
     for i, r in enumerate(R):
         t = i / rate; look = wander * (math.sin(tau * t / seconds + 1) * 0.7 + math.sin(tau * 2 * t / seconds) * 0.5) if not walk else wander * math.sin(tau * t / seconds)
         loc, G, T, _, _ = crew.posed(WHO, act, 11, still=(r, O, f, t, (lambda S, at, ff, l, up, TT: hands(S, at, ff, l, up, TT, t, seconds)) if hands else None, look, fixed))
-        P = np.where(left[:, None], (V - H['FootL']) @ G['FootL'].T + T['FootL'], (V - H['FootR']) @ G['FootR'].T + T['FootR']); P = (P - O) @ turn.T; lf = [P[left, 2].min(), P[~left, 2].min()]; low.append(lf); y = (T['FootL'] + T['FootR']) / 2; lean.append([math.degrees(math.atan2(math.hypot(*(T[b] - y)[:2]), T[b][2] - y[2])) for b in ('Pelvis', 'Head')]); spot.append([P[left].mean(0), P[~left].mean(0)])
+        P = np.where(left[:, None], (V - H['FootL']) @ G['FootL'].T + T['FootL'], (V - H['FootR']) @ G['FootR'].T + T['FootR']); P = (P - O) @ turn.T; lf = [P[left, 2].min(), P[~left, 2].min()]; low.append(lf); y = T['Pelvis'] - [0, 0, 1e-3] if act == 'sit' else (T['FootL'] + T['FootR']) / 2; lean.append([math.degrees(math.atan2(math.hypot(*(T[b] - y)[:2]), T[b][2] - y[2])) for b in ('Pelvis', 'Head')]); spot.append([P[left].mean(0), P[~left].mean(0)])
         out.append([(turn @ (T['Pelvis'] - O))] + [turn @ loc['Pelvis']] + [loc[b] for b in BONES[1:]])
     low = np.array(low); spot = np.array(spot); carry = low.min(1); lift = -carry   # the lower sole on the floor in every frame
     Q = np.stack([Ro.from_matrix(np.array([o[1 + k] for o in out])).as_quat() for k in range(len(BONES))], 1)
     hip = np.array([o[0] for o in out]); hip[:, 2] += lift if walk or np.abs(lift).max() < 0.03 else 0
     off = np.abs(low + (lift[:, None] if walk else 0)).max() if not walk else np.abs(carry + lift).max(); print(f'{name:10} {clip:7} {n:3} frames {seconds:5.1f} s  sole off the floor {off * 100:.1f} cm (moved {np.abs(lift).max() * 100:.1f})', end='')
     if off > 0.03: bad.append(name + ': sole off the floor')
-    lean = np.max(lean, 0); print(f'  leans hips {lean[0]:.0f} head {lean[1]:.0f} deg', end=''); bad.append(name + ': leans %.0f and %.0f degrees off the feet' % tuple(lean)) if lean[0] > 20 or lean[1] > 22 else None
+    lean = np.max(lean, 0); print(f'  leans hips {lean[0]:.0f} head {lean[1]:.0f} deg', end=''); bad.append(name + ': leans %.0f and %.0f degrees off the feet, or off the seat' % tuple(lean)) if lean[0] > 20 or lean[1] > (45 if act == 'sit' else 22) else None
     pace = 0
     if walk:   # the ground passes at the speed of the carrying foot, so it can't slide; far from the clip's own speed something is wrong
         v = STRIDE[clip] * rate / n; d = np.roll(spot[:, :, 0], -1, 0) - spot[:, :, 0]; k = low.argmin(1); same = k == np.roll(k, -1); back = -d[np.arange(n), k][same] * rate; pace = float(np.median(back)) * n / rate; slide = np.abs(np.median(back) - v); print(f'  speed {v:.2f} m/s, carrying foot {np.median(back):.2f} m/s', end='')

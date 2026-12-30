@@ -28,6 +28,7 @@ def plant(sk, H, T, G, loc, row, W, act, f, run, fixed=None):   # fixed: (spot, 
     if fixed == 'clip': return   # moving pictures of a walk keep the clip's own heel strike and toe roll; crewmotion.py sets the height
     sv = W['v'][shoes(W)].astype(float); ank = H['FootL'][2] - sv[:, 2].min(); L1 = np.linalg.norm(H['CalfL'] - H['ThighL']); L2 = np.linalg.norm(H['FootL'] - H['CalfL']); up = np.array([0, 0, 1.0])
     z0 = min(T['FootL'][2], T['FootR'][2]) - ank; move = act.startswith('walk') or act == 'run'; feet = [min('LR', key=lambda S: T['Foot' + S][2])] if move else ['L', 'R']; row[2] -= z0 * 1e4; run(); tg = {S: (fixed[S][0] if fixed else T['Foot' + S]) * [1, 1, 0] + up * ank for S in feet}
+    if act == 'sit' and fixed: row[2] = 6130.0; run()   # someone seated in a moving picture: the lowest point of the body meets a seat 0.42 m high
     drop = max(T['Thigh' + S][2] - tg[S][2] - math.sqrt(max(0.01, ((L1 + L2) * 0.995) ** 2 - np.sum((T['Thigh' + S] - tg[S])[:2] ** 2))) for S in feet)
     if drop > 0: row[2] -= drop * 1e4; run()
     order = feet + [S for S in 'LR' if S not in feet]
@@ -72,7 +73,8 @@ def posed(name, act, seed, desk=(0.98, 0.42), also=(), still=None):   # still: (
     if still:
         for S in 'LR':
             g = still[4] and still[4](S, at, f, l, up, T)
-            if g: reach(S, T['Hand' + S] * (1 - g[0]) + g[1] * g[0], g[2] * g[0] + G['Hand' + S] @ np.array([0, 0, -1.0]) * (1 - g[0]) if g[2] is not None else None, g[3] if len(g) > 3 else None)
+            if isinstance(g, dict): g1, g2, g3 = g['turns']; loc['Upper' + S] = G['Chest'].T @ g1; loc['Fore' + S] = g1.T @ g2; loc['Hand' + S] = g2.T @ g3; g = (1, None, None, None, g['grip'])   # whole arms given as turns
+            elif g: reach(S, T['Hand' + S] * (1 - g[0]) + g[1] * g[0], g[2] * g[0] + G['Hand' + S] @ np.array([0, 0, -1.0]) * (1 - g[0]) if g[2] is not None else None, g[3] if len(g) > 3 else None)
             if g and len(g) > 4: loc['Grip' + S] = ax((1, 0, 0), g[4] * (-1 if S == 'L' else 1)); loc['Tip' + S] = ax((1, 0, 0), g[4] * 0.9 * (-1 if S == 'L' else 1))
         run(); return loc, G, T, O, f
     if hands == 'desk':
