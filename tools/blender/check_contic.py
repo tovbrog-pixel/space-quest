@@ -28,7 +28,7 @@ for w in (1, 2):
 a = load('SK_Contic_Gear'); o = next(x for x in a if x.type == 'MESH' and x.find_armature()); arm = o.find_armature(); fight += a; worst = 0
 for i in (0, 300, 858, 1008, 1200, 1648, 3400):   # the tools and lines: each ring's bone against the source
     sc.frame_set(i + int(round(arm.animation_data.action.frame_range[0]))); W4 = arm.matrix_world
-    for w in (0, 1): worst = max(worst, max((np.linalg.norm(np.array(W4 @ arm.pose.bones[f"{'AB'[w]}{k:02d}"].head) - M['lines'][i, w, k])) for k in range(34)))
+    for w in (0, 1): worst = max(worst, max((np.linalg.norm(np.array(W4 @ arm.pose.bones[f"{'AB'[w]}{k:02d}"].head) - M['lines'][i, w, k])) for k in range(M['lines'].shape[2])))
 print('gear bones', len(arm.data.bones), 'furthest from the source %.4f m' % worst); worst > 0.01 and bad.append('lines stray')
 size = {}
 for n in ('Van', 'Site'):

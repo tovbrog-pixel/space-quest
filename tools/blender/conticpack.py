@@ -1,4 +1,4 @@
-"""python3 conticpack.py <scene.blend> <pictures> <suit.npz> <m_quiet.npz>,<m_scene.npz>,... <out> [van] [suits]   The Contic Bros. for Unreal, from the scene conticscene.py built.
+"""python3 conticpack.py <scene.blend> <pictures> <suit.npz> <m_quiet.npz>,<m_scene.npz>,... <out> [van] [gear] [suits]   The Contic Bros. for Unreal, from the scene conticscene.py built.
 SM_Contic_Van_L0..2, SM_Contic_Site_L0..2 (panel, rail, lamps, booms; its origin is the middle of the panel), SK_Contic_Gear (tools, hose, spark, both lines), SK_Contic_1 and _2 _L0..2, and Contic_Plan.json with the places.
 Each _L0 and the gear hold one motion in rounds of 26 s: quiet work, then each scene of conticmotion.py. All rounds start and end in the same pose.
 All flat colours share one small picture, and each suit has one set of pictures, so a suit is one draw and the van seven."""
@@ -125,6 +125,7 @@ if __name__ == '__main__':
         import cv2
         for k in ('SideL', 'SideR', 'Tail', 'Front', 'Roof', 'Signs'):
             for c in ('BC', 'ORM', 'N'): im = cv2.imread(f'{D}/T_Contic_{k}_{c}.png'); im[..., 1] = 255 - im[..., 1] if c == 'N' else im[..., 1]; cv2.imwrite(f'{OUT}/T_Contic_{k}_{c}.png', im)   # Unreal reads a normal map's green the other way up
+    if 'van' in WHAT or 'gear' in WHAT:
         gear(); M = motion(); u = lambda q: [round(float(v) * 100, 2) for v in (q[0], -q[1], q[2])]   # Unreal's axes, cm
         json.dump(dict(note='Unreal axes and cm, counted from the middle of the panel', fps=float(M['fps']), round_seconds=26.0, rounds=[os.path.basename(f)[2:-4] for f in MO.split(',')], van_at=u(van.location), van_yaw=round(-math.degrees(van.rotation_euler.z), 3), hips_at_start=[u(M['T'][0, w, 0]) for w in (0, 1)], hips_after_shove=[u(M['T'][624 + 384, w, 0]) for w in (0, 1)], lamps=[u(o.location) for o in site.children if o.type == 'LIGHT' and o.data.type == 'AREA']), open(f'{OUT}/Contic_Plan.json', 'w'), indent=1)
     if 'suits' in WHAT: Z = dict(np.load(SUIT)); [suit(w, Z) for w in (1, 2)]

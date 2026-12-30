@@ -5,7 +5,7 @@ Site frame as in conticmotion.py: the open panel lies at 110.5 m along Shilo and
 import sys, os, math, json, time, subprocess
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); pi = math.pi; X0, H0 = 110.5, 455.0
-SHOTS = dict(wide=((-4.0, -11.3, 2.5), (4.0, -2.6, -0.1), 42), mid=((0.75, -4.7, 0.55), (-0.12, -0.7, -0.10), 41), back=((-0.35, -3.0, 0.42), (0.05, -0.75, 0.02), 40), van=((3.6, -13.6, 1.3), (8.3, -4.2, 0.1), 40), tail=((-0.4, -6.6, 1.3), (5.0, -3.4, 0.0), 46))
+SHOTS = dict(torch=((-0.25, -2.0, 0.75), (0.55, -0.30, 0.22), 38), wide=((-4.0, -11.3, 2.5), (4.0, -2.6, -0.1), 42), mid=((0.75, -4.7, 0.55), (-0.12, -0.7, -0.10), 41), back=((-0.35, -3.0, 0.42), (0.05, -0.75, 0.02), 40), van=((3.6, -13.6, 1.3), (8.3, -4.2, 0.1), 40), tail=((-0.4, -6.6, 1.3), (5.0, -3.4, 0.0), 46))
 def build(SH, D, SUIT, MO, OUT):
     import bpy; from mathutils import Vector, Matrix
     bpy.ops.wm.open_mainfile(filepath=SH); sc = bpy.context.scene; dg = bpy.context.evaluated_depsgraph_get()

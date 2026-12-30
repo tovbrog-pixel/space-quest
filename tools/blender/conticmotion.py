@@ -107,14 +107,6 @@ def hands(t, w, me, other, d):
 def swing(P, Q, k, s):   # from P to Q round the shoulder s, so that a fist never cuts through its own shoulder
     if k <= 0: return P
     a, b = P - s, Q - s; x, y = np.linalg.norm(a), np.linalg.norm(b); r = Ro.from_matrix(align(a / x, b / y)).as_rotvec() if (a @ b) / x / y > -0.98 else np.zeros(3); return s + Ro.from_rotvec(r * k).apply(a / x) * (x + (y - x) * k)
-RING = A(-0.262, 0.15, 0.975); ANCHOR = (A(-1.75, -0.16, -2.3), A(1.75, -0.16, -2.3)); LEN = (3.05, 3.2); NP = 34
-def rope(P, end, anchor, L):   # one step of a loose line without weight
-    v = (P - rope.old) * 0.93; v = np.clip(v, -0.12, 0.12); Q = P + v; rope.old = P.copy(); s = L / (NP - 1)
-    for _ in range(60):
-        Q[0], Q[-1] = end, anchor; d = Q[1:] - Q[:-1]; n = np.linalg.norm(d, axis=1)[:, None]; c = d * (1 - s / np.maximum(n, 1e-6)) * 0.5
-        for j in (0, 1): e = slice(j, None, 2); Q[:-1][e] += c[e]; Q[1:][e] -= c[e]; d = Q[1:] - Q[:-1]; n = np.linalg.norm(d, axis=1)[:, None]; c = d * (1 - s / np.maximum(n, 1e-6)) * 0.5
-        b = Q[2:] + Q[:-2] - 2 * Q[1:-1]; Q[1:-1] += b * 0.04; Q[:, 1] = np.minimum(Q[:, 1], -0.03)
-    Q[0], Q[-1] = end, anchor; return Q
 if __name__ == '__main__':
     G, T = np.zeros((N, 2, len(B21), 3, 3)), np.zeros((N, 2, len(B21), 3)); wrench, torch, fire, bad = np.zeros((N, 4)), np.zeros((N, 3)), np.zeros(N), []
     for i in range(N):
@@ -142,20 +134,7 @@ if __name__ == '__main__':
                     p = PAR[b]
                     if p < 0: G[i, w, b], T[i, w, b] = mid(g[b], q[b]), o
                     else: G[i, w, b] = G[i, w, p] @ mid(g[p].T @ g[b], q[p].T @ q[b]); T[i, w, b] = T[i, w, p] + G[i, w, p] @ (REST[b] - REST[p])
-    # the lines, run three times round so that the loop closes
-    lines = np.zeros((N, 2, NP, 3)); c = ix['Chest']
-    for w in (0, 1):
-        end = np.einsum('nij,j->ni', G[:, w, c], RING + A(0, 0, 0.03) - REST[c]) + T[:, w, c]; u = np.linspace(0, 1, NP)[:, None]; P = end[0] * (1 - u) + ANCHOR[w] * u + np.sin(u * pi) * A((-1, 1)[w] * 0.8, -0.9, 0); rope.old = P.copy(); reach = np.linalg.norm(end - ANCHOR[w], axis=1); print('line', w, 'longest pull %.2f of %.2f m at %.1f s' % (reach.max(), LEN[w], reach.argmax() / FPS))
-        if reach.max() > LEN[w] * 1.01: bad.append(f'line {w} is too short')
-        for i in range(-2 * N, N):
-            for _ in range(2): P = rope(P, end[i % N], ANCHOR[w], LEN[w])
-            if i >= 0: lines[i, w] = P
-        if CALM is not None:   # start from the quiet line and settle back into it over the last three seconds
-            P = CALM['lines'][0, w].copy(); rope.old = CALM['lines'][-1, w].copy()
-            for i in range(N):
-                for _ in range(2): P = rope(P, end[i], ANCHOR[w], LEN[w])
-                k = ease((i / FPS - (SEC - 3)) / 3); lines[i, w] = P * (1 - k) + CALM['lines'][i, w] * k
-        gap = np.linalg.norm((lines if CALM is None else CALM['lines'])[0, w] - lines[-1, w], axis=1).max(); print('  loop gap %.2f m' % gap)
+    import conticrope; lines = conticrope.lines(Z, G, T, CALM, FPS, ix['Chest']); bad += conticrope.check(Z, G, T, lines)
     np.savez_compressed(sys.argv[2], G=G, T=T, wrench=wrench, torch=torch, fire=fire, lines=lines, fps=FPS)
     # ---------- checks ----------
     q = Ro.from_matrix(G.reshape(-1, 3, 3)); g = G; rel = np.einsum('nwbij,nwbik->nwbjk', g, np.roll(g, -1, 0)); ang = np.degrees(np.arccos(np.clip((np.trace(rel, axis1=3, axis2=4) - 1) / 2, -1, 1))); m = np.unravel_index(ang.argmax(), ang.shape); print('fastest bone %s of brother %d at %.2f s: %.0f degrees in a picture' % (B21[m[2]], m[1], m[0] / FPS, ang.max()))
