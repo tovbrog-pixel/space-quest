@@ -1,0 +1,544 @@
+{
+ "Raiders_Together": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Night.png",
+  "crop": [
+   0,
+   0,
+   1,
+   1
+  ],
+  "dim": 1.0,
+  "sun": [
+   0.55,
+   0.7,
+   0.55
+  ],
+  "rim": [
+   -0.8,
+   0.4,
+   -0.5
+  ],
+  "fill": [
+   0.1,
+   0.12,
+   0.18
+  ],
+  "up": 2,
+  "fov": 36,
+  "items": [
+   {
+    "blend": "OUT/Zevach_A_Jackal.blend",
+    "at": [
+     -0.3,
+     0.36
+    ],
+    "dist": 800,
+    "az": 38,
+    "el": 9
+   },
+   {
+    "blend": "OUT/Orev_A_Raven.blend",
+    "at": [
+     0.4,
+     -0.3
+    ],
+    "dist": 60,
+    "az": 30,
+    "el": 14,
+    "roll": -12
+   },
+   {
+    "blend": "OUT/Orev_B_Hammer.blend",
+    "at": [
+     -0.5,
+     -0.52
+    ],
+    "dist": 56,
+    "az": 24,
+    "el": 16,
+    "roll": 6
+   },
+   {
+    "blend": "OUT/Orev_C_Claw.blend",
+    "at": [
+     0.62,
+     0.56
+    ],
+    "dist": 88,
+    "az": 36,
+    "el": 12,
+    "roll": 8
+   }
+  ],
+  "exp": 1.25
+ },
+ "Judeans_Together": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Limb.png",
+  "dim": 0.9,
+  "sun": [
+   0.6,
+   0.8,
+   0.45
+  ],
+  "fill": [
+   0.1,
+   0.16,
+   0.3
+  ],
+  "up": 3.2,
+  "fov": 36,
+  "items": [
+   {
+    "blend": "OUT/Yoav_A_Trident.blend",
+    "at": [
+     -0.3,
+     0.56
+    ],
+    "dist": 3100,
+    "az": 42,
+    "el": 26
+   },
+   {
+    "blend": "OUT/Benayahu_A_Spear.blend",
+    "at": [
+     0.52,
+     0.2
+    ],
+    "dist": 900,
+    "az": 38,
+    "el": 14
+   },
+   {
+    "blend": "BLEND/Gidon.blend",
+    "at": [
+     -0.44,
+     -0.42
+    ],
+    "dist": 46,
+    "az": 36,
+    "el": 20,
+    "roll": -6,
+    "mark": 1
+   },
+   {
+    "blend": "OUT/Shuttle_B_Delta.blend",
+    "at": [
+     0.46,
+     -0.56
+    ],
+    "dist": 72,
+    "az": 44,
+    "el": 22,
+    "roll": 6
+   }
+  ],
+  "exp": 0.85
+ },
+ "Gidon_Markings": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Hero.png",
+  "crop": [
+   0,
+   0.0,
+   0.8,
+   0.8
+  ],
+  "dim": 0.8,
+  "fov": 30,
+  "items": [
+   {
+    "blend": "BLEND/Gidon.blend",
+    "at": [
+     0,
+     0
+    ],
+    "dist": 34,
+    "az": 36,
+    "el": 24,
+    "roll": -6,
+    "mark": 1
+   }
+  ],
+  "exp": 0.85
+ },
+ "Shuttle_In_Air": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Limb.png",
+  "crop": [
+   0.25,
+   0.45,
+   0.8,
+   1
+  ],
+  "dim": 0.95,
+  "fov": 30,
+  "up": 5,
+  "items": [
+   {
+    "blend": "OUT/Shuttle_B_Delta.blend",
+    "at": [
+     -0.36,
+     0.42
+    ],
+    "dist": 66,
+    "az": 52,
+    "el": 8,
+    "roll": -8
+   },
+   {
+    "blend": "OUT/Shuttle_A_LiftingBody.blend",
+    "at": [
+     0.4,
+     -0.44
+    ],
+    "dist": 66,
+    "az": 40,
+    "el": 20,
+    "roll": 6
+   }
+  ],
+  "exp": 0.85
+ },
+ "Orev_A_Raven": {
+  "bg": "RENDERS/Render_New_Moon_Hero.png",
+  "crop": [
+   0.05,
+   0.1,
+   0.85,
+   0.9
+  ],
+  "dim": 0.7,
+  "fov": 30,
+  "rim": [
+   -0.8,
+   0.35,
+   -0.5
+  ],
+  "fill": [
+   0.07,
+   0.1,
+   0.18
+  ],
+  "exp": 1.15,
+  "items": [
+   {
+    "blend": "OUT/Orev_A_Raven.blend",
+    "at": [
+     -0.1,
+     0
+    ],
+    "dist": 44,
+    "az": 32,
+    "el": 12,
+    "roll": -8
+   }
+  ],
+  "sun": [
+   0.6,
+   0.75,
+   0.5
+  ]
+ },
+ "Orev_B_Hammer": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Night.png",
+  "crop": [
+   0.3,
+   0.0,
+   1,
+   0.7
+  ],
+  "dim": 0.7,
+  "fov": 30,
+  "rim": [
+   -0.8,
+   0.35,
+   -0.5
+  ],
+  "fill": [
+   0.07,
+   0.1,
+   0.18
+  ],
+  "exp": 1.15,
+  "items": [
+   {
+    "blend": "OUT/Orev_B_Hammer.blend",
+    "at": [
+     0,
+     0
+    ],
+    "dist": 38,
+    "az": 30,
+    "el": 16,
+    "roll": -8
+   }
+  ],
+  "sun": [
+   0.6,
+   0.75,
+   0.5
+  ]
+ },
+ "Orev_C_Claw": {
+  "bg": "RENDERS/Render_New_Moon_Hero.png",
+  "crop": [
+   0.2,
+   0.3,
+   0.9,
+   1
+  ],
+  "dim": 0.7,
+  "fov": 30,
+  "rim": [
+   -0.8,
+   0.35,
+   -0.5
+  ],
+  "fill": [
+   0.07,
+   0.1,
+   0.18
+  ],
+  "exp": 1.15,
+  "items": [
+   {
+    "blend": "OUT/Orev_C_Claw.blend",
+    "at": [
+     0,
+     0
+    ],
+    "dist": 42,
+    "az": 32,
+    "el": 14,
+    "roll": -8
+   }
+  ],
+  "sun": [
+   0.6,
+   0.75,
+   0.5
+  ]
+ },
+ "Zevach_A_Jackal": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Night.png",
+  "crop": [
+   0,
+   0.1,
+   0.9,
+   1
+  ],
+  "dim": 0.7,
+  "fov": 30,
+  "rim": [
+   -0.8,
+   0.35,
+   -0.5
+  ],
+  "fill": [
+   0.07,
+   0.1,
+   0.18
+  ],
+  "exp": 1.4,
+  "items": [
+   {
+    "blend": "OUT/Zevach_A_Jackal.blend",
+    "at": [
+     0,
+     0
+    ],
+    "dist": 500,
+    "az": 40,
+    "el": 5,
+    "roll": 0
+   }
+  ],
+  "sun": [
+   0.6,
+   0.75,
+   0.5
+  ]
+ },
+ "Zevach_B_Ram": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Night.png",
+  "crop": [
+   0.2,
+   0.2,
+   1,
+   1
+  ],
+  "dim": 0.7,
+  "fov": 30,
+  "rim": [
+   -0.8,
+   0.35,
+   -0.5
+  ],
+  "fill": [
+   0.07,
+   0.1,
+   0.18
+  ],
+  "exp": 1.35,
+  "items": [
+   {
+    "blend": "OUT/Zevach_B_Ram.blend",
+    "at": [
+     0,
+     0
+    ],
+    "dist": 620,
+    "az": 32,
+    "el": 10,
+    "roll": 0
+   }
+  ],
+  "sun": [
+   0.6,
+   0.75,
+   0.5
+  ]
+ },
+ "Benayahu_A_Spear": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Hero.png",
+  "crop": [
+   0,
+   0,
+   0.85,
+   0.85
+  ],
+  "dim": 0.7,
+  "fov": 30,
+  "rim": null,
+  "fill": [
+   0.1,
+   0.16,
+   0.3
+  ],
+  "exp": 0.85,
+  "items": [
+   {
+    "blend": "OUT/Benayahu_A_Spear.blend",
+    "at": [
+     0,
+     0
+    ],
+    "dist": 600,
+    "az": 40,
+    "el": 16,
+    "roll": 0
+   }
+  ],
+  "sun": [
+   0.6,
+   0.75,
+   0.5
+  ]
+ },
+ "Benayahu_B_Shield": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Hero.png",
+  "crop": [
+   0.15,
+   0.1,
+   1,
+   0.95
+  ],
+  "dim": 0.7,
+  "fov": 30,
+  "rim": null,
+  "fill": [
+   0.1,
+   0.16,
+   0.3
+  ],
+  "exp": 0.85,
+  "items": [
+   {
+    "blend": "OUT/Benayahu_B_Shield.blend",
+    "at": [
+     0,
+     0
+    ],
+    "dist": 580,
+    "az": 40,
+    "el": 18,
+    "roll": 0
+   }
+  ],
+  "sun": [
+   0.6,
+   0.75,
+   0.5
+  ]
+ },
+ "Yoav_A_Trident": {
+  "bg": "RENDERS/Render_New_Yerushalayim_Limb.png",
+  "crop": [
+   0,
+   0,
+   1,
+   1
+  ],
+  "dim": 0.7,
+  "fov": 30,
+  "rim": null,
+  "fill": [
+   0.1,
+   0.16,
+   0.3
+  ],
+  "exp": 0.85,
+  "items": [
+   {
+    "blend": "OUT/Yoav_A_Trident.blend",
+    "at": [
+     0,
+     0
+    ],
+    "dist": 2350,
+    "az": 42,
+    "el": 30,
+    "roll": 0
+   }
+  ],
+  "sun": [
+   0.6,
+   0.75,
+   0.5
+  ]
+ },
+ "Yoav_B_Anvil": {
+  "bg": "RENDERS/Render_New_Planet_And_Moon.png",
+  "crop": [
+   0,
+   0,
+   1,
+   1
+  ],
+  "dim": 0.7,
+  "fov": 30,
+  "rim": null,
+  "fill": [
+   0.1,
+   0.16,
+   0.3
+  ],
+  "exp": 0.85,
+  "items": [
+   {
+    "blend": "OUT/Yoav_B_Anvil.blend",
+    "at": [
+     0,
+     0
+    ],
+    "dist": 2300,
+    "az": 40,
+    "el": 16,
+    "roll": 0
+   }
+  ],
+  "sun": [
+   0.6,
+   0.75,
+   0.5
+  ]
+ }
+}

@@ -18,6 +18,7 @@ Turns the game's own meshes into detailed Blender models, 4K renders, labelled s
 | 12. Shilo's hangar, the hull crew | `python3 hangar.py <gidon.blend> <out> <shot>`, `python3 eva.py <shilo.blend> <out> <shot> <pack SourceAssets>` |
 | 13. Files of crew, machinery and new Mitzpe | `python3 kit.py <out>`, `python3 crewplaces.py <out.csv> <Ship>=<scene.blend>...` |
 | 14. Check the finished scenes | `python3 check_feet.py <scene.blend>`, `python3 check_attached.py <export>/<ship>...` |
+| 15. Concept ships (shapes to pick from, in no game or Unreal file) | `python3 concepts/ships.py <out> <orevA...shB>`, `check_concepts.py`, then `scene.py <scenes.json> <name> <png>` for stills, `view.py` and `board.py` for boards, `far.py` and `farsheet.py` for the headset-size test |
 
 Read `CHECKLIST.md` first: it lists past faults and the check that catches each one. `crewmake.py` prepares the people from the San Francisco project and writes them to the folder in `CREW`.
 
