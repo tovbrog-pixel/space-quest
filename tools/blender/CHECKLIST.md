@@ -11,5 +11,7 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | Work site stuck out past the hull edge | Claude, 30 Dec 2026 | Placed by one measurement near a corner | Measure the hull at each end of the site |
 | A rating looked asleep on the desk | Claude, 30 Dec 2026 | A frame picked at random from a motion clip tipped the head 50 degrees | `crew.py` holds every head within 25 degrees forward and 6 sideways |
 | Black specks on Mitzpe's yard | Claude, 30 Dec 2026 | Loose floor plates overlapped at exactly the same height | `newbase.py` skips any plate that would touch one already laid |
+| Blank bright rectangle on a hull (Yehoshua's bridge, then Yoav's side bays) | Tov, 29 Dec 2026; came back on Yoav, found by Claude 30 Dec | The game paints lit areas as one flat glowing face | `build.py` puts panes or a blast door there; `check_glow.py` lists lit faces over 400 m2 |
+| Lettering hovered off the hull | Claude, 30 Dec 2026 | The hull is stepped there and the text used one depth | `eva.py` sets it on a plate |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.

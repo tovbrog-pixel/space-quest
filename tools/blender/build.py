@@ -177,6 +177,16 @@ def build(name):
             for b in range(25): z = c0[2] + b * (c1[2] - c0[2]) / 24; box(c0[1], c1[1], z - (0.9 if b % 4 == 0 else 0.35), z + (0.9 if b % 4 == 0 else 0.35), 2.6 if b % 4 == 0 else 1.6)
             for a in range(4): y = c0[1] + a * (c1[1] - c0[1]) / 3; box(y - 0.8, y + 0.8, c0[2], c1[2], 2.2)
             continue
+        if name == 'yoav' and key.startswith('emi_') and np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).max() > 1000:   # the game paints her bays as flat lit squares; here each is a shut blast door with a lit sill
+            for sx in (-1, 1):
+                q = T[np.sign(T[:, 0, 0]) == sx].reshape(-1, 3)
+                if not len(q): continue
+                c0, c1 = q.min(0), q.max(0); x = c0[0]; dy, dz = (c1 - c0)[1:]
+                box = lambda k, y0, y1, z0, z1, t: acc.add(k, *[(np.asarray(q_[0])[:, [2, 1, 0]] * [sx, 1, 1] + [x, 0, 0], q_[1], q_[2]) for q_ in [K.gbox(((z0 + z1) / 2, (y0 + y1) / 2, 0), (z1 - z0, y1 - y0, t))]][0])
+                for i in range(10): y = c0[1] + i * dy / 10; box('hullA', y + 0.25, y + dy / 10 - 0.25, c0[2], c1[2], 1.2 if i % 2 else 0.8)   # slats
+                box('dark', c0[1], c1[1], c0[2], c1[2], 0.3); [box('dark', y - 0.9, y + 0.9, c0[2] - 1.8, c1[2] + 1.8, 2.6) for y in (c0[1] - 0.9, c1[1] + 0.9)]; [box('dark', c0[1], c1[1], z - 0.9, z + 0.9, 2.6) for z in (c0[2] - 0.9, c1[2] + 0.9)]
+                [box('steel', c0[1], c1[1], c0[2] + dz * f - 0.35, c0[2] + dz * f + 0.35, 1.8) for f in (0.33, 0.67)]; [box('litW0', c1[1] + 0.35, c1[1] + 0.75, c0[2] + dz * (f + 0.03), c0[2] + dz * (f + 0.17), 3.0) for f in (0, 0.2, 0.4, 0.6, 0.8)]
+            continue
         if name == 'orev' and r['mat'] == 'orevDark':   # the game strews 14 loose boxes at random on each start and some miss the wing: the plating stands in for them
             ys = T[..., 1] / UP; loose = (ys.min(1) > 0.245) & (ys.max(1) < 0.355) & (np.abs(T[..., 0] / UP).max(1) > 0.01); T = T[~loose]; N = N[np.repeat(~loose, 3)]
         solids.append(T)
