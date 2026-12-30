@@ -80,7 +80,11 @@ def lay(bpy):
     for r in range(40, 330, 36): lathe('joint', 0, 0, [(r + 0.35, 1.64), (r, 1.64)], 96)
     for i in range(48): t = i / 48 * PI2; r0 = 40 if i % 4 == 0 else 112 if i % 2 == 0 else 220; box('joint', (r0 + 330) / 2 * math.cos(t), (r0 + 330) / 2 * math.sin(t), 1.55, 330 - r0, 0.35, 0.09, t)
     lathe('yellow', 0, 0, [(300.6, 1.66), (299.8, 1.66)], 96)
-    for i in range(1200): r, t = 325 * math.sqrt(rnd(0, 1)), rnd(0, PI2); box(['deckB', 'deckC', 'joint'][i % 3], r * math.cos(t), r * math.sin(t), 1.5, rnd(2, 9), rnd(2, 9), 0.13, t)
+    laid = np.zeros((0, 3))   # floor plates; two at the same height must never overlap, or they flicker black
+    for i in range(1200):
+        r, t = 325 * math.sqrt(rnd(0, 1)), rnd(0, PI2); sx, sy = rnd(2, 9), rnd(2, 9); p = np.array([r * math.cos(t), r * math.sin(t), math.hypot(sx, sy) / 2])
+        if len(laid) and (np.hypot(*(laid[:, :2] - p[:2]).T) < laid[:, 2] + p[2]).any(): continue
+        laid = np.vstack([laid, p]); box(['deckB', 'deckC', 'joint'][i % 3], p[0], p[1], 1.5, sx, sy, 0.13, t)
     # perimeter: printed regolith wall with lamps, gate towers and guns
     lathe('regB', 0, 0, [(482, 0), (474, 9), (469, 9), (464, 0)], 120); lathe('grey', 0, 0, [(473.5, 9), (473.5, 10), (469.5, 10), (469.5, 9)], 120)
     for i in range(60): t = i / 60 * PI2; box('regol', 473 * math.cos(t), 473 * math.sin(t), 0, 22, 3.4, 8.2, t, 0.45); lamp('lampW', 468 * math.cos(t), 468 * math.sin(t), 9.6, 0.9)
