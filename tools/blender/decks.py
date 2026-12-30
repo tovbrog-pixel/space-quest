@@ -40,11 +40,12 @@ def deck(name):
         c = lambda act, a, d, ta, td, who=None, y=F: man(act, *q(a, d), *q(ta, td), y=y, who=who)
         c('point', -4.6, -2.2, -1.5, -0.8); c('lean', -5.6, 1.6, -7.6, 0.6); c('tablet', 4.4, 2.6, 0, 1, 'OfficerC'); c('listen', 5.2, 3.7, 4.4, 2.6); c('hips', 5.9, -2.0, 1.6, -3.0); c('stand', 2.9, -3.2, 1.0, -3.0); c('talk', 3.2, 9.8, 1.6, 10.6, 'RatingE'); c('coffee', 1.5, 10.7, 3.2, 9.8); c('walk', -9.0, 9.5, -2, 12); c('walktablet', 10.5, 6.5, 6, 14, 'RatingB'); c('point', 0.6, 12.6, 0, 0)
     for x, z in other:   # the alert pair: a stand, a cart and two or three hands each
+        F = -189.18 if x > 1400 else -189.5   # the bow-side pad carries a lift plate 32 cm thick
         ships.append((x, F, z, math.pi)); e = 1 if x < 1360 else -1; cart(x + 7.8 * e, z - 2.0, 0.5 * e, 'fix', F); man('lean', x + 5.8 * e, z - 1.2, x + 7.8 * e, z - 2.0, y=F); man('hips', x - 1.5, z + 11.5, x, z, y=F); man('talk', x + 1.6 * e, z + 12.4, x - 1.5, z + 11.5, y=F, who='OfficerA'); man('point', x + 4.0 * e, z + 3.4, x, z + 2, y=F); P = steps(x + 2.9 * e, z + 3.0, -math.pi / 2 * -e, F, 1.6)
     if name == 'shilo':
         for k in range(16): x = R.uniform(1250, 1470); g = R.choice([-1, 1]); z = 22 + R.uniform(-3, 9); man(['walk', 'walk2', 'walk', 'walktablet', 'run'][int(R.integers(5))], x, z, x + 5 * g, z + R.uniform(-0.6, 0.6), who=[None, None, 'RatingA', 'RatingC'][int(R.integers(4))])
         for x in (1290, 1336, 1384, 1430): crates(x, -34 + R.uniform(-2, 2), G, 6); man('tablet', x + 3.4, -31, x, -34); man(['walk', 'hips', 'lean'][int(R.integers(3))], x - 3.6, -30.5, x, -34)
-        cart(1346, 30, -math.pi / 2, 'fuel', G); cart(1398, 24, math.pi / 2 + 0.1, 'msl', G); man('point', 1333, 28, 1346, 30)
+        cart(1346, 30, -math.pi / 2, 'fuel', G); cart(1398, 16, math.pi / 2 + 0.1, 'msl', G); man('point', 1333, 28, 1346, 30)
     else:
         for k in range(12): x = R.uniform(-46, 46); g = R.choice([-1, 1]); z = R.uniform(-272, -240); man(['walk', 'walk2', 'walktablet'][int(R.integers(3))], x, z, x + 4 * g, z + R.uniform(-2, 2), who=[None, 'RatingA', 'RatingD'][int(R.integers(3))])
         for s in (-1, 1): crates(s * 34, -205, G, 7); man('tablet', s * 30, -207, s * 34, -205); man('hips', s * 31, -203, s * 34, -205); cart(s * 26, -238, s * 1.2, 'fix', G); man('lean', s * 23.6, -237, s * 26, -238)

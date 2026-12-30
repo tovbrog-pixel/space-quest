@@ -103,8 +103,8 @@ def lay(bpy):
         for i in range(32): t = i / 32 * PI2; rod('dark', (X + (r0 + 0.3) * math.cos(t), Y + (r0 + 0.3) * math.sin(t), z + 1), (X + (r1 + 0.1) * math.cos(t), Y + (r1 + 0.1) * math.sin(t), z + 5.4), 0.22, n=6)
         for i in range(22):
             t = (i + rnd(0.2, 0.8)) / 22 * PI2; r = r0 - 3.6; box('dark', X + r * math.cos(t), Y + r * math.sin(t), z + 0.9, 1.4, 2.6, 1.1, t); box(['scrB', 'scrA', 'scrG', 'scrB'][i % 4], X + (r - 0.3) * math.cos(t), Y + (r - 0.3) * math.sin(t), z + 2.0, 0.9, 2.3, 0.12, t); box(['scrB', 'scrB', 'scrA', 'scrG'][(i * 7) % 4], X + 9.15 * math.cos(t), Y + 9.15 * math.sin(t), z + 2.4, 0.1, 1.9, 1.3, t)
-            if i % 2: INSIDE.append((X + (r - 0.9) * math.cos(t), Y + (r - 0.9) * math.sin(t), z + 0.92, t))
-            elif i % 6 == 0: INSIDE.append((X + 13 * math.cos(t), Y + 13 * math.sin(t), z + 0.92, t + 1.6))
+            if i % 2: INSIDE.append((X + (r - 0.9) * math.cos(t), Y + (r - 0.9) * math.sin(t), z + 0.885, t))
+            elif i % 6 == 0: INSIDE.append((X + 13 * math.cos(t), Y + 13 * math.sin(t), z + 0.885, t + 1.6))
         z += 5.5
     lathe('white', X, Y, [(31.8, z - 0.3), (34, z + 0.2), (34, z + 1.4), (30, z + 3), (14, z + 4.6), (14, z + 7), (0.01, z + 7.4)], 32)
     for i in range(40): t = i / 40 * PI2; rod('grey', (X + 33 * math.cos(t), Y + 33 * math.sin(t), z + 1.4), (X + 33 * math.cos(t), Y + 33 * math.sin(t), z + 2.7), 0.08, n=5)

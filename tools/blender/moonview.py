@@ -14,7 +14,7 @@ F = MG.frame(); X, Y, Z = F[:, 0], F[:, 1], F[:, 2]   # Mitzpe's axes in moon sp
 to_b = lambda P: (lambda q: np.stack([q[..., 0], -q[..., 2], q[..., 1] - R], -1))(P @ F)   # moon space, metres from the middle, to the base's Blender space
 def bpos(d, alt): return Vector(to_b(np.array(M.U(d) * (R + alt))[None])[0])
 def patch(name, D, fine, wrap=False):
-    n0, n1 = D.shape[:2]; O = M.at(D, fine); P = D * (R + O[..., 0])[..., None]; near = np.arccos(np.clip(D @ M.B, -1, 1)) * R < 2500; P[near] -= D[near] * 0.4; V = to_b(P).reshape(-1, 3).astype('f4')
+    n0, n1 = D.shape[:2]; O = M.at(D, fine); P = D * (R + O[..., 0])[..., None]; near = np.arccos(np.clip(D @ M.B, -1, 1)) * R < 2500; P[near] -= D[near] * np.where(np.arccos(np.clip(D[near] @ M.B, -1, 1)) * R < 322, 0.4, 0.0)[:, None]; V = to_b(P).reshape(-1, 3).astype('f4')
     if not BASE.endswith('.blend'):   # the mine: seven benches cut 95 m down, spoil thrown up round the rim
         q = np.hypot(V[:, 0] + 200, V[:, 1] + 900); q = q * (1 + 0.05 * np.sin(np.arctan2(V[:, 1] + 900, V[:, 0] + 200) * 3 + 1)); b_ = np.clip((235 - q) / 180, 0, 1) * 7; V[:, 2] -= (np.floor(b_) + np.clip((b_ % 1) * 3.2, 0, 1)) * 13.5 * (q < 235); V[:, 2] += 9 * np.exp(-((q - 262) / 20) ** 2)
     i = (np.arange(n0 - 1)[:, None] * n1 + np.arange(n1 - 1)).ravel(); Q = np.stack([i, i + 1, i + n1 + 1, i + n1], 1); k = len(Q) // 2 + n1 // 3; a, b, c = V[Q[k, 0]], V[Q[k, 1]], V[Q[k, 2]]
@@ -46,6 +46,14 @@ if SHOT == 'moon_hero':   # from orbit the base is a dozen pixels wide: its lamp
     for x, y, r, e, col in ((0, 0, 260, 5, (1, 0.8, 0.5)), (700, -500, 150, 6, (0.75, 0.9, 1)), (-750, 250, 150, 6, (0.75, 0.9, 1)), (350, 800, 120, 6, (1, 0.6, 0.3))):
         bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=bpos(on(x, y), 60)); m = bpy.data.materials.new('Glow'); m.use_nodes = True; bs = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); bs.inputs['Emission Color'].default_value = (*col, 1); bs.inputs['Emission Strength'].default_value = e; bpy.context.object.data.materials.append(m)
 cd = bpy.data.cameras.new('Camera'); cd.clip_start = 1 if SHOT == 'base_people' else 10; cd.clip_end = 1e6; cd.sensor_fit = 'VERTICAL'; cd.angle = math.radians(fov); co = bpy.data.objects.new('Camera', cd); sc.collection.objects.link(co); sc.camera = co; co.rotation_mode = 'QUATERNION'; z = (eye - look).normalized(); x = ub(up).cross(z).normalized(); y = z.cross(x); co.location = eye; co.rotation_quaternion = Matrix((x, y, z)).transposed().to_quaternion()
+if SHOT.startswith('base_'):   # whoever works beyond the paved yard stands on the ground itself
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); gr = [o for o in sc.objects if o.name.startswith('Ground') or o.name.startswith('Moon')]
+    for o in [o for o in sc.objects if o.name.startswith('Crew_Suit') and math.hypot(*o.location[:2]) >= 320]:
+        for q in gr: ok, p, *_ = q.ray_cast(Vector((*o.location[:2], 60)), Vector((0, 0, -1))); o.location.z = p.z if ok else o.location.z
+    import check_feet
+    for n_, _, d_ in check_feet.check(bpy, sc, quiet=True):   # on a painted kerb or a cable cover: step up onto it
+        if d_ is not None and abs(d_) < 0.1: sc.objects[n_].location.z -= d_
+    if os.environ.get('CHECK'): sys.exit(min(1, len(check_feet.check(bpy, sc))))
 sc.render.engine = 'CYCLES'; c = sc.cycles; c.samples = SPP; c.use_adaptive_sampling = True; c.adaptive_threshold = 0.03; c.use_denoising = True; c.max_bounces = 3; c.use_light_tree = True; sc.render.film_transparent = SHOT.startswith('base_'); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = 0.35; sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGB'; sc.use_nodes = False if hasattr(sc, 'use_nodes') else None
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = round(3840 * SCALE), round(2160 * SCALE), 100; sc.render.filepath = f'{OUT}/{SHOT}{"" if SCALE == 1 else "_test"}.png'; t0 = time.time(); OUTP = sc.render.filepath
 if SHOT.startswith('base_'):   # the planet hangs in this sky: planet.py draws it from the same eye, in its own scene
