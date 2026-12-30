@@ -114,23 +114,53 @@ def put(bpy, coll, name, act, place, heading, seed=0, desk=(0.98, 0.42), parent=
         t.polygons.foreach_set('material_index', k); q = bpy.data.objects.new('Crew_Tablet', t); q.parent = o; coll.objects.link(q)
     return o
 
-SUIT = dict(white=((0.72, 0.71, 0.68), 0.6, 0), orange=((0.70, 0.20, 0.04), 0.6, 0), grey=((0.16, 0.17, 0.18), 0.6, 0), gold=((0.9, 0.55, 0.15), 0.06, 1), pack=((0.45, 0.45, 0.44), 0.5, 0.2))
+SUIT = dict(white=((0.72, 0.71, 0.68), 0.6, 0), orange=((0.70, 0.20, 0.04), 0.6, 0), grey=((0.16, 0.17, 0.18), 0.6, 0), gold=((0.9, 0.55, 0.15), 0.06, 1), pack=((0.45, 0.45, 0.44), 0.5, 0.2), red=((0.45, 0.03, 0.02), 0.6, 0), blue=((0.03, 0.10, 0.35), 0.6, 0), lamp=((0.2, 0.9, 0.4), 0.4, 0))
+def finer(f, mk, L, *A):   # split every edge longer than L until none is left; A: per-vertex arrays, the first holds positions at rest
+    A = list(A)
+    for _ in range(6):
+        e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1); u, inv = np.unique(e, axis=0, return_inverse=True); inv = inv.ravel(); long = np.linalg.norm(A[0][u[:, 0]] - A[0][u[:, 1]], axis=1) > L
+        if not long.any(): break
+        idx = np.full(len(u), -1); idx[long] = len(A[0]) + np.arange(long.sum()); A = [np.concatenate([a, (a[u[long, 0]] + a[u[long, 1]]) / 2]) for a in A]; m = idx[inv].reshape(3, -1).T; out, ko = [], []
+        def tri(sel, *v): out.append(np.stack(v, 1)); ko.append(mk[sel])
+        n = (m >= 0).sum(1); s = n == 0; tri(s, *f[s].T); s = n == 3; a, b, c = f[s].T; x, y, z = m[s].T; tri(s, a, x, z); tri(s, x, b, y); tri(s, z, y, c); tri(s, x, y, z)
+        for k in range(3):
+            i, j, l = k, (k + 1) % 3, (k + 2) % 3
+            s = (n == 1) & (m[:, i] >= 0); a, b, c = f[s, i], f[s, j], f[s, l]; x = m[s, i]; tri(s, a, x, c); tri(s, x, b, c)
+            s = (n == 2) & (m[:, i] < 0); a, b, c = f[s, i], f[s, j], f[s, l]; y, z = m[s, j], m[s, l]; tri(s, a, b, y); tri(s, a, y, z); tri(s, z, y, c)
+        f, mk = np.concatenate(out), np.concatenate(ko)
+    return (f, mk, *A)
 def suited(bpy, act, seed, colour='white', name='RatingC'):
     """The same people in pressure suits for the moon: the uniform swells into a suit, gloves and boots, with a helmet, a gold visor and a backpack."""
     W = who(name); P, hold = posed(name, act, seed); names = [str(n) for n in W['names']]; bones = [str(b) for b in W['bones']]; head = sum(W['w'][:, bones.index(b)] for b in ('Head', 'Jaw', 'LidL', 'LidR', 'Neck')); hand = sum(W['w'][:, i] for i, b in enumerate(bones) if b[:4] in ('Hand', 'Grip', 'Tip', 'Thum') or b[:3] == 'Tip')
-    f = W['f']; keep = (head[f].max(1) < 0.35) & ~np.isin(W['m'], [i for i, n in enumerate(names) if n.startswith(('Hair', 'Eyes', 'Onyx', 'Steel', 'Board', 'Lace', 'Flash', 'Nickel', 'Braid', 'Ribbon'))]); f = f[keep]; mk = W['m'][keep]; n = np.zeros_like(P); c = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]); [np.add.at(n, f[:, k], c) for k in range(3)]
-    q = np.round(P, 4); _, inv = np.unique(q, axis=0, return_inverse=True); m = np.zeros((inv.max() + 1, 3)); np.add.at(m, inv.ravel(), n); n = m[inv.ravel()]; n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]; P = P + n * (0.040 - 0.030 * np.clip(hand, 0, 1))[:, None]; mat = np.array([2 if names[k].startswith(('Skin', 'Shoe')) else 0 for k in mk]); V, Fs, ms = [P], [f], [mat]; off = len(P)
+    f = W['f']; keep = (head[f].max(1) < 0.35) & ~np.isin(W['m'], [i for i, n in enumerate(names) if n.startswith(('Hair', 'Eyes', 'Onyx', 'Steel', 'Board', 'Lace', 'Flash', 'Nickel', 'Braid', 'Ribbon'))]); f = f[keep]; mk = W['m'][keep]; f, mk, R0, P, w_, hand = finer(f, mk, 0.028, W['v'].astype(float), P, W['w'].astype(float), hand[:, None]); hand = hand[:, 0]; n = np.zeros_like(P); c = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]); [np.add.at(n, f[:, k], c) for k in range(3)]
+    q = np.round(P, 4); _, inv = np.unique(q, axis=0, return_inverse=True); m = np.zeros((inv.max() + 1, 3)); np.add.at(m, inv.ravel(), n); n = m[inv.ravel()]; n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]; P = P + n * (0.040 - 0.030 * np.clip(hand, 0, 1))[:, None]; mat = np.array([2 if names[k].startswith(('Skin', 'Shoe')) else 0 for k in mk])
+    # folds at the joints, grey joint rings, a belt and coloured bands, all measured on the body at rest
+    sk = {b: np.array(h, float) for b, (p, h) in _C['sk'].items()}; fold = np.zeros(len(P)); band = np.zeros(len(P), int); wt = lambda *b: sum(w_[:, bones.index(x)] for x in b)
+    for S in 'LR':
+        for a, j, e, own, col in (('Upper', 'Fore', 'Hand', ('Upper', 'Fore'), 5), ('Thigh', 'Calf', 'Foot', ('Thigh', 'Calf'), 5)):
+            A, J, E = sk[a + S], sk[j + S], sk[e + S]; d = (E - A) / np.linalg.norm(E - A); t = (R0 - A) @ d; tj, te = (J - A) @ d, (E - A) @ d; on = wt(*[o + S for o in own]) > 0.5
+            near = sum(np.exp(-((t - q) / 0.10) ** 2) for q in (0.06, tj, te - 0.03)); fold += on * (0.25 + 0.75 * np.clip(near, 0, 1)) * 0.0085 * np.sin(t * 2 * math.pi / 0.062 + 1.6 * np.sin(np.arctan2(*(R0 - A - t[:, None] * d)[:, :2].T)))
+            band[on & (np.abs(t - tj) < 0.035)] = 2; band[on & (t > te - (0.06 if a == 'Upper' else 0.13))] = 2; band[on & (np.abs(t - (tj * 0.62)) < 0.03)] = col
+    zp = sk['Pelvis'][2]; trunk = wt('Pelvis', 'Spine', 'Chest') > 0.5; band[trunk & (np.abs(R0[:, 2] - zp - 0.09) < 0.04)] = 2; fold += trunk * 0.006 * np.sin(R0[:, 2] * 2 * math.pi / 0.075 + 3 * R0[:, 1]); P = P + n * fold[:, None]
+    for k in (2, 5): mat = np.where((band[f] == k).all(1) & (mat == 0), k, mat)
+    V, Fs, ms = [P], [f], [mat]; off = len(P)
     def ball(cen, R_, rad, sc_, k, u0=0, u1=2 * math.pi, v0=0.0, v1=math.pi, a=20, b=12):
         nonlocal off
         U, T_ = np.meshgrid(np.linspace(u0, u1, a), np.linspace(v0, v1, b)); p = np.stack([np.sin(T_) * np.cos(U), np.sin(T_) * np.sin(U), np.cos(T_)], -1).reshape(-1, 3) * rad * np.array(sc_); V.append(p @ R_.T + cen); i = (np.arange(b - 1)[:, None] * a + np.arange(a - 1)).ravel(); t = np.concatenate([np.stack([i, i + a, i + a + 1], 1), np.stack([i, i + a + 1, i + 1], 1)]) + off; Fs.append(t); ms.append(np.full(len(t), k)); off += a * b
     hp, hg = hold['Head']; cp, cg = hold['Chest']; e = hp + hg @ np.array([0.02, 0, 0.075]); ball(e, hg, 0.175, (1.05, 0.95, 1.05), 0); ball(e, hg, 0.181, (1.08, 0.95, 1.0), 3, -1.05, 1.05, 1.0, 1.95); ball(hp + hg @ np.array([0.0, 0, -0.07]), hg, 0.14, (1.05, 1.15, 0.45), 2)
-    B = np.array([[x, y, z] for x in (-0.33, -0.12) for y in (-0.21, 0.21) for z in (-0.16, 0.34)]); V.append(B @ cg.T + cp); t = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [1, 5, 7], [1, 7, 3], [0, 2, 6], [0, 6, 4]]) + off; Fs.append(t); ms.append(np.full(12, 4)); off += 8
+    def slab(c, d, k, ch=0.03):   # a box with cut corners, in the chest's frame
+        nonlocal off
+        c, h = np.array(c, float), np.array(d, float) / 2; o8 = [(h[0] - ch, -h[1]), (h[0], -h[1] + ch), (h[0], h[1] - ch), (h[0] - ch, h[1]), (-h[0] + ch, h[1]), (-h[0], h[1] - ch), (-h[0], -h[1] + ch), (-h[0] + ch, -h[1])]
+        q = np.array([[x * m, y * m, z] for z, m in ((-h[2], 1 - ch / max(h[:2])), (-h[2] + ch, 1), (h[2] - ch, 1), (h[2], 1 - ch / max(h[:2]))) for x, y in o8]) + c; V.append(q @ cg.T + cp); t = [(a * 8 + i, a * 8 + (i + 1) % 8, a * 8 + 8 + (i + 1) % 8) for a in range(3) for i in range(8)] + [(a * 8 + i, a * 8 + 8 + (i + 1) % 8, a * 8 + 8 + i) for a in range(3) for i in range(8)] + [(0, i + 1, i) for i in range(1, 7)] + [(24, 24 + i, 25 + i) for i in range(1, 7)]
+        Fs.append(np.array(t) + off); ms.append(np.full(len(t), k)); off += 32
+    slab((-0.245, 0, 0.07), (0.19, 0.40, 0.52), 4); slab((-0.25, 0, 0.375), (0.15, 0.30, 0.09), 2, 0.02); slab((-0.35, 0, 0.16), (0.03, 0.26, 0.22), 2, 0.008); slab((-0.352, 0, -0.08), (0.03, 0.30, 0.05), 5, 0.008); slab((-0.352, 0.10, 0.31), (0.02, 0.05, 0.03), 6, 0.005)
+    [slab((-0.27, q * 0.235, 0.05), (0.13, 0.08, 0.42), 2, 0.035) for q in (-1, 1)]; slab((0.175, 0, 0.04), (0.08, 0.22, 0.13), 4, 0.015); [slab((0.218, y, 0.06), (0.012, 0.035, 0.03), k, 0.003) for y, k in ((-0.07, 5), (-0.02, 6), (0.04, 2))]
     V, Fs, ms = np.concatenate(V), np.concatenate(Fs), np.concatenate(ms); V[:, 2] -= V[:, 2].min(); me = bpy.data.meshes.new(f'Suit_{act}_{colour}'); me.from_pydata(V.tolist(), [], Fs.tolist()); 
-    for k in (colour, colour, 'grey', 'gold', 'pack'):
+    for k in (colour, colour, 'grey', 'gold', 'pack', 'blue' if colour == 'orange' else 'red', 'lamp'):
         nm = 'Suit_' + k; mm = bpy.data.materials.get(nm)
         if not mm: mm = bpy.data.materials.new(nm); mm.use_nodes = True; b = next(x for x in mm.node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); col, ro, met = SUIT[k]; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = ro; b.inputs['Metallic'].default_value = met
         me.materials.append(mm)
-    me.polygons.foreach_set('material_index', ms.astype('i4')); me.polygons.foreach_set('use_smooth', ms != 4); me.update(); return me
+    me.polygons.foreach_set('material_index', ms.astype('i4')); me.polygons.foreach_set('use_smooth', ~np.isin(ms, (4, 6))); me.update(); return me
 def put_suit(bpy, coll, act, place, heading, seed=0, colour='white', parent=None):
     who('RatingC'); key = ('suit', act, seed % 2, colour)
     if key not in _C.setdefault('made', {}): _C['made'][key] = suited(bpy, act, seed % 2 + 5, colour)

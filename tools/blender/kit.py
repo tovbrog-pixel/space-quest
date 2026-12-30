@@ -25,7 +25,7 @@ def save(sc, name, zero=True):
     off = zero and abs(lo) > 0.03; bad += off; f = f'{OUT}/SM_{name}.glb'
     bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', export_yup=True, export_apply=True, export_lights=False, export_cameras=False, export_image_format='AUTO'); print('BAD' if off else 'ok ', name, 'tris', tri, 'lowest %.3f' % lo, 'MB %.1f' % (os.path.getsize(f) / 1e6), flush=True)
 if 'crew' in WHAT:
-    for who, act in (('Captain', 'stand'), ('Exec', 'hips'), ('OfficerA', 'talk'), ('OfficerB', 'listen'), ('OfficerC', 'tablet'), ('RatingA', 'sit'), ('RatingB', 'walk'), ('RatingC', 'desk'), ('RatingD', 'point'), ('RatingE', 'ear'), ('DeckA', 'lean'), ('DeckB', 'walk2')):
+    for who, act in () if os.environ.get('SUITS') else (('Captain', 'stand'), ('Exec', 'hips'), ('OfficerA', 'talk'), ('OfficerB', 'listen'), ('OfficerC', 'tablet'), ('RatingA', 'sit'), ('RatingB', 'walk'), ('RatingC', 'desk'), ('RatingD', 'point'), ('RatingE', 'ear'), ('DeckA', 'lean'), ('DeckB', 'walk2')):
         sc = fresh(); crew.put(bpy, sc.collection, who, act, (0, 0, 0), 0, 0); save(sc, f'Crew_{who}_{act.title()}')
     for col, act in (('white', 'walk'), ('white', 'point'), ('orange', 'desk'), ('orange', 'tablet')): sc = fresh(); crew.put_suit(bpy, sc.collection, act, (0, 0, 0), 0, 0, col); save(sc, f'Suit_{col.title()}_{act.title()}')
 if 'machines' in WHAT:

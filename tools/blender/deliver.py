@@ -8,3 +8,9 @@ for k,n in N.items():
 c(f'{W}/out2/mitzpe_air.png',f'{O}/renders/Render_Mitzpe_Air.png'); c(f'{W}/out/range_map.png',f'{O}/sheets/Sheet_Range_Map.png'); c(f'{W}/out/system_sheet.png',f'{O}/sheets/Sheet_Yerushalayim_System.png')
 for k in ('yehoshua_hero','yehoshua_stern','yehoshua_bridge','yehoshua_bow','yehoshua_command','shilo_hero','shilo_drum','shilo_dock','shilo_bay','yerushalayim_hero','yerushalayim_night','yerushalayim_limb','moon_hero','planet_and_moon'):
     a,b=k.rsplit('_',1); c(f'{W}/out/{k}.png',f'{O}/renders/Render_{a.title() if k!="planet_and_moon" else "Planet_And"}_{b.title()}.png')
+# the later scenes: crew, hangar, hull work, and the proposed planet, moon and Mitzpe
+for a, b in dict(yehoshua_watch='Yehoshua_Bridge_Watch', yehoshua_crew='Yehoshua_Bridge_Crew').items(): c(f'{W}/out/{a}.png', f'{O}/renders/Render_{b}.png')
+c(f'{W}/out/yehoshua_deck_test.png', f'{O}/renders/Render_Yehoshua_Refit_Bay.png')
+for a, b in dict(hangar_pad='Pad', hangar_mouth='Mouth', hangar_close='Close', hangar_engine='Engine', hangar_wide='Wide').items(): c(f'{W}/hangar/{a}.png', f'{O}/renders/Render_Shilo_Hangar_{b}.png')
+for a, b in dict(eva_site='Hull_Crew', eva_close='Hull_Crew_Close').items(): c(f'{W}/eva/{a}.png', f'{O}/renders/Render_Shilo_{b}.png')
+for a, b in dict(yerushalayim_hero='Yerushalayim_Hero', yerushalayim_limb='Yerushalayim_Limb', yerushalayim_night='Yerushalayim_Night', planet_and_moon='Planet_And_Moon', moon_hero='Moon_Hero', moon_rift='Moon_Canyon', moon_mitzpe='Moon_And_Mitzpe', base_hero='Mitzpe_Hero', base_people='Mitzpe_Yard_Crew', base_street='Mitzpe_Street', base_air='Mitzpe_Air').items(): c(f'{W}/new4k/{a}.png', f'{O}/renders/Render_New_{b}.png')
