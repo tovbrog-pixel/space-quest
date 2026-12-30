@@ -1,0 +1,804 @@
+{
+ "yehoshua": {
+  "root": "Yehoshua",
+  "page": [
+   3840,
+   3480
+  ],
+  "title": "YEHOSHUA 1",
+  "sub": "Battleship, Judean Navy. Build CL geometry at true scale; 1 unit in the model file = 1 metre.",
+  "views": [
+   {
+    "id": "side",
+    "name": "Starboard side",
+    "dir": [
+     -1,
+     0,
+     0
+    ],
+    "up": [
+     0,
+     1,
+     0
+    ],
+    "at": [
+     0,
+     190,
+     0
+    ],
+    "w": 2100,
+    "h": 880,
+    "px": 3660,
+    "xy": [
+     90,
+     400
+    ],
+    "font": 36,
+    "ty": -60,
+    "labels": [
+     [
+      "Bridge tower\nflag bridge, lit band",
+      [
+       0,
+       311,
+       330
+      ],
+      "up"
+     ],
+     [
+      "Comms mast",
+      [
+       0,
+       440,
+       396
+      ],
+      "up"
+     ],
+     [
+      "Heavy turrets, bow pair\n3 projectile guns each",
+      [
+       115,
+       150,
+       -504
+      ],
+      "up"
+     ],
+     [
+      "Heavy turrets, roof\none superfiring",
+      [
+       0,
+       215,
+       -252
+      ],
+      "up"
+     ],
+     [
+      "Heavy turret, aft",
+      [
+       0,
+       160,
+       594
+      ],
+      "up"
+     ],
+     [
+      "Twin energy turrets\n5 each side",
+      [
+       220,
+       135,
+       72
+      ],
+      "up"
+     ],
+     [
+      "Missile batteries\n2 each side",
+      [
+       147,
+       125,
+       -180
+      ],
+      "up"
+     ],
+     [
+      "Engines\n8 nozzles",
+      [
+       147,
+       0,
+       1000
+      ],
+      "down"
+     ],
+     [
+      "Name and hull number",
+      [
+       245,
+       4,
+       630
+      ],
+      "down"
+     ],
+     [
+      "Broadside energy lances\n8 each side",
+      [
+       245,
+       -9,
+       252
+      ],
+      "down"
+     ],
+     [
+      "Side bay, small craft",
+      [
+       245,
+       -11,
+       108
+      ],
+      "down"
+     ],
+     [
+      "Torpedo banks\n2 bow quarter, 1 aft, 6 tubes each",
+      [
+       200,
+       -52,
+       -432
+      ],
+      "down"
+     ],
+     [
+      "Keel blades",
+      [
+       110,
+       -170,
+       -576
+      ],
+      "down"
+     ],
+     [
+      "Forked bow",
+      [
+       60,
+       -10,
+       -880
+      ],
+      "down"
+     ]
+    ],
+    "dims": [
+     [
+      [
+       0,
+       0,
+       1044
+      ],
+      [
+       0,
+       0,
+       -903
+      ],
+      "1,947 m over all, engine block to prong tips",
+      1660
+     ]
+    ],
+    "bow": [
+     [
+      3440,
+      560
+     ],
+     "BOW"
+    ],
+    "yu": 640,
+    "yd": 1900
+   },
+   {
+    "id": "top",
+    "name": "From above",
+    "dir": [
+     0,
+     -1,
+     0
+    ],
+    "up": [
+     -1,
+     0,
+     0
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "w": 2100,
+    "h": 560,
+    "px": 2360,
+    "xy": [
+     60,
+     2420
+    ],
+    "font": 34,
+    "ty": -190,
+    "labels": [
+     [
+      "Missile cells (VLS)\n2 blocks each side",
+      [
+       -147,
+       115,
+       252
+      ],
+      "up"
+     ],
+     [
+      "Dorsal fin",
+      [
+       0,
+       170,
+       800
+      ],
+      "up"
+     ],
+     [
+      "Hangar mouth, middle deck\nplayer docks here",
+      [
+       0,
+       60,
+       -340
+      ],
+      "up"
+     ],
+     [
+      "Point defence\n20 mounts",
+      [
+       80,
+       112,
+       324
+      ],
+      "down"
+     ],
+     [
+      "Armoured roof over\nthe hangar channel",
+      [
+       75,
+       125,
+       -20
+      ],
+      "down"
+     ],
+     [
+      "Open fork, lead-in lights\nto the doors",
+      [
+       0,
+       0,
+       -620
+      ],
+      "down"
+     ]
+    ],
+    "yu": 2400,
+    "yd": 3070
+   },
+   {
+    "id": "bow",
+    "name": "From ahead",
+    "dir": [
+     0,
+     0,
+     1
+    ],
+    "up": [
+     0,
+     1,
+     0
+    ],
+    "at": [
+     0,
+     190,
+     0
+    ],
+    "w": 660,
+    "h": 860,
+    "px": 760,
+    "xy": [
+     2500,
+     2330
+    ],
+    "font": 34,
+    "ty": -130,
+    "span": [
+     2460,
+     3270
+    ],
+    "labels": [
+     [
+      "Upper deck,\nclosed",
+      [
+       40,
+       53,
+       -300
+      ],
+      "down"
+     ],
+     [
+      "Middle deck,\nblast doors, pad one",
+      [
+       0,
+       0,
+       -300
+      ],
+      "down"
+     ],
+     [
+      "Lower deck,\nclosed",
+      [
+       -40,
+       -53,
+       -300
+      ],
+      "down"
+     ]
+    ],
+    "yu": 2330,
+    "yd": 3290
+   }
+  ],
+  "spec": {
+   "xy": [
+    3300,
+    2200
+   ],
+   "col": 190,
+   "title": "Key data",
+   "rows": [
+    [
+     "Length",
+     "1,800 m hull"
+    ],
+    [
+     "Bow axis",
+     "-Z in game,\nY up"
+    ],
+    [
+     "Paint",
+     "ivory, with\ntekhelet bands"
+    ],
+    [
+     "Heavy",
+     "5 turrets"
+    ],
+    [
+     "Twin",
+     "10 turrets"
+    ],
+    [
+     "Lances",
+     "16"
+    ],
+    [
+     "Torpedo",
+     "36 tubes"
+    ],
+    [
+     "Missiles",
+     "4 batteries,\n4 VLS blocks"
+    ],
+    [
+     "Defence",
+     "20 mounts"
+    ],
+    [
+     "Pad one",
+     "0, -23, -216"
+    ],
+    [
+     "Doors",
+     "z -295"
+    ]
+   ]
+  }
+ },
+ "shilo": {
+  "root": "Shilo",
+  "page": [
+   3840,
+   3560
+  ],
+  "title": "SHILO STATION",
+  "sub": "Orbital station over Yerushalayim. Build CL geometry at true scale; 1 unit in the model file = 1 metre. Benayahu is shown docked.",
+  "views": [
+   {
+    "id": "side",
+    "name": "From the bay side (+Z)",
+    "dir": [
+     0,
+     0,
+     -1
+    ],
+    "up": [
+     0,
+     1,
+     0
+    ],
+    "at": [
+     0,
+     20,
+     0
+    ],
+    "w": 6100,
+    "h": 1760,
+    "px": 3660,
+    "xy": [
+     90,
+     560
+    ],
+    "yu": 520,
+    "yd": 1640,
+    "ty": -235,
+    "font": 34,
+    "bow": [
+     [
+      3440,
+      430
+     ],
+     "+X"
+    ],
+    "labels": [
+     [
+      "Fore block",
+      [
+       -2560,
+       -60,
+       150
+      ],
+      "down"
+     ],
+     [
+      "Tank farm gantry",
+      [
+       -1600,
+       250,
+       60
+      ],
+      "up"
+     ],
+     [
+      "Refinery\nand stacks",
+      [
+       -720,
+       330,
+       0
+      ],
+      "up"
+     ],
+     [
+      "Command tower",
+      [
+       40,
+       455,
+       70
+      ],
+      "up"
+     ],
+     [
+      "Comms mast",
+      [
+       40,
+       740,
+       0
+      ],
+      "up"
+     ],
+     [
+      "Habitat drum\nspins 1.9 rpm for 1 g",
+      [
+       340,
+       190,
+       170
+      ],
+      "up"
+     ],
+     [
+      "Radiators",
+      [
+       925,
+       0,
+       440
+      ],
+      "up"
+     ],
+     [
+      "Docking ring\n14 berth segments",
+      [
+       1650,
+       440,
+       0
+      ],
+      "up"
+     ],
+     [
+      "Aft reactor block",
+      [
+       2580,
+       190,
+       190
+      ],
+      "up"
+     ],
+     [
+      "Defence turret",
+      [
+       -2560,
+       190,
+       0
+      ],
+      "up"
+     ],
+     [
+      "Cargo tanks",
+      [
+       -1500,
+       -140,
+       60
+      ],
+      "down"
+     ],
+     [
+      "Fixed band, does not spin\ntower, turrets, shuttle pads",
+      [
+       40,
+       -120,
+       240
+      ],
+      "down"
+     ],
+     [
+      "Fighter bay\nmouth faces +Z",
+      [
+       1360,
+       -142,
+       122
+      ],
+      "down"
+     ],
+     [
+      "Docking arm",
+      [
+       2150,
+       -450,
+       23
+      ],
+      "down"
+     ],
+     [
+      "Benayahu, frigate 240 m",
+      [
+       2120,
+       -768,
+       30
+      ],
+      "down"
+     ],
+     [
+      "Truss spine",
+      [
+       600,
+       -46,
+       46
+      ],
+      "down"
+     ]
+    ],
+    "dims": [
+     [
+      [
+       -3081.169189453125,
+       0,
+       0
+      ],
+      [
+       2867.33984375,
+       0,
+       0
+      ],
+      "5,949 m over all",
+      1190
+     ]
+    ]
+   },
+   {
+    "id": "top",
+    "name": "From above",
+    "dir": [
+     0,
+     -1,
+     0
+    ],
+    "up": [
+     0,
+     0,
+     -1
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "w": 6100,
+    "h": 1100,
+    "px": 2700,
+    "xy": [
+     90,
+     2280
+    ],
+    "yu": 2260,
+    "yd": 2790,
+    "ty": -190,
+    "font": 34,
+    "labels": [
+     [
+      "Tank farm",
+      [
+       -1600,
+       260,
+       0
+      ],
+      "up"
+     ],
+     [
+      "Drum turrets, 4\non the fixed band",
+      [
+       -75,
+       250,
+       -210
+      ],
+      "up"
+     ],
+     [
+      "Radiator wings",
+      [
+       925,
+       3,
+       -300
+      ],
+      "up"
+     ],
+     [
+      "Docking ring",
+      [
+       1650,
+       480,
+       0
+      ],
+      "up"
+     ],
+     [
+      "Reactor bell",
+      [
+       2830,
+       0,
+       0
+      ],
+      "up"
+     ],
+     [
+      "Refinery",
+      [
+       -720,
+       170,
+       100
+      ],
+      "down"
+     ],
+     [
+      "Drum end ring\n12 modules",
+      [
+       450,
+       300,
+       120
+      ],
+      "down"
+     ],
+     [
+      "Fighter bay roof",
+      [
+       1360,
+       -86,
+       100
+      ],
+      "down"
+     ]
+    ]
+   },
+   {
+    "id": "bay",
+    "name": "Fighter bay, seen from +Z",
+    "dir": [
+     0,
+     0,
+     -1
+    ],
+    "up": [
+     0,
+     1,
+     0
+    ],
+    "at": [
+     1360,
+     -140,
+     0
+    ],
+    "w": 330,
+    "h": 190,
+    "px": 900,
+    "xy": [
+     2870,
+     2360
+    ],
+    "yu": 2350,
+    "yd": 2890,
+    "ty": -190,
+    "font": 34,
+    "span": [
+     2860,
+     3790
+    ],
+    "labels": [
+     [
+      "Pads 1 to 5, left to right",
+      [
+       1384,
+       -185,
+       0
+      ],
+      "up"
+     ],
+     [
+      "Lift wells, 2",
+      [
+       1288,
+       -190,
+       78
+      ],
+      "down"
+     ],
+     [
+      "Fighter stowage deck",
+      [
+       1400,
+       -206,
+       110
+      ],
+      "down"
+     ]
+    ]
+   }
+  ],
+  "spec": {
+   "xy": [
+    90,
+    3010
+   ],
+   "col": 330,
+   "title": "Key data",
+   "rows": [
+    [
+     "Spine axis",
+     "X in game, Y up. The planet lies toward (0.12, -0.45, -0.88)."
+    ],
+    [
+     "Drum",
+     "radius 250 m, 860 m long. The fixed band runs x -130 to 210."
+    ],
+    [
+     "Docking ring",
+     "radius 430 m, centred at x 1650"
+    ],
+    [
+     "Fighter bay",
+     "centre 1360, -142, 20. Inside 248 x 96 x 190 m. Pads 2, 3 and 4 are the player's; 1 and 5 hold the alert pair."
+    ],
+    [
+     "Paint",
+     "limestone and slate blocks with tekhelet bands"
+    ]
+   ]
+  }
+ }
+}

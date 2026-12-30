@@ -1,0 +1,138 @@
+{
+ "w": 3840,
+ "h": 2160,
+ "sky": {
+  "shilo": [
+   0,
+   900,
+   1500
+  ],
+  "yehoshua": [
+   1700,
+   1500,
+   -5400
+  ]
+ },
+ "shots": [
+  {
+   "name": "yehoshua_hero",
+   "ship": "yehoshua",
+   "pos": [
+    2650,
+    2230,
+    -3560
+   ],
+   "look": [
+    1740,
+    1470,
+    -5390
+   ],
+   "fov": 36
+  },
+  {
+   "name": "yehoshua_bow",
+   "ship": "yehoshua",
+   "pos": [
+    3080,
+    1560,
+    -5260
+   ],
+   "look": [
+    2300,
+    1500,
+    -5400
+   ],
+   "fov": 38
+  },
+  {
+   "name": "yehoshua_bridge",
+   "ship": "yehoshua",
+   "pos": [
+    1980,
+    1850,
+    -5010
+   ],
+   "look": [
+    1420,
+    1640,
+    -5400
+   ],
+   "fov": 36
+  },
+  {
+   "name": "yehoshua_stern",
+   "ship": "yehoshua",
+   "pos": [
+    150,
+    1890,
+    -4480
+   ],
+   "look": [
+    1350,
+    1480,
+    -5400
+   ],
+   "fov": 36
+  },
+  {
+   "name": "shilo_hero",
+   "ship": "shilo",
+   "pos": [
+    1500,
+    900,
+    4700
+   ],
+   "look": [
+    0,
+    -90,
+    0
+   ],
+   "fov": 41
+  },
+  {
+   "name": "shilo_drum",
+   "ship": "shilo",
+   "pos": [
+    760,
+    620,
+    980
+   ],
+   "look": [
+    40,
+    130,
+    0
+   ],
+   "fov": 44
+  },
+  {
+   "name": "shilo_bay",
+   "ship": "shilo",
+   "pos": [
+    1190,
+    -70,
+    560
+   ],
+   "look": [
+    1390,
+    -140,
+    0
+   ],
+   "fov": 46
+  },
+  {
+   "name": "shilo_dock",
+   "ship": "shilo",
+   "pos": [
+    2620,
+    -520,
+    560
+   ],
+   "look": [
+    2165,
+    -725,
+    0
+   ],
+   "fov": 26
+  }
+ ]
+}
