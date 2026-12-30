@@ -24,7 +24,7 @@ def slice_long(V, M, L, long, ship):
                 if q is not None: f = GP.fan(q); new += f; src += [i] * len(f)
         if new: stay = np.ones(len(V), bool); stay[t] = False; V, M, L = np.concatenate([V[stay], np.array(new, 'f4')]), np.r_[M[stay], M[src]], np.r_[L[stay], L[src]]
     a = np.linalg.norm(np.cross(V[:, 1, :3] - V[:, 0, :3], V[:, 2, :3] - V[:, 0, :3]), axis=1); return V[a > 1e-5], M[a > 1e-5], L[a > 1e-5]
-SHIPS = dict(Shilo=dict(cut=shilo, bay=((-127, -219, 1224), (86, -82, 1497)), keep=[((-60, -760, 2060), (60, -690, 2270))]), Shilo_Drum=dict(cut=drum, bay=None, keep=[]), Yehoshua=dict(cut=yeh, bay=((-545, -80, -60), (366, 80, 60)), keep=[((60, -80, -110), (420, 80, 110))], room=((-322, 302, -27), (-297, 319, 27))))
+SHIPS = dict(Shilo=dict(cut=shilo, bay=((-127, -219, 1224), (86, -82, 1497)), keep=[((-60, -760, 2060), (60, -690, 2270))]), Shilo_Drum=dict(cut=drum, bay=None, keep=[]), Yehoshua=dict(cut=yeh, bay=((-545, -80, -60), (366, 80, 60)), keep=[((60, -80, -110), (420, 80, 110))], room=((-322, 302, -31), (-297, 319, 31))))
 # the smaller pieces come whole: triangles near and at LOD1, and u, which scales the sizes below which a part goes
 SMALL_ONES = dict(Zevulun=(80000, 16000, .4), Freighter_B=(80000, 16000, .4), Freighter_C=(80000, 16000, .4), YardTug=(40000, 7000, .15), SalvageTug=(65000, 11000, .15), LaneGate=(120000, 24000, .6), Gilgal=(150000, 32000, .5), Range_Battery=(30000, 6000, .2), Range_Platform=(35000, 6000, .15), Range_Setter=(120000, 26000, .7))
 SHIPS.update({k: dict(cut=lambda c: np.full(len(c), 'Hull', 'U12'), bay=None, keep=[]) for k in SMALL_ONES})

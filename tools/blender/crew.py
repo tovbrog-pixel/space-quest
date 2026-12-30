@@ -28,6 +28,7 @@ def plant(sk, H, T, G, loc, row, W, act, f, run, fixed=None):   # fixed: (spot, 
     if fixed == 'clip': return   # moving pictures of a walk keep the clip's own heel strike and toe roll; crewmotion.py sets the height
     sv = W['v'][shoes(W)].astype(float); ank = H['FootL'][2] - sv[:, 2].min(); L1 = np.linalg.norm(H['CalfL'] - H['ThighL']); L2 = np.linalg.norm(H['FootL'] - H['CalfL']); up = np.array([0, 0, 1.0])
     z0 = min(T['FootL'][2], T['FootR'][2]) - ank; move = act.startswith('walk') or act == 'run'; feet = [min('LR', key=lambda S: T['Foot' + S][2])] if move else ['L', 'R']; row[2] -= z0 * 1e4; run(); tg = {S: (fixed[S][0] if fixed else T['Foot' + S]) * [1, 1, 0] + up * ank for S in feet}
+    if act == 'sit' and fixed: row[2] = 6130.0; run()   # someone seated in a moving picture: the lowest point of the body meets a seat 0.42 m high
     drop = max(T['Thigh' + S][2] - tg[S][2] - math.sqrt(max(0.01, ((L1 + L2) * 0.995) ** 2 - np.sum((T['Thigh' + S] - tg[S])[:2] ** 2))) for S in feet)
     if drop > 0: row[2] -= drop * 1e4; run()
     order = feet + [S for S in 'LR' if S not in feet]

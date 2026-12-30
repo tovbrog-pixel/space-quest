@@ -1,4 +1,4 @@
-"""python3 bodyset.py <full crew folder> <light crew folder> <motion.npz> <out folder>   The people of the bay with bones, for AShofarBayCrew: SK_Crew_<body>_L0..3.glb, and with what they hold: _Wands, _Tablet, _Wrench.
+"""python3 bodyset.py <full crew folder> <light crew folder> <motion.npz> <out folder> [body or body:Tablet ...]   The people of the bay with bones, for AShofarBayCrew: SK_Crew_<body>_L0..3.glb, and with what they hold: _Wands, _Tablet, _Wrench.
 Only the bones that the motions turn are kept; the weights of the others go to the nearest one above."""
 import sys, os
 import numpy as np
@@ -6,7 +6,7 @@ os.environ['CREW'] = sys.argv[1]; LIGHT, MOTION, OUT = (os.path.abspath(a) for a
 from scipy.spatial.transform import Rotation as Ro
 crew.load(); SK = crew._C['sk']; Z = np.load(MOTION); KEEP = [str(b) for b in Z['bones']]; H = {b: np.array(h, float) for b, (p, h) in SK.items()}
 BONES = {'Root': (None, np.zeros(3)), **{b: ('Root' if b == 'Pelvis' else SK[b][0], H[b]) for b in KEEP}}; assert all(p is None or p in BONES for p, _ in BONES.values()); ORDER = list(BONES)
-WHO = [('DeckA', ''), ('DeckB', ''), ('DeckC', ''), ('DeckD', ''), ('DeckE', ''), ('DeckF', ''), ('OfficerA', ''), ('RatingA', ''), ('RatingB', ''), ('DeckF', 'Wands'), ('DeckC', 'Tablet'), ('OfficerC', 'Tablet'), ('DeckE', 'Wrench'), ('DeckA', 'Wrench')]
+WHO = [tuple((a + ':').split(':')[:2]) for a in sys.argv[5:]] or [('DeckA', ''), ('DeckB', ''), ('DeckC', ''), ('DeckD', ''), ('DeckE', ''), ('DeckF', ''), ('OfficerA', ''), ('RatingA', ''), ('RatingB', ''), ('DeckF', 'Wands'), ('DeckC', 'Tablet'), ('OfficerC', 'Tablet'), ('DeckE', 'Wrench'), ('DeckA', 'Wrench')]
 
 
 def solve(row):   # the same sums as ShofarCrewMath.h

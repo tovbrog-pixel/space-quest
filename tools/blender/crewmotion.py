@@ -28,10 +28,17 @@ def point(S, at, f, l, up, T, t, n):
     w = pulse(t, 0.8, n * 0.42, 0.7) + pulse(t, n * 0.58, n * 0.9, 0.7); return w, at(0.60, -0.10 + 0.05 * math.sin(tau * t * 2 / n), 1.30 + 0.05 * math.sin(tau * t * 3 / n)), f + up * 0.05
 def hips(S, at, f, l, up, T, t, n): q = 1 if S == 'L' else -1; return 1, at(0.02, q * 0.20, 0.98), f * 0.3 - l * q * 0.7 - up * 0.4, l * q - f * 0.3
 
+# the bridge: seated at a desk 0.76 m high, and the captain
+def sitdesk(S, at, f, l, up, T, t, n): q = 1 if S == 'L' else -1; a = tau * t / n; p = 0 if S == 'L' else 1.7; return 1, at(0.43 + 0.04 * math.sin(3 * a + p), q * 0.17 + 0.07 * math.sin(2 * a + 2 * p), 0.825 + 0.02 * math.sin(5 * a + p)), f * 0.95 - up * 0.2
+def sitpoint(S, at, f, l, up, T, t, n):
+    if S == 'L': return 1, at(0.40, 0.19, 0.82), f * 0.95 - up * 0.2
+    w = pulse(t, 0.8, n * 0.45, 0.7); return 1, at(0.42 + 0.16 * w, -0.17 + 0.06 * w * math.sin(tau * t * 2 / n), 0.825 + 0.30 * w), f * 0.95 - up * 0.1
+def behind(S, at, f, l, up, T, t, n): return (1, at(-0.16, 0.04, 0.90), -l * 0.8 - up * 0.4, -f + l * 0.8) if S == 'L' else (1, at(-0.19, -0.03, 0.93), l * 0.8 - up * 0.4, -f - l * 0.8)
 
 # name: clip, hands, how far the eyes wander. 'walk' in front makes the lower foot carry
 ACTS = dict(Walk=('WalkA', None, 0.12), WalkEasy=('WalkC', None, 0.15), WalkTablet=('WalkD', tablet, 0.05), Push=('WalkA', bar, 0.08), PushRest=('StandA', bar, 0.35), Signal=('StandE', signal, 0.12), Tablet=('StandD', tablet, 0.10), Controls=('StandB', desk, 0.18), Wrench=('StandC', wrench, 0.10),
-    Point=('StandE', point, 0.15), Hips=('StandA', hips, 0.40), Talk=('TalkA', None, 0.10), TalkMore=('TalkC', None, 0.12), Listen=('Listen', None, 0.10), Stand=('StandA', None, 0.45))
+    Point=('StandE', point, 0.15), Hips=('StandA', hips, 0.40), Talk=('TalkA', None, 0.10), TalkMore=('TalkC', None, 0.12), Listen=('Listen', None, 0.10), Stand=('StandA', None, 0.45),
+    SitDesk=('SitA', sitdesk, 0.20), SitDeskB=('SitB', sitdesk, 0.25), SitBack=('SitC', None, 0.35), SitPoint=('SitA', sitpoint, 0.10), Behind=('StandB', behind, 0.40))
 RATE = {k: (30.0001 if v[0].startswith('Walk') else 15.0001) for k, v in ACTS.items()}; STRIDE = dict(WalkA=1.3583, WalkB=1.2694, WalkC=1.2807, WalkD=1.2630, WalkE=1.5404)
 W = crew.who(WHO); sole = crew.shoes(W); V = W['v'][sole].astype(float); left = V[:, 1] > 0; H = {b: np.array(h, float) for b, (p, h) in C['sk'].items()}; rows, table, flat = [], [], 0
 
@@ -44,7 +51,7 @@ def bake(name):
     if walk and hands: pass
     mid = R[:, :2].mean(0) / 1e4; O = np.array([*mid, 0.0]); fs = []
     for r in R: x = crew.Rq(r[3:7]) @ np.array([1.0, 0, 0]); fs.append([x[0], x[1], 0]); 
-    f = np.mean(fs, 0); f /= np.linalg.norm(f); c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); act = 'walk' if walk else 'stand'; seconds = n / rate; low, spot, out = [], [], []
+    f = np.mean(fs, 0); f /= np.linalg.norm(f); c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); act = 'walk' if walk else 'sit' if clip.startswith('Sit') else 'stand'; seconds = n / rate; low, spot, out = [], [], []
     fixed = 'clip'
     if not walk:   # someone who stands keeps both feet where they mostly are; the clip's small steps would slide on flat soles
         g = [crew.posed(WHO, act, 11, still=(r, O, f, 0, None, 0, None)) for r in R[::4]]; fixed = {S: (np.median([x[2]['Foot' + S] for x in g], 0), np.mean([x[1]['Foot' + S] @ np.array([1.0, 0, 0]) for x in g], 0)) for S in 'LR'}
