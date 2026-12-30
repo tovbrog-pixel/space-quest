@@ -21,5 +21,6 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | Concept ships wore invented hull numbers | Claude, 30 Dec 2026 | Typed from memory; the game has Benayahu 12 and Yoav 31 (`src/10_world.js`) | Look names and numbers up in `src/10_world.js` before lettering a ship |
 | A name lay across lit cabin windows, and another sank into a slanted plate | Claude, 30 Dec 2026 | The name and the window band shared a height; the letters assumed an upright wall | `concepts/finish.py` lays each name along the plate it lands on; zoom in on every name |
 | A pale rim round ships laid over a backdrop | Claude, 30 Dec 2026 | The film curve ran on half-covered edge pixels | `concepts/scene.py` runs the curve first, then mixes the edge |
+| Near-black raiders faded into space at 2 km, dimmer than the brown they replaced | Claude, 30 Dec 2026 | Lamps were sized for a close view; at 2 km a headset pixel is 1.7 m wide | `concepts/far.py` and `farsheet.py` on every new paint; `finish.py` enlarges raider lamps |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.
