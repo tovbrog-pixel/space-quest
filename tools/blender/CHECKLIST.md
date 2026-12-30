@@ -9,5 +9,6 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | Crew and tires sunk into the deck | Tov, 30 Dec 2026 | Things on a raised pad were placed at deck height | `check_feet.py` on every scene with people |
 | Crew floating above the deck | Tov, 30 Dec 2026 | Only the toe tip touched, because part of each heel followed the shin | `crew.py` plants both soles; `check_feet.py` measures toe and heel of each foot |
 | Work site stuck out past the hull edge | Claude, 30 Dec 2026 | Placed by one measurement near a corner | Measure the hull at each end of the site |
+| A rating looked asleep on the desk | Claude, 30 Dec 2026 | A frame picked at random from a motion clip tipped the head 50 degrees | `crew.py` holds every head within 25 degrees forward and 6 sideways |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.

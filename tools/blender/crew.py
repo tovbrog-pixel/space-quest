@@ -55,6 +55,10 @@ def posed(name, act, seed, desk=(0.98, 0.42)):
     run()
     if act in ('talk', 'talk2', 'listen') and seed < 5000 * 40 and max(T['Hand' + S][2] - T['Upper' + S][2] for S in 'LR') > -0.16: return posed(name, act, seed + 5000, desk)   # a frame with both hands up looks like surrender
     if act.startswith('sit') and seed < 5000 * 40 and np.hypot(*(T['Head'] - T['Pelvis'])[:2]) > 0.24: return posed(name, act, seed + 5000, desk)   # no one slumped over the desk
+    up_ = G['Head'][:, 2]; tilt = math.acos(max(-1, min(1, up_[2])))   # nobody asleep at the console: a head tips 25 degrees at most, and little of that sideways
+    if act != 'coffee':
+        fw = G['Pelvis'] @ np.array([1.0, 0, 0]); fw[2] = 0; fw /= np.linalg.norm(fw); sd = np.array([-fw[1], fw[0], 0]); a_ = max(-0.10, min(0.42, math.atan2(up_ @ fw, up_[2]))); b_ = max(-0.10, min(0.10, math.atan2(up_ @ sd, up_[2]))); w_ = np.array([0, 0, 1.0]) + fw * math.tan(a_) + sd * math.tan(b_)
+        fix = align(up_, w_); loc['Head'] = G['Neck'].T @ fix @ G['Head']; run()
     f = G['Pelvis'] @ np.array([1.0, 0, 0]); f[2] = 0; f /= np.linalg.norm(f); l = np.array([-f[1], f[0], 0]); up = np.array([0, 0, 1.0]); O = T['Pelvis'] * [1, 1, 0]; at = lambda x, y, z: O + f * x + l * y + up * z
     def reach(S, tgt, palm=None, pole=None):   # two-bone arm to a wrist target, elbow down and out
         q = 1 if S == 'L' else -1; s = T['Upper' + S]; L1, L2 = np.linalg.norm(H['Fore' + S] - H['Upper' + S]), np.linalg.norm(H['Hand' + S] - H['Fore' + S]); d = tgt - s; D = min(np.linalg.norm(d), (L1 + L2) * 0.985); d = d / np.linalg.norm(d); pole = (-up + l * q * 0.7 - f * 0.25) if pole is None else pole; pole = pole - d * (pole @ d); pole /= np.linalg.norm(pole)
