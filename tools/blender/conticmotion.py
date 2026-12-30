@@ -1,4 +1,5 @@
-"""python3 conticmotion.py <suit.npz> <out .npz>   The brothers' routine, 26 s in a loop: quiet work side by side, both turn, a stare, a fist fight, a shove, and back to work.
+"""python3 conticmotion.py <suit.npz> <out .npz> [quiet | <quiet.npz> [scene]]   With "quiet": the same 26 s of work without the fight. With the quiet file: a fight that starts and ends in its pose, lines too, so a game can play quiet rounds and drop a fight in.
+The brothers' routine, 26 s in a loop: quiet work side by side, both turn, a stare, a fist fight, a shove, and back to work.
 Site frame: metres, x along the hull to the right as seen from outside, y into the hull (0 at its skin, minus is outside), z up from the middle of the open panel.
 Writes G (turns) and T (places) of every bone for both brothers, the tools, the torch, and the two lines. Exit code 1 if a check fails."""
 import sys, os, math
@@ -35,6 +36,13 @@ T_STOP, T_TURN, T_STARE, T_FIGHT, T_SHOVE, T_TUG, T_BACK, T_WORK = 6.0, 6.7, 7.9
 HITS = [(9.75, 0, 'R', 'head', 1.0), (10.75, 1, 'R', 'head', 1.0), (11.45, 0, 'L', 'head', 0.7), (11.85, 0, 'R', 'chest', 0.8), (12.40, 1, 'L', 'head', 0.6), (12.72, 1, 'R', 'head', 0.7), (13.04, 1, 'L', 'chest', 0.6), (13.45, 0, 'R', 'head', 0.7), (13.62, 1, 'R', 'head', 0.6), (13.86, 0, 'L', 'head', 0.6), (14.02, 1, 'L', 'head', 0.6), (14.26, 0, 'R', 'chest', 0.6), (14.44, 1, 'R', 'head', 0.9)]
 WIND, HOLD = 0.42, 0.05
 kick = lambda s, a=0.11: 0.0 if s <= 0 else (s / a) * math.exp(1 - s / a)   # a knock: sharp at first, then it dies away
+QUIET = sys.argv[3:] == ['quiet']; CALM = dict(np.load(sys.argv[3])) if len(sys.argv) > 3 and not QUIET else None; SCENE = sys.argv[4] if len(sys.argv) > 4 else 'orange_flies'; OFF = 1000 * QUIET
+NEVER = 1000.0; ALL = HITS
+# scene: seen in a mirror so that the brothers swap parts, the punches, whether someone gets shoved, and when both are back at work
+SCENES = dict(orange_flies=(False, ALL, True, None), white_flies=(True, [(9.80, 0, 'R', 'head', 0.8), (10.25, 0, 'L', 'chest', 0.7), (11.00, 1, 'R', 'chest', 0.9), (11.70, 0, 'R', 'head', 0.7), (12.15, 1, 'L', 'head', 0.7), (12.60, 1, 'R', 'head', 0.8), (13.30, 0, 'L', 'head', 0.6), (13.62, 0, 'R', 'chest', 0.7), (14.30, 1, 'R', 'head', 1.0)], True, (21.3, 22.7)), orange_punches=(False, [(10.90, 0, 'R', 'head', 1.15)], False, (13.0, 15.2)), white_punches=(True, [(10.60, 0, 'R', 'head', 1.15)], False, (12.8, 15.0)), stare=(False, [], False, (12.6, 14.8)))
+MIRROR, HITS, SHOVED, BACK = SCENES[SCENE]
+if QUIET: T_STOP, T_TURN, T_STARE, T_FIGHT, T_SHOVE, T_TUG, T_BACK, T_WORK = (t + 1000 for t in (T_STOP, T_TURN, T_STARE, T_FIGHT, T_SHOVE, T_TUG, T_BACK, T_WORK)); HITS = []
+elif not SHOVED: T_SHOVE, T_TUG, T_BACK, OFF = NEVER, NEVER, NEVER, NEVER; T_WORK = BACK[1] - 0.6
 X0 = (-0.60, 0.62)
 def torso(t, w):
     """hips, turn and bends of brother w at time t: a dict"""
@@ -43,14 +51,14 @@ def torso(t, w):
     if w == 0:   # orange gets shoved, drifts off to the left until the line catches him, and hauls himself back
         x = key(t, [(T_TURN - 0.2, work), (T_STARE, turned), (T_FIGHT - 0.9, turned), (T_FIGHT - 0.25, near), (T_FIGHT + 0.6, -0.40), (T_SHOVE - 0.55, -0.42), (T_SHOVE - 0.05, -0.38)]); y = key(t, [(T_TURN - 0.2, -0.74), (T_STARE, -0.92), (T_SHOVE, -0.96)]); yaw = key(t, [(T_TURN, pi / 2), (T_STARE, 0.0), (T_SHOVE, 0.0)]); pitch = key(t, [(T_TURN, 0.10), (T_FIGHT - 1.0, 0.04), (T_FIGHT - 0.3, 0.15), (T_FIGHT + 0.5, 0.05)]); roll = 0.0; z = 0.0
         if t > T_SHOVE:
-            u = t - T_SHOVE; go = 2.05 * (1 - math.exp(-u / 0.72)); tug = max(0, t - T_TUG); x = -0.38 - go; x += 0.42 * (1 - math.exp(-tug / 0.5)) * (tug > 0); y = -0.96 - 0.55 * (1 - math.exp(-u / 0.9)); pitch = 0.05 - 0.75 * (1 - math.exp(-u / 0.6)) + 0.55 * kick(tug, 0.35); roll = 0.35 * (1 - math.exp(-u / 0.8)); z = 0.16 * (1 - math.exp(-u / 0.8)); yaw = 0.30 * (1 - math.exp(-u / 0.8)); b = ease((t - 18.2) / (T_BACK - 18.2)); m = lambda a, c: a + (c - a) * b; x, y, z, pitch = m(x, work), m(y, -0.74), m(z, 0.0), m(pitch, 0.10); roll *= 1 - ease((t - 17.8) / 1.6); yaw = yaw + (pi / 2 - yaw) * ease((t - 18.9) / 2.0)
+            u = t - T_SHOVE; go = 2.05 * (1 - math.exp(-u / 0.72)); tug = max(0, t - T_TUG); x = -0.38 - go; x += 0.42 * (1 - math.exp(-tug / 0.5)) * (tug > 0); y = -0.96 - 0.55 * (1 - math.exp(-u / 0.9)); pitch = 0.05 - 0.75 * (1 - math.exp(-u / 0.6)) + 0.55 * kick(tug, 0.35); roll = 0.35 * (1 - math.exp(-u / 0.8)); z = 0.16 * (1 - math.exp(-u / 0.8)); yaw = 0.30 * (1 - math.exp(-u / 0.8)); b = ease((t - (OFF + 18.2)) / (T_BACK - (OFF + 18.2))); m = lambda a, c: a + (c - a) * b; x, y, z, pitch = m(x, work), m(y, -0.74), m(z, 0.0), m(pitch, 0.10); roll *= 1 - ease((t - 17.8) / 1.6); yaw = yaw + (pi / 2 - yaw) * ease((t - (OFF + 18.9)) / 2.0)
     else:
-        x = key(t, [(T_TURN + 0.05, work), (T_STARE + 0.05, turned), (T_FIGHT - 0.8, turned), (T_FIGHT - 0.2, near), (T_FIGHT + 0.6, 0.42), (T_SHOVE - 0.55, 0.42), (T_SHOVE - 0.05, 0.34)]); y = key(t, [(T_TURN - 0.1, -0.74), (T_STARE, -0.92), (T_SHOVE + 0.4, -0.96), (18.2, -0.74)]); yaw = key(t, [(T_TURN + 0.12, pi / 2), (T_STARE + 0.1, pi), (T_SHOVE + 1.0, pi), (T_SHOVE + 2.3, pi / 2)]); pitch = key(t, [(T_TURN, 0.10), (T_FIGHT - 1.0, 0.04), (T_FIGHT - 0.3, 0.15), (T_FIGHT + 0.5, 0.05), (T_SHOVE + 0.4, 0.02), (18.2, 0.10)]); roll = 0.0; z = 0.0
-        if t > T_SHOVE: u = t - T_SHOVE; x = 0.34 + 0.34 * (1 - math.exp(-u / 0.45)); pitch -= 0.20 * kick(u, 0.3); x += (work - x) * ease((t - 16.6) / 1.6)
+        x = key(t, [(T_TURN + 0.05, work), (T_STARE + 0.05, turned), (T_FIGHT - 0.8, turned), (T_FIGHT - 0.2, near), (T_FIGHT + 0.6, 0.42), (T_SHOVE - 0.55, 0.42), (T_SHOVE - 0.05, 0.34)]); y = key(t, [(T_TURN - 0.1, -0.74), (T_STARE, -0.92), (T_SHOVE + 0.4, -0.96), ((OFF + 18.2), -0.74)]); yaw = key(t, [(T_TURN + 0.12, pi / 2), (T_STARE + 0.1, pi), (T_SHOVE + 1.0, pi), (T_SHOVE + 2.3, pi / 2)]); pitch = key(t, [(T_TURN, 0.10), (T_FIGHT - 1.0, 0.04), (T_FIGHT - 0.3, 0.15), (T_FIGHT + 0.5, 0.05), (T_SHOVE + 0.4, 0.02), ((OFF + 18.2), 0.10)]); roll = 0.0; z = 0.0
+        if t > T_SHOVE: u = t - T_SHOVE; x = 0.34 + 0.34 * (1 - math.exp(-u / 0.45)); pitch -= 0.20 * kick(u, 0.3); x += (work - x) * ease((t - (OFF + 16.6)) / 1.6)
     d = dict(at=A(x + fl(0.012, 5), y + fl(0.014, 4, 1), z + fl(0.018, 3, 2)), yaw=yaw, pitch=pitch + fl(0.02, 4), roll=roll + fl(0.025, 3, 0.5), lean=0.10, twist=0.0, side=0.0, look=0.0, nod=0.0)
     if t < T_STOP or t > T_WORK: d['nod'] = 0.10 + fl(0.05, 9)
     # a glance before the turn; after the fight a last look across
-    d['look'] = float(key(t, [(T_STOP + 0.05 + 0.25 * w, 0), (T_STOP + 0.45 + 0.25 * w, -s * 0.55), (T_TURN + 0.5, -s * 0.5), (T_STARE, 0), (17.7, 0), (18.3, 0), (20.6, 0), (21.1, -s * 0.5), (21.9 + 0.3 * w, -s * 0.5), (22.5 + 0.3 * w, 0)])); d['nod'] += float(key(t, [(T_STARE + 0.4, 0), (T_FIGHT - 0.5, 0.10), (T_FIGHT, 0.0)])); d['side'] += float(key(t, [(8.35, 0), (8.65, 0.16 * (w == 1)), (9.05, 0.16 * (w == 1)), (9.3, 0)]))
+    d['look'] = float(key(t, [(T_STOP + 0.05 + 0.25 * w, 0), (T_STOP + 0.45 + 0.25 * w, -s * 0.55), (T_TURN + 0.5, -s * 0.5), (T_STARE, 0), ((OFF + 17.7), 0), ((OFF + 18.3), 0), ((OFF + 20.6), 0), ((OFF + 21.1), -s * 0.5), ((OFF + 21.9) + 0.3 * w, -s * 0.5), ((OFF + 22.5) + 0.3 * w, 0)])); d['nod'] += float(key(t, [(T_STARE + 0.4, 0), (T_FIGHT - 0.5, 0.10), (T_FIGHT, 0.0)])); d['side'] += float(key(t, [((OFF * QUIET + 8.35), 0), ((OFF * QUIET + 8.65), 0.16 * (w == 1)), ((OFF * QUIET + 9.05), 0.16 * (w == 1)), ((OFF * QUIET + 9.3), 0)]))
     if w == 1 and T_SHOVE + 0.55 < t < T_SHOVE + 1.75: d['look'] += 0.28 * math.sin((t - T_SHOVE - 0.55) * tau / 0.6) * ease((t - T_SHOVE - 0.55) / 0.2) * ease((T_SHOVE + 1.75 - t) / 0.2)   # shakes his head at him
     f = math.cos(yaw)
     for th, who, hand, what, k in HITS:
@@ -65,7 +73,7 @@ def torso(t, w):
 def pose(t, w):
     d = torso(t, w); loc = [np.eye(3) for _ in B21]; s = (1, -1)[w]; ph = (0.0, 2.2)[w]; root = rz(d['yaw']) @ ry(d['pitch']) @ rx(d['roll']); L = lambda b, m: loc.__setitem__(ix[b], m)
     L('Spine', rz(d['twist'] * 0.45) @ ry(d['lean'] * 0.5) @ rx(d['side'] * 0.3)); L('Chest', rz(d['twist'] * 0.55) @ ry(d['lean'] * 0.5)); L('Neck', rz(d['look'] * 0.4) @ ry(d['nod'] * 0.4)); L('Head', rz(d['look'] * 0.6) @ ry(d['nod'] * 0.6 - d['lean'] * 0.45) @ rx(d['side']))
-    fight = ease((t - T_FIGHT) / 0.5) * ease((T_SHOVE + 0.3 - t) / 0.4); fly = ease((t - T_SHOVE) / 0.3) * ease((18.9 - t) / 0.9) if w == 0 else 0.0
+    fight = ease((t - T_FIGHT) / 0.5) * ease((T_SHOVE + 0.3 - t) / 0.4); fly = ease((t - T_SHOVE) / 0.3) * ease(((OFF + 18.9) - t) / 0.9) if w == 0 else 0.0
     for S, q in (('L', 1), ('R', -1)):   # loose legs: knees a little bent, one ahead of the other in the fight, kicking when he flies off
         p = ph + (0 if S == 'L' else 1.7); th = -0.32 + 0.09 * math.sin(tau * 5 * t / SEC + p); kn = 0.62 + 0.12 * math.sin(tau * 5 * t / SEC + p + 1); th += fight * ((-0.30 if S == 'L' else 0.42) + 0.16 * math.sin(4.1 * t + p)); kn += fight * (0.30 + 0.22 * math.sin(4.7 * t + p)); th += fly * (-0.45 + 0.55 * math.sin(5.6 * (t - T_SHOVE) + (0 if S == 'L' else pi))); kn += fly * (0.25 + 0.35 * math.sin(5.6 * (t - T_SHOVE) + 1 + (0 if S == 'L' else pi))); L('Thigh' + S, rx(q * (0.10 + 0.06 * fight)) @ ry(th)); L('Calf' + S, ry(max(0.05, kn))); L('Foot' + S, ry(0.28))
     G, T = fk(loc, d['at'], root); return loc, G, T, d
@@ -79,7 +87,7 @@ def hands(t, w, me, other, d):
     for S, q in (('L', 1), ('R', -1)):
         # quiet work: right hand on the tool, left hand on the part
         work = ((wr if S == 'R' else A(-0.86, -0.22, 0.16 + 0.03 * math.sin(tau * 6 * t / SEC))) if w == 0 else (to if S == 'R' else A(0.32, -0.24, 0.12 + 0.03 * math.sin(tau * 7 * t / SEC + 1))))
-        guard = at(0.27, q * 0.15 + 0.02 * math.sin(7 * t + q), 0.10 + 0.03 * math.sin(6 * t + q * 1.3)); rest = at(0.10, q * 0.33, -0.36); k_g = pulse(t, T_FIGHT - 0.45, T_SHOVE + 0.1, 0.35); k_r = 1 - ease((T_STOP + 0.45 - t) / 0.45) * 1.0 if t < T_TURN else 1.0; back = ease((t - (17.5 if w else 21.0)) / 1.1); k_w = max(1 - k_r if t < T_TURN else 0, back)
+        guard = at(0.27, q * 0.15 + 0.02 * math.sin(7 * t + q), 0.10 + 0.03 * math.sin(6 * t + q * 1.3)); rest = at(0.10, q * 0.33, -0.36); k_g = pulse(t, T_FIGHT - 0.45, T_SHOVE + 0.1, 0.35); k_r = 1 - ease((T_STOP + 0.45 - t) / 0.45) * 1.0 if t < T_TURN else 1.0; back = ease((t - ((OFF + 17.5) if w else (OFF + 21.0))) / 1.1); k_w = max(1 - k_r if t < T_TURN else 0, back)
         stare = at(0.10, q * 0.30, -0.27) if w == 0 else (at(0.02, q * 0.27, -0.20))   # white's fists on his hips
         P = work * k_w + (1 - k_w) * (stare * (1 - k_g) + guard * k_g); palm = None; pole = 0.45 + 0.25 * k_g; curl = 1.05
         for th, who, hand, what, k in HITS:
@@ -91,8 +99,8 @@ def hands(t, w, me, other, d):
             u = t - T_SHOVE; k = ease((u + 0.42) / 0.30) * ease((0.75 - u) / 0.35); hit = other[2][c] + other[1][c] @ A(0.215, -q * 0.13, 0.05) - f * 0.10; far = at(0.52, q * 0.13, 0.06); P = P * (1 - k) + (hit if u < 0.10 else hit * (1 - ease((u - 0.10) / 0.15)) + far * ease((u - 0.10) / 0.15)) * k; curl = curl * (1 - k) + 0.1 * k; palm = (f * 0.9 + up * 0.1, k)
             b = pulse(t, T_SHOVE + 0.75, T_SHOVE + 2.0, 0.3); P = P * (1 - b) + at(0.30, q * 0.055, -0.02 + q * 0.06 * math.sin((t - T_SHOVE) * tau / 0.42)) * b; curl = curl * (1 - b) + 0.15 * b   # he dusts off his hands
         else:
-            b = ease((t - T_SHOVE) / 0.22) * ease((18.3 - t) / 0.5); m = 5.2 * (t - T_SHOVE) + (0 if S == 'L' else 2.1); P = P * (1 - b) + at(0.12 + 0.18 * math.cos(m), q * (0.44 + 0.08 * math.sin(m)), 0.12 + 0.26 * math.sin(m)) * b; curl = curl * (1 - 0.8 * b)   # arms like windmills
-            b = pulse(t, 18.0, 21.0, 0.5); m = (t - 18.0) / 0.95 * tau + (0 if S == 'L' else pi); lead = A(0.75, 0.35, 0); P = P * (1 - b) + (C + (A(-1.6, -0.2, 0.0) - C) * 0 + at(0.34 + 0.13 * math.cos(m), q * 0.09, 0.02 + 0.07 * math.sin(m))) * b; curl = curl * (1 - b) + 1.2 * b   # hand over hand along the line
+            b = ease((t - T_SHOVE) / 0.22) * ease(((OFF + 18.3) - t) / 0.5); m = 5.2 * (t - T_SHOVE) + (0 if S == 'L' else 2.1); P = P * (1 - b) + at(0.12 + 0.18 * math.cos(m), q * (0.44 + 0.08 * math.sin(m)), 0.12 + 0.26 * math.sin(m)) * b; curl = curl * (1 - 0.8 * b)   # arms like windmills
+            b = pulse(t, (OFF + 18.0), (OFF + 21.0), 0.5); m = (t - (OFF + 18.0)) / 0.95 * tau + (0 if S == 'L' else pi); lead = A(0.75, 0.35, 0); P = P * (1 - b) + (C + (A(-1.6, -0.2, 0.0) - C) * 0 + at(0.34 + 0.13 * math.cos(m), q * 0.09, 0.02 + 0.07 * math.sin(m))) * b; curl = curl * (1 - b) + 1.2 * b   # hand over hand along the line
         out[S] = (P, pole, curl, palm)
     for S in 'LR': arm(loc, G, T, S, out[S][0], out[S][1], out[S][3]); q = 1 if S == 'L' else -1; loc[ix['Grip' + S]] = rx(-q * out[S][2]); loc[ix['Tip' + S]] = rx(-q * out[S][2] * 0.9); loc[ix['Thumb' + S]] = rx(-q * 0.25)
     return fk(loc, me[3]['at'], G[p])
@@ -121,6 +129,19 @@ if __name__ == '__main__':
                 for j in range(1, 5):
                     n = (i0 + j) % N
                     for b in kids: p = PAR[b]; G[n, w, b] = G[n, w, p] @ La[b] @ Ro.from_rotvec(sl[b] * j / 5).as_matrix(); T[n, w, b] = T[n, w, p] + G[n, w, p] @ (REST[b] - REST[p])
+    G0, T0 = G.copy(), T.copy()   # the punches are checked on these
+    if MIRROR:   # what orange did on the left, white now does on the right, with the other hand
+        sw = [ix[b[:-1] + 'LR'['RL'.index(b[-1])]] if b[-1] in 'LR' and b[:-1] + 'LR'['RL'.index(b[-1])] in ix else ix[b] for b in B21]; Sx, Sy = np.diag([-1.0, 1, 1]), np.diag([1.0, -1, 1]); G = np.einsum('ij,nwbjk,kl->nwbil', Sx, G[:, ::-1][:, :, sw], Sy); T = T[:, ::-1][:, :, sw] * A(-1, 1, 1)
+    if CALM is not None and (MIRROR or BACK):   # out of the quiet pose at the start, and back into it, joint by joint
+        for i in range(N):
+            t = i / FPS; k = max(1 - ease((t - T_STOP) / (1.1 if MIRROR else 0.4)), ease((t - BACK[0]) / (BACK[1] - BACK[0])))
+            if k <= 0: continue
+            for w in (0, 1):
+                g, q = G[i, w].copy(), CALM['G'][i, w]; o = T[i, w, 0] * (1 - k) + CALM['T'][i, w, 0] * k; mid = lambda a, b: a @ Ro.from_rotvec(Ro.from_matrix(a.T @ b).as_rotvec() * k).as_matrix()
+                for b in ORDER:
+                    p = PAR[b]
+                    if p < 0: G[i, w, b], T[i, w, b] = mid(g[b], q[b]), o
+                    else: G[i, w, b] = G[i, w, p] @ mid(g[p].T @ g[b], q[p].T @ q[b]); T[i, w, b] = T[i, w, p] + G[i, w, p] @ (REST[b] - REST[p])
     # the lines, run three times round so that the loop closes
     lines = np.zeros((N, 2, NP, 3)); c = ix['Chest']
     for w in (0, 1):
@@ -129,17 +150,23 @@ if __name__ == '__main__':
         for i in range(-2 * N, N):
             for _ in range(2): P = rope(P, end[i % N], ANCHOR[w], LEN[w])
             if i >= 0: lines[i, w] = P
-        gap = np.linalg.norm(lines[0, w] - lines[-1, w], axis=1).max(); print('  loop gap %.2f m' % gap)
+        if CALM is not None:   # start from the quiet line and settle back into it over the last three seconds
+            P = CALM['lines'][0, w].copy(); rope.old = CALM['lines'][-1, w].copy()
+            for i in range(N):
+                for _ in range(2): P = rope(P, end[i], ANCHOR[w], LEN[w])
+                k = ease((i / FPS - (SEC - 3)) / 3); lines[i, w] = P * (1 - k) + CALM['lines'][i, w] * k
+        gap = np.linalg.norm((lines if CALM is None else CALM['lines'])[0, w] - lines[-1, w], axis=1).max(); print('  loop gap %.2f m' % gap)
     np.savez_compressed(sys.argv[2], G=G, T=T, wrench=wrench, torch=torch, fire=fire, lines=lines, fps=FPS)
     # ---------- checks ----------
     q = Ro.from_matrix(G.reshape(-1, 3, 3)); g = G; rel = np.einsum('nwbij,nwbik->nwbjk', g, np.roll(g, -1, 0)); ang = np.degrees(np.arccos(np.clip((np.trace(rel, axis1=3, axis2=4) - 1) / 2, -1, 1))); m = np.unravel_index(ang.argmax(), ang.shape); print('fastest bone %s of brother %d at %.2f s: %.0f degrees in a picture' % (B21[m[2]], m[1], m[0] / FPS, ang.max()))
     if ang.max() > 75: bad.append('a bone whips round')
     jump = np.linalg.norm(T[0] - T[-1], axis=2).max(); step = np.linalg.norm(np.diff(T, axis=0), axis=3); print('loop jump %.3f m, hips move at most %.2f m/s, wrists %.1f m/s' % (jump, step[:, :, 0].max() * FPS, step[:, :, [ix['HandL'], ix['HandR']]].max() * FPS)); bad.append('the loop jumps') if jump > 0.05 else None
     hc = A(0.012, 0, 0.108); head = np.einsum('nwij,j->nwi', G[:, :, ix['Head']], hc) + T[:, :, ix['Head']]; dd = np.linalg.norm(head[:, 0] - head[:, 1], axis=1); print('helmets nearest %.2f m at %.2f s' % (dd.min(), dd.argmin() / FPS)); bad.append('helmets run into each other') if dd.min() < 0.375 else None
+    head0 = np.einsum('nwij,j->nwi', G0[:, :, ix['Head']], hc) + T0[:, :, ix['Head']]
     for th, who, hand, what, k in HITS:
-        i = round((th + 0.02) * FPS); fist = T[i, who, ix['Hand' + hand]] + G[i, who, ix['Hand' + hand]] @ A(0.01, 0, -0.085); o = 1 - who
-        if what == 'head': r = np.linalg.norm(fist - head[i, o]); ok = 0.20 < r < 0.33
-        else: y = G[i, o, ix['Chest']].T @ (fist - T[i, o, ix['Chest']]) ; r = y[0]; ok = 0.12 < r < 0.33 and abs(y[1]) < 0.22
+        i = round((th + 0.02) * FPS); fist = T0[i, who, ix['Hand' + hand]] + G0[i, who, ix['Hand' + hand]] @ A(0.01, 0, -0.085); o = 1 - who
+        if what == 'head': r = np.linalg.norm(fist - head0[i, o]); ok = 0.20 < r < 0.33
+        else: y = G0[i, o, ix['Chest']].T @ (fist - T0[i, o, ix['Chest']]) ; r = y[0]; ok = 0.12 < r < 0.33 and abs(y[1]) < 0.22
         print('  %5.2f s %s %s to the %s: fist %.2f m from the middle%s' % (th, ('orange', 'white')[who], hand, what, r, '' if ok else '  MISSES')); bad.append(f'punch at {th} s misses or sinks in') if not ok else None
     import conticsuit as cs; from scipy.spatial import cKDTree
     worst = (0, 0)
@@ -150,4 +177,5 @@ if __name__ == '__main__':
         deep = max(p[:, 1].max() for p in P)
         if deep > -0.02: bad.append('someone stands in the hull at %.1f s: %.2f' % (i / FPS, deep))
     print('points of one brother inside the other: %d of %d, at %.2f s' % (worst[0], len(P[0]), worst[1])); bad.append('one brother stands in the other') if worst[0] > 25 else None
+    if CALM is not None: far = max(np.linalg.norm(T[e] - CALM['T'][e], axis=2).max() for e in (0, -1)); print('starts and ends %.3f m from the quiet pose' % far); bad.append('does not meet the quiet pose') if far > 0.02 else None
     [print('BAD', b) for b in bad]; sys.exit(min(1, len(bad)))

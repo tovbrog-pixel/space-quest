@@ -47,5 +47,7 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | The far version of a suit had lost helmet, hands and logo | Claude, 2026-12-30 | Pruning in `meshoptimizer` throws small closed pieces away | `conticpack.py` leaves pruning off for the far one; `check_contic.py` fails when a version is over 5 cm smaller |
 | Elbows whipped up to 171 degrees between two pictures of the fist fight | Claude, 2026-12-30 | The side an elbow points to flipped when a fist crossed the body | `conticmotion.py` stops at more than 75 degrees a picture, and checks that all 13 punches land |
 | A safety line ended just above the bottom of the film picture | Claude, 2026-12-30 | Only the moving part is rendered, and its soft edge also ran along the picture's own border | `shoot` in `conticscene.py` softens inner edges only. Look at the borders of the first film picture |
+| Hands flapped in the quiet work, 17.5 to 21 s in | Claude, 2026-12-30 | Times typed as plain numbers stayed behind when the fight was taken out | Every time in `conticmotion.py` counts from the scene's own start. Run the speed check on each round, the quiet one too |
+| Two of the five scenes ended 14 cm away from the working pose | Claude, 2026-12-30 | Only scenes with a shove were blended back into the quiet work | Every scene is blended at both ends, and `conticmotion.py` stops when a round ends away from the quiet pose |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.

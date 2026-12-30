@@ -1,10 +1,10 @@
-"""python3 check_contic.py <pack folder> <suit.npz> <motion.npz> <picture.png>   Loads the Contic Bros. files back as any other program would.
+"""python3 check_contic.py <pack folder> <suit.npz> <m_quiet.npz>,<m_scene.npz>,... <picture.png>   Loads the Contic Bros. files back as any other program would.
 Fails when a suit's motion strays from the source by over 1 cm, when a van part hangs loose by over 3 cm, or when the far versions shrink. Draws near and far versions side by side."""
 import sys, os, math, numpy as np, bpy
 from mathutils import Vector
 from mathutils.kdtree import KDTree
-P, SUIT, MO, PIC = [os.path.abspath(a) for a in sys.argv[1:5]]; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import conticsuit; bad = []
-bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.fps = 24; Z = dict(np.load(SUIT)); M = np.load(MO)
+P, SUIT, MO, PIC = [','.join(os.path.abspath(b) for b in a.split(',')) for a in sys.argv[1:5]]; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import conticsuit; bad = []
+bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.fps = 24; Z = dict(np.load(SUIT)); _m = [np.load(f) for f in MO.split(',')]; M = {k: np.concatenate([m[k] for m in _m]) for k in _m[0].files if k != 'fps'}
 def load(n): a = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{P}/{n}.glb'); return [o for o in bpy.data.objects if o not in a]
 def paint():
     for m in bpy.data.materials:
@@ -22,9 +22,14 @@ def points(o): e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = 
 fight = []
 for w in (1, 2):
     a = load(f'SK_Contic_{w}_L0'); o = next(x for x in a if x.type == 'MESH' and x.find_armature()); fight += a; worst = 0
-    for i in (0, 60, 204, 234, 300, 378, 480, 600):
+    for i in (0, 300, 620, 624, 828, 858, 924, 1002, 1104, 1224, 1648, 2134, 2752, 3400, 3743):
         sc.frame_set(i + int(round(o.find_armature().animation_data.action.frame_range[0]))); q = points(o); t = conticsuit.skin(Z, M['G'][i, w - 1], M['T'][i, w - 1]); k = KDTree(len(t)); [k.insert(p, n) for n, p in enumerate(t)]; k.balance(); d = max(k.find(p)[2] for p in q[::37]); worst = max(worst, d)
     print('suit', w, 'bones', len(o.find_armature().data.bones), 'motion', o.find_armature().animation_data.action.name, 'furthest from the source %.4f m' % worst); worst > 0.01 and bad.append(f'suit {w} motion')
+a = load('SK_Contic_Gear'); o = next(x for x in a if x.type == 'MESH' and x.find_armature()); arm = o.find_armature(); fight += a; worst = 0
+for i in (0, 300, 858, 1008, 1200, 1648, 3400):   # the tools and lines: each ring's bone against the source
+    sc.frame_set(i + int(round(arm.animation_data.action.frame_range[0]))); W4 = arm.matrix_world
+    for w in (0, 1): worst = max(worst, max((np.linalg.norm(np.array(W4 @ arm.pose.bones[f"{'AB'[w]}{k:02d}"].head) - M['lines'][i, w, k])) for k in range(34)))
+print('gear bones', len(arm.data.bones), 'furthest from the source %.4f m' % worst); worst > 0.01 and bad.append('lines stray')
 size = {}
 for n in ('Van', 'Site'):
     for l in range(3): a = load(f'SM_Contic_{n}_L{l}'); o = next(x for x in a if x.type == 'MESH'); size[n, l] = np.ptp(points(o), 0); o.location = (0, 60 + 20 * l + 100 * (n == 'Site'), 0); o.name = f'{n}{l}'
@@ -43,7 +48,7 @@ while todo:
         if trees[i].overlap(trees[j]) or any(trees[i].find_nearest(Vector(p), 0.03)[0] for p in near(samples[j], i)) or any(trees[j].find_nearest(Vector(p), 0.03)[0] for p in near(samples[i], j)): done.add(j); todo.append(j)
 loose = [i for i in range(n) if i not in done]; print('van islands', n, 'loose', len(loose)); [print('  loose at', np.round((lo[i] + hi[i]) / 2, 2), 'size', np.round(hi[i] - lo[i], 3)) for i in loose[:12]]; loose and bad.append('loose van parts')
 # the picture
-sc.frame_set(234); paint(); [setattr(o, 'hide_render', True) for o in fight if o.type == 'MESH' and not o.find_armature()]
+sc.frame_set(858); paint(); [setattr(o, 'hide_render', True) for o in fight if o.type == 'MESH' and not o.find_armature()]
 for w in (1, 2):
     for l in range(3): a = load(f'SK_Contic_{w}_L{l}'); sk = next(x for x in a if x.type == 'MESH' and x.find_armature()); size[w, l] = np.ptp(np.array([v.co for v in sk.data.vertices]), 0); (abs(size[w, l] - size[w, 0]) > 0.05).any() and bad.append(f'suit {w} L{l} size {size[w, l].round(2)} against {size[w, 0].round(2)}'); r = next(x for x in a if x.type == 'ARMATURE'); r.animation_data_clear(); [setattr(b, 'matrix_basis', b.matrix_basis.Identity(4)) for b in r.pose.bones]; r.rotation_mode = 'XYZ'; r.rotation_euler = (0, 0, math.pi / 2 if w == 1 else math.radians(120)); r.location = (3 + 1.3 * l, 0, -1 - 2.2 * (w - 1)); [setattr(x, 'hide_render', True) for x in a if x.type == 'MESH' and not x.find_armature()]
 paint()
