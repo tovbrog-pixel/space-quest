@@ -193,6 +193,8 @@ def build(name):
         if name in BR.DECKS and r['type'] == 'MeshBasicMaterial' and len(P) == 6 and max(r['col']) > 1.5:
             got, rooms, crew_ = BR.bridge(name, P.mean(0), np.ptp(P[:, 0]), np.ptp(P[:, 1]))
             for k_, T in got: raw.setdefault(k_, []).append(T); k_ in ('hullA', 'dark', 'fpOrev', 'fpOrevD') and solids.append(T)
+    import decks; got, dk_, park_ = decks.deck(name) if not PART else ([], [], []); crew_ = crew_ + dk_
+    for k_, T in got: raw.setdefault(k_, []).append(T)
     avoid = [(X @ i)[:3, 3] for X, I, _, _ in wins for i in I] + [P.mean(0) for _, P, _ in flat if len(P) == 6]
     D = K.Detail(acc, liv, c['ax'], c['rows'], c['widths'], c['k'], c['seed'], np.array(avoid)); npl = 0
     for key, T, N in plated:
@@ -270,6 +272,15 @@ def build(name):
         if d is not None: ob.rotation_mode = 'QUATERNION'; ob.rotation_quaternion = Vector(B2(np.array([d]))[0]).to_track_quat('-Z', 'Y')
         return ob
     if crew_ and os.path.exists(CREW.HERE): [CREW.put(bpy, bpy.context.scene.collection, n_, a_, p_, h_, s_, k_, parent=root) for n_, a_, p_, h_, s_, k_ in crew_]
+    if park_ and os.path.exists(f'{os.path.dirname(OUT)}/out2/gidon.blend'):   # a detailed Gidon on the pad, on three jacks
+        with bpy.data.libraries.load(f'{os.path.dirname(OUT)}/out2/gidon.blend') as (a_, b_): b_.objects = [n for n in a_.objects if n.startswith('Gidon')]
+        src = [o for o in b_.objects if o.type == 'MESH']; VG = np.concatenate([np.array([v.co for v in o.data.vertices]) for o in src])
+        for i_, (x_, f_, z_, t_) in enumerate(park_):
+            e_ = bpy.data.objects.new(f'Crew_Gidon_{i_}', None); scn.collection.objects.link(e_); e_.parent = root; low = f_ + 2.6; e_.location = (x_, -z_, low); e_.rotation_euler = (0, 0, t_)
+            for o in src: c_ = bpy.data.objects.new('Crew_' + o.name, o.data); scn.collection.objects.link(c_); c_.parent = e_
+            for jx, jy in ((0, 3.6), (-1.5, -2.6), (1.5, -2.6)):
+                near = VG[np.hypot(VG[:, 0] - jx, VG[:, 1] - jy) < 0.7]; h_ = (near[:, 2].min() if len(near) else -0.9) + 2.6; 
+                for w_, a0, a1, m_ in ((0.10, 0.0, h_ + 0.02, 'steel'), (0.45, 0.0, 0.10, 'dark'), (0.22, h_ - 0.10, h_ + 0.02, 'dark')): me = bpy.data.meshes.new('Jack'); me.from_pydata([(jx + a * w_, jy + b * w_, z - 2.6) for z in (a0, a1) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [], [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]); me.materials.append(mat(m_, pal)); c_ = bpy.data.objects.new('Crew_Jack', me); scn.collection.objects.link(c_); c_.parent = e_
     for p_, w_, d_ in rooms: light('AREA', p_, 42 * w_ * d_, (1.0, 0.45, 0.3) if name == 'zevach' else (1.0, 0.9, 0.76), 0, (0, -1, 0.15), shape='RECTANGLE', size=w_, size_y=d_)
     for p_, w_, d_ in rooms: light('AREA', (p_[0], p_[1] - 2.0, p_[2]), 7 * w_ * d_, (1.0, 0.45, 0.3) if name == 'zevach' else (0.8, 0.88, 1.0), 0, (0, 1, 0), shape='RECTANGLE', size=w_, size_y=d_)   # light thrown back up from the floor and desks, so the ceiling shows
     for x, y, z, sz, r_, g_, b_, op in j['lamps']:

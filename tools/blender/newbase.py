@@ -41,7 +41,7 @@ def block(x, y, z, sx, sy, sz, a, m='white', on=0.5):   # building part: plinth,
     for u, W, D in ((0, sy, sx), (math.pi / 2, sx, sy), (math.pi, sy, sx), (-math.pi / 2, sx, sy)): t = a + u; winwall(x + math.cos(t) * D / 2, y + math.sin(t) * D / 2, z + 2.0, t, W, rows, on=on)
     for _ in range(int(sx * sy / 90) + 1): u, v = RG.uniform(-0.36, 0.36) * sx, RG.uniform(-0.36, 0.36) * sy; box(RG.choice(['dark', 'grey', 'white']), x + u * c - v * s, y + u * s + v * c, z + sz + 0.2, RG.uniform(1.5, 4.5), RG.uniform(1.5, 3.5), RG.uniform(0.8, 2.6), a)
 MEN = []; INSIDE = []
-def man(x, y, z=0.0, a=0.0, m='suit'): MEN.append((x, y, z, a, 'orange' if m == 'orange' else 'white'))
+def man(x, y, z=0.0, a=0.0, m='suit', act=None): MEN.append((x, y, z, a, 'orange' if m == 'orange' else 'white', act))
 def _box_man(x, y, z=0.0, a=0.0, m='suit'):
     for s in (-0.13, 0.13): box(m, x - math.sin(a) * s, y + math.cos(a) * s, z, 0.2, 0.2, 0.85, a)
     box(m, x, y, z + 0.8, 0.34, 0.52, 0.68, a); box('grey', x - math.cos(a) * 0.3, y - math.sin(a) * 0.3, z + 0.85, 0.28, 0.44, 0.62, a); lathe(m, x, y, [(0.1, z + 1.46), (0.18, z + 1.55), (0.19, z + 1.68), (0.12, z + 1.8), (0.01, z + 1.83)], 10); box('visor', x + math.cos(a) * 0.12, y + math.sin(a) * 0.12, z + 1.55, 0.14, 0.24, 0.16, a)
@@ -178,6 +178,7 @@ def lay(bpy):
     for q in range(6): [(rod('grey', (190 + v, -510 - q * 180, 0), (190 + v, -510 - q * 180, 5), 0.35), lamp('lampG', 190 + v, -510 - q * 180, 5, 1.8)) for v in (-32, 32)]
     for t in np.arange(0.2, PI2, PI2 / 14): x, y = 318 * math.cos(t), 318 * math.sin(t); rod('grey', (x, y, 1.5), (x, y, 27), 0.5, 0.3); box('dark', x - math.cos(t) * 1.6, y - math.sin(t) * 1.6, 26, 3.4, 6, 1.0, t); box('lampW', x - math.cos(t) * 2.2, y - math.sin(t) * 2.2, 25.7, 2.4, 5, 0.4, t); FL.append((x - math.cos(t) * 3, y - math.sin(t) * 3, 25))
     for x, y, a, m, k in ((-395, 150, 2.0, 'white', 1.3), (-300, 20, 0.3, 'orange', 1.2), (-262, 40, 3.0, 'white', 1.0), (-430, 210, 2.6, 'white', 1.3), (40, -90, 1.4, 'white', 1.2), (150, -110, 0.2, 'orange', 1.3), (0, -215, 0.0, 'white', 1.4), (-60, -160, 2.0, 'white', 1.0), (-330, 95, 2.2, 'orange', 1.6), (-520, 330, 2.45, 'white', 1.5)): rover(x, y, a, m, k)
+    for x, y, a, m, act in ((-123.4, -70.5, 0.3, 'suit', 'talk'), (-121.9, -70.0, 3.4, 'orange', 'hips'), (-126.6, -72.5, 1.2, 'suit', 'point'), (-119.0, -61.0, -1.9, 'suit', 'walk'), (-131.5, -62.0, -0.4, 'orange', 'walk2'), (-130.0, -61.2, -0.4, 'suit', 'walk'), (-116.4, -69.0, 2.0, 'suit', 'tablet')): man(x, y, 1.6, a, m, act)   # a work party in the yard
     for i in range(70): x, y = [(-290, 60), (-150, -50), (-335, 130), (60, -60), (200, -150), (-400, 190), (-190, -30)][i % 7]; man(x + RG.normal(0, 16), y + RG.normal(0, 16), 1.6 if math.hypot(x, y) < 320 else 0, rnd(0, 6), 'suit' if i % 5 else 'orange')
     for i in range(170):
         x, y = [(-292, -20), (-205, -130), (40, -130), (160, -262), (280, 170), (-300, 105), (60, 62)][i % 7]; x += RG.normal(0, 9); y += RG.normal(0, 9); s = rnd(1.6, 3.4); box(['orange', 'white', 'grey', 'blue', 'yellowT'][int(rnd(0, 5))], x, y, 1.6, s * 1.9, s, s, round(rnd(0, 4)) * math.pi / 2 + 0.1); rnd(0, 1) < 0.3 and box('grey', x, y, 1.6 + s, s * 1.8, s, s * 0.9, rnd(0, 0.2))
@@ -216,7 +217,7 @@ def build(bpy, sc):
         for s, r, x, y, z in rows: c = bpy.data.curves.new('Sign', 'FONT'); c.body = s; c.size = h; c.align_x = 'CENTER'; c.align_y = 'CENTER' if z < 20 else 'BOTTOM'; c.extrude = 0.02 if z < 20 else 0.35; o = bpy.data.objects.new('Sign_' + s, c); o.location = (x, y, z); o.rotation_euler = r; c.materials.append(ms[k]); sc.collection.objects.link(o); o.parent = root
     import crew; acts = ['walk', 'walk2', 'point', 'hips', 'talk', 'listen', 'walk', 'stand', 'tablet', 'talk2']
     if __import__('os').path.exists(crew.HERE):
-        for i, (x, y, z, a, m) in enumerate(MEN): crew.put_suit(bpy, sc.collection, acts[i % 10], (x, y, z), a, i, m, root)
+        for i, (x, y, z, a, m, act) in enumerate(MEN): crew.put_suit(bpy, sc.collection, act or acts[i % 10], (x, y, z), a, i, m, root)
         for i, (x, y, z, a) in enumerate(INSIDE): crew.put(bpy, sc.collection, crew.NAMES[(i * 5 + 1) % 12], ['desk', 'point', 'tablet', 'ear', 'talk', 'walk'][i % 6], (x, y, z), a, i, parent=root)
     def light(x, y, z, e, col, r=1.5): l = bpy.data.lights.new('MZ_Lamp', 'POINT'); l.energy = e; l.color = col; l.shadow_soft_size = r; o = bpy.data.objects.new('MZ_Lamp', l); o.location = (x, y, z); sc.collection.objects.link(o); o.parent = root
     for f in FL: light(*f, 26000, (1, 0.88, 0.7))
