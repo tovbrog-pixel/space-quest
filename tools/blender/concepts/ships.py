@@ -29,6 +29,8 @@ def orev_raven():   # hunched shoulders, hooked beak, wing blades that reach pas
     for z in (-4.7, -4.05, -3.4, -2.8): f = {-4.7: (0.38, 0.34, 0.27), -4.05: (0.60, 0.46, 0.44), -3.4: (0.82, 0.48, 0.48), -2.8: (0.98, 0.39, 0.39)}[z]; s.add('dark', loft([(z + d, [(f[1] * math.cos(t), f[0] + f[2] * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 28, endpoint=False)]) for d in (-0.05, 0.05)]))
     s.add('hullA', turn(slab([(1.0, 2.2), (2.9, 4.6), (2.9, 5.7), (1.0, 4.6)], -0.07, 0.07), -0.75, 2, (1.0, 0, 0)), True, True); s.add('hullA', turn(slab([(0.8, 1.8), (2.4, 4.2), (2.4, 5.2), (0.8, 4.4)], -0.07, 0.07), 0.85, 2, (0.8, 0, 0)), True, True)
     s.nozzle((0, 0, 4.4), 1.12, 2.6, 'amber'); s.add('dark', cyl((0, 0, 3.6), (0, 0, 4.7), 1.02, 26)); s.lamps += [(A_(0.5, 0.0, -5.6), (16, 0.3, 0.2), 0.05), (A_(-0.5, 0.0, -5.6), (16, 0.3, 0.2), 0.05)]
+    for n, x in (('GunS', 0.62), ('GunP', -0.62)): s.point(n + '_muzzle', 'Muzzle', (x, -1.02, -8.22), mount=n, weapon='raider', size=0.13, use=True)
+    s.point('Pod_carry', 'Carry', (0, -3.95, 0), size=5.28, use=True)
     return s
 
 def orev_hammer():   # everything that shoots sits in the head; the rest is engine
@@ -62,6 +64,7 @@ def orev_claw():   # the pod cutter: cockpit on one side, a cutting claw on the 
     for a, b in (((-3.0, 0.5, -0.8), (-4.5, 0.55, -4.0)), ((-3.0, -0.5, -0.8), (-4.5, -0.55, -4.0))): s.add('steel', cyl(a, b, 0.09, 10)); s.add('mech', cyl(a, A_(*a) * 0.5 + A_(*b) * 0.5, 0.16, 12))
     s.add('hullA', slab([(2.8, -2.0), (4.7, -4.0), (5.5, -4.2), (5.5, -1.6), (2.8, 2.6)], -0.14, 0.14), True); s.add('gun', cyl((5.2, 0, -2.2), (5.2, 0, -7.9), 0.15, 14, 0.12)); s.add('dark', cyl((5.2, 0, -7.0), (5.2, 0, -8.0), 0.2, 14)); s.add('mech', cyl((5.2, 0, -4.2), (5.2, 0, -1.4), 0.32, 16)); s.add('rRust', cyl((5.2, -0.62, -1.7), (5.2, 0.6, -1.7), 0.4, 18))
     s.add('hullA', turn(slab([(0, 1.2), (1.9, 4.0), (1.9, 5.0), (0, 4.0)], -0.07, 0.07), 1.15, 2) + [1.9, 0.8, 0], True); s.lamps += [(A_(1.7, -0.2, -6.3), (16, 0.3, 0.2), 0.05), (A_(5.5, 0.1, -3.6), (16, 0.3, 0.2), 0.05), (A_(-4.7, 0.6, -4.6), (16, 0.3, 0.2), 0.05)]
+    s.point('GunS_muzzle', 'Muzzle', (5.2, 0, -8.02), mount='GunS', weapon='raider', size=0.15, use=True); s.point('Torch', 'Tool', (-4.7, 0, -6.07), size=0.22, use=True); s.point('Claw_tip', 'Tool', (-4.7, 0, -9.8), size=1.45, use=True); s.point('Pod_carry', 'Carry', (1.7, -3.78, 0), size=5.28, use=True)
     return s
 
 def tower(s, z, y, k, key='hullA', tiers=3, glow='litW1', x=0, lean=0.0):
@@ -86,10 +89,10 @@ def jaws():   # Zevach A: the ship is a skull with engines
     s.add('hullA', loft([(32, H((10, 20), (22, 11), (22, -11), (10, -19))), (50, H((14, 26), (30, 13), (30, -13), (14, -25))), (84, H((13, 24), (27, 12), (27, -12), (13, -23)))]), True)
     s.nozzle((15.5, -1, 83), 11, 17, 'amber', True); s.nozzle((0, 13, 83), 6.5, 11, 'amber'); s.nozzle((0, -14, 83), 6.5, 11, 'amber')
     top, zz = tower(s, -16, 25, 11, tiers=2, glow='litW0', x=5, lean=-0.25); mast(s, 9, top, zz + 6, 34, 0.5, -0.45); mast(s, -4, 26, -4, 26, 0.45, -0.5)
-    s.turret((0, 26.5, -46), 9, 1, 2, 3.4); s.turret((22, 20, -34), 5, 1, 2, 3, -0.25); s.turret((-22, 20, -34), 5, 1, 2, 3, 0.25); s.turret((0, -26, -44), 7.5, -1, 2, 3.2); s.turret((17, 22, 58), 5.5, 1, 2, 3); s.turret((-17, 22, 58), 5.5, 1, 2, 3)
+    s.turret((0, 26.5, -46), 9, 1, 2, 3.4); s.turret((22, 20, -34), 5, 1, 2, 3, -0.25); s.turret((-22, 20, -34), 5, 1, 2, 3, 0.25); s.turret((0, -26, -44), 7.5, -1, 2, 3.2); s.turret((17, 22, 58), 5.5, 1, 2, 3, math.pi, use=False); s.turret((-17, 22, 58), 5.5, 1, 2, 3, math.pi, use=False); s.point('Spinal_muzzle', 'Muzzle', (0, 0, -114.1), mount='Spinal', weapon='fixed', size=3.4, use=False)
     for sx in (1, -1):   # cheek blades swept toward the bow
         s.add('hullA', slab([(sx * 26, -40), (sx * 26, -8), (sx * 44, -26), (sx * 53, -76), (sx * 46, -52), (sx * 38, -38)], -2, 2, lift=lambda x: -0.12 * (np.abs(x) - 26)), True); s.add('gun', cyl((sx * 40, -4.5, -26), (sx * 40, -4.5, -66), 1.1, 12, 0.9)); s.add('mech', cyl((sx * 40, -4.5, -40), (sx * 40, -4.5, -22), 2.3, 14))
-        s.lamps.append((A_(sx * 9, 18, -78), (16, 0.5, 0.25), 0.7))
+        s.lamps.append((A_(sx * 9, 18, -78), (16, 0.5, 0.25), 0.7)); s.point('Cheek%s_muzzle' % ('S' if sx > 0 else 'P'), 'Muzzle', (sx * 40, -4.5, -66.1), mount='Cheek' + ('S' if sx > 0 else 'P'), weapon='fixed', size=1.1, use=False)
     return s
 
 def ram():   # Zevach B: a stolen hauler behind a ram plate, armoured with other ships
@@ -121,10 +124,14 @@ def spear():   # Benayahu A
     s.add('hullA', loft([(-36, H((9, 19), (16, 12), (16, -12), (9, -18))), (62, H((9, 19), (16, 12), (16, -12), (9, -18)))]), True)
     s.add('hullA', loft([(56, H((9, 18), (17, 11), (17, -11), (9, -17))), (72, H((13, 23), (26, 14), (26, -14), (13, -22))), (106, H((12, 21), (24, 13), (24, -13), (12, -20)))]), True); s.add('dark', loft([(104, H((11, 19), (22, 11), (22, -11), (11, -18))), (112, H((10, 17), (20, 10), (20, -10), (10, -16)))]))
     s.nozzle((12.5, 0, 110), 8.6, 14, 'blue', True); s.nozzle((0, 9, 110), 6, 11, 'blue'); s.nozzle((0, -9, 110), 6, 11, 'blue')
-    top, zz = tower(s, 28, 18.5, 9.5, tiers=3, lean=0.25); mast(s, 0, top, zz + 8, 26, 0.4, 0.2)
-    s.turret((0, 15.8, -56), 7.5, 1, 3, 3.4); s.turret((0, 19.5, -20), 6, 1, 2, 3.2); s.turret((0, -16.6, -50), 6, -1, 2, 3.2); s.turret((0, 23, 84), 6, 1, 2, 3, math.pi)
+    top, zz = tower(s, 52, 18.5, 9.5, tiers=3, lean=0.25); mast(s, 0, top, zz + 8, 26, 0.4, 0.2)
+    s.turret((0, 15.8, -56), 7.5, 1, 3, 3.4); s.add('dark', cyl((0, 17, -20), (0, 24, -20), 4.6, 28)); s.turret((0, 24, -20), 6, 1, 2, 3.2); s.turret((0, -16.6, -50), 6, -1, 2, 3.2); s.turret((0, 23, 84), 6, 1, 2, 3, math.pi, use=False)
     for sx in (1, -1): s.turret((sx * 24, 11.8, -44), 3.6, 1, 2, 3); s.add('hullA', slab([(sx * 24, 74), (sx * 24, 104), (sx * 44, 116), (sx * 44, 104)], -1.4, 1.4), True)
     s.cells((0, 19.0, 0), 4, 5, 3); rank(s, 1, 84, 25.1, 0, 9)
+    for sx in (1, -1): s.pd(sx * 19, 76, 1.5); s.pd(sx * 19, 98, 1.5); s.pd(sx * 10, 20, 1.5, -1)
+    for sx in (1, -1): s.add('hullA', loft([(z, [(sx * x, y) for x, y in ((12.6, 10), (15.5, 10), (15.5, 26 - d), (15.0, 26.4 - d), (13.2, 26.4 - d), (12.6, 26 - d))]) for z, d in ((-12.5, 5), (-8, 0), (33, 0), (37.5, 5))]), True)   # mooring rails: the jaws of Shilo's clamp close on them, 16 m either side of the keel line
+    s.keep = [(x, y, z) for x in np.arange(-17, 18, 2) for y in (18, 22, 26) for z in np.arange(-15, 41, 2)]
+    s.point('Mooring', 'Dock', (0, 26.4, 12), (0, 1, 0), size=31.6, use=True); navs(s, 30, 5.5, 1.44)
     for sx in (1, -1): s.label('ב נ י ה ו'.replace(' ', '')[::-1] + '  12', (sx * 16, 7.2, 34), (sx, 0, 0), (0, 0, -sx), 6.5, 'letter')
     return s
 def shield():   # Benayahu B
@@ -138,18 +145,45 @@ def shield():   # Benayahu B
     s.cells((0, 26.8, 8), 4, 3, 3); rank(s, 1, 94, 24.8, 0, 9)
     for sx in (1, -1): s.label('12', (sx * 40, 0, 0), (sx, 0, 0), (0, 0, -sx), 8, 'letter')
     return s
+BAY = (75.0, 105.0); BY = (-23.0, 7.0); BX = 170.0   # Trident's shuttle bays: from bow to stern, floor to roof, and the back wall
+def shuttle_bay(s, sx):
+    """a two-deck shuttle bay cut 24 m into the outer flank; the hull round it is built from three convex blocks, so the outline stays the same"""
+    z0, z1 = BAY; lo, hi = BY; blk = lambda P: loft([(z, [(sx * x, y) for x, y in P]) for z in (z0, z1)])
+    s.add('hullA', blk([(140, 26), (176, 26), (194, 10), (194, hi), (122, hi), (122, 10)]), True); s.add('hullA', blk([(122, lo - 1.4), (194, lo - 1.4), (194, -26), (176, -42), (140, -42), (122, -26)]), True); s.add('hullA', blk([(122, hi), (BX, hi), (BX, lo - 1.4), (122, lo - 1.4)]), True)
+    s.add('steel', box((sx * 181.8, lo - 0.8, (z0 + z1) / 2), (24.2, 1.6, z1 - z0 + 0.4)))
+    m = (z0 + z1) / 2; W = z1 - z0; s.add('steel', box((sx * 182, -8, m), (24.4, 1.5, W + 0.6)))
+    for y in (hi + 0.4, lo - 0.4): s.add('dark', box((sx * 194.3, y, m), (1.4, 1.6, W + 3)))
+    for z in (z0 - 0.5, z1 + 0.5): s.add('dark', box((sx * 194.3, -8, z), (1.4, hi - lo - 0.8, 1.6)))
+    for i, fl in enumerate((-7.25, lo)):   # upper deck first
+        top = hi if i == 0 else -8.75; s.add('rYel', box((sx * 193.2, fl + 0.06, m), (1.2, 0.2, W - 1))); [s.add('rYel', box((sx * 182, fl + 0.06, m + q)      , (20, 0.2, 0.35))) for q in (-7.5, 7.5)]
+        for q in (-9, 9): s.soft('soft', box((sx * 182, top - 0.15, m + q), (19, 0.4, 0.7)))
+        s.add('dark', box((sx * (BX + 0.2), fl + 1.9, m), (0.8, 3.8, 4.4))); s.soft('soft', box((sx * (BX + 0.15), fl + 4.4, m), (0.6, 0.4, 4.4)))   # crew door and its lamp
+        [s.add('mech', cyl((sx * (BX + 0.15), fl + 0.6 + 1.2 * j, z0 + 1), (sx * (BX + 0.15), fl + 0.6 + 1.2 * j, z1 - 1), 0.22, 8)) for j in (5, 6)]
+        n = ('StarboardBay' if sx > 0 else 'PortBay') + ('_upper' if i == 0 else '_lower'); s.point(n, 'Dock', (sx * (BX + 11.4), fl + 3.125, m), (sx, 0, 0), size=W, use=sx > 0)
+def navs(s, z, y, size):   # red to port, green to starboard, on the widest part of the hull at z
+    T = np.concatenate([t for _, t, _ in s.parts]); 
+    for sx in (1, -1): x = max_x(T, y, z); s.point('Nav' + ('S' if sx > 0 else 'P'), 'Light', (sx * (x + 0.4 * size), y, z), (sx, 0, 0), size=size, use=True)
+    s.point('StrobeTop', 'Strobe', (0, s.surf(0, -0.1 * z, 1) + size, -0.1 * z), (0, 1, 0), size=size * 11, use=True); s.point('StrobeKeel', 'Strobe', (0, s.surf(0, z, -1) - size, z), (0, -1, 0), size=size * 10, use=True)
+def max_x(T, y, z):
+    from mathutils.bvhtree import BVHTree
+    b = BVHTree.FromPolygons(T.reshape(-1, 3).tolist(), np.arange(len(T) * 3).reshape(-1, 3).tolist()); h = b.ray_cast((999, y, z), (-1, 0, 0)); return h[0][0]
 def trident():   # Yoav A: three hulls, one long and two short
     s = Ship('Yoav_A_Trident', dict(CRU), jliv([[-250, 9, 0, 1], [-222, 9, 0, 1], [300, 9, 0, 1]], [[-24, 24, -10, 250]], (3.4, 7, 0.5, 1.6), 50), JP)
     s.add('hullA', loft([(-452, H((4, 6), (12, 2), (12, -8), (4, -14))), (-300, H((26, 44), (56, 20), (56, -20), (26, -44))), (-190, H((32, 56), (62, 30), (62, -30), (32, -54))), (350, H((32, 56), (62, 30), (62, -30), (32, -54))), (430, H((38, 66), (74, 36), (74, -36), (38, -64)))]), True); s.add('dark', loft([(425, H((34, 60), (68, 32), (68, -32), (34, -58))), (452, H((30, 54), (60, 28), (60, -28), (30, -52)))]))
     for sx in (1, -1):
-        s.add('hullA', loft([(z, scale2(p, 1, 1, sx * 158, -8)) for z, p in ((-280, H((3, 4), (7, 0), (7, -5), (3, -9))), (-170, H((14, 28), (30, 14), (30, -14), (14, -28))), (-110, H((18, 34), (36, 18), (36, -18), (18, -34))), (240, H((18, 34), (36, 18), (36, -18), (18, -34))), (300, H((15, 30), (31, 15), (31, -15), (15, -30))))]), True)
+        s.add('hullA', loft([(z, scale2(p, 1, 1, sx * 158, -8)) for z, p in ((-280, H((3, 4), (7, 0), (7, -5), (3, -9))), (-170, H((14, 28), (30, 14), (30, -14), (14, -28))), (-110, H((18, 34), (36, 18), (36, -18), (18, -34))), (BAY[0], H((18, 34), (36, 18), (36, -18), (18, -34))))]), True)
+        s.add('hullA', loft([(z, scale2(p, 1, 1, sx * 158, -8)) for z, p in ((BAY[1], H((18, 34), (36, 18), (36, -18), (18, -34))), (240, H((18, 34), (36, 18), (36, -18), (18, -34))), (300, H((15, 30), (31, 15), (31, -15), (15, -30))))]), True)
+        shuttle_bay(s, sx)
         for z, L in ((-70, 80), (130, 90)): s.add('hullA', loft([(None, [(sx * x, y + 13, z - L / 2 * a), (sx * x, y + 13, z + L / 2 * a), (sx * x, y - 13, z + L / 2 * a), (sx * x, y - 13, z - L / 2 * a)]) for x, y, a in ((56, 0, 1.25), (126, -6, 1.0))]), True)
-        s.nozzle((sx * 158, -8, 298), 25, 42, 'blue'); s.turret((sx * 158, 26, -84), 15, 1, 2, 3.2); s.turret((sx * 158, 26, 60), 15, 1, 2, 3.2); s.turret((sx * 158, 26, 190), 13, 1, 2, 3); s.turret((sx * 158, -42, 0), 14, -1, 2, 3)
+        s.nozzle((sx * 158, -8, 298), 25, 42, 'blue'); s.turret((sx * 158, 26, -84), 15, 1, 2, 3.2); s.add('dark', cyl((sx * 158, 22, 50), (sx * 158, 34.5, 50), 11.5, 32)); s.turret((sx * 158, 34.5, 50), 15, 1, 2, 3.2); s.turret((sx * 158, 26, 190), 13, 1, 2, 3, math.pi); s.turret((sx * 158, -42, 0), 14, -1, 2, 3)
         s.label('יואב'[::-1] + '  31', (sx * 196, -8, -62), (sx, 0, 0), (0, 0, -sx), 18, 'letter')
     s.nozzle((36, 26, 448), 24, 40, 'blue', True); s.nozzle((36, -26, 448), 24, 40, 'blue', True)
     s.add('hullA', loft([(-150, H((16, 58), (34, 54), (36, 48))), (-110, H((20, 82), (40, 74), (42, 50))), (260, H((20, 82), (40, 74), (42, 50))), (310, H((14, 62), (30, 58), (34, 50)))]), True)
     top, zz = tower(s, 170, 81, 32, tiers=3, lean=0.2); mast(s, 0, top, zz + 26, 90, 1.2, 0.2)
-    s.turret((0, 52, -262), 24, 1, 3, 3.4); s.turret((0, 84, -70), 22, 1, 3, 3.4); s.turret((0, 65, 390), 21, 1, 3, 3.2, math.pi); s.turret((0, -54, -120), 24, -1, 3, 3.4); s.cells((0, 82, 40), 6, 8, 7); rank(s, 2, 395, 71, 0, 28)
+    s.turret((0, 52, -262), 24, 1, 3, 3.4); s.turret((0, 84, -70), 22, 1, 3, 3.4); s.turret((0, 65, 390), 21, 1, 3, 3.2, math.pi); s.turret((0, -54, -120), 24, -1, 3, 3.4, use=False); s.cells((0, 82, 40), 6, 8, 7, 4)
+    s.torpedoes(57, 0, -300, 4.2)
+    for sx in (1, -1): s.pd(sx * 48, -150, 4); s.pd(sx * 158, 125, 4); s.pd(sx * 20, 60, 4, -1); s.pd(sx * 20, 300, 4, -1); s.pd(sx * 158, 170, 4, -1)
+    navs(s, 20, -8, 5.4); rank(s, 2, 395, 71, 0, 28)
     return s
 def anvil():   # Yoav B: all the weight and guns in the shoulders
     s = Ship('Yoav_B_Anvil', dict(CRU, seed=901), jliv([[-250, 10, 0.35, 1], [-215, 10, 0.35, 1], [360, 9, 0, 1]], [[-20, 20, -60, 330]], (3.4, 7, 0.5, 1.6), 50), JP)
@@ -195,7 +229,13 @@ def shuttle(kind):
         for sx in (1, -1):
             p = A_(*top(z, sx * 1.12)); t1 = A_(*top(z + 0.05, sx * 1.12)) - A_(*top(z - 0.05, sx * 1.12)); t2 = A_(*top(z, sx * 1.17)) - A_(*top(z, sx * 1.07)); q = np.cross(t1, t2); q *= np.sign(q[0]) * sx / np.linalg.norm(q)
             s.soft('dark', cyl(p - q * 0.12, p + q * 0.035, 0.25, 24)); s.soft('litW1' if int(z * 3) % 3 else 'litC', cyl(p - q * 0.12, p + q * 0.045, 0.18, 24))
+    s.point('NavS', 'Light', (3.7 if kind == 'A' else 6.2, 0.2, 5), (1, 0, 0), size=2.2, use=True); s.point('NavP', 'Light', (-3.7 if kind == 'A' else -6.2, 0.2, 5), (-1, 0, 0), size=2.2, use=True); s.point('Strobe', 'Strobe', (0, 2.1, 1), (0, 1, 0), size=4.5, use=True); s.point('Nose', 'Dock', (0, -0.35, -10), (0, 0, -1), size=1, use=True); s.point('Floor', 'Dock', (0, -3.125, 0), (0, -1, 0), size=1, use=True)
     s.lamps += [(A_(3.7 if kind == 'A' else 6.2, 0.2, 5), (0.5, 12, 1), 0.07), (A_(-3.7 if kind == 'A' else -6.2, 0.2, 5), (14, 0.4, 0.3), 0.07)]
     return s
-ALL = dict(orevA=orev_raven, orevB=orev_hammer, orevC=orev_claw, zevA=jaws, zevB=ram, benA=spear, benB=shield, yoavA=trident, yoavB=anvil, shA=lambda: shuttle('A'), shB=lambda: shuttle('B'))
+def gear():   # Delta's landing legs, a separate file: the feet stand where today's skids do, 3.125 m under the origin
+    s = Ship('Shuttle_B_Delta_Gear', dict(FIG, dens=0, seed=33), None, dict(JP, hull=(0.6, 0.6, 0.57)), 10)
+    for x, z, y in ((0, -6.2, -0.55), (2.35, 2.6, -0.35), (-2.35, 2.6, -0.35)):
+        s.add('steel', cyl((x, y + 0.15, z), (x, -2.85, z), 0.13, 16)); s.add('mech', cyl((x, y, z), (x, -1.9, z), 0.2, 16)); s.add('steel', cyl((x, -1.7, z), (x, y - 0.05, z + 1.1), 0.07, 10)); s.add('dark', box((x, -3.0, z), (0.7, 0.25, 1.3))); s.add('mech', cyl((x - 0.2, -2.86, z), (x + 0.2, -2.86, z), 0.17, 14))
+    return s
+ALL = dict(gear=gear, orevA=orev_raven, orevB=orev_hammer, orevC=orev_claw, zevA=jaws, zevB=ram, benA=spear, benB=shield, yoavA=trident, yoavB=anvil, shA=lambda: shuttle('A'), shB=lambda: shuttle('B'))
 if __name__ == '__main__': finish(ALL[sys.argv[2]](), sys.argv[1])

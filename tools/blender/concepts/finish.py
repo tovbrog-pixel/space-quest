@@ -1,5 +1,5 @@
 """Turns a ckit.Ship into Blender objects and saves <out>/<name>.blend"""
-import sys, os, math, numpy as np
+import sys, os, math, json, numpy as np
 import ckit as C; K = C.K
 RAID = {'rAsh': (0.052, 0.047, 0.045), 'rRust': (0.17, 0.060, 0.028), 'rOx': (0.105, 0.028, 0.020), 'rSoot': (0.022, 0.021, 0.021), 'rYel': (0.23, 0.14, 0.035), 'rBlu': (0.05, 0.10, 0.165), 'rPale': (0.27, 0.27, 0.25), 'rSteel': (0.15, 0.155, 0.16), 'rGrn': (0.075, 0.095, 0.06)}
 def finish(sh, out):
@@ -13,7 +13,7 @@ def finish(sh, out):
         class Det(K.Detail):
             def paint(s, P): return patch(P) if s.R.random() < 0.9 else 'rSoot'
     else: Det = K.Detail
-    D = Det(acc, sh.liv, 0, c['rows'], c['widths'], c['k'], c['seed'], np.zeros((0, 3)))
+    D = Det(acc, sh.liv, 0, c['rows'], c['widths'], c['k'], c['seed'], np.array(sh.keep, float).reshape(-1, 3) * UP)
     for key, T, plate in sh.parts:
         T = T * UP; key = key_(key); solids.append(T); done = False
         if plate:
@@ -51,4 +51,4 @@ def finish(sh, out):
     big = 2.8 if sh.up > 1 else 1.7   # raider lamps must still show at 2 km, where a headset pixel is 1.7 m wide
     for P, col, r in [(P, tuple(3.5 * c for c in col), r * big) if sh.raider and col[0] > 10 else (P, col, r) for P, col, r in sh.lamps]: V, S, L = K.gdome((0, 0, 0), r * UP, 10, 4); q = np.array(bvh.find_nearest(Vector((P * UP).tolist()))[0]); V = np.vstack([V, V * [1, 1, -1]]); S, L = list(S) * 2, list(L) + [x + len(V) // 2 for x in L]; make(f'{sh.name}_lamp', V + q, S, L, mat('emi_%.3g_%.3g_%.3g' % col, pal), root)
     for o_, d_ in D.lamps: l = bpy.data.lights.new('flood', 'SPOT'); l.energy = 26000 * c['k'] ** 2; l.color = (1, 0.88, 0.7); l.spot_size = 2; l.spot_blend = 0.7; l.shadow_soft_size = 0.4 * c['k']; ob = bpy.data.objects.new('flood', l); scn.collection.objects.link(ob); ob.parent = root; ob.location = b2(np.array(o_) / UP); ob.rotation_mode = 'QUATERNION'; ob.rotation_quaternion = b2(d_).to_track_quat('-Z', 'Y')
-    lo, hi = A.min(0) / UP, A.max(0) / UP; bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f'{out}/{sh.name}.blend', compress=True); np.savez(f'{out}/{sh.name}_solids.npz', *[t[1] for t in sh.parts], *[t[1] for t in sh.smooth]); print(sh.name, 'size x y z', np.round(hi - lo, 1), 'tris', sum(sum(len(p.vertices) - 2 for p in ob.data.polygons) for ob in scn.objects if ob.type == 'MESH'), flush=True)
+    lo, hi = A.min(0) / UP, A.max(0) / UP; bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f'{out}/{sh.name}.blend', compress=True); json.dump(sh.points, open(f'{out}/{sh.name}_points.json', 'w'), indent=1); np.savez(f'{out}/{sh.name}_solids.npz', *[t[1] for t in sh.parts], *[t[1] for t in sh.smooth]); print(sh.name, 'size x y z', np.round(hi - lo, 1), 'tris', sum(sum(len(p.vertices) - 2 for p in ob.data.polygons) for ob in scn.objects if ob.type == 'MESH'), flush=True)

@@ -22,5 +22,8 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | A name lay across lit cabin windows, and another sank into a slanted plate | Claude, 30 Dec 2026 | The name and the window band shared a height; the letters assumed an upright wall | `concepts/finish.py` lays each name along the plate it lands on; zoom in on every name |
 | A pale rim round ships laid over a backdrop | Claude, 30 Dec 2026 | The film curve ran on half-covered edge pixels | `concepts/scene.py` runs the curve first, then mixes the edge |
 | Near-black raiders faded into space at 2 km, dimmer than the brown they replaced | Claude, 30 Dec 2026 | Lamps were sized for a close view; at 2 km a headset pixel is 1.7 m wide | `concepts/far.py` and `farsheet.py` on every new paint; `finish.py` enlarges raider lamps |
+| Spear's tower stood inside Shilo's clamp, and the jaws held nothing | Claude, 30 Dec 2026; the same fault as Tov's AY flight, 10 Dec 2026 | A new hull went to an old berth without a look at what grips it there | `concepts/check_mooring.py`; run the like for every ship that swaps in at a berth |
+| Six turrets on the new hulls had a hull or another turret straight ahead of the barrel | Claude, 30 Dec 2026 | Turrets stood in line at one height | `concepts/check_points.py` looks down every barrel |
+| Trident had no bay, though Yoav's shuttles fly to one | Claude, 30 Dec 2026 | The new shape was drawn from the outline alone | List what the game does with a ship (guns, bays, clamps, pads) before you redraw her |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.
