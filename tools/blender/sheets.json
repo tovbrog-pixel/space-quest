@@ -1502,7 +1502,7 @@
    "rows": [
     [
      "Length",
-     "240 m hull, 279 m with the engine nozzles"
+     "240 m hull, 279 m from the heavy gun muzzles to the engine nozzles"
     ],
     [
      "Axes",
@@ -2249,7 +2249,7 @@
    },
    {
     "id": "top",
-    "name": "From above, bow to the right",
+    "name": "From above",
     "dir": [
      0,
      -1,
@@ -2912,7 +2912,7 @@
       [
        -3.4,
        -0.4,
-       -3
+       -1.2
       ],
       "up"
      ]
@@ -4682,7 +4682,7 @@
    "rows": [
     [
      "Length",
-     "200 m hull, 232 m with the engine nozzles"
+     "200 m hull, 232 m from the heavy gun muzzles to the engine nozzles"
     ],
     [
      "Axes",

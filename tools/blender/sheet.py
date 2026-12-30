@@ -45,11 +45,16 @@ def draw():
                 hh = 44 * (t.count('\n') + 1); ty = v['yu' if side == 'up' else 'yd']; y0 = ty - hh if side == 'up' else ty; ly = ty + 6 if side == 'up' else ty - 6; knee = ly + (26 if side == 'up' else -26); g.line([(x, ly), (x, knee), (px, py)], fill=TEK, width=3, joint='curve'); g.ellipse([px - 8, py - 8, px + 8, py + 8], fill=TEK, outline=INK, width=2); g.multiline_text((x, y0), t, font=f, fill=INK, anchor='ma', align='center', spacing=6); boxes.append((x - w_ / 2, y0, x + w_ / 2, y0 + hh, t))
         for p, q, t, off in v.get('dims', []):   # dimension lines
             (ax, ay), (bx, by) = pr(p), pr(q); 
-            if abs(ax - bx) > abs(ay - by): ay = by = Y + off; g.line([(ax, ay), (bx, by)], fill=DIM, width=3); [g.line([(x, ay - 16), (x, ay + 16)], fill=DIM, width=3) for x in (ax, bx)]; tw = g.textlength(t, font=F(38, True)); c = (ax + bx) / 2; g.rectangle([c - tw / 2 - 14, ay - 24, c + tw / 2 + 14, ay + 24], fill=(17, 23, 31)); g.text((c, ay), t, font=F(38, True), fill=INK, anchor='mm')
+            if abs(ax - bx) > abs(ay - by): ay = by = Y + off; g.line([(ax, ay), (bx, by)], fill=DIM, width=3); [g.line([(x, ay - 16), (x, ay + 16)], fill=DIM, width=3) for x in (ax, bx)]; tw = g.textlength(t, font=F(38, True)); c = (ax + bx) / 2; wide = abs(ax - bx) > tw + 60; wide and g.rectangle([c - tw / 2 - 14, ay - 24, c + tw / 2 + 14, ay + 24], fill=(17, 23, 31)); g.text((c, ay) if wide else (min(ax, bx), ay + 52), t, font=F(38, True), fill=INK, anchor='mm' if wide else 'lm')
             else: ax = bx = X + off; g.line([(ax, ay), (bx, by)], fill=DIM, width=3); [g.line([(ax - 16, y), (ax + 16, y)], fill=DIM, width=3) for y in (ay, by)]; g.text((ax + 22, (ay + by) / 2), t, font=F(38, True), fill=INK, anchor='lm')
         if v.get('bow'): (x, y), t = v['bow'][0], v['bow'][1]; s_ = v['bow'][2] if len(v['bow']) > 2 else 1; g.line([(x, y), (x + 150 * s_, y)], fill=TEK, width=8); g.polygon([(x + 190 * s_, y), (x + 140 * s_, y - 24), (x + 140 * s_, y + 24)], fill=TEK); g.text((x + 75 * s_, y - 26), t, font=F(36, True), fill=TEK, anchor='mb')
     x, y = D['spec']['xy']; g.text((x, y), D['spec']['title'].upper(), font=F(38, True), fill=TEK); y += 64
     for a, b in D['spec']['rows']:
+        out = ['']; x2 = x + D['spec']['col']
+        for wd_ in b.split(' '):   # wrap at the page edge
+            if out[-1] and g.textlength((out[-1] + ' ' + wd_).split('\n')[-1], font=F(36)) > W - 90 - x2: out.append(wd_)
+            else: out[-1] = (out[-1] + ' ' + wd_).strip(' ')
+        b = '\n'.join(out); bb = g.multiline_textbbox((x2, y), b, font=F(36), spacing=8); boxes.append((*bb, b))
         g.text((x, y), a, font=F(36, True), fill=DIM); g.multiline_text((x + D['spec']['col'], y), b, font=F(36), fill=INK, spacing=8); y += 50 * (b.count('\n') + 1) + 12
     for i, a in enumerate(boxes):   # a sheet whose labels collide or leave the page is a fault
         for b in boxes[i + 1:]:

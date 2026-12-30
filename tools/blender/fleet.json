@@ -1,72 +1,2105 @@
 {
-"yoav": {"title": "YOAV", "sub": "Cruiser, Judean Navy, holding station near Shilo.",
- "labels": {"side": [["Engines\n4 nozzles", [90,0,520], "down"], ["Name and\nhull number", [110,1,315], "down"], ["Casemate guns\n6 each side", [115,-5,126], "down"], ["Side bay,\nsmall craft", [115,-6,54], "down"], ["Torpedo bank\n1 each side", [80,-25,-198], "down"], ["Keel blade", [5,-85,-260], "down"], ["Bow", [2,-8,-448], "down"],
-   ["Heavy turret,\naft", [20,85,306], "up"], ["Comms mast", [0,250,216], "up"], ["Bridge tower", [30,140,185], "up"], ["Twin energy turrets\n4 each side", [105,72,-54], "up"], ["Heavy turret,\nsuperfiring", [20,98,-220], "up"], ["Heavy turret,\nbow", [20,65,-297], "up"]],
-  "top": [["Citadel", [20,85,20], "down"], ["Missile cells (VLS)", [0,58,-144], "down"], ["Sensor fins, 2", [48,150,235], "down"], ["Armoured engine block", [60,60,450], "down"], ["Missile batteries\n1 each side", [-45,60,-90], "up"], ["Point defence\n10 mounts", [-80,58,342], "up"]],
-  "bow": [["Lit bridge band", [0,135,170], "down"], ["Keel blade", [0,-95,-260], "down"]]},
- "spec": [["Length", "900 m hull, 977 m with the engine nozzles"], ["Axes", "bow along -Z, Y up, starboard +X. The origin is mid-hull on the centre line."], ["Weapons", "3 heavy turrets, 8 twin turrets, 12 casemate guns, 2 torpedo banks, missile cells and batteries, 10 point-defence mounts"], ["Paint", "grey green with yellow bands"], ["Model", "SM_Yoav_HD.glb"]]},
-"benayahu": {"title": "BENAYAHU", "sub": "Frigate, Judean Navy, docked under Shilo's arm.",
- "labels": {"side": [["Engines\n3 nozzles", [20,0,138], "down"], ["Name and\nhull number", [33,1,84], "down"], ["Casemate guns\n3 each side", [35,-2,24], "down"], ["Keel blade", [2,-28,-70], "down"], ["Bow", [1,-3,-118], "down"],
-   ["Comms mast", [0,75,53], "up"], ["Bridge tower", [8,43,42], "up"], ["Twin energy turrets\n2 each side", [30,23,12], "up"], ["Heavy turret", [6,24,-67], "up"]],
-  "top": [["Missile cells (VLS)", [0,18,-38], "down"], ["Point defence\n6 mounts", [26,18,91], "down"], ["Missile batteries\n1 each side", [-14,20,-24], "up"], ["Sensor fins, 2", [-12,45,62], "up"]],
-  "bow": [["Lit bridge band", [0,43,40], "down"], ["Keel blade", [0,-28,-70], "down"]]},
- "spec": [["Length", "240 m hull, 279 m with the engine nozzles"], ["Axes", "bow along -Z, Y up, starboard +X. The origin is mid-hull on the centre line."], ["Weapons", "1 heavy turret, 4 twin turrets, 6 casemate guns, missile cells and batteries, 6 point-defence mounts"], ["Model", "SM_Benayahu_HD.glb"]]},
-"zevach": {"title": "ZEVACH", "sub": "Midianite raider frigate.",
- "labels": {"side": [["Engines\n3 nozzles, amber", [17,0,115], "down"], ["Name and\nhull number", [28,1,70], "down"], ["Casemate guns\n3 each side", [29,-2,20], "down"], ["Keel blade", [2,-23,-58], "down"], ["Bow", [1,-3,-98], "down"],
-   ["Comms mast", [0,63,44], "up"], ["Bridge tower", [7,36,35], "up"], ["Twin energy turrets\n2 each side", [25,19,10], "up"], ["Heavy turret", [5,20,-56], "up"]],
-  "top": [["Missile cells (VLS)", [0,15,-32], "down"], ["Point defence\n6 mounts", [22,15,76], "down"], ["Missile batteries\n1 each side", [-12,17,-20], "up"], ["Sensor fins, 2", [-10,38,52], "up"]],
-  "bow": [["Lit bridge band", [0,36,33], "down"], ["Keel blade", [0,-23,-58], "down"]]},
- "spec": [["Length", "200 m hull, 232 m with the engine nozzles"], ["Axes", "bow along -Z, Y up, starboard +X. The origin is mid-hull on the centre line."], ["Weapons", "1 heavy turret, 4 twin turrets, 6 casemate guns, missile cells and batteries. Each gun mount can be shot away."], ["Paint", "Midianite rust brown"], ["Model", "SM_Zevach_HD.glb"]]},
-"gidon": {"title": "GIDON 41", "sub": "The player's fighter. Shape unchanged from the game.",
- "labels": {"side": [["Engines\n3, in a triangle", [0.6,0,7.6], "down"], ["Missiles", [3,-0.9,-1], "down"], ["Weapon boom\nand gun", [3.4,-0.5,-3], "down"], ["Nose", [0,0,-7.9], "down"], ["Radiators, out", [2,1.3,5.5], "up"], ["Pilot and canopy", [0,1.3,-1.8], "up"], ["Nose turret", [0,0.6,-5.9], "up"]],
-  "top": [["Engine shroud", [0,1.2,6.8], "down"], ["Name and number", [1.2,0.8,2], "down"], ["Sensor hardpoints, 2", [1,0.4,-5], "down"], ["Outer engine\nnacelle", [-1.7,0.6,1.5], "up"], ["Gun boom,\nport", [-3.4,-0.4,-3], "up"]],
-  "bow": [["Navy emblem on\neach stub wing", [2.7,-0.3,0], "down"]]},
- "spec": [["Size", "16.1 m long, 7.2 m across the booms"], ["Axes", "nose along -Z, Y up, starboard +X"], ["Moving parts", "nose turret, radiators (out and folded): separate files in the Unreal pack"], ["Model", "SM_Gidon.glb in the Unreal pack, unchanged"]]},
-"orev": {"title": "OREV", "sub": "Midianite raider fighter.",
- "labels": {"side": [["Engine\n1 nozzle, amber", [0.6,0.1,7.2], "down"], ["Wing edge pod", [4.2,0.1,-1.6], "down"], ["Guns, 2", [0.45,-0.25,-6], "down"], ["Pilot and canopy\nblack helmet, red visor", [0,1.1,-2.3], "up"], ["Spine", [0,0.8,2], "up"]],
-  "top": [["Forward-swept\nwing tip", [6.4,0.2,-5.5], "down"], ["Edge pods, 2", [-4.2,0.3,-1.6], "up"], ["Canopy", [0,1.2,-2.4], "up"]], "bow": []},
- "spec": [["Size", "14.4 m long, 13.4 m across the wings"], ["Axes", "nose along -Z, Y up"], ["Paint", "brown over dark rust, worn"], ["Model", "SM_Orev_HD.glb"]]},
-"freighter": {"title": "ZEVULUN FREIGHTER", "sub": "Hauler of the Zevulun Line. Three work the ring and lane one.",
- "labels": {"side": [["Engines\n3 nozzles, amber", [6,0,71], "down"], ["Engine block", [11,-3,60], "down"], ["Spine", [3.5,-4.8,20], "down"], ["Name and\nnumber", [8,2,-52], "down"], ["Radiator plates, 2", [12,6,58], "up"], ["Cargo pods\nup to 5 abreast", [10,9,16], "up"], ["Command module", [5,10,-60], "up"]],
-  "top": [["Pods raiders can strip\nupper rows, amidships", [7,10,4], "down"], ["Bridge windows", [0,4,-66], "down"], ["Pod rows, 7", [-7,10,36], "up"]], "bow": []},
- "spec": [["Size", "139 m long, 25 m wide"], ["Axes", "bow along -Z, Y up, starboard +X"], ["Pods", "6.6 x 6.6 x 12.4 m, red, yellow, blue and grey. Raiders take the six amidships one by one."], ["Model", "SM_Zevulun_HD.glb. The other two haulers carry a different pod mix."]]},
-"shuttle": {"title": "SHUTTLE", "sub": "Civil crew shuttle. The medical and navy versions share this hull in other paint.",
- "labels": {"side": [["Engine pod\n1 each side", [3.6,0.2,4], "down"], ["Landing skids", [1.8,-3,0], "down"], ["Work lamp", [0,-0.6,-9], "down"], ["Cabin", [2.3,1.5,1], "up"], ["Windscreen", [1.5,1.2,-7.5], "up"]], "top": [["Nozzle", [3,0.8,7], "down"], ["Stripe\nrust, red or blue", [2.35,0.3,-2], "down"]], "bow": []},
- "spec": [["Size", "16.8 m long, 7.8 m wide"], ["Axes", "nose along -Z, Y up"], ["Paint", "civil grey and rust, medical white and red, navy with the blue stripe"], ["Model", "SM_Shuttle_Civil_HD.glb"]]},
-"tug": {"title": "YARD TUG", "sub": "Works the freighter berths on Shilo's docking ring.",
- "labels": {"side": [["Engines, 2", [2.6,0,8.8], "down"], ["Hazard band", [3.6,-2.2,0], "down"], ["Push arms, 2", [3.7,-1.6,-7], "down"], ["Arm pads", [4,-1.6,-12], "down"], ["Engine block", [4.2,1.5,5], "up"], ["Cab", [3.5,2.5,0], "up"], ["Cab window", [2,1.6,-4.6], "up"]], "top": [["Arm", [3.2,-1,-8], "down"]], "bow": []},
- "spec": [["Size", "22.2 m long, 9 m wide"], ["Axes", "arms along -Z, Y up"], ["Model", "SM_YardTug_HD.glb"]]},
-"salvagetug": {"title": "SALVAGE TUG", "sub": "Brings wreck cargo home to Shilo. A yard tug at 1.6 times the size with a cradle under it.",
- "labels": {"side": [["Engines, 2", [4,0,14], "down"], ["Salvage cradle", [5,-7,0], "down"], ["Push arms, 2", [5.8,-2.6,-11], "down"], ["Cab", [5,4,0], "up"], ["Cab window", [3,2.6,-7.4], "up"]], "top": [], "bow": []},
- "spec": [["Size", "39 m long, 14.4 m wide"], ["Axes", "arms along -Z, Y up"], ["Model", "SM_SalvageTug_HD.glb"]]},
-"gilgal": {"fwd": "-Z", "title": "GILGAL", "sub": "Range station, 340 km from Shilo. Range Control sits here.", "names": {"side": "Side, hangar mouth to the right", "top": "From above, mouth to the right", "bow": "From ahead, facing the hangar mouth"},
- "labels": {"side": [["Hub foot", [60,-55,140], "down"], ["Radiator panel", [180,10,195], "down"], ["Hangar", [43,0,10], "down"], ["Door housing", [46,5,-90], "down"], ["Range beacon mast", [0,170,140], "up"], ["Radome", [20,125,135], "up"], ["Range Control\nglazed ring", [47,92,130], "up"]],
-  "top": [["Hangar roof", [20,17,20], "down"], ["Docking light arm", [130,14,140], "down"], ["Radiator panels, 6", [-135,11,180], "up"], ["Door", [0,10,-90], "up"]],
-  "bow": [["Hangar mouth\npad one inside", [15,0,-90], "down"], ["Station sign", [0,20,-94], "down"], ["Starboard arm,\ngreen light", [190,10,140], "down"], ["Port arm,\nred light", [-190,10,140], "down"]]},
- "spec": [["Hangar inside", "80 m wide, 28 m high, 180 m deep"], ["Pad one", "0, -14, 0 on the hangar floor.\nThe player docks here."], ["Hub", "45 m radius, 170 m tall"], ["Axes", "mouth faces -Z, Y up"], ["Place", "300,854, 2,000, 158,389 m from Shilo"], ["Separate parts", "door and parked Gidons are files\nof their own in the Unreal pack"], ["Model", "SM_Gilgal_HD.glb"]]},
-"setter": {"fwd": "-Z", "title": "RANGE SETTER", "sub": "EW test range station, 320 km from Shilo.",  "names": {"side": "Side", "top": "From above", "bow": "End view"},
- "labels": {"side": [["Hub, 150 m tall", [34,-60,0], "down"], ["Pad deck, 1 of 4", [270,-4,-270], "down"], ["Radar dome", [10,92,0], "up"], ["Radar mast", [0,135,0], "up"], ["Drums, 2", [50,35,-30], "up"]], "top": [["Arm", [0,6,-150], "down"], ["Pad deck\n70 x 70 m", [270,0,0], "down"], ["Hub", [0,60,0], "up"]], "bow": []},
- "spec": [["Size", "612 m across the arms, 229 m high"], ["Place", "283,157, 2,000, 149,072 m from Shilo"], ["Around it", "4 batteries at 2.5 km, sensor buoys\nout to 21 km"], ["Model", "SM_Range_Setter_HD.glb"]]},
-"platform": {"title": "TEST PLATFORM", "sub": "Uncrewed target craft of the EW test range.",
- "labels": {"side": [["Engines, 2", [2.2,0,21.5], "down"], ["Jammer pods, 2", [12,-2.2,3], "down"], ["Nose radome", [0,0,-22], "down"], ["Fin", [0.6,7,15], "up"], ["Hull", [3,3,-6], "up"]], "top": [["Pod wing", [14,0.2,4], "down"]], "bow": []},
- "spec": [["Size", "46.6 m long, 34 m across the wing"], ["Axes", "nose along -Z, Y up"], ["Model", "SM_Range_Platform_HD.glb"]]},
-"battery": {"fwd": "-Z", "title": "RANGE BATTERY", "sub": "Defence battery. Four guard the range setter and eight guard Gilgal's area.", "names": {"side": "Side", "top": "From above", "bow": "End view"},
- "labels": {"side": [["Girder leg", [6,-28,0], "down"], ["Platform\n46 x 46 m", [23,-2,16], "down"], ["Point defence, 2", [2,9,14], "up"], ["Twin energy turret", [12,9,0], "up"]], "top": [["Turret, facing aft", [12,10,0], "down"], ["Turret, facing forward", [-12,10,0], "up"]], "bow": []},
- "spec": [["Weapons", "2 twin energy turrets, 2 point-defence mounts"], ["Fires on", "intruders only, never on exercise craft"], ["Model", "SM_Range_Battery_HD.glb"]]},
-"mast": {"title": "RANGE MAST", "sub": "Instrumentation mast. Four track shots and hits over the tactical range.", "kind": "tall",
- "labels": {"side": [["Foot", [4,0,0], "down"], ["Tracking sensor,\namber", [0,64,0], "up"], ["Relay dish", [0,52,-3], "up"]], "top": [["Dish", [3,52,2], "down"]]},
- "spec": [["Height", "70 m"], ["Lamp", "blue, 68 m up"], ["Model", "SM_Range_Mast.glb in the Unreal pack"]]},
-"radarbuoy": {"title": "RADAR BUOY", "sub": "Range buoy, pulsed or Doppler radar.", "kind": "tall",
- "labels": {"side": [["Float", [3,-2,0], "down"], ["Hazard band", [3.1,3,0], "down"], ["Radar dish", [0,8,-2], "up"]], "top": []},
- "spec": [["Size", "15.9 m high, 8.8 m across"], ["Lamp", "red, 12 m up"], ["Model", "SM_Range_Buoy_Radar.glb in the Unreal pack"]]},
-"irbuoy": {"title": "IR BUOY", "sub": "Range buoy with an infrared and optical sensor ball.", "kind": "tall",
- "labels": {"side": [["Float", [3,-2,0], "down"], ["Hazard band", [3.1,3,0], "down"], ["Sensor ball, amber", [0,7.5,0], "up"]], "top": []},
- "spec": [["Size", "14.2 m high, 6.2 m across"], ["Lamp", "amber, 12 m up"], ["Model", "SM_Range_Buoy_IR.glb in the Unreal pack"]]},
-"gate": {"fwd": "-Z", "title": "LANE GATE", "sub": "Trade lane gate. Nine stand along lane one, from Shilo toward Yerushalayim.", "names": {"bow": "From ahead, along the lane", "side": "Side"},
- "labels": {"bow": [["Lane opening\n290 m clear", [0,0,0], "down"], ["Hazard ring\ninside the modules", [102,-103,0], "down"], ["Ring module, 1 of 12", [-159,43,-20], "up"], ["Outer fin block", [94,162,-15], "up"], ["Lamp, 1 of 12", [0,195,0], "up"]], "side": [["Lane axis", [0,0,-20], "down"]], "top": []},
- "spec": [["Size", "420 m across, 48 m deep"], ["Ring", "165 m radius to the module centres"], ["Axes", "the lane runs along Z through the origin"], ["First gate", "-600, -900, 1,800 m from Shilo"], ["Last gate", "67,123, -26,735, -52,461"], ["Lane field", "a lit disc effect, made in the engine"], ["Model", "SM_LaneGate_HD.glb"]]},
-"mitzpe": {"title": "MITZPE", "sub": "Moon base with a mass driver, a mine and radio dishes.", "kind": "plan", "col": 270,
- "labels": {"top": [["Radio dishes, 3", [-760,70,-260], "up"], ["Main dome\nand 3 smaller", [0,70,-170], "up"], ["Loading shed", [300,30,-215], "up"], ["Mass driver\n1.6 km rail, 9 degree climb", [1000,150,-690], "up"], ["Shuttle hangar", [-235,40,60], "down"], ["Open-cast mine", [-200,5,900], "down"], ["Refinery", [70,50,300], "down"], ["Excavator", [150,30,860], "down"], ["Pad three\nplayer lands here", [190,8,200], "down"], ["Old hauler wreck", [830,60,420], "down"]],
-  "side": [["Dishes", [-930,90,-60], "up"], ["Refinery stacks\n130 m", [100,155,285], "up"], ["Comms mast\n176 m", [250,165,-110], "up"], ["Coil rings, 14", [1112,170,-760], "up"], ["Tank farm", [232,28,60], "down"], ["Trestles", [1290,80,-880], "down"], ["Wreck", [860,-20,420], "down"]]},
- "spec": [["Apron", "330 m radius, perimeter road at 470 m"], ["Pads one, two", "-120, 6, 0 and 120, 6, 0\nbase shuttles"], ["Pad three", "190, 6.6, 200\nthe player's, with rearm service"], ["Tank farm", "4 yellow tanks, 44 m tall"], ["Approach", "6 pairs of green lights,\nz 510 to 1,410"], ["Defences", "4 batteries round the base"], ["Rovers", "3, a separate file in the pack"], ["Axes", "Y is up from the moon's ground"], ["Model", "SM_Mitzpe_HD.glb"]]}
+ "yoav": {
+  "title": "YOAV",
+  "sub": "Cruiser, Judean Navy, holding station near Shilo.",
+  "labels": {
+   "side": [
+    [
+     "Engines\n4 nozzles",
+     [
+      90,
+      0,
+      520
+     ],
+     "down"
+    ],
+    [
+     "Name and\nhull number",
+     [
+      110,
+      1,
+      315
+     ],
+     "down"
+    ],
+    [
+     "Casemate guns\n6 each side",
+     [
+      115,
+      -5,
+      126
+     ],
+     "down"
+    ],
+    [
+     "Side bay,\nsmall craft",
+     [
+      115,
+      -6,
+      54
+     ],
+     "down"
+    ],
+    [
+     "Torpedo bank\n1 each side",
+     [
+      80,
+      -25,
+      -198
+     ],
+     "down"
+    ],
+    [
+     "Keel blade",
+     [
+      5,
+      -85,
+      -260
+     ],
+     "down"
+    ],
+    [
+     "Bow",
+     [
+      2,
+      -8,
+      -448
+     ],
+     "down"
+    ],
+    [
+     "Heavy turret,\naft",
+     [
+      20,
+      85,
+      306
+     ],
+     "up"
+    ],
+    [
+     "Comms mast",
+     [
+      0,
+      250,
+      216
+     ],
+     "up"
+    ],
+    [
+     "Bridge tower",
+     [
+      30,
+      140,
+      185
+     ],
+     "up"
+    ],
+    [
+     "Twin energy turrets\n4 each side",
+     [
+      105,
+      72,
+      -54
+     ],
+     "up"
+    ],
+    [
+     "Heavy turret,\nsuperfiring",
+     [
+      20,
+      98,
+      -220
+     ],
+     "up"
+    ],
+    [
+     "Heavy turret,\nbow",
+     [
+      20,
+      65,
+      -297
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Citadel",
+     [
+      20,
+      85,
+      20
+     ],
+     "down"
+    ],
+    [
+     "Missile cells (VLS)",
+     [
+      0,
+      58,
+      -144
+     ],
+     "down"
+    ],
+    [
+     "Sensor fins, 2",
+     [
+      48,
+      150,
+      235
+     ],
+     "down"
+    ],
+    [
+     "Armoured engine block",
+     [
+      60,
+      60,
+      450
+     ],
+     "down"
+    ],
+    [
+     "Missile batteries\n1 each side",
+     [
+      -45,
+      60,
+      -90
+     ],
+     "up"
+    ],
+    [
+     "Point defence\n10 mounts",
+     [
+      -80,
+      58,
+      342
+     ],
+     "up"
+    ]
+   ],
+   "bow": [
+    [
+     "Lit bridge band",
+     [
+      0,
+      135,
+      170
+     ],
+     "down"
+    ],
+    [
+     "Keel blade",
+     [
+      0,
+      -95,
+      -260
+     ],
+     "down"
+    ]
+   ]
+  },
+  "spec": [
+   [
+    "Length",
+    "900 m hull, 977 m with the engine nozzles"
+   ],
+   [
+    "Axes",
+    "bow along -Z, Y up, starboard +X. The origin is mid-hull on the centre line."
+   ],
+   [
+    "Weapons",
+    "3 heavy turrets, 8 twin turrets, 12 casemate guns, 2 torpedo banks, missile cells and batteries, 10 point-defence mounts"
+   ],
+   [
+    "Paint",
+    "grey green with yellow bands"
+   ],
+   [
+    "Model",
+    "SM_Yoav_HD.glb"
+   ]
+  ]
+ },
+ "benayahu": {
+  "title": "BENAYAHU",
+  "sub": "Frigate, Judean Navy, docked under Shilo's arm.",
+  "labels": {
+   "side": [
+    [
+     "Engines\n3 nozzles",
+     [
+      20,
+      0,
+      138
+     ],
+     "down"
+    ],
+    [
+     "Name and\nhull number",
+     [
+      33,
+      1,
+      84
+     ],
+     "down"
+    ],
+    [
+     "Casemate guns\n3 each side",
+     [
+      35,
+      -2,
+      24
+     ],
+     "down"
+    ],
+    [
+     "Keel blade",
+     [
+      2,
+      -28,
+      -70
+     ],
+     "down"
+    ],
+    [
+     "Bow",
+     [
+      1,
+      -3,
+      -118
+     ],
+     "down"
+    ],
+    [
+     "Comms mast",
+     [
+      0,
+      75,
+      53
+     ],
+     "up"
+    ],
+    [
+     "Bridge tower",
+     [
+      8,
+      43,
+      42
+     ],
+     "up"
+    ],
+    [
+     "Twin energy turrets\n2 each side",
+     [
+      30,
+      23,
+      12
+     ],
+     "up"
+    ],
+    [
+     "Heavy turret",
+     [
+      6,
+      24,
+      -67
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Missile cells (VLS)",
+     [
+      0,
+      18,
+      -38
+     ],
+     "down"
+    ],
+    [
+     "Point defence\n6 mounts",
+     [
+      26,
+      18,
+      91
+     ],
+     "down"
+    ],
+    [
+     "Missile batteries\n1 each side",
+     [
+      -14,
+      20,
+      -24
+     ],
+     "up"
+    ],
+    [
+     "Sensor fins, 2",
+     [
+      -12,
+      45,
+      62
+     ],
+     "up"
+    ]
+   ],
+   "bow": [
+    [
+     "Lit bridge band",
+     [
+      0,
+      43,
+      40
+     ],
+     "down"
+    ],
+    [
+     "Keel blade",
+     [
+      0,
+      -28,
+      -70
+     ],
+     "down"
+    ]
+   ]
+  },
+  "spec": [
+   [
+    "Length",
+    "240 m hull, 279 m from the heavy gun muzzles to the engine nozzles"
+   ],
+   [
+    "Axes",
+    "bow along -Z, Y up, starboard +X. The origin is mid-hull on the centre line."
+   ],
+   [
+    "Weapons",
+    "1 heavy turret, 4 twin turrets, 6 casemate guns, missile cells and batteries, 6 point-defence mounts"
+   ],
+   [
+    "Model",
+    "SM_Benayahu_HD.glb"
+   ]
+  ]
+ },
+ "zevach": {
+  "title": "ZEVACH",
+  "sub": "Midianite raider frigate.",
+  "labels": {
+   "side": [
+    [
+     "Engines\n3 nozzles, amber",
+     [
+      17,
+      0,
+      115
+     ],
+     "down"
+    ],
+    [
+     "Name and\nhull number",
+     [
+      28,
+      1,
+      70
+     ],
+     "down"
+    ],
+    [
+     "Casemate guns\n3 each side",
+     [
+      29,
+      -2,
+      20
+     ],
+     "down"
+    ],
+    [
+     "Keel blade",
+     [
+      2,
+      -23,
+      -58
+     ],
+     "down"
+    ],
+    [
+     "Bow",
+     [
+      1,
+      -3,
+      -98
+     ],
+     "down"
+    ],
+    [
+     "Comms mast",
+     [
+      0,
+      63,
+      44
+     ],
+     "up"
+    ],
+    [
+     "Bridge tower",
+     [
+      7,
+      36,
+      35
+     ],
+     "up"
+    ],
+    [
+     "Twin energy turrets\n2 each side",
+     [
+      25,
+      19,
+      10
+     ],
+     "up"
+    ],
+    [
+     "Heavy turret",
+     [
+      5,
+      20,
+      -56
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Missile cells (VLS)",
+     [
+      0,
+      15,
+      -32
+     ],
+     "down"
+    ],
+    [
+     "Point defence\n6 mounts",
+     [
+      22,
+      15,
+      76
+     ],
+     "down"
+    ],
+    [
+     "Missile batteries\n1 each side",
+     [
+      -12,
+      17,
+      -20
+     ],
+     "up"
+    ],
+    [
+     "Sensor fins, 2",
+     [
+      -10,
+      38,
+      52
+     ],
+     "up"
+    ]
+   ],
+   "bow": [
+    [
+     "Lit bridge band",
+     [
+      0,
+      36,
+      33
+     ],
+     "down"
+    ],
+    [
+     "Keel blade",
+     [
+      0,
+      -23,
+      -58
+     ],
+     "down"
+    ]
+   ]
+  },
+  "spec": [
+   [
+    "Length",
+    "200 m hull, 232 m from the heavy gun muzzles to the engine nozzles"
+   ],
+   [
+    "Axes",
+    "bow along -Z, Y up, starboard +X. The origin is mid-hull on the centre line."
+   ],
+   [
+    "Weapons",
+    "1 heavy turret, 4 twin turrets, 6 casemate guns, missile cells and batteries. Each gun mount can be shot away."
+   ],
+   [
+    "Paint",
+    "Midianite rust brown"
+   ],
+   [
+    "Model",
+    "SM_Zevach_HD.glb"
+   ]
+  ]
+ },
+ "gidon": {
+  "title": "GIDON 41",
+  "sub": "The player's fighter. Shape unchanged from the game.",
+  "labels": {
+   "side": [
+    [
+     "Engines\n3, in a triangle",
+     [
+      0.6,
+      0,
+      7.6
+     ],
+     "down"
+    ],
+    [
+     "Missiles",
+     [
+      3,
+      -0.9,
+      -1
+     ],
+     "down"
+    ],
+    [
+     "Weapon boom\nand gun",
+     [
+      3.4,
+      -0.5,
+      -3
+     ],
+     "down"
+    ],
+    [
+     "Nose",
+     [
+      0,
+      0,
+      -7.9
+     ],
+     "down"
+    ],
+    [
+     "Radiators, out",
+     [
+      2,
+      1.3,
+      5.5
+     ],
+     "up"
+    ],
+    [
+     "Pilot and canopy",
+     [
+      0,
+      1.3,
+      -1.8
+     ],
+     "up"
+    ],
+    [
+     "Nose turret",
+     [
+      0,
+      0.6,
+      -5.9
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Engine shroud",
+     [
+      0,
+      1.2,
+      6.8
+     ],
+     "down"
+    ],
+    [
+     "Name and number",
+     [
+      1.2,
+      0.8,
+      2
+     ],
+     "down"
+    ],
+    [
+     "Sensor hardpoints, 2",
+     [
+      1,
+      0.4,
+      -5
+     ],
+     "down"
+    ],
+    [
+     "Outer engine\nnacelle",
+     [
+      -1.7,
+      0.6,
+      1.5
+     ],
+     "up"
+    ],
+    [
+     "Gun boom,\nport",
+     [
+      -3.4,
+      -0.4,
+      -1.2
+     ],
+     "up"
+    ]
+   ],
+   "bow": [
+    [
+     "Navy emblem on\neach stub wing",
+     [
+      2.7,
+      -0.3,
+      0
+     ],
+     "down"
+    ]
+   ]
+  },
+  "spec": [
+   [
+    "Size",
+    "16.1 m long, 7.2 m across the booms"
+   ],
+   [
+    "Axes",
+    "nose along -Z, Y up, starboard +X"
+   ],
+   [
+    "Moving parts",
+    "nose turret, radiators (out and folded): separate files in the Unreal pack"
+   ],
+   [
+    "Model",
+    "SM_Gidon.glb in the Unreal pack, unchanged"
+   ]
+  ]
+ },
+ "orev": {
+  "title": "OREV",
+  "sub": "Midianite raider fighter.",
+  "labels": {
+   "side": [
+    [
+     "Engine\n1 nozzle, amber",
+     [
+      0.6,
+      0.1,
+      7.2
+     ],
+     "down"
+    ],
+    [
+     "Wing edge pod",
+     [
+      4.2,
+      0.1,
+      -1.6
+     ],
+     "down"
+    ],
+    [
+     "Guns, 2",
+     [
+      0.45,
+      -0.25,
+      -6
+     ],
+     "down"
+    ],
+    [
+     "Pilot and canopy\nblack helmet, red visor",
+     [
+      0,
+      1.1,
+      -2.3
+     ],
+     "up"
+    ],
+    [
+     "Spine",
+     [
+      0,
+      0.8,
+      2
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Forward-swept\nwing tip",
+     [
+      6.4,
+      0.2,
+      -5.5
+     ],
+     "down"
+    ],
+    [
+     "Edge pods, 2",
+     [
+      -4.2,
+      0.3,
+      -1.6
+     ],
+     "up"
+    ],
+    [
+     "Canopy",
+     [
+      0,
+      1.2,
+      -2.4
+     ],
+     "up"
+    ]
+   ],
+   "bow": []
+  },
+  "spec": [
+   [
+    "Size",
+    "14.4 m long, 13.4 m across the wings"
+   ],
+   [
+    "Axes",
+    "nose along -Z, Y up"
+   ],
+   [
+    "Paint",
+    "brown over dark rust, worn"
+   ],
+   [
+    "Model",
+    "SM_Orev_HD.glb"
+   ]
+  ]
+ },
+ "freighter": {
+  "title": "ZEVULUN FREIGHTER",
+  "sub": "Hauler of the Zevulun Line. Three work the ring and lane one.",
+  "labels": {
+   "side": [
+    [
+     "Engines\n3 nozzles, amber",
+     [
+      6,
+      0,
+      71
+     ],
+     "down"
+    ],
+    [
+     "Engine block",
+     [
+      11,
+      -3,
+      60
+     ],
+     "down"
+    ],
+    [
+     "Spine",
+     [
+      3.5,
+      -4.8,
+      20
+     ],
+     "down"
+    ],
+    [
+     "Name and\nnumber",
+     [
+      8,
+      2,
+      -52
+     ],
+     "down"
+    ],
+    [
+     "Radiator plates, 2",
+     [
+      12,
+      6,
+      58
+     ],
+     "up"
+    ],
+    [
+     "Cargo pods\nup to 5 abreast",
+     [
+      10,
+      9,
+      16
+     ],
+     "up"
+    ],
+    [
+     "Command module",
+     [
+      5,
+      10,
+      -60
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Pods raiders can strip\nupper rows, amidships",
+     [
+      7,
+      10,
+      4
+     ],
+     "down"
+    ],
+    [
+     "Bridge windows",
+     [
+      0,
+      4,
+      -66
+     ],
+     "down"
+    ],
+    [
+     "Pod rows, 7",
+     [
+      -7,
+      10,
+      36
+     ],
+     "up"
+    ]
+   ],
+   "bow": []
+  },
+  "spec": [
+   [
+    "Size",
+    "139 m long, 25 m wide"
+   ],
+   [
+    "Axes",
+    "bow along -Z, Y up, starboard +X"
+   ],
+   [
+    "Pods",
+    "6.6 x 6.6 x 12.4 m, red, yellow, blue and grey. Raiders take the six amidships one by one."
+   ],
+   [
+    "Model",
+    "SM_Zevulun_HD.glb. The other two haulers carry a different pod mix."
+   ]
+  ]
+ },
+ "shuttle": {
+  "title": "SHUTTLE",
+  "sub": "Civil crew shuttle. The medical and navy versions share this hull in other paint.",
+  "labels": {
+   "side": [
+    [
+     "Engine pod\n1 each side",
+     [
+      3.6,
+      0.2,
+      4
+     ],
+     "down"
+    ],
+    [
+     "Landing skids",
+     [
+      1.8,
+      -3,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Work lamp",
+     [
+      0,
+      -0.6,
+      -9
+     ],
+     "down"
+    ],
+    [
+     "Cabin",
+     [
+      2.3,
+      1.5,
+      1
+     ],
+     "up"
+    ],
+    [
+     "Windscreen",
+     [
+      1.5,
+      1.2,
+      -7.5
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Nozzle",
+     [
+      3,
+      0.8,
+      7
+     ],
+     "down"
+    ],
+    [
+     "Stripe\nrust, red or blue",
+     [
+      2.35,
+      0.3,
+      -2
+     ],
+     "down"
+    ]
+   ],
+   "bow": []
+  },
+  "spec": [
+   [
+    "Size",
+    "16.8 m long, 7.8 m wide"
+   ],
+   [
+    "Axes",
+    "nose along -Z, Y up"
+   ],
+   [
+    "Paint",
+    "civil grey and rust, medical white and red, navy with the blue stripe"
+   ],
+   [
+    "Model",
+    "SM_Shuttle_Civil_HD.glb"
+   ]
+  ]
+ },
+ "tug": {
+  "title": "YARD TUG",
+  "sub": "Works the freighter berths on Shilo's docking ring.",
+  "labels": {
+   "side": [
+    [
+     "Engines, 2",
+     [
+      2.6,
+      0,
+      8.8
+     ],
+     "down"
+    ],
+    [
+     "Hazard band",
+     [
+      3.6,
+      -2.2,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Push arms, 2",
+     [
+      3.7,
+      -1.6,
+      -7
+     ],
+     "down"
+    ],
+    [
+     "Arm pads",
+     [
+      4,
+      -1.6,
+      -12
+     ],
+     "down"
+    ],
+    [
+     "Engine block",
+     [
+      4.2,
+      1.5,
+      5
+     ],
+     "up"
+    ],
+    [
+     "Cab",
+     [
+      3.5,
+      2.5,
+      0
+     ],
+     "up"
+    ],
+    [
+     "Cab window",
+     [
+      2,
+      1.6,
+      -4.6
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Arm",
+     [
+      3.2,
+      -1,
+      -8
+     ],
+     "down"
+    ]
+   ],
+   "bow": []
+  },
+  "spec": [
+   [
+    "Size",
+    "22.2 m long, 9 m wide"
+   ],
+   [
+    "Axes",
+    "arms along -Z, Y up"
+   ],
+   [
+    "Model",
+    "SM_YardTug_HD.glb"
+   ]
+  ]
+ },
+ "salvagetug": {
+  "title": "SALVAGE TUG",
+  "sub": "Brings wreck cargo home to Shilo. A yard tug at 1.6 times the size with a cradle under it.",
+  "labels": {
+   "side": [
+    [
+     "Engines, 2",
+     [
+      4,
+      0,
+      14
+     ],
+     "down"
+    ],
+    [
+     "Salvage cradle",
+     [
+      5,
+      -7,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Push arms, 2",
+     [
+      5.8,
+      -2.6,
+      -11
+     ],
+     "down"
+    ],
+    [
+     "Cab",
+     [
+      5,
+      4,
+      0
+     ],
+     "up"
+    ],
+    [
+     "Cab window",
+     [
+      3,
+      2.6,
+      -7.4
+     ],
+     "up"
+    ]
+   ],
+   "top": [],
+   "bow": []
+  },
+  "spec": [
+   [
+    "Size",
+    "39 m long, 14.4 m wide"
+   ],
+   [
+    "Axes",
+    "arms along -Z, Y up"
+   ],
+   [
+    "Model",
+    "SM_SalvageTug_HD.glb"
+   ]
+  ]
+ },
+ "gilgal": {
+  "fwd": "-Z",
+  "title": "GILGAL",
+  "sub": "Range station, 340 km from Shilo. Range Control sits here.",
+  "names": {
+   "side": "Side, hangar mouth to the right",
+   "top": "From above, mouth to the right",
+   "bow": "From ahead, facing the hangar mouth"
+  },
+  "labels": {
+   "side": [
+    [
+     "Hub foot",
+     [
+      60,
+      -55,
+      140
+     ],
+     "down"
+    ],
+    [
+     "Radiator panel",
+     [
+      180,
+      10,
+      195
+     ],
+     "down"
+    ],
+    [
+     "Hangar",
+     [
+      43,
+      0,
+      10
+     ],
+     "down"
+    ],
+    [
+     "Door housing",
+     [
+      46,
+      5,
+      -90
+     ],
+     "down"
+    ],
+    [
+     "Range beacon mast",
+     [
+      0,
+      170,
+      140
+     ],
+     "up"
+    ],
+    [
+     "Radome",
+     [
+      20,
+      125,
+      135
+     ],
+     "up"
+    ],
+    [
+     "Range Control\nglazed ring",
+     [
+      47,
+      92,
+      130
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Hangar roof",
+     [
+      20,
+      17,
+      20
+     ],
+     "down"
+    ],
+    [
+     "Docking light arm",
+     [
+      130,
+      14,
+      140
+     ],
+     "down"
+    ],
+    [
+     "Radiator panels, 6",
+     [
+      -135,
+      11,
+      180
+     ],
+     "up"
+    ],
+    [
+     "Door",
+     [
+      0,
+      10,
+      -90
+     ],
+     "up"
+    ]
+   ],
+   "bow": [
+    [
+     "Hangar mouth\npad one inside",
+     [
+      15,
+      0,
+      -90
+     ],
+     "down"
+    ],
+    [
+     "Station sign",
+     [
+      0,
+      20,
+      -94
+     ],
+     "down"
+    ],
+    [
+     "Starboard arm,\ngreen light",
+     [
+      190,
+      10,
+      140
+     ],
+     "down"
+    ],
+    [
+     "Port arm,\nred light",
+     [
+      -190,
+      10,
+      140
+     ],
+     "down"
+    ]
+   ]
+  },
+  "spec": [
+   [
+    "Hangar inside",
+    "80 m wide, 28 m high, 180 m deep"
+   ],
+   [
+    "Pad one",
+    "0, -14, 0 on the hangar floor.\nThe player docks here."
+   ],
+   [
+    "Hub",
+    "45 m radius, 170 m tall"
+   ],
+   [
+    "Axes",
+    "mouth faces -Z, Y up"
+   ],
+   [
+    "Place",
+    "300,854, 2,000, 158,389 m from Shilo"
+   ],
+   [
+    "Separate parts",
+    "door and parked Gidons are files\nof their own in the Unreal pack"
+   ],
+   [
+    "Model",
+    "SM_Gilgal_HD.glb"
+   ]
+  ]
+ },
+ "setter": {
+  "fwd": "-Z",
+  "title": "RANGE SETTER",
+  "sub": "EW test range station, 320 km from Shilo.",
+  "names": {
+   "side": "Side",
+   "top": "From above",
+   "bow": "End view"
+  },
+  "labels": {
+   "side": [
+    [
+     "Hub, 150 m tall",
+     [
+      34,
+      -60,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Pad deck, 1 of 4",
+     [
+      270,
+      -4,
+      -270
+     ],
+     "down"
+    ],
+    [
+     "Radar dome",
+     [
+      10,
+      92,
+      0
+     ],
+     "up"
+    ],
+    [
+     "Radar mast",
+     [
+      0,
+      135,
+      0
+     ],
+     "up"
+    ],
+    [
+     "Drums, 2",
+     [
+      50,
+      35,
+      -30
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Arm",
+     [
+      0,
+      6,
+      -150
+     ],
+     "down"
+    ],
+    [
+     "Pad deck\n70 x 70 m",
+     [
+      270,
+      0,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Hub",
+     [
+      0,
+      60,
+      0
+     ],
+     "up"
+    ]
+   ],
+   "bow": []
+  },
+  "spec": [
+   [
+    "Size",
+    "612 m across the arms, 229 m high"
+   ],
+   [
+    "Place",
+    "283,157, 2,000, 149,072 m from Shilo"
+   ],
+   [
+    "Around it",
+    "4 batteries at 2.5 km, sensor buoys\nout to 21 km"
+   ],
+   [
+    "Model",
+    "SM_Range_Setter_HD.glb"
+   ]
+  ]
+ },
+ "platform": {
+  "title": "TEST PLATFORM",
+  "sub": "Uncrewed target craft of the EW test range.",
+  "labels": {
+   "side": [
+    [
+     "Engines, 2",
+     [
+      2.2,
+      0,
+      21.5
+     ],
+     "down"
+    ],
+    [
+     "Jammer pods, 2",
+     [
+      12,
+      -2.2,
+      3
+     ],
+     "down"
+    ],
+    [
+     "Nose radome",
+     [
+      0,
+      0,
+      -22
+     ],
+     "down"
+    ],
+    [
+     "Fin",
+     [
+      0.6,
+      7,
+      15
+     ],
+     "up"
+    ],
+    [
+     "Hull",
+     [
+      3,
+      3,
+      -6
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Pod wing",
+     [
+      14,
+      0.2,
+      4
+     ],
+     "down"
+    ]
+   ],
+   "bow": []
+  },
+  "spec": [
+   [
+    "Size",
+    "46.6 m long, 34 m across the wing"
+   ],
+   [
+    "Axes",
+    "nose along -Z, Y up"
+   ],
+   [
+    "Model",
+    "SM_Range_Platform_HD.glb"
+   ]
+  ]
+ },
+ "battery": {
+  "fwd": "-Z",
+  "title": "RANGE BATTERY",
+  "sub": "Defence battery. Four guard the range setter and eight guard Gilgal's area.",
+  "names": {
+   "side": "Side",
+   "top": "From above",
+   "bow": "End view"
+  },
+  "labels": {
+   "side": [
+    [
+     "Girder leg",
+     [
+      6,
+      -28,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Platform\n46 x 46 m",
+     [
+      23,
+      -2,
+      16
+     ],
+     "down"
+    ],
+    [
+     "Point defence, 2",
+     [
+      2,
+      9,
+      14
+     ],
+     "up"
+    ],
+    [
+     "Twin energy turret",
+     [
+      12,
+      9,
+      0
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Turret, facing aft",
+     [
+      12,
+      10,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Turret, facing forward",
+     [
+      -12,
+      10,
+      0
+     ],
+     "up"
+    ]
+   ],
+   "bow": []
+  },
+  "spec": [
+   [
+    "Weapons",
+    "2 twin energy turrets, 2 point-defence mounts"
+   ],
+   [
+    "Fires on",
+    "intruders only, never on exercise craft"
+   ],
+   [
+    "Model",
+    "SM_Range_Battery_HD.glb"
+   ]
+  ]
+ },
+ "mast": {
+  "title": "RANGE MAST",
+  "sub": "Instrumentation mast. Four track shots and hits over the tactical range.",
+  "kind": "tall",
+  "labels": {
+   "side": [
+    [
+     "Foot",
+     [
+      4,
+      0,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Tracking sensor,\namber",
+     [
+      0,
+      64,
+      0
+     ],
+     "up"
+    ],
+    [
+     "Relay dish",
+     [
+      0,
+      52,
+      -3
+     ],
+     "up"
+    ]
+   ],
+   "top": [
+    [
+     "Dish",
+     [
+      3,
+      52,
+      2
+     ],
+     "down"
+    ]
+   ]
+  },
+  "spec": [
+   [
+    "Height",
+    "70 m"
+   ],
+   [
+    "Lamp",
+    "blue, 68 m up"
+   ],
+   [
+    "Model",
+    "SM_Range_Mast.glb in the Unreal pack"
+   ]
+  ]
+ },
+ "radarbuoy": {
+  "title": "RADAR BUOY",
+  "sub": "Range buoy, pulsed or Doppler radar.",
+  "kind": "tall",
+  "labels": {
+   "side": [
+    [
+     "Float",
+     [
+      3,
+      -2,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Hazard band",
+     [
+      3.1,
+      3,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Radar dish",
+     [
+      0,
+      8,
+      -2
+     ],
+     "up"
+    ]
+   ],
+   "top": []
+  },
+  "spec": [
+   [
+    "Size",
+    "15.9 m high, 8.8 m across"
+   ],
+   [
+    "Lamp",
+    "red, 12 m up"
+   ],
+   [
+    "Model",
+    "SM_Range_Buoy_Radar.glb in the Unreal pack"
+   ]
+  ]
+ },
+ "irbuoy": {
+  "title": "IR BUOY",
+  "sub": "Range buoy with an infrared and optical sensor ball.",
+  "kind": "tall",
+  "labels": {
+   "side": [
+    [
+     "Float",
+     [
+      3,
+      -2,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Hazard band",
+     [
+      3.1,
+      3,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Sensor ball, amber",
+     [
+      0,
+      7.5,
+      0
+     ],
+     "up"
+    ]
+   ],
+   "top": []
+  },
+  "spec": [
+   [
+    "Size",
+    "14.2 m high, 6.2 m across"
+   ],
+   [
+    "Lamp",
+    "amber, 12 m up"
+   ],
+   [
+    "Model",
+    "SM_Range_Buoy_IR.glb in the Unreal pack"
+   ]
+  ]
+ },
+ "gate": {
+  "fwd": "-Z",
+  "title": "LANE GATE",
+  "sub": "Trade lane gate. Nine stand along lane one, from Shilo toward Yerushalayim.",
+  "names": {
+   "bow": "From ahead, along the lane",
+   "side": "Side",
+   "top": "From above"
+  },
+  "labels": {
+   "bow": [
+    [
+     "Lane opening\n290 m clear",
+     [
+      0,
+      0,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Hazard ring\ninside the modules",
+     [
+      102,
+      -103,
+      0
+     ],
+     "down"
+    ],
+    [
+     "Ring module, 1 of 12",
+     [
+      -159,
+      43,
+      -20
+     ],
+     "up"
+    ],
+    [
+     "Outer fin block",
+     [
+      94,
+      162,
+      -15
+     ],
+     "up"
+    ],
+    [
+     "Lamp, 1 of 12",
+     [
+      0,
+      195,
+      0
+     ],
+     "up"
+    ]
+   ],
+   "side": [
+    [
+     "Lane axis",
+     [
+      0,
+      0,
+      -20
+     ],
+     "down"
+    ]
+   ],
+   "top": []
+  },
+  "spec": [
+   [
+    "Size",
+    "420 m across, 48 m deep"
+   ],
+   [
+    "Ring",
+    "165 m radius to the module centres"
+   ],
+   [
+    "Axes",
+    "the lane runs along Z through the origin"
+   ],
+   [
+    "First gate",
+    "-600, -900, 1,800 m from Shilo"
+   ],
+   [
+    "Last gate",
+    "67,123, -26,735, -52,461"
+   ],
+   [
+    "Lane field",
+    "a lit disc effect, made in the engine"
+   ],
+   [
+    "Model",
+    "SM_LaneGate_HD.glb"
+   ]
+  ]
+ },
+ "mitzpe": {
+  "title": "MITZPE",
+  "sub": "Moon base with a mass driver, a mine and radio dishes.",
+  "kind": "plan",
+  "col": 270,
+  "labels": {
+   "top": [
+    [
+     "Radio dishes, 3",
+     [
+      -760,
+      70,
+      -260
+     ],
+     "up"
+    ],
+    [
+     "Main dome\nand 3 smaller",
+     [
+      0,
+      70,
+      -170
+     ],
+     "up"
+    ],
+    [
+     "Loading shed",
+     [
+      300,
+      30,
+      -215
+     ],
+     "up"
+    ],
+    [
+     "Mass driver\n1.6 km rail, 9 degree climb",
+     [
+      1000,
+      150,
+      -690
+     ],
+     "up"
+    ],
+    [
+     "Shuttle hangar",
+     [
+      -235,
+      40,
+      60
+     ],
+     "down"
+    ],
+    [
+     "Open-cast mine",
+     [
+      -200,
+      5,
+      900
+     ],
+     "down"
+    ],
+    [
+     "Refinery",
+     [
+      70,
+      50,
+      300
+     ],
+     "down"
+    ],
+    [
+     "Excavator",
+     [
+      150,
+      30,
+      860
+     ],
+     "down"
+    ],
+    [
+     "Pad three\nplayer lands here",
+     [
+      190,
+      8,
+      200
+     ],
+     "down"
+    ],
+    [
+     "Old hauler wreck",
+     [
+      830,
+      60,
+      420
+     ],
+     "down"
+    ]
+   ],
+   "side": [
+    [
+     "Dishes",
+     [
+      -930,
+      90,
+      -60
+     ],
+     "up"
+    ],
+    [
+     "Refinery stacks\n130 m",
+     [
+      100,
+      155,
+      285
+     ],
+     "up"
+    ],
+    [
+     "Comms mast\n176 m",
+     [
+      250,
+      165,
+      -110
+     ],
+     "up"
+    ],
+    [
+     "Coil rings, 14",
+     [
+      1112,
+      170,
+      -760
+     ],
+     "up"
+    ],
+    [
+     "Tank farm",
+     [
+      232,
+      28,
+      60
+     ],
+     "down"
+    ],
+    [
+     "Trestles",
+     [
+      1290,
+      80,
+      -880
+     ],
+     "down"
+    ],
+    [
+     "Wreck",
+     [
+      860,
+      -20,
+      420
+     ],
+     "down"
+    ]
+   ]
+  },
+  "spec": [
+   [
+    "Apron",
+    "330 m radius, perimeter road at 470 m"
+   ],
+   [
+    "Pads one, two",
+    "-120, 6, 0 and 120, 6, 0\nbase shuttles"
+   ],
+   [
+    "Pad three",
+    "190, 6.6, 200\nthe player's, with rearm service"
+   ],
+   [
+    "Tank farm",
+    "4 yellow tanks, 44 m tall"
+   ],
+   [
+    "Approach",
+    "6 pairs of green lights,\nz 510 to 1,410"
+   ],
+   [
+    "Defences",
+    "4 batteries round the base"
+   ],
+   [
+    "Rovers",
+    "3, a separate file in the pack"
+   ],
+   [
+    "Axes",
+    "Y is up from the moon's ground"
+   ],
+   [
+    "Model",
+    "SM_Mitzpe_HD.glb"
+   ]
+  ]
+ }
 }
