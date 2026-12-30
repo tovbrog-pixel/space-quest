@@ -16,13 +16,20 @@ def panels(rg, lo, hi):
         if (w > h * rg.uniform(0.8, 1.5) and w >= 2 * lo) or h < 2 * lo: c = int(x0 + w * rg.uniform(0.35, 0.65)); todo += [(x0, y0, c, y1), (c, y0, x1, y1)]
         else: c = int(y0 + h * rg.uniform(0.35, 0.65)); todo += [(x0, y0, x1, c), (x0, c, x1, y1)]
     return out
+def strakes(rg):
+    """aircraft skin: long runs whose seams go straight through, and frames that line up across them. Staggered rectangles are how masons lay stone (30 Dec 2026)"""
+    ys = [0, 330, 560, 1010, 1270, 1730, N]; frames = [0, 760, 1500, N]; out = []
+    for i, (a, b) in enumerate(zip(ys, ys[1:])):
+        xs = frames if i % 3 == 0 else [0, 1500, N] if i % 3 == 1 else [0, 760, N]
+        out += [(x0, a, x1, b) for x0, x1 in zip(xs, xs[1:])]
+    return out
 def ramp(d, w): return np.clip(d / w, 0, 1)
 def plates(seed=7):
-    rg = np.random.default_rng(seed); P = panels(rg, 250, 1000); H = np.zeros((N, N), 'f4'); tone = np.ones((N, N, 3), 'f4'); rough = np.zeros((N, N), 'f4'); seam = np.zeros((N, N), 'f4'); chip = np.zeros((N, N), 'f4'); drip = np.zeros((N, N), 'f4'); yy, xx = np.mgrid[0:N, 0:N].astype('f4'); riv = np.zeros((N, N), 'f4')
+    rg = np.random.default_rng(seed); P = strakes(rg); H = np.zeros((N, N), 'f4'); tone = np.ones((N, N, 3), 'f4'); rough = np.zeros((N, N), 'f4'); seam = np.zeros((N, N), 'f4'); chip = np.zeros((N, N), 'f4'); drip = np.zeros((N, N), 'f4'); yy, xx = np.mgrid[0:N, 0:N].astype('f4'); riv = np.zeros((N, N), 'f4')
     for x0, y0, x1, y1 in P:
         s = np.s_[y0:y1, x0:x1]; X, Y = xx[s], yy[s]; w, h = x1 - x0, y1 - y0; e = np.minimum(np.minimum(X - x0, x1 - 1 - X), np.minimum(Y - y0, y1 - 1 - Y)) + 0.5; H[s] = -3.2 * (1 - ramp(e - 0.6, 2.0)); seam[s] = np.exp(-e / 3.0)
         u, v = (X - x0) / w * 2 - 1, (Y - y0) / h * 2 - 1; H[s] += rg.uniform(-1, 1) * 3.0 * (1 - u ** 2) * (1 - v ** 2) + (u * rg.normal() * w + v * rg.normal() * h) * 0.0024   # each sheet buckles and leans a touch, so the sun slides over it
-        k = rg.normal(0, 0.012) if rg.random() < 0.93 else rg.uniform(-0.08, -0.04); tone[s] *= (1 + k) * (1 + np.array([1, 0, -1]) * rg.normal(0, 0.006)); rough[s] = rg.normal(0, 0.045)
+        k = rg.normal(0, 0.006) if rg.random() < 0.96 else rg.uniform(-0.03, -0.015); tone[s] *= (1 + k) * (1 + np.array([1, 0, -1]) * rg.normal(0, 0.006)); rough[s] = rg.normal(0, 0.045)
         if rg.random() < 0.7:   # rivets along the edge
             m, step = 9, rg.integers(17, 25); xs, ys = np.linspace(x0 + m, x1 - m, max(2, (w - 2 * m) // step)), np.linspace(y0 + m, y1 - m, max(2, (h - 2 * m) // step))
             for a, b in [(x, y) for x in xs for y in (y0 + m, y1 - m)] + [(x, y) for y in ys for x in (x0 + m, x1 - m)]: i, j = int(b), int(a); q = np.s_[i - 4:i + 5, j - 4:j + 5]; r = np.hypot(xx[q] - a, yy[q] - b); riv[q] = np.maximum(riv[q], np.sqrt(np.clip(1 - (r / 2.7) ** 2, 0, 1)))
@@ -41,12 +48,13 @@ def normal(H, k): gx, gy = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) * k, (np.roll(
 def make(D):
     from PIL import Image; os.makedirs(D, exist_ok=True); save = lambda n, a: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype('u1')).save(f'{D}/{n}.png')
     H, tone, rough, seam, grime, drip, chip, scr, riv, rg = plates(); fine = noise(rg, 1.0) * 0.5 + noise(rg, 2.5) * 0.5; smear = noise(rg, 18, 3.0); bare = np.clip(chip + scr * 0.7, 0, 1); n = normal(H + blur(rg.normal(size=(N, N)).astype('f4'), 1.2) * 0.12, 0.34); save('paint_normal', n * 0.5 + 0.5)
-    dirt = np.clip(0.62 * grime + 0.42 * drip, 0, 0.85); c = 0.955 * tone * (1 + 0.006 * fine)[..., None]; c = c * (1 - dirt[..., None] * np.array([0.52, 0.57, 0.62])); c = c * (1 - bare[..., None]) + bare[..., None] * np.array([0.80, 0.81, 0.83]); save('paint_colour', c)
+    dirt = np.clip(0.17 * grime + 0.06 * drip, 0, 0.7); c = 0.955 * tone * (1 + 0.006 * fine)[..., None]; c = c * (1 - dirt[..., None] * np.array([0.52, 0.57, 0.62])); c = c * (1 - bare[..., None]) + bare[..., None] * np.array([0.80, 0.81, 0.83]); save('paint_colour', c)
     r = np.clip(0.31 + rough + 0.035 * smear + 0.02 * fine + 0.32 * dirt, 0.24, 0.9) * (1 - bare) + bare * 0.30; m = 0.16 + 0.84 * bare - 0.08 * dirt; save('paint_orm', np.dstack([1 - 0.55 * seam ** 2, r, m]))
     r = np.clip(0.44 + 1.3 * rough + 0.05 * smear + 0.03 * fine + 0.30 * dirt, 0.26, 0.9) * (1 - bare) + bare * 0.27; m = np.clip(0.78 + 0.22 * bare - 0.45 * dirt, 0, 1); save('bare_orm', np.dstack([1 - 0.55 * seam ** 2, r, m]))
     rg = np.random.default_rng(3); P = panels(rg, 260, 900); H = np.zeros((N, N), 'f4'); t = np.ones((N, N), 'f4'); yy, xx = np.mgrid[0:N, 0:N].astype('f4')   # machined parts: long brushing, few joints
     for x0, y0, x1, y1 in P: s = np.s_[y0:y1, x0:x1]; e = np.minimum(np.minimum(xx[s] - x0, x1 - 1 - xx[s]), np.minimum(yy[s] - y0, y1 - 1 - yy[s])) + 0.5; H[s] = -4 * (1 - ramp(e - 1, 3)); t[s] = 1 + rg.normal(0, 0.05)
     br = blur(rg.normal(size=(N, N)).astype('f4'), (0.6, 40)); br /= br.std(); g = np.exp(H / 1.2) * 0; oil = np.clip(noise(rg, 45) - 0.8, 0, 1.2); save('fit_normal', normal(H + br * 0.10, 0.34) * 0.5 + 0.5); save('fit_colour', np.repeat((0.93 * t * (1 + 0.02 * br) * (1 - 0.30 * oil) * (1 + H * 0.10))[..., None], 3, 2)); save('fit_orm', np.dstack([1 + H * 0.12, np.clip(0.36 + 0.04 * br + 0.25 * oil, 0.2, 0.85), np.clip(0.92 - 0.35 * oil, 0, 1)]))
+PAINT, NAVY = (0.40, 0.425, 0.455), (0.060, 0.072, 0.092)   # cool white satin and blue-black, linear
 SETS = dict(plate_normal='paint_normal', plate_shade='paint_colour', plate_orm='paint_orm', hull_normal='fit_normal', hull_shade='fit_colour', hull_orm='fit_orm')
 def swap(D, src, dst):
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'concepts')); import gidon_paint as GP
@@ -63,6 +71,9 @@ def swap(D, src, dst):
         if k == 'plate_orm' and any(x in name for x in ('dark', 'worn', 'under', 'gun', 'steel')): t['index'] = bare
         if k == 'plate_orm' and (c.max() > 0.25 or name == 'fpa') and np.ptp(c) / c.max() < 0.42 and 'rust' not in name and 'yel' not in name: g = c.mean(); c = g + (c - g) * 0.2; c *= 1.35 if name == 'fpa' else 1.10   # clean ivory: the yellow cast is what made it sandstone
         if t['index'] == (bare if 'plate_orm' in at else -1): c = np.minimum(c * 1.45, 0.9)   # bare plating shows only what it mirrors, so it starts lighter
+        if name.endswith(('_hulla', '_hullb', '_hullc')): c = np.array(PAINT) * dict(a=1.0, b=0.985, c=1.012)[name[-1]]   # one paint: three greys side by side read as a castle wall (Tov, 30 Dec 2026)
+        if name.endswith(('_dark', '_darkb')): c = np.array(NAVY) * (0.96 if name[-1] == 'b' else 1)
+        if name.endswith('_hangar'): c = np.array([0.30, 0.335, 0.37])   # painted steel: plain mid grey walls read as poured concrete in Unreal (30 Dec 2026)
         if name.endswith('under'): c = np.array([0.125, 0.128, 0.13])   # the skin below the plates: nearly black joints read as mortar between bricks
         p['baseColorFactor'] = [*[float(x) for x in c], 1]
     GP.compact(j, B, dst); print(os.path.basename(dst), n, 'slots in new metal', os.path.getsize(dst) // 1000000, 'MB')

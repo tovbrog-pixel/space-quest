@@ -3,7 +3,7 @@ floors: pads, decks and lifts at the same height. lane: nothing new in the way o
 import sys, os, glob, re, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, 'concepts')]; import gidon_paint as GP, vrparts as VP
 from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
-HD, OUT, SHIP = sys.argv[1:4]; bad = 0
+HD, OUT, SHIP = sys.argv[1:4]; BASE = sys.argv[4] if len(sys.argv) > 4 else 'base'; bad = 0
 def soup(fs):
     T, N = [], []
     for f in fs:
@@ -23,4 +23,11 @@ if FLOOR:
 LANE = dict(Shilo=((-900, -175 - 6, 1360 - 8.5), (10, -175 + 6, 1360 + 8.5)), Yehoshua=((205, -6, -8.5), (1500, 6, 8.5))).get(SHIP)
 if LANE: inlane = lambda S: ((S.max(1) > np.array(LANE[0])) & (S.min(1) < np.array(LANE[1]))).all(1); tell(inlane(T).sum() <= inlane(H).sum(), 'lane out of the bay: parts in the box', int(inlane(T).sum()), 'here and', int(inlane(H).sum()), 'in the high-detail file', sorted(set(N[inlane(T)].tolist())))
 if SHIP == 'Shilo_Drum': z, r = T[..., 2], np.hypot(T[..., 0], T[..., 1]); q = ((z > -145) & (z < 225) & (r > 264)).any(1); tell(not q.any(), 'turning clear of the fixed band:', int(q.sum()), 'triangles reach into it')
+# masonry (window frames, 3 m square, and thin trim strips are left out of the count): small raised plates in rows, or neighbouring panels in different greys, read as a castle wall (Tov, 30 Dec 2026)
+import vrparts as VP; from scipy.spatial import cKDTree
+C = VP.SHIPS[SHIP]; L, lo, hi, n = VP.comps(T); own = np.bincount(L, cKDTree(np.load(f'{BASE}/{SHIP.replace("_Drum", "")}.npz')['T'].mean(1)).query(T.mean(1), distance_upper_bound=0.02)[0] < 0.02, len(n)) > 0.5 * n; stay = np.zeros(len(n), bool)
+for q in [C['bay']] * bool(C['bay']) + list(C['keep']) + ([C['room']] if C.get('room') else []): stay |= VP.box(lo, hi, q)
+wall = np.array([VP.PAINTED(x) or x.endswith(('_worn', '_wornD')) for x in N]); w = np.bincount(L, wall, len(n)) > 0.5 * n; blocks = int((np.isin(n, (2, 3, 8, 10)) & ~own & ~stay & w & ((np.sort(hi - lo, 1)[:, 1:] > np.array([2.5, 6.6]) * VP.UNIT.get(SHIP, 1.0)).all(1))).sum()); tell(blocks < 500, "masonry: small raised plates on the open hull (first version: Yehoshua 14,024, Shilo 71,028)", blocks)
+g = [np.mean(m['pbrMetallicRoughness']['baseColorFactor'][:3]) for m in GP.read(f'{OUT}/SM_VR_Materials.glb')[0]['materials'] if m['name'] in {f'{SHIP.replace("_Drum", "")}_hull{k}' for k in 'ABC'}]
+if g: tell(max(g) / min(g) < 1.05, 'masonry: hull greys differ by %.0f%%' % (100 * max(g) / min(g) - 100))
 sys.exit(bad > 0)
