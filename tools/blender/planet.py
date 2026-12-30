@@ -61,7 +61,7 @@ def aim(p, t, up=AX): d = b2(t - p); z = -d.normalized(); x = b2(up).cross(z).no
 def shoot(name, W, H, path): sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, 100; sc.render.filepath = path; t0 = time.time(); bpy.ops.render.render(write_still=True); print('rendered', name, f'{time.time() - t0:.0f} s', flush=True)
 if WHAT == 'sheet':   # flat views for the labelled sheet
     sc.render.film_transparent = True; cd.type = 'ORTHO'; moon.hide_render = True
-    n = (SUN * 0.8 + side * 0.6 + AX * 0.42).normalized(); cd.ortho_scale = 720; aim(n * 1500, Vector((0, 0, 0))); shoot('sheet planet', 3400, 1500, f'{OUT}/sheet_sys_planet.png')
+    n = SUN * 0.8 + side * 0.6; n = (n - AX * n.dot(AX)).normalized() * 0.906 + AX * 0.423; cd.ortho_scale = 720; aim(n * 1500, Vector((0, 0, 0))); shoot('sheet planet', 3400, 1500, f'{OUT}/sheet_sys_planet.png')
     moon.hide_render = False; ring.hide_render = True; [setattr(o, 'hide_render', True) for o in P]; m = (SUN * 0.75 + side * 0.66).normalized(); cd.ortho_scale = 126; aim(MOON + m * 400, MOON); shoot('sheet moon', 1000, 1000, f'{OUT}/sheet_sys_moon.png')
 else:
     for k, (p, t, fov) in SH.items():

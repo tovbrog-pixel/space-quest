@@ -14,12 +14,11 @@ def cam(n):   # the same frame as aim() in planet.py
     z = U(n); x = U(np.cross(AX, z)); return x, np.cross(z, x), z
 text(90, 66, 'YERUSHALAYIM, THE RINGS AND THE MOON', f=ft(104, 1)); text(94, 190, 'Rendered in Blender from the 8K surface maps of the Unreal pack. Positions are at time 0 of the orbit clock, build CL.', c=DIM, f=ft(46))
 h1 = lambda x, y, t: text(x, y, t.upper(), c=TEK, f=ft(38, 1))
-a = Image.open(f'{D}/sheet_sys_planet.png'); X, Y = 220, 330; im.paste(a, (X, Y), a); x, y, z = cam(SUN * 0.8 + side * 0.6 + AX * 0.42); s = 3400 / 720; pr = lambda p: np.array([X + 1700 + (np.array(p) @ x) * s, Y + 750 - (np.array(p) @ y) * s])
+_n = SUN * 0.8 + side * 0.6; a = Image.open(f'{D}/sheet_sys_planet.png'); X, Y = 220, 330; im.paste(a, (X, Y), a); x, y, z = cam(U(_n - AX * (_n @ AX)) * 0.906 + AX * 0.423); s = 3400 / 720; pr = lambda p: np.array([X + 1700 + (np.array(p) @ x) * s, Y + 750 - (np.array(p) @ y) * s])
 h1(90, 300, 'The planet and her rings'); e1 = x; e2 = U(np.cross(AX, x)); e2 = e2 if e2 @ z > 0 else -e2; ring = lambda r, th: pr((e1 * math.cos(math.radians(th)) + e2 * math.sin(math.radians(th))) * r)
 g.line([tuple(pr(AX * 122)), tuple(pr(AX * 152))], fill=AMB, width=5); tag(pr(AX * 152), 'Spin axis\none turn in 4.36 hours', pr(AX * 152) + [330, -10], 'lm')
-tag(pr(AX * 116 + z * 25), 'North polar ice', pr(AX * 116 + z * 25) + [-420, -90], 'rm')
-tag(ring(215, 118), 'Inner edge\n215 km from the centre', (1040, 1830), 'ma'); tag(ring(287.5, 102), 'Gap\n288 km', (1640, 1830), 'ma'); tag(ring(316.25, 84), 'Gap\n316 km', (2000, 1830), 'ma'); tag(ring(340, 62), 'Outer edge\n340 km', (2560, 1830), 'ma')
-tag(pr(-x * 95 + y * 40 + z * 60), 'Night side: city lights and highways', pr(-x * 95 + y * 40) + [-420, -250], 'rm') if False else None
+tag(pr(U(AX + z * 0.12 - x * 0.12) * 120), 'North polar ice', pr(AX * 120) + [-520, -60], 'rm')
+[tag(ring(r, th), t, (x_, 1830), 'ma') for r, th, t, x_ in ((215, 122, 'Inner edge\n215 km from the centre', 1080), (287.5, 105, 'Gap\n288 km', 1560), (316.25, 85, 'Gap\n316 km', 2050), (340, 65, 'Outer edge\n340 km', 2600))]
 def dim(p, q, t): g.line([p, q], fill=DIM, width=3); [g.line([(v[0], v[1] - 16), (v[0], v[1] + 16)], fill=DIM, width=3) for v in (p, q)]; f = ft(38, 1); w_ = g.textlength(t, font=f); c = (p[0] + q[0]) / 2; g.rectangle([c - w_ / 2 - 14, p[1] - 24, c + w_ / 2 + 14, p[1] + 24], fill=BG); text(c, p[1], t, 'mm', f=f)
 c0 = pr([0, 0, 0]); dim((c0[0] - 120 * s, 1990), (c0[0] + 120 * s, 1990), 'planet 240 km across'); dim((c0[0] - 340 * s, 2070), (c0[0] + 340 * s, 2070), 'rings 680 km across')
 # the moon
