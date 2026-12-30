@@ -164,7 +164,11 @@ def build(name):
             flat.append((r, P2, U)); continue
         if r['type'] == 'MeshBasicMaterial' and I is not None and r['n'] == 6: wins.append((X, I, P, col)); continue
         if I is not None and col is not None:
-            for i, cc in zip(I, col): raw.setdefault('emi_%.2g_%.2g_%.2g' % tuple(np.array(cc) * 2), []).append(xf(X @ i).reshape(-1, 3, 3))
+            for i, cc in zip(I, col):
+                q_ = xf(X @ i)
+                if name == 'yehoshua' and q_[:, 1].max() < -21.8 and q_[:, 1].min() > -22.6 and np.hypot(q_[:, 0], q_[:, 2] + 216).max() < 18:   # the pad's lit markers: strips set flush in the deck, inside its rim
+                    f_ = np.minimum(1, 16.6 / np.hypot(q_[:, 0], q_[:, 2] + 216)); q_ = np.c_[q_[:, 0] * f_, np.minimum(q_[:, 1], -22.15), (q_[:, 2] + 216) * f_ - 216]; cc = np.array(cc) * 0.45
+                raw.setdefault('emi_%.2g_%.2g_%.2g' % tuple(np.array(cc) * 2), []).append(q_.reshape(-1, 3, 3))
             continue
         T = (np.vstack([xf(X @ i) for i in I]) if I is not None else xf(X)).reshape(-1, 3, 3); key = 'hullA' if r['mat'] == 'stn' and not livs else PAINTS.get(r['mat']) or NAMES.get(r['mat'])
         if key is None and r['type'] == 'MeshStandardMaterial' and not r.get('hull'): key = 'col_%.3g_%.3g_%.3g' % tuple(r['col'])
@@ -194,8 +198,6 @@ def build(name):
         solids.append(T)
         if name in PADS:   # people and wheels stand on the landing pads: hull plates up to a metre thick stay off them
             (x0_, x1_), (y0_, y1_), (z0_, z1_) = PADS[name]; on_ = ((T[..., 0] > x0_) & (T[..., 0] < x1_) & (T[..., 1] > y0_) & (T[..., 1] < y1_) & (T[..., 2] > z0_) & (T[..., 2] < z1_)).all(1)
-            if name == 'yehoshua' and key.startswith('emi_') and on_.any() and T[on_][..., 1].max() < -21.8:   # the pad's lit markers: strips set flush in the deck, inside its rim
-                q_ = T[on_]; r_ = np.hypot(q_[..., 0], q_[..., 2] + 216); f_ = np.minimum(1, 16.7 / np.maximum(r_, 1e-6)); q_ = np.stack([q_[..., 0] * f_, np.minimum(q_[..., 1], -22.15), (q_[..., 2] + 216) * f_ - 216], -1); T = T.copy(); T[on_] = q_; solids[-1] = T
             if on_.any(): raw.setdefault(key, []).append(T[on_]); T = T[~on_]; N = N[np.repeat(~on_, 3)]
         if (key in ('hullA', 'dark', 'hullC') or key in FP) and I is None and r['n'] > 60 and c['minA'] < 1e6: plated.append((key, T, (N @ np.linalg.inv(X[:3, :3])).reshape(-1, 3, 3)))
         else: raw.setdefault(key, []).append(T)
