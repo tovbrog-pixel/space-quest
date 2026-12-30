@@ -1,5 +1,5 @@
 """python3 sheet.py <out dir> <ship> [samples]   three measured views with every part named, for the handover pack. Labels live in sheets.json, in the ship's own game coordinates."""
-import sys, os, json, math
+import sys, os, json, math, time
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT, SHIP = os.path.abspath(sys.argv[1]), sys.argv[2]; SPP = int(sys.argv[3]) if len(sys.argv) > 3 else 24; D = json.load(open(f'{HERE}/sheets.json'))[SHIP]
@@ -11,19 +11,26 @@ def render():
     bpy.ops.wm.open_mainfile(filepath=f'{OUT}/{SHIP}.blend'); sc = bpy.context.scene; r = next(o for o in bpy.data.objects if o.name == D['root']); inv = r.matrix_world.inverted()
     for o in bpy.data.objects:
         if o.parent is None: o.matrix_world = inv @ o.matrix_world
+    [setattr(n, 'samples', 1) for m in bpy.data.materials if m.use_nodes for n in m.node_tree.nodes if n.type == 'AMBIENT_OCCLUSION']   # one ray is enough: many passes and the denoiser smooth it
     bpy.context.view_layer.update(); P = [np.array(r.matrix_world.inverted() @ o.matrix_world @ Vector(c)) for o in r.children if o.type == 'MESH' and 'lamp' not in o.name for c in o.bound_box]; lo, hi = np.min(P, 0), np.max(P, 0); json.dump({'size': (hi - lo).tolist(), 'lo': lo.tolist(), 'hi': hi.tolist()}, open(f'{OUT}/{SHIP}.size.json', 'w')); print('size', hi - lo)
-    sc.render.engine = 'CYCLES'; c = sc.cycles; c.samples = SPP; c.use_adaptive_sampling = True; c.adaptive_threshold = 0.05; c.use_denoising = True; c.max_bounces = 3; sc.render.film_transparent = True; w = bpy.data.worlds.new('Studio'); sc.world = w; w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (0.62, 0.68, 0.76, 1); bg.inputs[1].default_value = 0.75
+    sc.render.engine = 'CYCLES'; c = sc.cycles; c.samples = SPP; c.use_adaptive_sampling = True; c.adaptive_threshold = 0.05; c.use_denoising = True; c.max_bounces = 2; sc.render.film_transparent = True; w = bpy.data.worlds.new('Studio'); sc.world = w; w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (0.62, 0.68, 0.76, 1); bg.inputs[1].default_value = 0.75
     sun = bpy.data.lights.new('Key', 'SUN'); sun.energy = 3.4; sun.angle = 0.05; so = bpy.data.objects.new('Key', sun); sc.collection.objects.link(so); so.rotation_mode = 'QUATERNION'; cd = bpy.data.cameras.new('Sheet'); cd.type = 'ORTHO'; cd.clip_end = 1e5; co = bpy.data.objects.new('Sheet', cd); sc.collection.objects.link(co); sc.camera = co
     sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = 0.3; f = sc.render.image_settings; f.file_format = 'PNG'; f.color_mode = 'RGBA'
     for v in D['views']:
-        d, rt, up = frame(v); s = v['w'] / v['px']; h = round(v['h'] / s); co.matrix_world = Matrix([[*(rt[i], up[i], -d[i]), 0] for i in range(3)] + [[0, 0, 0, 1]]); co.location = b2(v['at']) - d * 8000; cd.ortho_scale = max(v['w'], v['h']); cd.sensor_fit = 'AUTO'; sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = v['px'], h, 100
-        so.rotation_quaternion = Vector(-d * 1.0 + up * 0.9 - rt * 0.7).to_track_quat('Z', 'Y'); sc.render.filepath = f'{OUT}/sheet_{SHIP}_{v["id"]}.png'; bpy.ops.render.render(write_still=True); print('view', v['id'], flush=True)
+        d, rt, up = frame(v); s = v['w'] / v['px']; h = round(v['h'] / s); co.matrix_world = Matrix([[*(rt[i], up[i], -d[i]), 0] for i in range(3)] + [[0, 0, 0, 1]]); co.location = b2(v['at']) - d * D.get('back', 8000); cd.ortho_scale = max(v['w'], v['h']); cd.sensor_fit = 'AUTO'; sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = v['px'], h, 100
+        so.rotation_quaternion = Vector(-d * 1.0 + up * 0.9 - rt * 0.7).to_track_quat('Z', 'Y'); sc.render.filepath = f'{OUT}/sheet_{SHIP}_{v["id"]}.png'; t0 = time.time(); bpy.ops.render.render(write_still=True); print('view', v['id'], f'{time.time() - t0:.0f} s', flush=True)
 F = lambda n, b=False: ImageFont.truetype(f'/usr/share/fonts/truetype/liberation/LiberationSans-{"Bold" if b else "Regular"}.ttf', n)
 def draw():
     W, H = D['page']; im = Image.new('RGB', (W, H), (17, 23, 31)); g = ImageDraw.Draw(im); INK, DIM, TEK = (232, 236, 240), (150, 163, 176), (94, 158, 232); boxes = []
     g.text((90, 66), D['title'], font=F(104, True), fill=INK); g.text((94, 190), D['sub'], font=F(46), fill=DIM); size = json.load(open(f'{OUT}/{SHIP}.size.json'))['size']
     for v in D['views']:
         a = Image.open(f'{OUT}/sheet_{SHIP}_{v["id"]}.png'); X, Y = v['xy']; im.paste(a, (X, Y), a); s = v['px'] / v['w']; d, rt, up = frame(v); at = b2(v['at']); pr = lambda p: (X + v['px'] / 2 + (b2(p) - at) @ rt * s, Y + a.height / 2 - (b2(p) - at) @ up * s)
+        if os.environ.get('GRID'):   # working aid: game coordinates over the view
+            import math as M_; st = 10 ** M_.floor(M_.log10(v['w'] / 4)); st *= 5 if v['w'] / st > 40 else 2 if v['w'] / st > 16 else 1; gx = np.array(v['at'], float); R_ = np.cross(np.array(v['dir'], float), np.array(v['up'], float)); U_ = np.array(v['up'], float)
+            for ax_, nm in ((R_, 'v'), (U_, 'h')):
+                k_ = int(np.abs(ax_).argmax()); half = (v['w'] if nm == 'v' else v['h']) / 2
+                for q_ in range(M_.ceil((gx[k_] - half) / st), M_.floor((gx[k_] + half) / st) + 1):
+                    p_ = gx.copy(); p_[k_] = q_ * st; e_, f_ = p_ + (U_ * v['h'] / 2 if nm == 'v' else -R_ * v['w'] / 2), p_ - (U_ * v['h'] / 2 if nm == 'v' else -R_ * v['w'] / 2); g.line([tuple(pr(e_)), tuple(pr(f_))], fill=(150, 90, 40), width=2); g.text(tuple(pr(e_)), f'{"xyz"[k_]}{q_ * st:g}', font=F(32), fill=(255, 190, 90))
         g.text((X, Y + v.get('ty', -20)), v['name'].upper(), font=F(38, True), fill=TEK)
         for side in ('up', 'down'):
             L = sorted([(pr(l[1]), l[0]) for l in v['labels'] if l[2] == side]); n = len(L)

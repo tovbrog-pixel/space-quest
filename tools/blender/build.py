@@ -17,6 +17,8 @@ CFG = {'yehoshua': dict(ax=0, rows=(9, 21), widths=(14, 54), k=1.0, seed=1801, m
        'battery': dict(ax=0, rows=(1.6, 4), widths=(3, 9), k=0.24, seed=12, minA=8, minW=1.6, dens=0.8, lamps=6, tex=9),
        'mast': dict(ax=0, rows=(1, 2), widths=(1, 3), k=0.1, seed=13, minA=9e9, minW=9, dens=0, lamps=0, tex=5), 'radarbuoy': dict(ax=0, rows=(1, 2), widths=(1, 3), k=0.1, seed=14, minA=9e9, minW=9, dens=0, lamps=0, tex=5)}
 CFG.update({n_: dict(ax=0, rows=(3.5, 9), widths=(6, 24), k=0.4, seed=q_, minA=30, minW=4, dens=d_, lamps=0, tex=45, up=10.0) for n_, q_, d_ in (('orev', 31, 0.35), ('shuttle', 32, 0.8), ('tug', 33, 0.8))})
+CFG['zevach'] = dict(CFG['benayahu'], seed=707); CFG['setter'] = dict(CFG['gilgal'], seed=512, lamps=30); CFG['platform'] = dict(CFG['freighter'], seed=88, rows=(1, 2.4), widths=(2, 6), k=0.14, minA=3, minW=0.9, lamps=6)
+CFG['irbuoy'] = dict(CFG['radarbuoy']); CFG['salvagetug'] = dict(CFG['tug'], seed=34)
 UP = 1.0
 for n_ in ('gidon',): CFG[n_] = dict(ax=0, rows=(0.5, 1), widths=(1, 2), k=0.06, seed=9, minA=9e9, minW=9, dens=0, lamps=0, tex=4.5)
 B2 = lambda V: np.c_[V[:, 0], -V[:, 2], V[:, 1]]   # game axes to Blender's
@@ -54,7 +56,7 @@ def metal_paint(name, col, metal=0.35, rough=1.0, ao=True, tset='plate', jitter=
     st = N.new('ShaderNodeMapRange'); st.inputs['From Min'].default_value = 0.42; st.inputs['From Max'].default_value = 0.72; st.inputs['To Min'].default_value = 1.0; st.inputs['To Max'].default_value = 0.74; L.new(no.outputs[0], st.inputs['Value'])
     s2 = N.new('ShaderNodeVectorMath'); s2.operation = 'SCALE'; L.new(mul.outputs[0], s2.inputs[0]); last = st.outputs[0]
     if ao:   # dirt gathers where plates and fittings meet
-        o = N.new('ShaderNodeAmbientOcclusion'); o.samples = 3; o.inputs['Distance'].default_value = aodist or (0.6 if SHIP in ('gidon', 'orev', 'shuttle', 'tug') else 2.5 if SHIP in ('freighter', 'battery') else 5.0); p = N.new('ShaderNodeMath'); p.operation = 'POWER'; p.inputs[1].default_value = 1.1; L.new(o.outputs['AO'], p.inputs[0]); q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; L.new(p.outputs[0], q.inputs[0]); L.new(last, q.inputs[1]); last = q.outputs[0]
+        o = N.new('ShaderNodeAmbientOcclusion'); o.samples = 3; o.inputs['Distance'].default_value = aodist or (0.6 if SHIP in ('gidon', 'orev', 'shuttle', 'tug', 'salvagetug') else 2.5 if SHIP in ('freighter', 'battery', 'platform') else 5.0); p = N.new('ShaderNodeMath'); p.operation = 'POWER'; p.inputs[1].default_value = 1.1; L.new(o.outputs['AO'], p.inputs[0]); q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; L.new(p.outputs[0], q.inputs[0]); L.new(last, q.inputs[1]); last = q.outputs[0]
     L.new(last, s2.inputs['Scale']); L.new(s2.outputs[0], bs.inputs['Base Color'])
     sep = N.new('ShaderNodeSeparateColor'); L.new(orm.outputs[0], sep.inputs[0]); rr = N.new('ShaderNodeMath'); rr.operation = 'MULTIPLY'; rr.inputs[1].default_value = rough; L.new(sep.outputs[1], rr.inputs[0]); L.new(rr.outputs[0], bs.inputs['Roughness'])
     bs.inputs['Metallic'].default_value = metal; nm = N.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 0.55; L.new(nr.outputs[0], nm.inputs['Color']); L.new(nm.outputs[0], bs.inputs['Normal']); return m
@@ -129,11 +131,26 @@ def weld(T):
 NAMES = {'stn': 'hullC', 'stnDark': 'dark', 'capHull': 'hullA', 'capDark': 'dark', 'gunDark': 'dark', 'capTek': 'trim', 'hangar': 'hangar', 'stnRust': 'rust', 'gun': 'gun', 'tek': 'tek', 'steel': 'steel', 'coil': 'copper', 'nozzle': 'nozzle', 'black': 'black', 'bore': 'bore', 'red': 'red', 'ord': 'ord', 'suit': 'suit', 'eva': 'suit', 'glass': 'glass', 'radiator': 'emi_0.35_0.05_0.01',
          'lensB': 'emi_2_5.5_9', 'lensA': 'emi_9_4_1', 'stowLamp': 'emi_12_9.5_5.5', 'frtRed': 'red', 'frtYel': 'rust', 'frtBlu': 'tek'}
 PAINTS = {'frt': 'fpA', 'frtRed': 'fpRed', 'frtYel': 'fpYel', 'frtBlu': 'fpBlu', 'orev': 'fpOrev', 'orevDark': 'fpOrevD', 'shWhite': 'fpWhite', 'shRed': 'red'}; FP = {'fpA': (0.235, 0.212, 0.175), 'fpRed': (0.27, 0.06, 0.037), 'fpYel': (0.39, 0.235, 0.042), 'fpBlu': (0.069, 0.144, 0.246), 'fpOrev': (0.105, 0.08, 0.065), 'fpOrevD': (0.061, 0.042, 0.031), 'fpWhite': (0.6, 0.6, 0.58)}
+# game-ready files keep moving parts apart: PART=drum is Shilo's spinning drum, PART=body everything else; parked craft, lifts and rovers have files of their own
+PART = os.environ.get('PART', '')
+def part_of(name, j, r):
+    if name not in ('shilo', 'gilgal', 'mitzpe'): return 'body'
+    P = K.arr(j, r, 'P', 3); X = np.array(r['m']).reshape(4, 4).T
+    if r.get('inst'): I = K.arr(j, r, 'I', 16, r['inst']).reshape(-1, 4, 4).transpose(0, 2, 1); P = np.vstack([P @ (X @ a)[:3, :3].T + (X @ a)[:3, 3] for a in I])
+    else: P = P @ X[:3, :3].T + X[:3, 3]
+    lo, hi = P.min(0), P.max(0); d = hi - lo; top = len(r['path']) < 2
+    if name == 'shilo':
+        if not top and d[0] > 700 and lo[0] > -520 and hi[0] < 520: return 'drum'
+        if not top and lo[1] > -192 and hi[1] < -185 and max(d) < 22 and lo[0] > 1250 and hi[0] < 1470: return 'craft'
+        return 'body'
+    if name == 'gilgal': return 'craft' if not top else 'body'
+    return 'craft' if not top and max(np.abs(lo).max(), np.abs(hi).max()) < 13 else 'body'
 def build(name):
     global UP; c = CFG[name]; UP = c.get('up', 1.0); j = K.load(SRC, name); LS = [r for r in j['list'] if r['vis'] and not r['add'] and r['type'] != 'ShaderMaterial']; livs = [r for r in LS if r.get('hull') and r['hull']['liv']]; lh = livs[0]['hull'] if livs else {'paint': [0.301, 0.327, 0.356]}; liv = lh.get('liv'); LIV = liv or dict(paint2=[0.22, 0.27, 0.32], trim=[0.042, 0.159, 0.456])
     darks = [r for r in LS if r.get('hull') and r['mat'] is None and not r['hull']['liv']]; trims = [r for r in darks if r['hull']['paint'][2] > 0.3]; darks = [r for r in darks if r not in trims]
     pal = dict(name=name.capitalize(), hull=lh['paint'], hull2=LIV['paint2'], trim=LIV['trim'], dark=darks[0]['hull']['paint'] if darks else [0.069, 0.08, 0.093]); root = bpy.data.objects.new(name.capitalize(), None); scn.collection.objects.link(root)
     M = np.array(j['world']).reshape(4, 4).T; C3 = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]]); root.matrix_world = Matrix((C3 @ M @ np.linalg.inv(C3)).tolist())
+    if PART: LS = [r for r in LS if part_of(name, j, r) == PART]
     acc = K.Acc(); raw = {}; plated = []; wins = []; flat = []; solids = []
     for r in LS:
         P, N, U = K.arr(j, r, 'P', 3), K.arr(j, r, 'N', 3), K.arr(j, r, 'U', 2); X = np.diag([UP, UP, UP, 1.0]) @ np.array(r['m']).reshape(4, 4).T; I = K.arr(j, r, 'I', 16, r['inst']).reshape(-1, 4, 4).transpose(0, 2, 1) if r.get('inst') else None; col = K.arr(j, r, 'C', 3, r['inst']) if r.get('C') is not None else None
@@ -159,6 +176,8 @@ def build(name):
             for b in range(25): z = c0[2] + b * (c1[2] - c0[2]) / 24; box(c0[1], c1[1], z - (0.9 if b % 4 == 0 else 0.35), z + (0.9 if b % 4 == 0 else 0.35), 2.6 if b % 4 == 0 else 1.6)
             for a in range(4): y = c0[1] + a * (c1[1] - c0[1]) / 3; box(y - 0.8, y + 0.8, c0[2], c1[2], 2.2)
             continue
+        if name == 'orev' and r['mat'] == 'orevDark':   # the game strews 14 loose boxes at random on each start and some miss the wing: the plating stands in for them
+            ys = T[..., 1] / UP; loose = (ys.min(1) > 0.245) & (ys.max(1) < 0.355) & (np.abs(T[..., 0] / UP).max(1) > 0.01); T = T[~loose]; N = N[np.repeat(~loose, 3)]
         solids.append(T)
         if (key in ('hullA', 'dark', 'hullC') or key in FP) and I is None and r['n'] > 60 and c['minA'] < 1e6: plated.append((key, T, (N @ np.linalg.inv(X[:3, :3])).reshape(-1, 3, 3)))
         else: raw.setdefault(key, []).append(T)
@@ -233,7 +252,9 @@ def build(name):
         return ob
     for x, y, z, sz, r_, g_, b_, op in j['lamps']:
         if op < 0.04 or sz > 100: continue
-        p = np.array([x, y, z]) * UP; rad = sz * 0.03 * UP if name in ('gidon', 'orev', 'shuttle', 'tug', 'radarbuoy') else min(1.5, max(0.25, sz * 0.032)) * (0.8 if name != 'benayahu' else 0.4); e = 16 * min(1, op); V, S, L = K.gdome((0, 0, 0), rad, 10, 4); f = (V, S, L); V2 = V * [1, 1, -1]
+        if name in ('gidon', 'orev', 'shuttle', 'tug', 'salvagetug', 'freighter', 'platform') and z * UP > A[:, 2].max() - 0.2 * UP: continue   # engine glows hang behind the nozzles in the game; an engine makes its own
+        if PART == 'drum' or (PART and name == 'shilo' and abs(z) > 520): continue   # the drum's own windows light it; approach lights hang free in space
+        p = np.array([x, y, z]) * UP; rad = sz * 0.03 * UP if name in ('gidon', 'orev', 'shuttle', 'tug', 'salvagetug', 'radarbuoy', 'irbuoy') else min(1.5, max(0.25, sz * 0.032)) * (0.8 if name != 'benayahu' else 0.4); e = 16 * min(1, op); V, S, L = K.gdome((0, 0, 0), rad, 10, 4); f = (V, S, L); V2 = V * [1, 1, -1]
         key = 'emi_%.2g_%.2g_%.2g' % (r_ * e + 0.2, g_ * e + 0.2, b_ * e + 0.2); la.add(key, V + p, S, L); la.add(key, V2[:, [1, 0, 2]] + p, S, L)
         if 40 <= sz <= 95 and r_ > b_ and g_ > 0.5: light('POINT', p, 60000 * (sz / 70) ** 2, (1.0, 0.86, 0.66), 1.5); npt += 1
     for (key, sm), (V, S, L) in la.merged().items(): make(f'{pal["name"]}_lamp_{key}', V, S, L, mat(key, pal), root)
@@ -245,7 +266,9 @@ def build(name):
     if name == 'shilo':   # the fighter bay is lit from its roof
         for x_ in (-88, -44, 0, 44, 88): light('AREA', (1360 + x_, -100, 20), 60000, (1.0, 0.94, 0.84), 0, (0, -1, 0), shape='RECTANGLE', size=10, size_y=150); npt += 1
     say(name, 'done:', npt, 'lights'); return root
-roots = [build(SHIP)] if SHIP != 'shilo' else [build('shilo')] + ([build('benayahu')] if SHIP == 'shilo' else [])
+roots = [build(SHIP)] if SHIP != 'shilo' else [build('shilo')] + ([build('benayahu')] if not PART else [])
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in scn.objects if o.type == 'MESH'); say('triangles', tris, 'objects', len(scn.objects))
 json.dump({'triangles': tris}, open(f'{OUT}/{SHIP}.stats.json', 'w'))
-bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{SHIP}.blend', compress=True); say('saved')
+if PART:
+    import export_model; export_model.write(roots[0], sys.argv[4])
+else: bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{SHIP}.blend', compress=True); say('saved')
