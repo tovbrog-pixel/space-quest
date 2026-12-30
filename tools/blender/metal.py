@@ -54,7 +54,7 @@ def make(D):
     rg = np.random.default_rng(3); P = panels(rg, 260, 900); H = np.zeros((N, N), 'f4'); t = np.ones((N, N), 'f4'); yy, xx = np.mgrid[0:N, 0:N].astype('f4')   # machined parts: long brushing, few joints
     for x0, y0, x1, y1 in P: s = np.s_[y0:y1, x0:x1]; e = np.minimum(np.minimum(xx[s] - x0, x1 - 1 - xx[s]), np.minimum(yy[s] - y0, y1 - 1 - yy[s])) + 0.5; H[s] = -4 * (1 - ramp(e - 1, 3)); t[s] = 1 + rg.normal(0, 0.05)
     br = blur(rg.normal(size=(N, N)).astype('f4'), (0.6, 40)); br /= br.std(); g = np.exp(H / 1.2) * 0; oil = np.clip(noise(rg, 45) - 0.8, 0, 1.2); save('fit_normal', normal(H + br * 0.10, 0.34) * 0.5 + 0.5); save('fit_colour', np.repeat((0.93 * t * (1 + 0.02 * br) * (1 - 0.30 * oil) * (1 + H * 0.10))[..., None], 3, 2)); save('fit_orm', np.dstack([1 + H * 0.12, np.clip(0.36 + 0.04 * br + 0.25 * oil, 0.2, 0.85), np.clip(0.92 - 0.35 * oil, 0, 1)]))
-PAINT, NAVY = (0.40, 0.425, 0.455), (0.060, 0.072, 0.092)   # cool white satin and blue-black, linear
+PAINT, NAVY = (0.52, 0.55, 0.605), (0.060, 0.072, 0.092)   # white satin and blue-black, linear. Set from Unreal: 0.40, 0.425, 0.455 came out beige there (30 Dec 2026)
 SETS = dict(plate_normal='paint_normal', plate_shade='paint_colour', plate_orm='paint_orm', hull_normal='fit_normal', hull_shade='fit_colour', hull_orm='fit_orm')
 def swap(D, src, dst):
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'concepts')); import gidon_paint as GP

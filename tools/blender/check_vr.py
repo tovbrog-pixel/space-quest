@@ -30,4 +30,6 @@ for q in [C['bay']] * bool(C['bay']) + list(C['keep']) + ([C['room']] if C.get('
 wall = np.array([VP.PAINTED(x) or x.endswith(('_worn', '_wornD')) for x in N]); w = np.bincount(L, wall, len(n)) > 0.5 * n; blocks = int((np.isin(n, (2, 3, 8, 10)) & ~own & ~stay & w & ((np.sort(hi - lo, 1)[:, 1:] > np.array([2.5, 6.6]) * VP.UNIT.get(SHIP, 1.0)).all(1))).sum()); tell(blocks < 500, "masonry: small raised plates on the open hull (first version: Yehoshua 14,024, Shilo 71,028)", blocks)
 g = [np.mean(m['pbrMetallicRoughness']['baseColorFactor'][:3]) for m in GP.read(f'{OUT}/SM_VR_Materials.glb')[0]['materials'] if m['name'] in {f'{SHIP.replace("_Drum", "")}_hull{k}' for k in 'ABC'}]
 if g: tell(max(g) / min(g) < 1.05, 'masonry: hull greys differ by %.0f%%' % (100 * max(g) / min(g) - 100))
+P = [m['pbrMetallicRoughness']['baseColorFactor'][:3] for m in GP.read(f'{OUT}/SM_VR_Materials.glb')[0]['materials'] if m['name'] == f'{SHIP.replace("_Drum", "")}_hullA']
+if P: q = np.array(P[0]) * (1, 0.947, 0.871); tell(q.min() > 0.5 and q.max() / q.min() < 1.08, 'white in the game: hull paint under the sun fff9f0 gives', q.round(2))   # 0.40 under a yellow sun looked like sandstone in Unreal (30 Dec 2026)
 sys.exit(bad > 0)
