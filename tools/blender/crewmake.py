@@ -35,7 +35,9 @@ CREW = dict(  # role, look, sex, headset, face
  Captain=('command', 'White', 'm', 0, dict(age=.66, build=.5, shade='grey', hair='part')), Exec=('officer', 'Black', 'f', 0, dict(age=.56, build=.38, hair='bun', shade='raven')),
  OfficerA=('officer', 'White', 'm', 0, dict(age=.52, build=.48, shade='dark', hair='back')), OfficerB=('junior', 'Asian', 'f', 1, dict(age=.5, build=.34, hair='updo', shade='raven')), OfficerC=('junior', 'Mexican', 'm', 1, dict(age=.5, build=.5, hair='wavy', shade='raven')),
  RatingA=('rating', 'White', 'f', 1, dict(age=.5, build=.36, hair='updo', shade='auburn')), RatingB=('rating', 'Black', 'm', 1, dict(age=.52, build=.52, hair='')), RatingC=('rating', 'White', 'm', 0, dict(age=.5, build=.44, hair='part', shade='sand')),
- RatingD=('rating', 'Mexican', 'f', 0, dict(age=.52, build=.4, hair='chignon', shade='dark')), RatingE=('rating', 'Asian', 'm', 1, dict(age=.5, build=.42, hair='part', shade='raven')), DeckA=('deck', 'White', 'm', 0, dict(age=.6, build=.62, hair='back', shade='chestnut')), DeckB=('deck', 'Black', 'f', 0, dict(age=.52, build=.42, hair='bun', shade='raven')))
+ RatingD=('rating', 'Mexican', 'f', 0, dict(age=.52, build=.4, hair='chignon', shade='dark')), RatingE=('rating', 'Asian', 'm', 1, dict(age=.5, build=.42, hair='part', shade='raven')), DeckA=('deck', 'White', 'm', 0, dict(age=.6, build=.62, hair='back', shade='chestnut')), DeckB=('deck', 'Black', 'f', 0, dict(age=.52, build=.42, hair='bun', shade='raven')),
+ DeckC=('deck', 'Asian', 'm', 1, dict(age=.5, build=.46, hair='part', shade='raven')), DeckD=('deck', 'Mexican', 'f', 0, dict(age=.5, build=.4, hair='bun', shade='dark')),
+ DeckE=('deck', 'White', 'f', 1, dict(age=.54, build=.4, hair='bun', shade='sand')), DeckF=('deck', 'Black', 'm', 0, dict(age=.56, build=.56, hair='')))
 if __name__ == '__main__':
     for n, (role, look, sex, ph, face) in CREW.items():
         if want and n not in want: continue

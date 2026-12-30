@@ -7,7 +7,7 @@ NAMES = ['Captain', 'Exec', 'OfficerA', 'OfficerB', 'OfficerC', 'RatingA', 'Rati
 B17 = ['Pelvis', 'Spine', 'Chest', 'Neck', 'Head', 'UpperL', 'ForeL', 'HandL', 'UpperR', 'ForeR', 'HandR', 'ThighL', 'CalfL', 'FootL', 'ThighR', 'CalfR', 'FootR']
 # act: clip, then what the hands do. desk: both hands on a console of that height and reach; point; tablet; behind; hips; ear
 ACT = {'sit': ('SitA', 'desk'), 'sit2': ('SitB', 'desk'), 'sitback': ('SitC', None), 'sitpoint': ('SitA', 'point'), 'stand': ('StandA', None), 'lean': ('StandC', 'desk'), 'desk': ('StandB', 'desk'), 'talk': ('TalkA', None), 'talk2': ('TalkC', None), 'listen': ('Listen', None),
-       'point': ('StandE', 'point'), 'tablet': ('StandD', 'tablet'), 'walk': ('WalkA', None), 'walk2': ('WalkC', None), 'walktablet': ('WalkD', 'tablet'), 'behind': ('StandB', 'behind'), 'hips': ('StandA', 'hips'), 'ear': ('StandC', 'ear'), 'coffee': ('Coffee', None), 'run': ('Run', None)}
+       'point': ('StandE', 'point'), 'tablet': ('StandD', 'tablet'), 'walk': ('WalkA', None), 'walk2': ('WalkC', None), 'walktablet': ('WalkD', 'tablet'), 'behind': ('StandB', 'behind'), 'hips': ('StandA', 'hips'), 'ear': ('StandC', 'ear'), 'coffee': ('Coffee', None), 'run': ('Run', None), 'walkpush': ('WalkA', 'desk'), 'signal': ('StandE', 'signal')}
 def load():
     if 'rows' not in _C:
         z = np.load(f'{HERE}/clips.npz'); _C['rows'] = z['rows'].reshape(-1, 71); _C['table'] = json.loads(str(z['table'])); _C['sk'] = json.load(open(f'{HERE}/skeleton.json')); _C['mats'] = json.load(open(f'{HERE}/materials.json')); _C['who'] = {}
@@ -23,10 +23,11 @@ def Rq(q): x, y, z, w = q / np.linalg.norm(q); return np.array([[1 - 2 * (y * y 
 def ax(a, t): a = np.array(a, float); a /= np.linalg.norm(a); return Rq(np.array([*(a * math.sin(t / 2)), math.cos(t / 2)]))
 def align(a, b):
     a, b = a / np.linalg.norm(a), b / np.linalg.norm(b); v = np.cross(a, b); c = a @ b; k = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + k + k @ k / max(1e-6, 1 + c)
-def plant(sk, H, T, G, loc, row, W, act, f, run):
+def plant(sk, H, T, G, loc, row, W, act, f, run, fixed=None):   # fixed: (spot, way it points) of each foot, for someone who stays where they stand
     """Both soles flat on the floor (z = 0) for anyone standing or sitting, and the lower one for anyone walking: a two-bone leg solve, the hips lowered where a leg would not reach."""
+    if fixed == 'clip': return   # moving pictures of a walk keep the clip's own heel strike and toe roll; crewmotion.py sets the height
     sv = W['v'][shoes(W)].astype(float); ank = H['FootL'][2] - sv[:, 2].min(); L1 = np.linalg.norm(H['CalfL'] - H['ThighL']); L2 = np.linalg.norm(H['FootL'] - H['CalfL']); up = np.array([0, 0, 1.0])
-    z0 = min(T['FootL'][2], T['FootR'][2]) - ank; move = act.startswith('walk') or act == 'run'; feet = [min('LR', key=lambda S: T['Foot' + S][2])] if move else ['L', 'R']; row[2] -= z0 * 1e4; run(); tg = {S: T['Foot' + S] * [1, 1, 0] + up * ank for S in feet}
+    z0 = min(T['FootL'][2], T['FootR'][2]) - ank; move = act.startswith('walk') or act == 'run'; feet = [min('LR', key=lambda S: T['Foot' + S][2])] if move else ['L', 'R']; row[2] -= z0 * 1e4; run(); tg = {S: (fixed[S][0] if fixed else T['Foot' + S]) * [1, 1, 0] + up * ank for S in feet}
     drop = max(T['Thigh' + S][2] - tg[S][2] - math.sqrt(max(0.01, ((L1 + L2) * 0.995) ** 2 - np.sum((T['Thigh' + S] - tg[S])[:2] ** 2))) for S in feet)
     if drop > 0: row[2] -= drop * 1e4; run()
     order = feet + [S for S in 'LR' if S not in feet]
@@ -36,14 +37,15 @@ def plant(sk, H, T, G, loc, row, W, act, f, run):
             low = ((side - H['Foot' + S]) @ G['Foot' + S].T)[:, 2].min() + T['Foot' + S][2]
             if low >= 0.01: continue
             tg[S] = T['Foot' + S] + up * (0.012 - low)
-        hip, k, a0, t = T['Thigh' + S], T['Calf' + S], T['Foot' + S], tg[S]; d = t - hip; D = min(np.linalg.norm(d), (L1 + L2) * 0.998); u = d / np.linalg.norm(d); p = (k - hip) - u * ((k - hip) @ u) + 0.02 * f; p -= u * (p @ u); p /= np.linalg.norm(p); c = (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D); e = hip + u * L1 * c + p * L1 * math.sqrt(max(0, 1 - c * c)); a = hip + u * D
-        g1 = align(k - hip, e - hip) @ G['Thigh' + S]; g2 = align(a0 - k, a - e) @ G['Calf' + S]; x = G['Foot' + S] @ np.array([1.0, 0, 0]); x[2] = 0; x /= np.linalg.norm(x); g3 = np.stack([x, np.cross(up, x), up], 1) if flat else G['Foot' + S]; loc['Thigh' + S] = G[sk['Thigh' + S][0]].T @ g1; loc['Calf' + S] = g1.T @ g2; loc['Foot' + S] = g2.T @ g3; loc['Toe' + S] = np.eye(3)
+        hip, k, a0, t = T['Thigh' + S], T['Calf' + S], T['Foot' + S], tg[S]; d = t - hip; D = min(np.linalg.norm(d), (L1 + L2) * 0.998); u = d / np.linalg.norm(d); p = (k - hip) - u * ((k - hip) @ u) + 0.02 * f if not fixed else fixed[S][1] * 1.0; p -= u * (p @ u); p /= np.linalg.norm(p); c = (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D); e = hip + u * L1 * c + p * L1 * math.sqrt(max(0, 1 - c * c)); a = hip + u * D
+        g1 = align(k - hip, e - hip) @ G['Thigh' + S]; g2 = align(a0 - k, a - e) @ G['Calf' + S]; x = G['Foot' + S] @ np.array([1.0, 0, 0]) if not fixed else fixed[S][1].copy(); x[2] = 0; x /= np.linalg.norm(x); g3 = np.stack([x, np.cross(up, x), up], 1) if flat else G['Foot' + S]; loc['Thigh' + S] = G[sk['Thigh' + S][0]].T @ g1; loc['Calf' + S] = g1.T @ g2; loc['Foot' + S] = g2.T @ g3; loc['Toe' + S] = np.eye(3)
     run()
-def posed(name, act, seed, desk=(0.98, 0.42)):
+def posed(name, act, seed, desk=(0.98, 0.42), also=(), still=None):   # still: (the clip row as it stands at one moment, middle of the hips, heading, seconds, hands(S, at, f, l, up, wrist) or None) returns the bare bones instead, for crewmotion.py. also: (points, weights) of lighter bodies of the same person, bent the same way and returned after the full one
     load(); r = np.random.default_rng(seed); W = who(name); clip, hands = ACT[act]; a, n = _C['table'][clip]; row = (_C['rows'][a + int(r.integers(n))] if act not in ('coffee',) else _C['rows'][a + int(n * r.uniform(0.35, 0.6))]).astype(float).copy()
+    if still: row = np.array(still[0], float)
     sk = _C['sk']; H = {b: np.array(h, float) for b, (p, h) in sk.items()}; par = {b: p for b, (p, h) in sk.items()}; loc = {b: np.eye(3) for b in sk}
     for i, b in enumerate(B17): loc[b] = Rq(row[3 + 4 * i:7 + 4 * i])
-    look = r.uniform(-0.45, 0.45); loc['Neck'] = ax((0, 0, 1), look * 0.4) @ loc['Neck']; loc['Head'] = ax((0, 0, 1), look * 0.6) @ ax((0, 1, 0), r.uniform(0.0, 0.22) if hands in ('desk', 'tablet') else r.uniform(-0.05, 0.08)) @ loc['Head']
+    look = r.uniform(-0.45, 0.45) if not still else r.uniform(-0.15, 0.15) + still[5]; loc['Neck'] = ax((0, 0, 1), look * 0.4) @ loc['Neck']; loc['Head'] = ax((0, 0, 1), look * 0.6) @ ax((0, 1, 0), r.uniform(0.0, 0.22) if hands in ('desk', 'tablet') else r.uniform(-0.05, 0.08)) @ loc['Head']
     for S, q in (('L', 1), ('R', -1)): k = 0.18 + 0.25 * r.random(); loc['Grip' + S] = ax((1, 0, 0), -q * k * -1) @ np.eye(3); loc['Tip' + S] = ax((1, 0, 0), q * k * 1.4)
     G, T = {}, {}
     def run():
@@ -53,31 +55,43 @@ def posed(name, act, seed, desk=(0.98, 0.42)):
             elif b == 'Pelvis': G[b] = loc[b]; T[b] = row[:3] / 1e4
             else: G[b] = G[p] @ loc[b]; T[b] = T[p] + G[p] @ (H[b] - H[p])
     run()
-    if act in ('talk', 'talk2', 'listen') and seed < 5000 * 40 and max(T['Hand' + S][2] - T['Upper' + S][2] for S in 'LR') > -0.16: return posed(name, act, seed + 5000, desk)   # a frame with both hands up looks like surrender
-    if act.startswith('sit') and seed < 5000 * 40 and np.hypot(*(T['Head'] - T['Pelvis'])[:2]) > 0.24: return posed(name, act, seed + 5000, desk)   # no one slumped over the desk
+    if not still and act in ('talk', 'talk2', 'listen') and seed < 5000 * 40 and max(T['Hand' + S][2] - T['Upper' + S][2] for S in 'LR') > -0.16: return posed(name, act, seed + 5000, desk, also)   # a frame with both hands up looks like surrender
+    if not still and act.startswith('sit') and seed < 5000 * 40 and np.hypot(*(T['Head'] - T['Pelvis'])[:2]) > 0.24: return posed(name, act, seed + 5000, desk, also)   # no one slumped over the desk
     up_ = G['Head'][:, 2]; tilt = math.acos(max(-1, min(1, up_[2])))   # nobody asleep at the console: a head tips 25 degrees at most, and little of that sideways
     if act != 'coffee':
         fw = G['Pelvis'] @ np.array([1.0, 0, 0]); fw[2] = 0; fw /= np.linalg.norm(fw); sd = np.array([-fw[1], fw[0], 0]); a_ = max(-0.10, min(0.42, math.atan2(up_ @ fw, up_[2]))); b_ = max(-0.10, min(0.10, math.atan2(up_ @ sd, up_[2]))); w_ = np.array([0, 0, 1.0]) + fw * math.tan(a_) + sd * math.tan(b_)
         fix = align(up_, w_); loc['Head'] = G['Neck'].T @ fix @ G['Head']; run()
-    f = G['Pelvis'] @ np.array([1.0, 0, 0]); f[2] = 0; f /= np.linalg.norm(f); l = np.array([-f[1], f[0], 0]); up = np.array([0, 0, 1.0]); O = T['Pelvis'] * [1, 1, 0]; at = lambda x, y, z: O + f * x + l * y + up * z
+    f = G['Pelvis'] @ np.array([1.0, 0, 0]); f[2] = 0; f /= np.linalg.norm(f); l = np.array([-f[1], f[0], 0]); up = np.array([0, 0, 1.0]); O = T['Pelvis'] * [1, 1, 0]
+    if still: O, f = still[1], still[2]; l = np.array([-f[1], f[0], 0])
+    at = lambda x, y, z: O + f * x + l * y + up * z
     def reach(S, tgt, palm=None, pole=None):   # two-bone arm to a wrist target, elbow down and out
         q = 1 if S == 'L' else -1; s = T['Upper' + S]; L1, L2 = np.linalg.norm(H['Fore' + S] - H['Upper' + S]), np.linalg.norm(H['Hand' + S] - H['Fore' + S]); d = tgt - s; D = min(np.linalg.norm(d), (L1 + L2) * 0.985); d = d / np.linalg.norm(d); pole = (-up + l * q * 0.7 - f * 0.25) if pole is None else pole; pole = pole - d * (pole @ d); pole /= np.linalg.norm(pole)
-        c = (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D); e = s + d * L1 * c + pole * L1 * math.sqrt(max(0, 1 - c * c)); w = s + d * D; g1 = align(H['Fore' + S] - H['Upper' + S], e - s); g2 = align(H['Hand' + S] - H['Fore' + S], w - e); g3 = g2 if palm is None else align(g2 @ np.array([0, 0, -1.0]), palm) @ g2; loc['Upper' + S] = G['Chest'].T @ g1; loc['Fore' + S] = g1.T @ g2; loc['Hand' + S] = g2.T @ g3
-    plant(sk, H, T, G, loc, row, W, act, f, run); O = T['Pelvis'] * [1, 1, 0]
+        c = (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D); e = s + d * L1 * c + pole * L1 * math.sqrt(max(0, 1 - c * c)); w = s + d * D; g1 = align(H['Fore' + S] - H['Upper' + S], e - s); g2 = align(H['Hand' + S] - H['Fore' + S], w - e) if not still else align(g1 @ (H['Hand' + S] - H['Fore' + S]), w - e) @ g1; g3 = g2 if palm is None else align(g2 @ np.array([0, 0, -1.0]), palm) @ g2; loc['Upper' + S] = G['Chest'].T @ g1; loc['Fore' + S] = g1.T @ g2; loc['Hand' + S] = g2.T @ g3
+    plant(sk, H, T, G, loc, row, W, act, f, run, still[6] if still else None); O = T['Pelvis'] * [1, 1, 0] if not still else O
     h, x = desk; j = lambda: r.uniform(-0.05, 0.05)
+    if still:
+        for S in 'LR':
+            g = still[4] and still[4](S, at, f, l, up, T)
+            if g: reach(S, T['Hand' + S] * (1 - g[0]) + g[1] * g[0], g[2] * g[0] + G['Hand' + S] @ np.array([0, 0, -1.0]) * (1 - g[0]) if g[2] is not None else None, g[3] if len(g) > 3 else None)
+            if g and len(g) > 4: loc['Grip' + S] = ax((1, 0, 0), g[4] * (1 if S == 'L' else -1)); loc['Tip' + S] = ax((1, 0, 0), g[4] * 0.9 * (1 if S == 'L' else -1))
+        run(); return loc, G, T, O, f
     if hands == 'desk':
         for S, q in (('L', 1), ('R', -1)): reach(S, at(x + j(), q * (0.19 + j()), h + 0.055), f * 0.95 - up * 0.2)
     elif hands == 'point': S, q = ('R', -1) if r.random() < 0.7 else ('L', 1); reach(S, at(0.62, q * 0.12 + j(), T['Upper' + S][2] + r.uniform(-0.05, 0.2)), f)
     elif hands == 'tablet': reach('L', at(0.27, 0.13, T['Chest'][2] - 0.10), f * 0.75 - l * 0.6); reach('R', at(0.31, -0.07, T['Chest'][2] - 0.03), f * 0.6 + l * 0.7 - up * 0.2)
     elif hands == 'behind': reach('L', at(-0.16, 0.04, 0.90), -l * 0.8 - up * 0.4, -f + l * 0.8); reach('R', at(-0.19, -0.03, 0.93), l * 0.8 - up * 0.4, -f - l * 0.8)
     elif hands == 'hips': [reach(S, at(0.02, q * 0.20, 0.98), f * 0.3 - l * q * 0.7 - up * 0.4, l * q - f * 0.3) for S, q in (('L', 1), ('R', -1))]
+    elif hands == 'signal': [reach(S, at(0.16, q * 0.36, T['Head'][2] + (0.16 if S == 'L' else 0.02)), f * 0.5 + up * 0.5, l * q - up * 0.4) for S, q in (('L', 1), ('R', -1))]   # a marshaller, a wand in each hand
     elif hands == 'ear': reach('R', T['Head'] + f * 0.03 - l * 0.13 + up * 0.0, up * 0.8 + l * 0.3, -l - up * 0.3)
-    run(); bones = [str(b) for b in W['bones']]; V = W['v'].astype('f8'); P = np.zeros_like(V)
-    for i, b in enumerate(bones):
-        k = W['w'][:, i]; s = k > 1e-4
-        if s.any(): P[s] += k[s, None] * ((V[s] - H[b]) @ G[b].T + T[b])
-    P -= O; c, s = f[0], f[1]; P = P @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]).T
-    lift = min(0.0, P[:, 2].min()); P[:, 2] -= lift   # the soles are planted already; only a swinging toe can dip under
+    run(); bones = [str(b) for b in W['bones']]; c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+    def skin(V, w):
+        V = V.astype('f8'); P = np.zeros_like(V)
+        for i, b in enumerate(bones):
+            k = w[:, i]; u = k > 1e-4
+            if u.any(): P[u] += k[u, None] * ((V[u] - H[b]) @ G[b].T + T[b])
+        return (P - O) @ turn.T
+    P = skin(W['v'], W['w']); lift = min(0.0, P[:, 2].min()); P[:, 2] -= lift   # the soles are planted already; only a swinging toe can dip under
+    if also: P = [P] + [skin(v, w) - [0, 0, lift] for v, w in also]
     M = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); dz = lift
     return P, {**{S: (M @ (T['Hand' + S] - O), M @ G['Hand' + S]) for S in 'LR'}, 'Head': (M @ (T['Head'] - O) - [0, 0, dz], M @ G['Head']), 'Chest': (M @ (T['Chest'] - O) - [0, 0, dz], M @ G['Chest'])}
 def lin(h): c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]; return [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]

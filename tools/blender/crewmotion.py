@@ -1,0 +1,85 @@
+"""python3 crewmotion.py <full crew folder> <out .inl> <out .npz>   Bakes the bay's motions from San Francisco's motion capture: soles on the floor in every frame, hands on their work.
+A row holds the hips in tenths of a millimetre and 21 bone turns against their parents (x y z w, times 32767). Axes: x ahead, y left, z up, the feet's middle at zero.
+Each motion runs in a loop. Exit code 1 if a sole leaves the floor or a planted foot slides."""
+import sys, os, math
+import numpy as np
+os.environ['CREW'] = sys.argv[1]; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import crew
+from scipy.spatial.transform import Rotation as Ro, Slerp
+crew.load(); C = crew._C; BONES = crew.B17 + ['GripL', 'GripR', 'TipL', 'TipR']; WHO = 'DeckA'; tau = 2 * math.pi; bad = []
+
+
+def pulse(t, a, b, e=0.6):   # 1 between a and b seconds, with soft ends
+    x = lambda v: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, v))); return x((t - a) / e) * x((b - t) / e)
+
+
+def bar(S, at, f, l, up, T, t, n): return 1, at(0.42, (1 if S == 'L' else -1) * 0.22, 1.045), f * 0.85 - up * 0.5, None, 1.1
+def signal(S, at, f, l, up, T, t, n):   # calls the ship on, rests, calls again
+    q = 1 if S == 'L' else -1; w = pulse(t, 0.4, n - 1.6, 0.9); s = math.sin(tau * t * round(n * 0.8) / n) * pulse(t, 0.8, n - 2.0, 0.5); return 1, at(0.20 + 0.16 * math.sin(math.pi * w) + (0.02 + 0.13 * s) * w, q * (0.30 + 0.05 * w - 0.03 * s), 0.98 + 0.52 * w + 0.10 * s), None, l * q - up * 0.5 - f * 0.3, 1.25
+def tablet(S, at, f, l, up, T, t, n):
+    if S == 'L': return 1, at(0.27, 0.13, 1.06 + 0.008 * math.sin(tau * t / n)), f * 0.75 - l * 0.6
+    k = max(0, math.sin(tau * t * round(n / 1.1) / n)) * pulse(t, 0.5, n * 0.55, 0.4); return 1, at(0.31 + 0.02 * k, -0.07 + 0.05 * math.sin(tau * t * 2 / n), 1.13 - 0.025 * k), f * 0.6 + l * 0.7 - up * 0.2
+def desk(S, at, f, l, up, T, t, n):   # both hands travel over controls about 1 m up
+    q = 1 if S == 'L' else -1; a = tau * t / n; p = 0 if S == 'L' else 1.7; return 1, at(0.42 + 0.05 * math.sin(3 * a + p), q * 0.18 + 0.09 * math.sin(2 * a + 2 * p), 1.05 + 0.03 * math.sin(5 * a + p)), f * 0.95 - up * 0.2
+def wrench(S, at, f, l, up, T, t, n):   # the right hand turns a tool, the left one steadies the part
+    if S == 'L': return 1, at(0.44, 0.16, 1.16), f * 0.9 - l * 0.3, None, 0.9
+    a = 0.75 * math.sin(tau * t * round(n / 1.6) / n) * pulse(t, 0.4, n - 1.2, 0.5); return 1, at(0.42, -0.06 - 0.17 * math.sin(a), 1.02 + 0.17 * math.cos(a)), None, None, 1.2
+def point(S, at, f, l, up, T, t, n):
+    if S == 'L': return None
+    w = pulse(t, 0.8, n * 0.42, 0.7) + pulse(t, n * 0.58, n * 0.9, 0.7); return w, at(0.60, -0.10 + 0.05 * math.sin(tau * t * 2 / n), 1.30 + 0.05 * math.sin(tau * t * 3 / n)), f + up * 0.05
+def hips(S, at, f, l, up, T, t, n): q = 1 if S == 'L' else -1; return 1, at(0.02, q * 0.20, 0.98), f * 0.3 - l * q * 0.7 - up * 0.4, l * q - f * 0.3
+
+
+# name: clip, hands, how far the eyes wander. 'walk' in front makes the lower foot carry
+ACTS = dict(Walk=('WalkA', None, 0.12), WalkEasy=('WalkC', None, 0.15), WalkTablet=('WalkD', tablet, 0.05), Push=('WalkA', bar, 0.08), PushRest=('StandA', bar, 0.35), Signal=('StandE', signal, 0.12), Tablet=('StandD', tablet, 0.10), Controls=('StandB', desk, 0.18), Wrench=('StandC', wrench, 0.10),
+    Point=('StandE', point, 0.15), Hips=('StandA', hips, 0.40), Talk=('TalkA', None, 0.10), TalkMore=('TalkC', None, 0.12), Listen=('Listen', None, 0.10), Stand=('StandA', None, 0.45))
+RATE = {k: (30.0001 if v[0].startswith('Walk') else 15.0001) for k, v in ACTS.items()}; STRIDE = dict(WalkA=1.3583, WalkB=1.2694, WalkC=1.2807, WalkD=1.2630, WalkE=1.5404)
+W = crew.who(WHO); sole = crew.shoes(W); V = W['v'][sole].astype(float); left = V[:, 1] > 0; H = {b: np.array(h, float) for b, (p, h) in C['sk'].items()}; rows, table, flat = [], [], 0
+
+
+def bake(name):
+    global flat
+    clip, hands, wander = ACTS[name]; a, n = C['table'][clip]; R = C['rows'][a:a + n].astype(float); walk = clip.startswith('Walk'); rate = RATE[name]; rep = 1
+    while walk is False and n * rep / rate < 6.5: rep += 1   # a short stand runs twice, so that the hands get time for a job
+    R = np.concatenate([R] * rep); n = len(R); q = R.copy()
+    if walk and hands: pass
+    mid = R[:, :2].mean(0) / 1e4; O = np.array([*mid, 0.0]); fs = []
+    for r in R: x = crew.Rq(r[3:7]) @ np.array([1.0, 0, 0]); fs.append([x[0], x[1], 0]); 
+    f = np.mean(fs, 0); f /= np.linalg.norm(f); c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); act = 'walk' if walk else 'stand'; seconds = n / rate; low, spot, out = [], [], []
+    fixed = 'clip'
+    if not walk:   # someone who stands keeps both feet where they mostly are; the clip's small steps would slide on flat soles
+        g = [crew.posed(WHO, act, 11, still=(r, O, f, 0, None, 0, None)) for r in R[::4]]; fixed = {S: (np.median([x[2]['Foot' + S] for x in g], 0), np.mean([x[1]['Foot' + S] @ np.array([1.0, 0, 0]) for x in g], 0)) for S in 'LR'}
+    for i, r in enumerate(R):
+        t = i / rate; look = wander * (math.sin(tau * t / seconds + 1) * 0.7 + math.sin(tau * 2 * t / seconds) * 0.5) if not walk else wander * math.sin(tau * t / seconds)
+        loc, G, T, _, _ = crew.posed(WHO, act, 11, still=(r, O, f, t, (lambda S, at, ff, l, up, TT: hands(S, at, ff, l, up, TT, t, seconds)) if hands else None, look, fixed))
+        P = np.where(left[:, None], (V - H['FootL']) @ G['FootL'].T + T['FootL'], (V - H['FootR']) @ G['FootR'].T + T['FootR']); P = (P - O) @ turn.T; lf = [P[left, 2].min(), P[~left, 2].min()]; low.append(lf); spot.append([P[left].mean(0), P[~left].mean(0)])
+        out.append([(turn @ (T['Pelvis'] - O))] + [turn @ loc['Pelvis']] + [loc[b] for b in BONES[1:]])
+    low = np.array(low); spot = np.array(spot); carry = low.min(1); lift = -carry   # the lower sole on the floor in every frame
+    Q = np.stack([Ro.from_matrix(np.array([o[1 + k] for o in out])).as_quat() for k in range(len(BONES))], 1)
+    hip = np.array([o[0] for o in out]); hip[:, 2] += lift if walk or np.abs(lift).max() < 0.03 else 0
+    off = np.abs(low + (lift[:, None] if walk else 0)).max() if not walk else np.abs(carry + lift).max(); print(f'{name:10} {clip:7} {n:3} frames {seconds:5.1f} s  sole off the floor {off * 100:.1f} cm (moved {np.abs(lift).max() * 100:.1f})', end='')
+    if off > 0.03: bad.append(name + ': sole off the floor')
+    pace = 0
+    if walk:   # the ground passes at the speed of the carrying foot, so it can't slide; far from the clip's own speed something is wrong
+        v = STRIDE[clip] * rate / n; d = np.roll(spot[:, :, 0], -1, 0) - spot[:, :, 0]; k = low.argmin(1); same = k == np.roll(k, -1); back = -d[np.arange(n), k][same] * rate; pace = float(np.median(back)) * n / rate; slide = np.abs(np.median(back) - v); print(f'  speed {v:.2f} m/s, carrying foot {np.median(back):.2f} m/s', end='')
+        if slide > 0.25: bad.append(name + ': the carrying foot slides %.2f m/s' % slide)
+    else:
+        go = np.linalg.norm(np.roll(spot, -1, 0) - spot, axis=2).max() * rate; print(f'  feet move up to {go:.2f} m/s', end=''); bad.append(name + ': a standing foot slides') if go > 0.1 else None
+    turnby = np.degrees((Ro.from_quat(Q[1:].reshape(-1, 4)) * Ro.from_quat(Q[:-1].reshape(-1, 4)).inv()).magnitude()).reshape(n - 1, -1); w_ = np.unravel_index(turnby.argmax(), turnby.shape); print(f'  fastest {BONES[w_[1]]} {turnby.max() * rate:.0f} deg/s', end=''); bad.append(name + ': %s whips round' % BONES[w_[1]]) if turnby.max() * rate > 900 else None
+    jump = np.abs(np.degrees((Ro.from_quat(Q[0].reshape(-1, 4)) * Ro.from_quat(Q[-1].reshape(-1, 4)).inv()).magnitude())).max(); inner = np.degrees((Ro.from_quat(Q[1:].reshape(-1, 4)) * Ro.from_quat(Q[:-1].reshape(-1, 4)).inv()).magnitude()).max(); print(f'  loop joint {jump:.0f} deg against {inner:.0f} inside')
+    if jump > 14:   # close the loop: the last half second leans toward the first row
+        m = int(rate * 0.6); sl = [Slerp([0, 1], Ro.from_quat(np.stack([Q[-1, k], Q[0, k]]))) for k in range(len(BONES))]
+        for j in range(m): x = ((j + 1) / (m + 1)) ** 2; Q[n - m + j] = np.stack([(Slerp([0, 1], Ro.from_quat(np.stack([Q[n - m + j, k], Q[0, k]])))(x)).as_quat() for k in range(len(BONES))]); hip[n - m + j] = hip[n - m + j] * (1 - x) + hip[0] * x
+        jump = np.degrees((Ro.from_quat(Q[0]) * Ro.from_quat(Q[-1]).inv()).magnitude()).max()
+    if jump > 14: bad.append(name + ': the loop jumps %.0f degrees' % jump)
+    for k in range(1, n): Q[k] = np.where((Q[k] * Q[k - 1]).sum(1, keepdims=True) < 0, -Q[k], Q[k])
+    rows.append(np.concatenate([np.round(hip * 1e4), np.round(Q.reshape(n, -1) * 32767)], 1).astype('i2')); table.append((name, flat, n, rate, pace)); flat += n
+
+
+[bake(k) for k in ACTS]; A = np.concatenate(rows); np.savez_compressed(sys.argv[3], rows=A, table=np.array([(a, str(b), str(c), str(d), str(e)) for a, b, c, d, e in table]), bones=np.array(BONES))
+par = {b: C['sk'][b][0] for b in BONES}
+with open(sys.argv[2], 'w', newline='\n') as o:
+    o.write('// Written by tools/blender/crewmotion.py (space-quest) from San Francisco 1939\'s clips, which come from the CMU motion capture database (mocap.cs.cmu.edu).\n// A row: hips in tenths of a millimetre, then x y z w of each bone against its parent, times 32767. Axes: x ahead, y left, z up.\n')
+    o.write('static const char* const ShofarCrewBones[] = {%s};\nstatic const int ShofarCrewParents[] = {%s};\n' % (', '.join(f'"{b}"' for b in BONES), ', '.join(str(BONES.index(par[b]) if par[b] in BONES else -1) for b in BONES)))
+    o.write('static const float ShofarCrewRest[][3] = {%s};\n' % ', '.join('{%.4ff, %.4ff, %.4ff}' % tuple(H[b]) for b in BONES)); o.write('static const FShofarCrewClip ShofarCrewClips[] = {\n' + ''.join('\t{"%s", %d, %d, %.4ff, %.4ff},\n' % t for t in table) + '};\n')
+    o.write('static const short ShofarCrewFrames[][%d] = {\n' % A.shape[1] + ''.join('{' + ','.join(map(str, r)) + '},\n' for r in A.tolist()) + '};\n')
+print(len(A), 'frames,', os.path.getsize(sys.argv[2]) // 1024, 'KB'); [print('BAD', b) for b in bad]; sys.exit(min(len(bad), 1))

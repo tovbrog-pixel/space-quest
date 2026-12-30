@@ -18,6 +18,12 @@ Turns the game's own meshes into detailed Blender models, 4K renders, labelled s
 | 12. Shilo's hangar, the hull crew | `python3 hangar.py <gidon.blend> <out> <shot>`, `python3 eva.py <shilo.blend> <out> <shot> <pack SourceAssets>` |
 | 13. Files of crew, machinery and new Mitzpe | `python3 kit.py <out>`, `python3 crewplaces.py <out.csv> <Ship>=<scene.blend>...` |
 | 14. Check the finished scenes | `python3 check_feet.py <scene.blend>`, `python3 check_attached.py <export>/<ship>...` |
+| 15. Shilo's working bay for Unreal: people | `python3 crewlight.py <crew> <light> <names>`, `crewmotion.py <crew> <out.inl> <motion.npz>`, `bodyset.py <crew> <light> <motion.npz> <bay>` |
+| 16. The bay's machines | `python3 machinelight.py <bay>`, then `machinehd.py <bay> [names]`; about 2 minutes a machine |
+| 17. Who and what stands where | `python3 bayset.py` measures every sole, wheel and gap, then writes the three `Bay_*.csv` files |
+| 18. A preview of the bay | `python3 baypic.py`, with motion from `tools/crew/play.cpp` in shofar-unreal |
+
+Steps 15 to 18 also need `pip install meshoptimizer scipy pillow`. Their files go to `Shofar/SourceAssets/Bay` in shofar-unreal.
 
 Read `CHECKLIST.md` first: it lists past faults and the check that catches each one. `crewmake.py` prepares the people from the San Francisco project and writes them to the folder in `CREW`.
 
