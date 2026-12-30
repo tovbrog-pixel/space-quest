@@ -22,5 +22,7 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | Machines and routes ran through the pad's edge lights | Claude, 2026-12-30 | A ring of light, 71 cm high, runs round each pad 15 to 16 m from its middle | `bayset.py` tests each piece and each route against Shilo's own mesh |
 | Every finger of the crew bent over the back of the hand, in all crew pictures so far | Claude, 2026-12-30 | `crew.py` turned the finger bones the wrong way round | `crewmotion.py` stops on a wrong sign; look at each held thing from 1 m, from the palm side too. Older stills keep the fault until they are rendered again |
 | Small dark holes in the palms | Claude, 2026-12-30 | The search for hidden skin ran on a resting hand, which covers its own palm | `crewlight.py` keeps every face of the hands |
+| Standing people leaned up to 50 degrees while their feet stayed put | Claude, 2026-12-30 | The recorded clip takes a step of 0.6 m, and only the feet were held still | `crewmotion.py` moves the hips with the recorded feet and stops when hips or head lean too far |
+| A shelf of cloth up to 5 cm deep across the small of the back, on 9 of 15 crew | Claude, 2026-12-30 | The jacket cut in San Francisco's `figures.py` bulges 97 to 101 cm up | `crewmake.py` presses it flat and stops when 1.2 cm is left. Look at each body from the side. Older stills keep the shelf, and San Francisco's bellhops may have it too |
 
 `python3 check_feet.py <scene.blend>` lists everyone off the floor by more than 3 cm. For scenes built in one go: `CHECK=1 python3 hangar.py ...`.

@@ -31,6 +31,16 @@ def badges(role, phones=False):
         if role == 'command': [slab(lambda a, b, k=k: ((.6, .062 + .056 * a, 1.232 - k * .013 + .010 * b), (-1, 0, 0)), F.stuff('Ribbon', c, '', .7), .003) for k, c in enumerate(('8a2430', '2f5f9a'))]
         return res + (F.headset(s) if phones else [])
     return f
+def flat_back(v, w, cloth, bones):
+    """San Francisco's jacket has a shelf across the small of the back, up to 5 cm deep, 97 to 101 cm up. This lays it on the line between the cloth below and above it. Returns the depth found."""
+    arm = w[:, [i for i, b in enumerate(bones) if b[:4] in ('Uppe', 'Fore', 'Hand', 'Clav', 'Grip', 'Thum') or b[:3] == 'Tip']].sum(1); own = np.zeros(len(v), bool); own[cloth] = True; own &= (arm < .3) & (v[:, 0] < .02); x0 = .02
+    a, r, z = np.arctan2(v[:, 1], x0 - v[:, 0]), np.hypot(v[:, 1], v[:, 0] - x0), v[:, 2]; bins = np.linspace(-1.5, 1.5, 41); mid = (bins[1:] + bins[:-1]) / 2
+    def ring(lo, hi):   # the outside of the cloth by angle, between two heights
+        k = own & (z > lo) & (z < hi); q = [(m, r[k & (a >= p) & (a < n)], z[k & (a >= p) & (a < n)]) for p, n, m in zip(bins, bins[1:], mid)]; q = [(m, np.median(e), np.median(h)) for m, e, h in q if len(e)]; return np.array(q).T
+    (a0, r0, z0), (a1, r1, z1) = ring(.930, .963), ring(1.015, 1.050); k = np.where(own & (z > .963) & (z < 1.015))[0]; lo, hi, h0, h1 = np.interp(a[k], a0, r0), np.interp(a[k], a1, r1), np.interp(a[k], a0, z0), np.interp(a[k], a1, z1); ref = lo + (hi - lo) * np.clip((z[k] - h0) / (h1 - h0), 0, 1)
+    over = r[k] - ref; b = over > .006; s = (ref[b] + .001) / r[k][b]; v[k[b], 1] *= s; v[k[b], 0] = x0 + (v[k[b], 0] - x0) * s; return float(over.max())
+def press(*a):
+    was, now = flat_back(*a), flat_back(*a); print('  shelf on the back %.3f m, now %.3f' % (was, now)); assert now < .012, 'the jacket still sticks out'
 CREW = dict(  # role, look, sex, headset, face
  Captain=('command', 'White', 'm', 0, dict(age=.66, build=.5, shade='grey', hair='part')), Exec=('officer', 'Black', 'f', 0, dict(age=.56, build=.38, hair='bun', shade='raven')),
  OfficerA=('officer', 'White', 'm', 0, dict(age=.52, build=.48, shade='dark', hair='back')), OfficerB=('junior', 'Asian', 'f', 1, dict(age=.5, build=.34, hair='updo', shade='raven')), OfficerC=('junior', 'Mexican', 'm', 1, dict(age=.5, build=.5, hair='wavy', shade='raven')),
@@ -47,7 +57,7 @@ if __name__ == '__main__':
             for q, u, a in zip(p.f, p.uv, p.m):
                 for i in range(1, len(q) - 1): f.append([q[0] + k, q[i] + k, q[i + 1] + k]); uv.append([u[0], u[i], u[i + 1]]); m.append(a)
             k += len(p.v)
-        names = sorted(set(m)); np.savez_compressed(OUT / f'{n}.npz', v=V, w=W / W.sum(1)[:, None], f=np.array(f, 'i4'), uv=np.array(uv, 'f4'), m=np.array([names.index(a) for a in m], 'i2'), names=np.array(names), bones=np.array(F.BONES)); print(n, len(V), len(f), names, flush=True)
+        names = sorted(set(m)); cloth = np.unique(np.array(f)[[a.startswith('Livery') for a in m]]); press(V, W / W.sum(1)[:, None], cloth, [str(b) for b in F.BONES]); np.savez_compressed(OUT / f'{n}.npz', v=V, w=W / W.sum(1)[:, None], f=np.array(f, 'i4'), uv=np.array(uv, 'f4'), m=np.array([names.index(a) for a in m], 'i2'), names=np.array(names), bones=np.array(F.BONES)); print(n, len(V), len(f), names, flush=True)
     plan = {**F.bodies.NEW, **json.loads((SF / 'SF1939/Studio/People/people.json').read_text())['materials'], **F.STUFF}; old = json.loads((OUT / 'materials.json').read_text()) if (OUT / 'materials.json').exists() else {}
     used = {str(a) for z in OUT.glob('*.npz') if z.stem != 'clips' for a in np.load(z)['names']}; mats = {k: plan.get(k) or old.get(k) for k in sorted(used)}; (OUT / 'materials.json').write_text(json.dumps(mats, indent=1)); print('no recipe:', [k for k, v in mats.items() if not v])
     for v in mats.values():

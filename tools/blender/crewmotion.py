@@ -36,6 +36,10 @@ RATE = {k: (30.0001 if v[0].startswith('Walk') else 15.0001) for k, v in ACTS.it
 W = crew.who(WHO); sole = crew.shoes(W); V = W['v'][sole].astype(float); left = V[:, 1] > 0; H = {b: np.array(h, float) for b, (p, h) in C['sk'].items()}; rows, table, flat = [], [], 0
 
 
+def asrow(M, like): q = Ro.from_matrix(M).as_quat(); q = q[ORD] * np.linalg.norm(like); return q if q @ like > 0 else -q
+ORD = [0, 1, 2, 3] if np.allclose(crew.Rq(np.array([0, 0, 0, 1.0])), np.eye(3)) else [3, 0, 1, 2]
+
+
 def bake(name):
     global flat
     clip, hands, wander = ACTS[name]; a, n = C['table'][clip]; R = C['rows'][a:a + n].astype(float); walk = clip.startswith('Walk'); rate = RATE[name]; rep = 1
@@ -44,20 +48,27 @@ def bake(name):
     if walk and hands: pass
     mid = R[:, :2].mean(0) / 1e4; O = np.array([*mid, 0.0]); fs = []
     for r in R: x = crew.Rq(r[3:7]) @ np.array([1.0, 0, 0]); fs.append([x[0], x[1], 0]); 
-    f = np.mean(fs, 0); f /= np.linalg.norm(f); c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); act = 'walk' if walk else 'stand'; seconds = n / rate; low, spot, out = [], [], []
+    f = np.mean(fs, 0); f /= np.linalg.norm(f); c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); act = 'walk' if walk else 'stand'; seconds = n / rate; low, spot, out, lean = [], [], [], []
     fixed = 'clip'
+    if not walk:   # the clip steps about; the hips stay over the feet when the feet stay put
+        g = [crew.posed(WHO, act, 11, still=(r, O, f, 0, None, 0, None)) for r in R]; way = np.unwrap([math.atan2(*(x[1]['FootL'] + x[1]['FootR'])[[1, 0], 0]) for x in g]); way -= np.median(way); print(f'  turned {np.degrees(np.abs(way).max()):.0f} deg', end='')
+        g = [x[2] for x in g]; base = np.array([(x['FootL'] + x['FootR'])[:2] / 2 for x in g]); drift = base - np.median(base, 0); R[:, :2] -= drift * 1e4; mb = np.median(base, 0)
+        for r, y in zip(R, -way):   # and it turns on the spot
+            cy, sy = math.cos(y), math.sin(y); r[:2] = (np.array([[cy, -sy], [sy, cy]]) @ (r[:2] / 1e4 - mb) + mb) * 1e4; r[3:7] = asrow(np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]]) @ crew.Rq(r[3:7]), r[3:7])
+        print(f'  stepped {np.linalg.norm(drift, axis=1).max():.2f} m', end=''); mid = R[:, :2].mean(0) / 1e4; O = np.array([*mid, 0.0]); f = np.mean([(crew.Rq(r[3:7]) @ [1.0, 0, 0]) * [1, 1, 0] for r in R], 0); f /= np.linalg.norm(f); c, s = f[0], f[1]; turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
     if not walk:   # someone who stands keeps both feet where they mostly are; the clip's small steps would slide on flat soles
         g = [crew.posed(WHO, act, 11, still=(r, O, f, 0, None, 0, None)) for r in R[::4]]; fixed = {S: (np.median([x[2]['Foot' + S] for x in g], 0), np.mean([x[1]['Foot' + S] @ np.array([1.0, 0, 0]) for x in g], 0)) for S in 'LR'}
     for i, r in enumerate(R):
         t = i / rate; look = wander * (math.sin(tau * t / seconds + 1) * 0.7 + math.sin(tau * 2 * t / seconds) * 0.5) if not walk else wander * math.sin(tau * t / seconds)
         loc, G, T, _, _ = crew.posed(WHO, act, 11, still=(r, O, f, t, (lambda S, at, ff, l, up, TT: hands(S, at, ff, l, up, TT, t, seconds)) if hands else None, look, fixed))
-        P = np.where(left[:, None], (V - H['FootL']) @ G['FootL'].T + T['FootL'], (V - H['FootR']) @ G['FootR'].T + T['FootR']); P = (P - O) @ turn.T; lf = [P[left, 2].min(), P[~left, 2].min()]; low.append(lf); spot.append([P[left].mean(0), P[~left].mean(0)])
+        P = np.where(left[:, None], (V - H['FootL']) @ G['FootL'].T + T['FootL'], (V - H['FootR']) @ G['FootR'].T + T['FootR']); P = (P - O) @ turn.T; lf = [P[left, 2].min(), P[~left, 2].min()]; low.append(lf); y = (T['FootL'] + T['FootR']) / 2; lean.append([math.degrees(math.atan2(math.hypot(*(T[b] - y)[:2]), T[b][2] - y[2])) for b in ('Pelvis', 'Head')]); spot.append([P[left].mean(0), P[~left].mean(0)])
         out.append([(turn @ (T['Pelvis'] - O))] + [turn @ loc['Pelvis']] + [loc[b] for b in BONES[1:]])
     low = np.array(low); spot = np.array(spot); carry = low.min(1); lift = -carry   # the lower sole on the floor in every frame
     Q = np.stack([Ro.from_matrix(np.array([o[1 + k] for o in out])).as_quat() for k in range(len(BONES))], 1)
     hip = np.array([o[0] for o in out]); hip[:, 2] += lift if walk or np.abs(lift).max() < 0.03 else 0
     off = np.abs(low + (lift[:, None] if walk else 0)).max() if not walk else np.abs(carry + lift).max(); print(f'{name:10} {clip:7} {n:3} frames {seconds:5.1f} s  sole off the floor {off * 100:.1f} cm (moved {np.abs(lift).max() * 100:.1f})', end='')
     if off > 0.03: bad.append(name + ': sole off the floor')
+    lean = np.max(lean, 0); print(f'  leans hips {lean[0]:.0f} head {lean[1]:.0f} deg', end=''); bad.append(name + ': leans %.0f and %.0f degrees off the feet' % tuple(lean)) if lean[0] > 20 or lean[1] > 22 else None
     pace = 0
     if walk:   # the ground passes at the speed of the carrying foot, so it can't slide; far from the clip's own speed something is wrong
         v = STRIDE[clip] * rate / n; d = np.roll(spot[:, :, 0], -1, 0) - spot[:, :, 0]; k = low.argmin(1); same = k == np.roll(k, -1); back = -d[np.arange(n), k][same] * rate; pace = float(np.median(back)) * n / rate; slide = np.abs(np.median(back) - v); print(f'  speed {v:.2f} m/s, carrying foot {np.median(back):.2f} m/s', end='')
