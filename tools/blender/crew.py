@@ -15,12 +15,32 @@ def who(n):
     load()
     if n not in _C['who']: z = np.load(f'{HERE}/{n}.npz'); _C['who'][n] = {k: z[k] for k in z.files}
     return _C['who'][n]
+def shoes(W):   # the shoes follow the foot alone: the bought-in weights tied part of each heel to the shin
+    if 'shod' not in W:
+        names = [str(n) for n in W['names']]; b = [str(q) for q in W['bones']]; v = np.unique(W['f'][np.isin(W['m'], [i for i, n in enumerate(names) if n.startswith('Shoe')])]); w = W['w'] = W['w'].copy(); w[v] = 0; L = W['v'][v][:, 1] > 0; w[v[L], b.index('FootL')] = 1; w[v[~L], b.index('FootR')] = 1; W['shod'] = v
+    return W['shod']
 def Rq(q): x, y, z, w = q / np.linalg.norm(q); return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 def ax(a, t): a = np.array(a, float); a /= np.linalg.norm(a); return Rq(np.array([*(a * math.sin(t / 2)), math.cos(t / 2)]))
 def align(a, b):
     a, b = a / np.linalg.norm(a), b / np.linalg.norm(b); v = np.cross(a, b); c = a @ b; k = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + k + k @ k / max(1e-6, 1 + c)
+def plant(sk, H, T, G, loc, row, W, act, f, run):
+    """Both soles flat on the floor (z = 0) for anyone standing or sitting, and the lower one for anyone walking: a two-bone leg solve, the hips lowered where a leg would not reach."""
+    sv = W['v'][shoes(W)].astype(float); ank = H['FootL'][2] - sv[:, 2].min(); L1 = np.linalg.norm(H['CalfL'] - H['ThighL']); L2 = np.linalg.norm(H['FootL'] - H['CalfL']); up = np.array([0, 0, 1.0])
+    z0 = min(T['FootL'][2], T['FootR'][2]) - ank; move = act.startswith('walk') or act == 'run'; feet = [min('LR', key=lambda S: T['Foot' + S][2])] if move else ['L', 'R']; row[2] -= z0 * 1e4; run(); tg = {S: T['Foot' + S] * [1, 1, 0] + up * ank for S in feet}
+    drop = max(T['Thigh' + S][2] - tg[S][2] - math.sqrt(max(0.01, ((L1 + L2) * 0.995) ** 2 - np.sum((T['Thigh' + S] - tg[S])[:2] ** 2))) for S in feet)
+    if drop > 0: row[2] -= drop * 1e4; run()
+    order = feet + [S for S in 'LR' if S not in feet]
+    for S in order:
+        flat = S in feet; side = sv[sv[:, 1] > 0] if S == 'L' else sv[sv[:, 1] <= 0]
+        if not flat:   # the swinging foot: lifted if its sole would pass under the floor
+            low = ((side - H['Foot' + S]) @ G['Foot' + S].T)[:, 2].min() + T['Foot' + S][2]
+            if low >= 0.01: continue
+            tg[S] = T['Foot' + S] + up * (0.012 - low)
+        hip, k, a0, t = T['Thigh' + S], T['Calf' + S], T['Foot' + S], tg[S]; d = t - hip; D = min(np.linalg.norm(d), (L1 + L2) * 0.998); u = d / np.linalg.norm(d); p = (k - hip) - u * ((k - hip) @ u) + 0.02 * f; p -= u * (p @ u); p /= np.linalg.norm(p); c = (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D); e = hip + u * L1 * c + p * L1 * math.sqrt(max(0, 1 - c * c)); a = hip + u * D
+        g1 = align(k - hip, e - hip) @ G['Thigh' + S]; g2 = align(a0 - k, a - e) @ G['Calf' + S]; x = G['Foot' + S] @ np.array([1.0, 0, 0]); x[2] = 0; x /= np.linalg.norm(x); g3 = np.stack([x, np.cross(up, x), up], 1) if flat else G['Foot' + S]; loc['Thigh' + S] = G[sk['Thigh' + S][0]].T @ g1; loc['Calf' + S] = g1.T @ g2; loc['Foot' + S] = g2.T @ g3; loc['Toe' + S] = np.eye(3)
+    run()
 def posed(name, act, seed, desk=(0.98, 0.42)):
-    load(); r = np.random.default_rng(seed); W = who(name); clip, hands = ACT[act]; a, n = _C['table'][clip]; row = _C['rows'][a + int(r.integers(n))] if act not in ('coffee',) else _C['rows'][a + int(n * r.uniform(0.35, 0.6))]
+    load(); r = np.random.default_rng(seed); W = who(name); clip, hands = ACT[act]; a, n = _C['table'][clip]; row = (_C['rows'][a + int(r.integers(n))] if act not in ('coffee',) else _C['rows'][a + int(n * r.uniform(0.35, 0.6))]).astype(float).copy()
     sk = _C['sk']; H = {b: np.array(h, float) for b, (p, h) in sk.items()}; par = {b: p for b, (p, h) in sk.items()}; loc = {b: np.eye(3) for b in sk}
     for i, b in enumerate(B17): loc[b] = Rq(row[3 + 4 * i:7 + 4 * i])
     look = r.uniform(-0.45, 0.45); loc['Neck'] = ax((0, 0, 1), look * 0.4) @ loc['Neck']; loc['Head'] = ax((0, 0, 1), look * 0.6) @ ax((0, 1, 0), r.uniform(0.0, 0.22) if hands in ('desk', 'tablet') else r.uniform(-0.05, 0.08)) @ loc['Head']
@@ -39,6 +59,7 @@ def posed(name, act, seed, desk=(0.98, 0.42)):
     def reach(S, tgt, palm=None, pole=None):   # two-bone arm to a wrist target, elbow down and out
         q = 1 if S == 'L' else -1; s = T['Upper' + S]; L1, L2 = np.linalg.norm(H['Fore' + S] - H['Upper' + S]), np.linalg.norm(H['Hand' + S] - H['Fore' + S]); d = tgt - s; D = min(np.linalg.norm(d), (L1 + L2) * 0.985); d = d / np.linalg.norm(d); pole = (-up + l * q * 0.7 - f * 0.25) if pole is None else pole; pole = pole - d * (pole @ d); pole /= np.linalg.norm(pole)
         c = (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D); e = s + d * L1 * c + pole * L1 * math.sqrt(max(0, 1 - c * c)); w = s + d * D; g1 = align(H['Fore' + S] - H['Upper' + S], e - s); g2 = align(H['Hand' + S] - H['Fore' + S], w - e); g3 = g2 if palm is None else align(g2 @ np.array([0, 0, -1.0]), palm) @ g2; loc['Upper' + S] = G['Chest'].T @ g1; loc['Fore' + S] = g1.T @ g2; loc['Hand' + S] = g2.T @ g3
+    plant(sk, H, T, G, loc, row, W, act, f, run); O = T['Pelvis'] * [1, 1, 0]
     h, x = desk; j = lambda: r.uniform(-0.05, 0.05)
     if hands == 'desk':
         for S, q in (('L', 1), ('R', -1)): reach(S, at(x + j(), q * (0.19 + j()), h + 0.055), f * 0.95 - up * 0.2)
@@ -52,9 +73,8 @@ def posed(name, act, seed, desk=(0.98, 0.42)):
         k = W['w'][:, i]; s = k > 1e-4
         if s.any(): P[s] += k[s, None] * ((V[s] - H[b]) @ G[b].T + T[b])
     P -= O; c, s = f[0], f[1]; P = P @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]).T
-    lift = P[:, 2].min()
-    if not act.startswith('sit'): P[:, 2] -= lift
-    M = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); dz = 0 if act.startswith('sit') else lift
+    lift = min(0.0, P[:, 2].min()); P[:, 2] -= lift   # the soles are planted already; only a swinging toe can dip under
+    M = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); dz = lift
     return P, {**{S: (M @ (T['Hand' + S] - O), M @ G['Hand' + S]) for S in 'LR'}, 'Head': (M @ (T['Head'] - O) - [0, 0, dz], M @ G['Head']), 'Chest': (M @ (T['Chest'] - O) - [0, 0, dz], M @ G['Chest'])}
 def lin(h): c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]; return [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
 def material(bpy, k):
@@ -101,7 +121,7 @@ def suited(bpy, act, seed, colour='white', name='RatingC'):
         U, T_ = np.meshgrid(np.linspace(u0, u1, a), np.linspace(v0, v1, b)); p = np.stack([np.sin(T_) * np.cos(U), np.sin(T_) * np.sin(U), np.cos(T_)], -1).reshape(-1, 3) * rad * np.array(sc_); V.append(p @ R_.T + cen); i = (np.arange(b - 1)[:, None] * a + np.arange(a - 1)).ravel(); t = np.concatenate([np.stack([i, i + a, i + a + 1], 1), np.stack([i, i + a + 1, i + 1], 1)]) + off; Fs.append(t); ms.append(np.full(len(t), k)); off += a * b
     hp, hg = hold['Head']; cp, cg = hold['Chest']; e = hp + hg @ np.array([0.02, 0, 0.075]); ball(e, hg, 0.175, (1.05, 0.95, 1.05), 0); ball(e, hg, 0.181, (1.08, 0.95, 1.0), 3, -1.05, 1.05, 1.0, 1.95); ball(hp + hg @ np.array([0.0, 0, -0.07]), hg, 0.14, (1.05, 1.15, 0.45), 2)
     B = np.array([[x, y, z] for x in (-0.33, -0.12) for y in (-0.21, 0.21) for z in (-0.16, 0.34)]); V.append(B @ cg.T + cp); t = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [1, 5, 7], [1, 7, 3], [0, 2, 6], [0, 6, 4]]) + off; Fs.append(t); ms.append(np.full(12, 4)); off += 8
-    V, Fs, ms = np.concatenate(V), np.concatenate(Fs), np.concatenate(ms); me = bpy.data.meshes.new(f'Suit_{act}_{colour}'); me.from_pydata(V.tolist(), [], Fs.tolist()); 
+    V, Fs, ms = np.concatenate(V), np.concatenate(Fs), np.concatenate(ms); V[:, 2] -= V[:, 2].min(); me = bpy.data.meshes.new(f'Suit_{act}_{colour}'); me.from_pydata(V.tolist(), [], Fs.tolist()); 
     for k in (colour, colour, 'grey', 'gold', 'pack'):
         nm = 'Suit_' + k; mm = bpy.data.materials.get(nm)
         if not mm: mm = bpy.data.materials.new(nm); mm.use_nodes = True; b = next(x for x in mm.node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); col, ro, met = SUIT[k]; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = ro; b.inputs['Metallic'].default_value = met

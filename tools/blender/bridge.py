@@ -54,8 +54,9 @@ def bridge(name, C, w, h):
             s = R.uniform(0.9, 2.4)
             if R.random() < 0.85: screen(x, y + 1.3, s, R.uniform(0.7, 1.2), 0.05)
             x += s + 0.35
-        inner = W - dep * 0.75; floor = y + 0.02; top = d == n - 1
+        inner = W - dep * 0.75; floor = y; top = d == n - 1
         def man(act, x, o, tx, to, who=None, desk=(0.98, 0.42)):   # someone at x, o who faces along tx, to
+            e = W - 0.6 - max(0.0, o) * 0.75; x = min(e, max(-e, x))   # inside the glass at the slanted ends
             for _ in range(9):
                 nm = who or WATCH[int(R.integers(len(WATCH)))]
                 if who or nm not in last[-3:]: break
@@ -83,14 +84,14 @@ def bridge(name, C, w, h):
                 if q < 0.24: man(['point', 'tablet', 'listen'][int(R.integers(3))], x + 0.78, o - 0.95, -0.55, 0.85, who=['OfficerA', 'OfficerB', 'OfficerC', 'Exec'][int(R.integers(4))])   # someone leans in over a shoulder
                 x += 1.35 + R.uniform(0.45, 1.2)
         aisle = dep * 0.45 - 1.6 if d == 0 or n == 1 else dep - 3.0   # people on the move, both ways
-        for k in range(max(1, int(inner / 6))): g = R.choice([-1, 1]); man(['walk', 'walk2', 'walktablet', 'walk'][int(R.integers(4))], R.uniform(-inner, inner) * 0.95, max(0.7, aisle + 0.32 * g), g, R.uniform(-0.1, 0.1))
+        for k in range(max(1, int(inner / 6))): g = R.choice([-1, 1]); man(['walk', 'walk2', 'walktablet', 'walk'][int(R.integers(4))], (lambda u: u if not hub or abs(u) > 2.4 else math.copysign(2.4 + abs(u) * 0.4, u))(R.uniform(-inner, inner) * 0.95), max(0.7, aisle + 0.32 * g), g, R.uniform(-0.1, 0.1))
         if hub:   # the captain's place: a low dais with a chair, the captain standing, the executive officer beside
             box('trim', -1.5, 1.5, y, y + 0.10, dep * 0.30 - 0.9, dep * 0.30 + 1.0); y += 0.10; floor += 0.10; seat(-0.75, dep * 0.30 - 0.3, 1.25); man('behind', 0.15, dep * 0.30 + 0.45, 0.1, 1.0, who='Captain'); man('talk', 1.05, dep * 0.30 + 0.1, -0.8, 0.5, who='Exec'); y -= 0.10; floor -= 0.10; man('tablet', -2.0, dep * 0.30 + 0.5, 0.9, -0.25, who='OfficerA')
         if table:   # the plot: a lit table with officers round it
             c = dep * 0.36; box('mech', -1.3, 1.3, y, y + 0.86, c - 0.65, c + 0.65); box('dark', -1.45, 1.45, y + 0.86, y + 0.94, c - 0.8, c + 0.8); box(dim, -1.3, 1.3, y + 0.94, y + 0.95, c - 0.66, c + 0.66)
             for a in range(1, 5): [box(glow[0], a * 0.15 * math.cos(t) * 1.8 - 0.012, a * 0.15 * math.cos(t) * 1.8 + 0.012, y + 0.95, y + 0.956, c + a * 0.15 * math.sin(t) - 0.012, c + a * 0.15 * math.sin(t) + 0.012) for t in np.arange(40) / 40 * 2 * math.pi]
             for _ in range(9): u, v = R.uniform(-1.1, 1.1), R.uniform(-0.55, 0.55); box(glow[int(R.integers(1, 3))], u - 0.03, u + 0.03, y + 0.95, y + 0.99, c + v - 0.03, c + v + 0.03)
-            for a_, x_, o_, tx, to, w_ in (('desk', -0.7, c - 1.15, 0.05, 1, 'OfficerC'), ('point', 0.55, c - 1.2, -0.1, 1, 'OfficerA'), ('listen', 1.95, c - 0.1, -1, 0.1, 'RatingD'), ('tablet', -1.95, c + 0.15, 1, -0.1, 'OfficerB'), ('talk2', 0.3, c + 1.25, -0.1, -1, 'Exec')): man(a_, x_, o_, tx, to, who=w_, desk=(0.95, 0.5))
+            for a_, x_, o_, tx, to, w_ in (('desk', -0.7, c - 1.15, 0.05, 1, 'OfficerC'), ('point', 0.55, c - 1.2, -0.1, 1, 'OfficerA'), ('listen', 2.05, c + 0.45, -1, 0.1, 'RatingD'), ('tablet', -1.95, c + 0.15, 1, -0.1, 'OfficerB'), ('talk2', 0.3, c + 1.25, -0.1, -1, 'Exec')): man(a_, x_, o_, tx, to, who=w_, desk=(0.95, 0.5))
         for k in range(max(1, int(inner / 9))):   # pairs in talk by the back wall screens
             x = R.uniform(-inner, inner) * 0.9
             if abs(x) < 3: x += 4 * (1 if x >= 0 else -1)
