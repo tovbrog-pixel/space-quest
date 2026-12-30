@@ -13,5 +13,12 @@ Turns the game's own meshes into detailed Blender models, 4K renders, labelled s
 | 7. Labelled sheets | labels in `fleet.json`, then `mksheets.py <out>` and `sheet.py <out> <ship> 8` (`POST=1` redraws the labels only) |
 | 8. Planet, rings, moon | `python3 planet.py <pack SourceAssets> <out> all`, `... sheet`, then `syssheet.py` |
 | 9. Range map | `python3 rangemap.py <places.json> <out.png>` |
+| 10. New planet and moon maps | `python3 planetmap.py <pack SourceAssets/Planet> <out>`, `python3 moon.py maps <out>`; `PLANET_NEW` and `MOON_NEW` point the other scripts at them |
+| 11. Mitzpe and moon views | `python3 moonview.py <pack SourceAssets> new <out> <shot>` |
+| 12. Shilo's hangar, the hull crew | `python3 hangar.py <gidon.blend> <out> <shot>`, `python3 eva.py <shilo.blend> <out> <shot> <pack SourceAssets>` |
+| 13. Files of crew, machinery and new Mitzpe | `python3 kit.py <out>`, `python3 crewplaces.py <out.csv> <Ship>=<scene.blend>...` |
+| 14. Check the finished scenes | `python3 check_feet.py <scene.blend>`, `python3 check_attached.py <export>/<ship>...` |
+
+Read `CHECKLIST.md` first: it lists past faults and the check that catches each one. `crewmake.py` prepares the people from the San Francisco project and writes them to the folder in `CREW`.
 
 Run at most two renders at once on four cores. `sheet.py`, `rangemap.py` and `syssheet.py` print OVERLAP or OFF PAGE when a label is badly placed.
