@@ -83,7 +83,7 @@ ROOM = lambda A: move(A, np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), (X0, DECK
 def bridge(M, lod):
     (bx, ba, bb_), y = LENS, DECK
     n = (96, 48, 24, 16)[lod]; ts = np.linspace(0, 2 * np.pi, n + 1); s_ = np.linspace(0, 1, 4000) * 2 * np.pi; px, pz = lens(s_); L = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; ts = np.interp(np.linspace(0, L[-1], n + 1) + L[-1] / n / 2, np.r_[L, L[1:] + L[-1]], np.r_[s_, s_[1:] + 2 * np.pi])
-    k = (1, 1, 2, 3)[lod]; top = [(y + HT + d, bx + q, 0, ba * a, bb_ * b) for d, q, a, b in ((.01, 0, .97, .97), (0, 0, 1.008, 1.012), (.9, 0, 1.016, 1.03), (1.8, -1, 1.0, 1.0), (3.4, -3, .94, .92), (5.6, -7, .82, .78), (8, -12, .64, .58), (9.6, -17, .42, .36), (10.4, -20, .18, .15))]; low = [(y - d, bx, 0, ba * a, bb_ * b) for d, a, b in ((24, .90, .72), (17, .925, .77), (10, .955, .86), (4.6, .99, .965), (2, 1.012, 1.02), (.7, 1.012, 1.02), (0, 1.0, 1.0))]
+    k = (1, 1, 2, 3)[lod]; top = [(y + HT + d, bx + q, 0, ba * a, bb_ * b) for d, q, a, b in ((.01, 0, .97, .97), (0, 0, 1.008, 1.012), (.9, 0, 1.016, 1.03), (1.8, -1, 1.0, 1.0), (3.4, -3, .94, .92), (5.6, -7, .82, .78), (8, -12, .64, .58), (9.6, -17, .42, .36), (10.4, -20, .18, .15))]; low = [(y - d, bx, 0, ba * a, bb_ * b) for d, a, b in ((24, .90, .72), (17, .925, .77), (10, .955, .86), (4.6, .99, .965), (2, 1.012, 1.02), (.7, 1.012, 1.02), (.06, 1.0, 1.0))]
     M.add(boxuv(loft(top[::k] + top[-1:] * (k > 1), n, m=ts)), 'Fleet_hull', 'Tower'); M.add(boxuv(loft(low[::k] + low[-1:] * (k > 1), n, m=ts)), 'Fleet_hull', 'Tower')
     for i in range(n):
         (x0, z0), (x1, z1) = lens(ts[i]), lens(ts[i + 1]); mx, mz = (x0 + x1) / 2, (z0 + z1) / 2; out = np.array([mx - bx, 0, mz * 3]); room = abs(mz) < 14 and mx > X0; q = quad((x0, y, z0), (x1, y, z1), (x1, y + HT, z1), (x0, y + HT, z0), uv=CR.uv('pane', np.array([0, 1, 1, 0]) * .125 + (i % 8) * .125, [1, 1, 0, 0])); M.add(CR.face(q, out), ('glass' if room else 'Cic_Card') if lod < 2 else 'litW1', 'Bridge')
@@ -123,7 +123,7 @@ def build(lod):
         q = hit([p], [d])[2][0] - np.array(d) * 1.2; M.add(octa(q, (1.1, 1.8, 3.5, 6)[lod]), k, sector(np.array([q]))[0])
     bridge(M, lod); return M.get()
 def far(A, k):   # one paint for the far versions: every colour is a swatch on the fleet card
-    m = {'Fleet_hull': 'white', 'Fleet_dark': 'dark', 'Fleet_rad': 'dark', 'Fleet_blue': 'blue', 'nozzle': 'dark', 'litW1': 'litw', 'Fleet_plasma': 'plasma', 'lampR': 'red', 'emi_0p29_16_1': 'green', 'lampW': 'warm'}; A = A.copy()
+    m = FP.FAR; A = A.copy()
     for a, b in m.items(): A[k == a, :, 6:8] = FP.swatch(b)
     assert not set(k) - set(m), set(k) - set(m); return A, np.full(len(k), 'M_Fleet_Far')
 def save(out, ship, lod, A, k, s):

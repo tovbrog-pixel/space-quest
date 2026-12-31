@@ -119,5 +119,5 @@ def places(kind, front):
     for i, (x, z, yw, seed, w) in enumerate(seats(kind, front)):
         if kind == 'big' and i == 7: continue
         p = at(x, z, yw)(0, 0, -.72); P.append((['RatingB', 'RatingD', 'RatingA', 'RatingC', 'RatingE'][i % 5], ['SitDesk', 'SitDeskB', 'SitPoint', 'SitDeskB', 'SitBack'][i % 5], p[0], p[2], math.sin(yw), math.cos(yw), i + .5))
-    if kind == 'big': P += [('OfficerA_Tablet', 'Tablet', 8.6, -5.0, .9, .3, 2), ('OfficerC', 'Point', -9.6, .4, -1, -.4, 3), ('OfficerB', 'Hips', -3.4, 4.2, .2, 1, 4)]
+    if kind == 'big': P += [('OfficerA', 'Listen', 8.7, -5.0, .9, .3, 2), ('OfficerC', 'Point', -8.75, .35, -1, -.2, 3), ('OfficerB', 'Hips', -3.4, 5.1, .2, 1, 4)]
     return P

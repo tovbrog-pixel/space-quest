@@ -2,7 +2,7 @@
 library(J, B) adds them to SM_VR_Materials.glb (vrlib.py). TILE metres of hull per picture."""
 import io, numpy as np; from PIL import Image; from scipy.ndimage import gaussian_filter as G
 TILE = 110.0; N = 2048
-CARD = dict(white=(.50, .53, .58), dark=(.035, .041, .052), blue=(.028, .125, .418), grey=(.2, .21, .23), litw=(1, .74, .42), plasma=(.35, .68, 1), red=(1, .06, .03), green=(.05, 1, .3), glass=(.02, .03, .05), warm=(1, .82, .58)); GLOW = dict(litw=.35, plasma=1, red=1, green=1, warm=.3)
+CARD = dict(white=(.50, .53, .58), dark=(.035, .041, .052), blue=(.028, .125, .418), grey=(.2, .21, .23), litw=(1, .74, .42), plasma=(.35, .68, 1), red=(1, .06, .03), green=(.05, 1, .3), glass=(.02, .03, .05), warm=(1, .82, .58), band=(1, .76, .46), tan=(.42, .27, .13), cell=(.015, .03, .085)); GLOW = dict(band=.075, litw=.35, plasma=1, red=1, green=1, warm=.3)
 def swatch(k): i = list(CARD).index(k); return ((i % 4 + .5) / 4, (i // 4 + .5) / 4)
 def panel():
     y, x = np.mgrid[0:N, 0:N].astype('f4') / N * TILE; px = TILE / N; H = np.zeros((N, N), 'f4'); tone = np.ones((N, N), 'f4'); line = np.zeros((N, N), 'f4'); rg = np.random.default_rng(7)
@@ -22,6 +22,14 @@ def panel():
 def ribs():   # radiator vanes, 9 m a picture
     n = 512; y, x = np.mgrid[0:n, 0:n].astype('f4') / n; w = .5 + .5 * np.cos(x * 2 * np.pi * 6); edge = np.clip((np.abs(y - .5) - .485) / .008, 0, 1); H = np.clip(w * 1.6 - .3, 0, 1) * (1 - edge) * .25; px = 9 / n; gx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * px); gy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * px); nz = 1 / np.sqrt(1 + gx * gx + gy * gy); s = lambda c: 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055
     png = lambda a: (lambda b: (Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('u1')).save(b, 'PNG'), b.getvalue())[1])(io.BytesIO()); v = .25 + .75 * w * (1 - edge * .6); return dict(T_Fleet_Rad_BC=png(np.dstack([s(v)] * 3)), T_Fleet_Rad_N=png(np.dstack([-gx * nz, gy * nz, nz]) * .5 + .5))
+def win():   # rows of cabin windows on a dark band: 48 x 24 m, six decks. Two triangles carry fifty windows
+    w, h = 1024, 512; from PIL import ImageDraw, ImageFilter; a = Image.new('RGB', (w, h), (58, 63, 71)); e = Image.new('RGB', (w, h)); A, E = ImageDraw.Draw(a), ImageDraw.Draw(e); rg = np.random.default_rng(9)
+    for r in range(6):
+        y = int((r + .5) * h / 6); A.line((0, int(r * h / 6), w, int(r * h / 6)), (38, 42, 49), 3); on = rg.random(24) < (.75, .45, .62, .7, .35, .6)[r]
+        for i in range(24):
+            if i % 8 == 7: continue
+            x = i * w / 24 + 6; q = (x, y - 13, x + 30, y + 13); A.rounded_rectangle(q, 5, (9, 11, 15)); c = (255, 200, 128) if rg.random() < .7 else (196, 218, 255); k = .55 + .45 * rg.random(); on[i] and E.rounded_rectangle(q, 5, tuple(int(v * k) for v in c))
+    e = Image.blend(e, e.filter(ImageFilter.GaussianBlur(5)), .25); p = lambda i: (lambda b: (i.save(b, 'PNG'), b.getvalue())[1])(io.BytesIO()); return dict(T_Fleet_Win_BC=p(a), T_Fleet_Win_Emissive=p(e))
 def card():
     a = np.zeros((64, 64, 3), 'f4'); e = a.copy(); o = np.zeros_like(a); o[..., 0] = 1; o[..., 1] = .42
     for i, (k, c) in enumerate(CARD.items()): q = slice(i // 4 * 16, i // 4 * 16 + 16), slice(i % 4 * 16, i % 4 * 16 + 16); a[q] = np.array(c) * (.05 if k in GLOW else 1); e[q] = np.array(c) * GLOW.get(k, 0)
@@ -30,6 +38,9 @@ def mats(tex):   # tex(name) -> texture number
     P = lambda n, c, metal, r: dict(name=n, doubleSided=False, normalTexture=dict(index=tex('T_Fleet_Panel_N'), scale=1.0), pbrMetallicRoughness=dict(baseColorFactor=[*c, 1], baseColorTexture=dict(index=tex('T_Fleet_Panel_BC')), metallicRoughnessTexture=dict(index=tex('T_Fleet_Panel_ORM')), metallicFactor=metal, roughnessFactor=r))
     return [P('Fleet_hull', (.60, .632, .688), .0, 1.0), P('Fleet_blue', CARD['blue'], .0, 1.0), P('Fleet_dark', (.05, .058, .074), .5, 1.1 / 1.1),
             dict(name='Fleet_rad', doubleSided=False, normalTexture=dict(index=tex('T_Fleet_Rad_N'), scale=1.0), pbrMetallicRoughness=dict(baseColorFactor=[.12, .13, .15, 1], baseColorTexture=dict(index=tex('T_Fleet_Rad_BC')), metallicFactor=.7, roughnessFactor=.45)),
+            P('Fleet_tan', CARD['tan'], .0, 1.0), dict(name='Fleet_cell', doubleSided=False, normalTexture=dict(index=tex('T_Fleet_Rad_N'), scale=1.0), pbrMetallicRoughness=dict(baseColorFactor=[.03, .07, .22, 1], baseColorTexture=dict(index=tex('T_Fleet_Rad_BC')), metallicFactor=.6, roughnessFactor=.22)),
+            dict(name='Fleet_win', doubleSided=False, pbrMetallicRoughness=dict(baseColorFactor=[1, 1, 1, 1], baseColorTexture=dict(index=tex('T_Fleet_Win_BC')), metallicFactor=.2, roughnessFactor=.35), emissiveTexture=dict(index=tex('T_Fleet_Win_Emissive')), emissiveFactor=[1, 1, 1], extensions=dict(KHR_materials_emissive_strength=dict(emissiveStrength=3.5))),
             dict(name='M_Fleet_Far', pbrMetallicRoughness=dict(baseColorTexture=dict(index=tex('T_Fleet_Far_BC')), metallicRoughnessTexture=dict(index=tex('T_Fleet_Far_ORM'))), emissiveTexture=dict(index=tex('T_Fleet_Far_Emissive')), emissiveFactor=[1, 1, 1], extensions=dict(KHR_materials_emissive_strength=dict(emissiveStrength=9.0))),
             dict(name='Fleet_plasma', emissiveFactor=[.35, .68, 1], pbrMetallicRoughness=dict(baseColorFactor=[.02, .02, .02, 1], metallicFactor=0, roughnessFactor=.5), extensions=dict(KHR_materials_emissive_strength=dict(emissiveStrength=9.0)))]
-PICTURES = lambda: {**panel(), **ribs(), **card()}; NAMES = ('Fleet_hull', 'Fleet_blue', 'Fleet_dark', 'Fleet_rad', 'M_Fleet_Far', 'Fleet_plasma')
+PICTURES = lambda: {**panel(), **ribs(), **win(), **card()}; NAMES = ('Fleet_hull', 'Fleet_blue', 'Fleet_dark', 'Fleet_rad', 'Fleet_tan', 'Fleet_cell', 'Fleet_win', 'M_Fleet_Far', 'Fleet_plasma')
+FAR = {'Fleet_hull': 'white', 'Fleet_dark': 'dark', 'Fleet_rad': 'dark', 'Fleet_blue': 'blue', 'Fleet_tan': 'tan', 'Fleet_cell': 'cell', 'Fleet_win': 'band', 'nozzle': 'dark', 'litW1': 'litw', 'litC': 'litw', 'Fleet_plasma': 'plasma', 'lampR': 'red', 'emi_0p29_16_1': 'green', 'lampW': 'warm'}
