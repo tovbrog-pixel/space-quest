@@ -123,9 +123,9 @@ def build(lod):
         q = hit([p], [d])[2][0] - np.array(d) * 1.2; M.add(octa(q, (1.1, 1.8, 3.5, 6)[lod]), k, sector(np.array([q]))[0])
     bridge(M, lod); return M.get()
 def far(A, k):   # one paint for the far versions: every colour is a swatch on the fleet card
-    m = FP.FAR; A = A.copy()
-    for a, b in m.items(): A[k == a, :, 6:8] = FP.swatch(b)
-    assert not set(k) - set(m), set(k) - set(m); return A, np.full(len(k), 'M_Fleet_Far')
+    civil = any(n.startswith('Civ_') for n in set(k)); m, C, name = (FP.FAR2, FP.CARD2, 'M_Civ_Far') if civil else (FP.FAR, FP.CARD, 'M_Fleet_Far'); A = A.copy()
+    for a, b in m.items(): A[k == a, :, 6:8] = FP.swatch(b, C)
+    assert not set(k) - set(m), set(k) - set(m); return A, np.full(len(k), name)
 def save(out, ship, lod, A, k, s):
     if lod > 1: A, k = far(A, k)
     names = sorted(set(k.tolist())); M = np.array([names.index(x) for x in k]); row = {}

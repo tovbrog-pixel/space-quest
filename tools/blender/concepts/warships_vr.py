@@ -28,21 +28,26 @@ def zevach(P, jaw=True):
 S = {
  'Benayahu': dict(fn=benayahu, lo=(-118, -44, -52), hi=(127, 44, 52), h=(.9, 1.1, 1.6, 2.4), t=(15000, 3400, 900, 380), k=2.6, room='small', lens=(-58, 40.6, 12.0, 7.2), kink=(-46.5), blue=((-88, -80),), belt=0, gaps=(-30, 34), deck=2.9, u=1.0, mesh='SM_Benayahu_Spear_HD', hull='Fleet_hull', stripe='Fleet_blue', fire='Fleet_plasma', roof=.62),
  'Yoav': dict(fn=yoav, lo=(-446, -106, -200), hi=(456, 160, 200), h=(2.6, 3.4, 5, 7.5), t=(26000, 5600, 1500, 640), k=1.35, room='cruiser', lens=(-184, 152, 34.0, 15.0), blue=((326, 340), (350, 380)), belt=0, gaps=(-262, 30, 210), deck=3.6, u=2.4, mesh='SM_Yoav_Trident_HD', hull='Fleet_hull', stripe='Fleet_blue', fire='Fleet_plasma', roof=1.0),
- 'Zevach': dict(fn=zevach, lo=(-122, -62, -84), hi=(116, 62, 84), h=(.9, 1.1, 1.6, 2.4), t=(15000, 3400, 900, 380), k=2.6, room='small', lens=(-18, 38.6, 11.8, 7.0), blue=((62, 68), (72, 90)), belt=-3, gaps=(-34, 16), deck=2.9, u=1.0, mesh='SM_Zevach_Jackal_HD', hull='Raid_hull', stripe='Raid_rust', fire='Raid_plasma', roof=.6)}
+ 'Zevach': dict(fn=zevach, lo=(-122, -62, -84), hi=(116, 62, 84), h=(.9, 1.1, 1.6, 2.4), t=(15000, 3400, 900, 380), k=2.6, room='raid', card='Cic_Raid', lens=(-19, 38.6, 14.6, 9.4), blue=((62, 68), (72, 90)), belt=-3, gaps=(-34, 16), deck=2.9, u=1.0, mesh='SM_Zevach_Jackal_HD', hull='Raid_hull', stripe='Raid_rust', fire='Raid_plasma', roof=.6)}
 def points(mesh):
     q = lambda v: np.array([float(a) / 100 for a in re.findall(r'=(-?[\d.]+)', v)])[[0, 2, 1]]; return [dict(kind=r['Kind'], mount=r['Mount'], p=q(r['Location']), d=q(r['Direction']) * 100, r=float(r['SizeCm'] or 0) / 100, name=r['Name']) for r in csv.DictReader(open(POINTS)) if r['Mesh'] == mesh]
-def front(ship): bx, y, ba, bb = S[ship]['lens']; x0 = bx + ba * dict(small=.36, cruiser=.6)[S[ship]['room']]; return x0, lambda x: bx + ba * max(0, 1 - (abs(x) / bb) ** 2.4) ** (1 / 2.4) - x0 - .3
+def front(ship): bx, y, ba, bb = S[ship]['lens']; x0 = bx + ba * dict(small=.36, cruiser=.6, raid=.34, civil=.34)[S[ship]['room']]; return x0, lambda x: bx + ba * max(0, 1 - (abs(x) / bb) ** 2.4) ** (1 / 2.4) - x0 - .3
 def bridge(M, ship, lod):   # as on Yehoshua: rings of an exact lens, glass all round, the room at its front
-    c = S[ship]; bx, y, ba, bb = c['lens']; HT = CR.SPEC[c['room']]['HT']; X = CR.SPEC[c['room']]['X']; X0, fr = front(ship); k_ = c['roof']; lens = lambda t: (bx + np.sign(np.cos(t)) * np.abs(np.cos(t)) ** (2 / 2.4) * ba, np.sign(np.sin(t)) * np.abs(np.sin(t)) ** (2 / 2.4) * bb)
+    c = S[ship]; card = c.get('card', 'Cic_Card'); bx, y, ba, bb = c['lens']; HT = CR.SPEC[c['room']]['HT']; X = CR.SPEC[c['room']]['X']; X0, fr = front(ship); k_ = c['roof']; lens = lambda t: (bx + np.sign(np.cos(t)) * np.abs(np.cos(t)) ** (2 / 2.4) * ba, np.sign(np.sin(t)) * np.abs(np.sin(t)) ** (2 / 2.4) * bb)
     n = (56, 30, 16, 12)[lod]; s_ = np.linspace(0, 1, 4000) * 2 * np.pi; px, pz = lens(s_); L = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; ts = np.interp(np.linspace(0, L[-1], n + 1) + L[-1] / n / 2, np.r_[L, L[1:] + L[-1]], np.r_[s_, s_[1:] + 2 * np.pi]); k = (1, 1, 2, 3)[lod]
     top = [(y + HT + d * k_, bx - q * k_, 0, ba * a, bb * b) for d, q, a, b in ((.01, 0, .97, .97), (0, 0, 1.008, 1.012), (.8, 0, 1.03, 1.05), (1.6, .5, 1.01, 1.02), (3.0, 1.5, .93, .91), (4.8, 3.5, .78, .74), (6.4, 6, .56, .5), (7.4, 8, .3, .25))]; low = [(y - d * k_, bx, 0, ba * a, bb * b) for d, a, b in ((14, .60, .50), (8, .82, .74), (4.6, .95, .92), (2, 1.02, 1.03), (.7, 1.02, 1.03), (.06, 1.0, 1.0))]
     for r in (top, low): M.add(boxuv(loft(r[::k] + r[-1:] * (k > 1), n, m=ts), TILE / c['k']), c['hull'], 'Hull')
     for i in range(n):
-        (x0, z0), (x1, z1) = lens(ts[i]), lens(ts[i + 1]); mx, mz = (x0 + x1) / 2, (z0 + z1) / 2; room = abs(mz) < X and mx > X0; q = quad((x0, y, z0), (x1, y, z1), (x1, y + HT, z1), (x0, y + HT, z0), uv=CR.uv('pane', np.array([0, 1, 1, 0]) * .125 + (i % 8) * .125, [1, 1, 0, 0])) if room or lod > 1 else CR.cabins((x0, z0), (x1, z1), y, HT, i); M.add(CR.face(q, np.array([mx - bx, 0, mz * 3])), ('glass' if room else 'Cic_Card') if lod < 2 else 'litW1', 'Hull')
-        if lod == 0 and (i % 2 == 0 or c['room'] != 'small'): b = boxes((x0, y + HT / 2, z0), (.14, HT, .32), yaw(-math.atan2(z1 - z0, x1 - x0)).T); b[..., 6:8] = CR.uv('_dark', .5, .5); M.add(b, 'Cic_Card', 'Hull')
-    if lod < 2: M.add(move(CR.room(c['room'], fr, lod), np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), (X0, y, 0)), 'Cic_Card', 'Hull')
+        (x0, z0), (x1, z1) = lens(ts[i]), lens(ts[i + 1]); mx, mz = (x0 + x1) / 2, (z0 + z1) / 2; room = abs(mz) < X and mx > X0; q = quad((x0, y, z0), (x1, y, z1), (x1, y + HT, z1), (x0, y + HT, z0), uv=CR.uv('pane', np.array([0, 1, 1, 0]) * .125 + (i % 8) * .125, [1, 1, 0, 0])) if room or lod > 1 or 'rest' in c else CR.cabins((x0, z0), (x1, z1), y, HT, i); M.add(CR.face(q, np.array([mx - bx, 0, mz * 3])), ('glass' if room else c.get('rest', card)) if lod < 2 else 'litW1' if room or 'rest' not in c else c['rest'], 'Hull')
+        if lod == 0 and (room or 'rest' not in c) and (i % 2 == 0 or c['room'] != 'small'): b = boxes((x0, y + HT / 2, z0), (.14, HT, .32), yaw(-math.atan2(z1 - z0, x1 - x0)).T); b[..., 6:8] = CR.uv('_dark', .5, .5); M.add(b, card, 'Hull')
+    if lod < 2: M.add(move(CR.room(c['room'], fr, lod), np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), (X0, y, 0)), card, 'Hull')
     m, a = np.array([bx - 7.5 * k_ - 1, y + HT + 6.6 * k_, 0]), np.array([-.9, 1, 0]) / math.hypot(.9, 1); l = 15 * c['u'] * (.55 if ship == 'Benayahu' else 1); M.add(lathe(m, a, [(-2, .9 * c['u']), (l * .5, .45 * c['u']), (l, .2 * c['u'])], (10, 6, 4, 3)[lod]), 'Fleet_dark', 'Hull'); M.add(octa(m + a * l, (.4, .6, 1.4, 2.4)[lod] * c['u']), 'lampR', 'Hull')
 def gun(s, zs, lod): sh = lambda P: np.maximum(un(ell(P, (0, 9, 0), (26, 11, 21)), sweep(P, 0, [-6, 8, 28, 34], [10, 10, 9.5, 9.5], 0, [8, 8, 5, 2], [18, 17, 12, 6], 2.6), 8), -P[1] + F(1.5)); return Y.gunhouse(sh, (-28, 0, -23), (37, 22, 23), s, lod, zs, 21)
+TURN = ('Twin1', 'Twin2', 'Twin3', 'Twin4')   # the Jackal's guns that the game turns: her hull carries only their feet, and turret() is a model of its own
+def turret(lod):   # the pivot at 0, 0, 0 and the barrels along +x, as big as the one over her bow (Twin1)
+    M = Model(); s = 30.78 / 83
+    for B, k in gun(s, [-2.79 / s, 2.79 / s], lod): M.add(move(B, None, (0, -9.7 * s, 0)), 'Raid_hull' if k == 'Fleet_hull' else k, 'Turret')
+    return M.get()
 def build(ship, lod):
     c = S[ship]; u, K = c['u'], c['k']; M = Model(); pts = points(c['mesh']); A = solid(c['fn'], c['lo'], c['hi'], c['h'][lod], c['t'][lod]); side = lambda q: np.abs(q[:, 2]) > (110 if ship == 'Yoav' else 1e9); mid = lod < 2; g = 1.1 * u
     xl, zl = (c['lo'][0], c['hi'][0]), (158 if ship == 'Yoav' else 0); near = lambda x0, x1: (lambda lo, h, q: (h[:, 0] > x0) & (lo[:, 0] < x1)); ax = lambda v: (lambda P: P[:, 0] - v); bands = [(a, b, False) for a, b in c['blue']] + ([(222, 231, True), (236, 249, True)] if ship == 'Yoav' else [])
@@ -72,7 +77,7 @@ def build(ship, lod):
         pv = [p for p in P if p['kind'] == 'Pivot']; mz = [p for p in P if p['kind'] == 'Muzzle']; pd = name.startswith('PD')
         if not pv or pd and lod > 1: continue
         pv = pv[0]['p']; d = np.mean([m['p'] for m in mz], 0) - pv; l = np.linalg.norm(d); d /= l; s = l / 83; s_ = -1 if pv[1] < 0 else 1; r = -math.atan2(d[2], d[0]); R = yaw(r) @ np.diag([1, s_, s_]); zz = sorted(float((R.T @ (m['p'] - pv))[2] / s) for m in mz); base = pv - np.array([0, 9.7 * s * s_, 0]); o = gun(s, zz, min(lod + (s < .5) + pd, 3))
-        for B, k in o: M.add(move(B, R, base), c['hull'] if k == 'Fleet_hull' else k, 'Hull')   # gunhouse has its size already
+        for B, k in o if not (ship == 'Zevach' and name in TURN) else (): M.add(move(B, R, base), c['hull'] if k == 'Fleet_hull' else k, 'Hull')   # gunhouse has its size already
         # the hull's height under the foot, met from outside; tall sails and lenses are not in its way
         h = [float(v) for v in [hit([[pv[0], pv[1] + s_ * .01, pv[2]]], [[0, -s_, 0]])[0][0]]][0]; h = min(h, 40 * u); fl = pv[1] - s_ * h
         if s_ * (base[1] - fl) > .15 and lod < 3: rr = 21 * s * (1.9 if pd else 1); H = abs(base[1] - fl); M.add(lathe((pv[0], fl - s_ * 6 * s - s_ * .3 * u, pv[2]), (0, s_, 0), [(0, rr * 1.22), (6 * s + H * .5, rr * 1.06), (6 * s + H + .3 * u, rr)], (24, 12, 7)[lod]), c['hull'], 'Hull')
@@ -113,4 +118,4 @@ def hatch(M, hit, p, s_, u, lod):   # missile cells and torpedo tubes, flush wit
     else: d = p['d'] / np.linalg.norm(p['d']); e = hit([q + d * 40], [-d])[2][0]; L = max(np.dot(q - e, d), .4); M.add(lathe(e - d * 2, d, [(0, p['r'] * .62), (2 + L, p['r'] * .56), (2 + L + .01, p['r'] * .42), (1 + L, p['r'] * .4), (1 + L + .01, 0)], (14, 8)[lod]), 'Fleet_dark', 'Hull')
 if __name__ == '__main__':
     out, ship = sys.argv[1:3]; os.makedirs(out, exist_ok=True)
-    for lod in ([int(v) for v in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(4)): Y.save(out, ship, lod, *build(ship, lod))
+    for lod in ([int(v) for v in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(4)): Y.save(out, ship, lod, *build(ship, lod)); ship == 'Zevach' and Y.save(out, ship, lod, *turret(lod))

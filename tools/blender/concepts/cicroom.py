@@ -8,6 +8,13 @@ REG = dict(plot=(0, 0, 1408, 748), floor=(1408, 0, 640, 748), wall=(0, 1632, 512
 REG.update({f'_{k}': (64 * (i % 28), 1536 + 64 * (i // 28), 64, 64) for i, k in enumerate(SW)})
 def uv(k, u, v): x, y, w, h = REG[k]; return np.stack([(x + 2 + (w - 4) * np.asarray(u, float)) / S, (y + 2 + (h - 4) * np.asarray(v, float)) / S], -1)
 def card():
+    """the pictures of all three rooms: the fleet's cold blue, the raiders' red dark, and the freighters' warm cabin. Same places on the picture, so one room model serves all"""
+    global SW, GLOW
+    keep, out = (SW, GLOW), card_('Cic_Card')
+    SW = dict(keep[0], wall=(.085, .068, .066), ceil=(.05, .04, .04), trim=(.16, .135, .13), floor=(.045, .038, .038), seat=(.07, .02, .016)); GLOW = dict(ceil=(74, 22, 14), wall=(66, 24, 17), floor=(26, 8, 6), trim=(30, 13, 10)); out |= card_('Cic_Raid', lambda e: np.stack([np.maximum(e[..., 0], e[..., 2]), e[..., 1] * .36, np.minimum(e[..., 0], e[..., 2]) * .4], -1))
+    SW = dict(keep[0], wall=(.46, .40, .32), ceil=(.17, .15, .125), trim=(.62, .58, .50), floor=(.12, .10, .085), seat=(.20, .085, .04)); GLOW = dict(ceil=(122, 102, 78), wall=(112, 92, 68), floor=(32, 26, 20), trim=(60, 52, 42)); out |= card_('Cic_Civil')
+    SW, GLOW = keep; return out
+def card_(name, tint=None):
     a = Image.new('RGB', (S, S), (8, 10, 13)); e = Image.new('RGB', (S, S)); A, E = ImageDraw.Draw(a), ImageDraw.Draw(e); rg = np.random.default_rng(12); srgb = lambda c: tuple(int(255 * (x * 12.92 if x <= .0031308 else 1.055 * x ** (1 / 2.4) - .055)) for x in c); dim = lambda c, k: tuple(int(v * k) for v in c)
     for k, c in SW.items():
         x, y, w, h = REG['_' + k]; lit = isinstance(c[0], int); A.rectangle((x, y, x + w, y + h), dim(c, .3) if lit else srgb(c))
@@ -43,8 +50,11 @@ def card():
     x, y, w, h = REG['wall']; q = np.linspace(1.15, .55, h)[:, None, None] * np.array(SW['wall']) * np.ones((h, w, 1)); q[:, [0, 1, w // 2, w // 2 + 1]] *= .45; q[int(h * .72):int(h * .73)] *= .4; q[int(h * .9):] *= .35; a.paste(Image.fromarray((np.clip(1.055 * np.maximum(q, 1e-5) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')), (x, y)); [E.line((x, y + j, x + w, y + j), dim(GLOW['wall'], 1.25 - .6 * j / h)) for j in range(h)]; E.rectangle((x, y + int(h * .885), x + w, y + int(h * .9)), fill=dim(SOFT, .9)); E.rectangle((x, y + 4, x + w, y + 9), fill=CL)
     x, y, w, h = REG['pane']   # lit cabins behind the rest of the glass band
     for i in range(16): c = (255, 196, 120) if rg.random() < .62 else (190, 214, 255); k_ = (.10, .32, .5, .62)[rg.integers(4)]; [E.line((x + i * 64, y + j, x + i * 64 + 58, y + j), dim(c, k_ * (1 - .6 * j / h))) for j in range(h)]; rg.random() < .5 and E.rectangle((x + i * 64 + 12, y + 88, x + i * 64 + 20, y + h), fill=(6, 5, 4))
-    e = Image.blend(e, e.filter(ImageFilter.GaussianBlur(2.2)), .4); p = lambda i: (lambda b: (i.save(b, 'PNG'), b.getvalue())[1])(io.BytesIO()); o = Image.new('RGB', (64, 64), (255, 110, 0)); return dict(T_Cic_Card_BC=p(a), T_Cic_Card_Emissive=p(e), T_Cic_Card_ORM=p(o))
-MAT = lambda tex: [dict(name='Cic_Card', doubleSided=False, pbrMetallicRoughness=dict(baseColorTexture=dict(index=tex('T_Cic_Card_BC')), metallicRoughnessTexture=dict(index=tex('T_Cic_Card_ORM'))), emissiveTexture=dict(index=tex('T_Cic_Card_Emissive')), emissiveFactor=[1, 1, 1], extensions=dict(KHR_materials_emissive_strength=dict(emissiveStrength=2.2)))]
+    e = Image.blend(e, e.filter(ImageFilter.GaussianBlur(2.2)), .4); p = lambda i: (lambda b: (i.save(b, 'PNG'), b.getvalue())[1])(io.BytesIO()); o = Image.new('RGB', (64, 64), (255, 110, 0))
+    if tint: e = Image.fromarray(np.clip(tint(np.asarray(e).astype('f4')), 0, 255).astype('u1'))
+    if name != 'Cic_Card': a, e = a.resize((S // 2, S // 2), 1), e.resize((S // 2, S // 2), 1)   # small rooms, looked at from outside
+    return {f'T_{name}_BC': p(a), f'T_{name}_Emissive': p(e), f'T_{name}_ORM': p(o)}
+MAT = lambda tex: [dict(name=n, doubleSided=False, pbrMetallicRoughness=dict(baseColorTexture=dict(index=tex(f'T_{n}_BC')), metallicRoughnessTexture=dict(index=tex(f'T_{n}_ORM'))), emissiveTexture=dict(index=tex(f'T_{n}_Emissive')), emissiveFactor=[1, 1, 1], extensions=dict(KHR_materials_emissive_strength=dict(emissiveStrength=2.2))) for n in ('Cic_Card', 'Cic_Raid', 'Cic_Civil')]
 # ---- geometry
 class Room:
     def __init__(s, d): s.T, s.d = [], d
@@ -64,11 +74,11 @@ class Room:
                 A = quad(P[i + 1], P[i], Q[i], Q[i + 1]); s.sw(A, k)
         if cap: y, a, b = rings[-1]; P = se(a, b, y); c = np.array([0, y, z]); A = np.zeros((n, 3, 8)); A[:, 0, :3], A[:, 1, :3], A[:, 2, :3] = c, P[1:], P[:-1]; A[..., 4] = 1; A[..., 6:8] = uv(cap, .5 + A[..., 0] / (2 * a), .5 - (A[..., 2] - z) / (2 * b)); s.put(A)
 def at(x, z, yw): c, q = math.cos(yw), math.sin(yw); return lambda u, y, o: np.array([x + u * c + o * q, y, z - u * q + o * c])
-def desk(R, x, z, yw, seed, w, lod):   # its user sits on the local -z side
+def desk(R, x, z, yw, seed, w, lod, low=False):   # its user sits on the local -z side
     f = at(x, z, yw); R.box(f(0, .36, .12), (w * .9, .7, .34), 'dark', yw, skip=((0, 1, 0), (0, -1, 0)) if lod == 0 else ((0, -1, 0),)); r = f(1, 0, 0) - f(0, 0, 0); b = f(0, 0, 1) - f(0, 0, 0); up = np.array([0, 1, 0])
     R.pic(f(0, .78, 0), -r * w / 2, b * .39, f'desk{seed % 2}') if False else R.pic(f(0, .78, 0), r * w / 2, b * .39, f'desk{seed % 2}') ; R.T[-1] = up_fix(R.T[-1]); R.box(f(0, .745, 0), (w, .066, .78), 'trim', yw, skip=((0, 1, 0),))
     for s_, k in ((-.25, (0, 4, 5, 3)[seed % 4]), (.25, (1, 2, 6, 7)[seed % 4])):
-        c = f(s_ * w, 1.10, .24); R.box(c, (w * .47, .46, .05), 'dark', yw); R.pic(c - b * .028, -r * w * .222, up * .205, f's{k}'); R.T[-1] = face(R.T[-1], -b)
+        h = .5 if low else 1; c = f(s_ * w, .87 + .23 * h, .24); R.box(c, (w * .47, .46 * h, .05), 'dark', yw); R.pic(c - b * .028, -r * w * .222, up * .205 * h, f's{k}'); R.T[-1] = face(R.T[-1], -b)
 def face(A, d):   # turned so that its picture side looks along d, the picture kept readable
     if (np.cross(A[0, 1, :3] - A[0, 0, :3], A[0, 2, :3] - A[0, 0, :3]) @ np.asarray(d, float)) < 0: A = A[:, ::-1].copy()
     A[..., 3:6] = np.asarray(d, float) / np.linalg.norm(d); return A
@@ -78,13 +88,15 @@ def chair(R, x, z, yw):
 SPEC = dict(grand=dict(X=24, zb=-16, HT=18.0, hp=6.4, ta=6.0, tb=3.3, tz=-1.5, n=(9, 4.4, 2.1), side=(-11.5, -7.6, -3.7, .2, 4.1), sb=(1.7, .95, 4.6), wb=((0, 7.4, 6.4, 3.6), (-15, 7.4, 6.4, 3.6), (15, 7.4, 6.4, 3.6), (-16, 14.2, 3.6, 2), (-8, 14.2, 3.6, 2), (0, 14.2, 3.6, 2), (8, 14.2, 3.6, 2), (16, 14.2, 3.6, 2))),   # Shilo: one tall hall through three decks
             big=dict(X=24, zb=-11.5, HT=9.0, hp=5.2, ta=4.2, tb=2.3, tz=-1.2, n=(8, 4.2, 1.9), side=(-7.6, -4.4, -1.2, 2.0), sb=(1.4, .8, 3.6), wb=((0, 5.7, 4, 2.25), (-8.8, 5.7, 4, 2.25), (8.8, 5.7, 4, 2.25), (-17.6, 5.7, 4, 2.25), (17.6, 5.7, 4, 2.25))),
             cruiser=dict(X=11.5, zb=-6.5, HT=6.6, hp=4.2, ta=2.8, tb=1.53, tz=-.8, n=(5, 3.0, 1.7), side=(-2.9, -.1), sb=(1.2, .68, 3.2), wb=((0, 4.4, 2.9, 1.63), (-6.6, 4.4, 2.9, 1.63), (6.6, 4.4, 2.9, 1.63))),
-            small=dict(X=6.0, zb=-4.6, HT=5.0, hp=3.4, ta=1.6, tb=.88, tz=-.6, n=(3, 2.1, 1.5), side=(-.9,), sb=(.95, .53, 2.8), wb=((0, 3.6, 1.7, .95), (-3.75, 3.6, 1.7, .95), (3.75, 3.6, 1.7, .95))))
+            small=dict(X=6.0, zb=-4.6, HT=5.0, hp=3.4, ta=1.6, tb=.88, tz=-.6, n=(3, 2.1, 1.5), side=(-.9,), sb=(.95, .53, 2.8), wb=((0, 3.6, 1.7, .95), (-3.75, 3.6, 1.7, .95), (3.75, 3.6, 1.7, .95))),
+            raid=dict(X=7.6, zb=-5.4, HT=6.4, hp=4.0, ta=1.9, tb=1.05, tz=-.7, n=(4, 2.2, 1.6), side=(-2.4, -.2), sb=(.95, .53, 3.0), wb=((0, 4.4, 2.2, 1.24), (-4.9, 4.4, 2.0, 1.12), (4.9, 4.4, 2.0, 1.12))),   # the Jackal
+            civil=dict(X=6.6, zb=-4.6, HT=5.2, hp=3.6, ta=1.25, tb=.8, tz=-.9, n=(4, 2.1, 1.5), side=(), sb=(.95, .53, 2.8), wb=((0, 3.7, 1.7, .95), (-4.0, 3.7, 1.7, .95), (4.0, 3.7, 1.7, .95))))   # a freighter: helm, engines, cargo and radio at the window, a chart table behind
 def seats(kind, front):
     """desks: (x, z, yaw, seed, width); front(x) -> z of the glass"""
     c = SPEC[kind]; D = []; n, step, w = c['n']
     for i in range(n): x = (i - (n - 1) / 2) * step; D.append((x, front(x) - 1.45, math.atan2(front(x + .5) - front(x - .5), 1) * -1.0, 10 + i, w))
     for s in (-1, 1):
-        for i, z in enumerate(c['side']): D.append((s * (c['X'] - 2.3 if kind != 'small' else c['X'] - .95), z, s * math.pi / 2, 30 + i + 5 * (s > 0), 1.8))
+        for i, z in enumerate(c['side']): D.append((s * (c['X'] - 2.3 if c['X'] > 8 else c['X'] - .95), z, s * math.pi / 2, 30 + i + 5 * (s > 0), 1.8))
     return D
 def room(kind, front, lod=0, cut=None):
     """front(x): how far forward the glass stands. The glass and what holds it belong to the ship"""
@@ -104,7 +116,7 @@ def room(kind, front, lod=0, cut=None):
     if lod < 2:
         for i in range((9, 5)[min(lod, 1)] if big else 4): x = (i - 4) * X / 5 if big else (i - 1.5) * X / 2.2; [R.box((x, HT - .02, z), (.5 if big else .3, .03, 3.0 if big else 1.4), 'cl', skip=((0, 1, 0),)) for z in ((zb + 2.2, zb + 6 if big else zb + 3.4, front(x) - 2.0)) if abs(z - tz) > tb * 1.5 + 1 or abs(x) > ta * 1.5]
     D = seats(kind, front); rg = np.random.default_rng(4)
-    for d in D: desk(R, *d, lod)
+    for d in D: desk(R, *d, lod, kind in ('raid', 'civil') and abs(d[2]) < 1.5)   # low at the window, where faces should show
     if lod == 0:
         for x, z, yw, seed, w in D: p = at(x, z, yw)(0, 0, -.80); chair(R, p[0], p[2], yw)
         k = tb * .86
@@ -121,11 +133,13 @@ def room(kind, front, lod=0, cut=None):
 def places(kind, front):
     """(body, pose, x, z, facing x, facing z, start). Round the table first; the seated watch sits at every desk but one"""
     c = SPEC[kind]; ta, tb, tz = c['ta'], c['tb'], c['tz']; P = []
-    ring = dict(grand=[(.02, 'Captain', 'Behind'), (.10, 'Exec', 'Point'), (.18, 'OfficerB_Tablet', 'Tablet'), (.25, 'RatingC', 'Listen'), (.33, 'OfficerA', 'Hips'), (.41, 'RatingE', 'Controls'), (.49, 'OfficerC', 'Talk'), (.57, 'OfficerB', 'Listen'), (.66, 'OfficerA', 'Point'), (.74, 'RatingD', 'Hips'), (.83, 'OfficerC', 'Listen'), (.92, 'RatingA', 'Controls')], big=[(.02, 'Captain', 'Behind'), (.14, 'Exec', 'Point'), (.27, 'OfficerB_Tablet', 'Tablet'), (.37, 'RatingC', 'Listen'), (.50, 'OfficerC', 'Talk'), (.61, 'OfficerA', 'Point'), (.71, 'RatingE', 'Hips'), (.80, 'OfficerC', 'Listen'), (.90, 'RatingA', 'Controls')], cruiser=[(.02, 'Captain', 'Behind'), (.18, 'Exec', 'Point'), (.33, 'OfficerB_Tablet', 'Tablet'), (.52, 'OfficerC', 'Talk'), (.70, 'RatingC', 'Listen'), (.86, 'RatingA', 'Controls')], small=[(.02, 'Captain', 'Point'), (.22, 'Exec', 'Listen'), (.48, 'OfficerB_Tablet', 'Tablet'), (.72, 'RatingC', 'Controls')])[kind]
+    ring = dict(grand=[(.02, 'Captain', 'Behind'), (.10, 'Exec', 'Point'), (.18, 'OfficerB_Tablet', 'Tablet'), (.25, 'RatingC', 'Listen'), (.33, 'OfficerA', 'Hips'), (.41, 'RatingE', 'Controls'), (.49, 'OfficerC', 'Talk'), (.57, 'OfficerB', 'Listen'), (.66, 'OfficerA', 'Point'), (.74, 'RatingD', 'Hips'), (.83, 'OfficerC', 'Listen'), (.92, 'RatingA', 'Controls')], big=[(.02, 'Captain', 'Behind'), (.14, 'Exec', 'Point'), (.27, 'OfficerB_Tablet', 'Tablet'), (.37, 'RatingC', 'Listen'), (.50, 'OfficerC', 'Talk'), (.61, 'OfficerA', 'Point'), (.71, 'RatingE', 'Hips'), (.80, 'OfficerC', 'Listen'), (.90, 'RatingA', 'Controls')], cruiser=[(.02, 'Captain', 'Behind'), (.18, 'Exec', 'Point'), (.33, 'OfficerB_Tablet', 'Tablet'), (.52, 'OfficerC', 'Talk'), (.70, 'RatingC', 'Listen'), (.86, 'RatingA', 'Controls')], small=[(.02, 'Captain', 'Point'), (.22, 'Exec', 'Listen'), (.48, 'OfficerB_Tablet', 'Tablet'), (.72, 'RatingC', 'Controls')],
+        raid=[(.50, 'RaiderBoss', 'Point'), (.24, 'RaiderA', 'Hips'), (.02, 'RaiderB', 'Listen'), (.76, 'RaiderC', 'Controls')], civil=[(.52, 'CivilSkipper', 'Hips'), (.03, 'CivilA', 'Talk')])[kind]
     for q, b, p in ring: t = 2 * math.pi * q + math.pi / 2; g = lambda v, a: math.copysign(abs(v) ** (2 / 2.3), v) * a; x, z = g(math.cos(t), ta * 1.05 + .42), g(math.sin(t), tb * 1.05 + .42); P.append((b, p, x, z + tz, -x, -z, q * 9))
+    watch = dict(raid=['RaiderB', 'RaiderA', 'RaiderC'], civil=['CivilB', 'CivilA', 'CivilC']).get(kind, ['RatingB', 'RatingD', 'RatingA', 'RatingC', 'RatingE'])
     for i, (x, z, yw, seed, w) in enumerate(seats(kind, front)):
-        if kind == 'big' and i == 7: continue
-        p = at(x, z, yw)(0, 0, -.72); P.append((['RatingB', 'RatingD', 'RatingA', 'RatingC', 'RatingE'][i % 5], ['SitDesk', 'SitDeskB', 'SitPoint', 'SitDeskB', 'SitBack'][i % 5], p[0], p[2], math.sin(yw), math.cos(yw), i + .5))
+        if kind == 'big' and i == 7 or kind == 'civil' and i == 3 or kind == 'raid' and i in (4, 7): continue
+        p = at(x, z, yw)(0, 0, -.72); P.append((watch[i % len(watch)], ['SitDesk', 'SitDeskB', 'SitPoint', 'SitDeskB', 'SitBack'][i % 5], p[0], p[2], math.sin(yw), math.cos(yw), i + .5))
     if kind == 'big': P += [('OfficerA', 'Listen', 18.4, -5.0, .9, .3, 2), ('OfficerC', 'Point', -18.4, .35, -1, -.2, 3), ('OfficerB', 'Hips', -3.4, 5.1, .2, 1, 4)]
     if kind == 'grand': P += [('OfficerA', 'Listen', 18.2, -5.6, .9, .3, 2), ('OfficerC', 'Point', -18.2, 2.2, -1, -.2, 3), ('Exec', 'Hips', -6.2, 11.0, .2, 1, 4), ('RatingC', 'Talk', 5.2, -14.0, -1, .1, 5), ('RatingE', 'Listen', 4.2, -13.9, 1, -.1, 6)]
     return P
