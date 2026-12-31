@@ -1,4 +1,4 @@
-"""python3 bodyset.py <full crew folder> <light crew folder> <motion.npz> <out folder>   The people of the bay with bones, for AShofarBayCrew: SK_Crew_<body>_L0..3.glb, and with what they hold: _Wands, _Tablet, _Wrench.
+"""python3 bodyset.py <full crew folder> <light crew folder> <motion.npz> <out folder>   The people of the bay with bones, for AShofarBayCrew: SK_Crew_<body>_L0..3.glb, and with what they hold: _Wands, _Tablet, _Wrench, _Weld (a mask and a torch).
 Only the bones that the motions turn are kept; the weights of the others go to the nearest one above."""
 import sys, os
 import numpy as np
@@ -6,7 +6,7 @@ os.environ['CREW'] = sys.argv[1]; LIGHT, MOTION, OUT = (os.path.abspath(a) for a
 from scipy.spatial.transform import Rotation as Ro
 crew.load(); SK = crew._C['sk']; Z = np.load(MOTION); KEEP = [str(b) for b in Z['bones']]; H = {b: np.array(h, float) for b, (p, h) in SK.items()}
 BONES = {'Root': (None, np.zeros(3)), **{b: ('Root' if b == 'Pelvis' else SK[b][0], H[b]) for b in KEEP}}; assert all(p is None or p in BONES for p, _ in BONES.values()); ORDER = list(BONES)
-WHO = [('DeckA', ''), ('DeckB', ''), ('DeckC', ''), ('DeckD', ''), ('DeckE', ''), ('DeckF', ''), ('OfficerA', ''), ('RatingA', ''), ('RatingB', ''), ('DeckF', 'Wands'), ('DeckC', 'Tablet'), ('OfficerC', 'Tablet'), ('DeckE', 'Wrench'), ('DeckA', 'Wrench')]
+WHO = [('DeckA', ''), ('DeckB', ''), ('DeckC', ''), ('DeckD', ''), ('DeckE', ''), ('DeckF', ''), ('OfficerA', ''), ('RatingA', ''), ('RatingB', ''), ('DeckF', 'Wands'), ('DeckC', 'Tablet'), ('OfficerC', 'Tablet'), ('DeckE', 'Wrench'), ('DeckA', 'Wrench'), ('DeckE', 'Weld')]
 
 
 def solve(row):   # the same sums as ShofarCrewMath.h
@@ -33,6 +33,11 @@ def held(kind):   # parts in the body's place at rest: points, faces, colour, bo
         return out
     if kind == 'Wrench':
         c = H['HandR'] + np.array([0.025, 0.020, -0.088]); d = np.array([0.95, 0, -0.3]); return [(*tube(c - d * 0.09, c + d * 0.13, 0.010), 'white', 'HandR'), (*tube(c + d * 0.13 - [0, 0.02, 0], c + d * 0.13 + [0, 0.02, 0], 0.019), 'white', 'HandR')]
+    if kind == 'Weld':
+        rows = [(1.405, 0.86), (1.44, 0.98), (1.53, 1.0), (1.62, 0.99), (1.660, 0.86), (1.687, 0.55), (1.695, 0.12)]; n = 15; A = np.radians(np.linspace(-104, 104, n)); V = np.array([(0.028 + 0.158 * k * np.cos(a), 0.132 * k * np.sin(a), z) for z, k in rows for a in A]); q = [(i * n + j, i * n + j + 1, i * n + n + j + 1, i * n + n + j) for i in range(len(rows) - 1) for j in range(n - 1)]; F = [t for a, b, c, d in q for t in ((a, b, c), (a, c, d))]
+        def block(x0, x1, y, z0, z1): V = np.array([(x, s * y, z) for z in (z0, z1) for x, s in ((x0, -1), (x1, -1), (x1, 1), (x0, 1))]); return V, np.array([t for a, b, c, d in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)) for t in ((a, b, c), (a, c, d))])
+        c = H['HandR'] + np.array([0.025, 0.020, -0.088]); d = np.array([0.98, 0, 0.2]); e = c + d * 0.13; g = np.array([0.8, 0.0, -0.6]); m = len(V)
+        return [(np.vstack([V, V]), np.array(F + [(a + m, c_ + m, b + m) for a, b, c_ in F]), 'dark', 'Head'), (*block(0.150, 0.194, 0.062, 1.535, 1.600), 'white', 'Head'), (*block(0.170, 0.1965, 0.054, 1.543, 1.592), 'dark', 'Head'), (*tube(c - d * 0.10, e, 0.013), 'dark', 'HandR'), (*tube(e, e + g * 0.09, 0.010, r2=0.006), 'white', 'HandR')]
     if kind == 'Tablet':
         rows, _, _ = clip('Tablet'); T, G = solve(rows[len(rows) // 2]); V, F, k = crew.prop(None, 'tablet', {'L': (T['HandL'], G['HandL'])}); V = (np.array(V) - T['HandL']) @ G['HandL'] + H['HandL']; return [(V, np.array([t for f in F for t in ((f[0], f[1], f[2]), (f[0], f[2], f[3]))]), ['dark'] * 12 + ['glow'] * 2, 'HandL')]
     return []

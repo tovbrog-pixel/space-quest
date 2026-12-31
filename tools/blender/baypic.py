@@ -45,6 +45,7 @@ for i, r in enumerate(PEOPLE):
     if r.get('Rides'): c = bpy.data.objects.new(r['Name'] + '_ride', get(r['Rides'])); sc.collection.objects.link(c)
     FOLK.append((o, c, V, w, [float(r[k]) for k in ('SeatX', 'SeatY', 'SeatZ')] if r.get('Rides') else None))
 def pose(f):
+    if SERVE is not None: serve(f)
     from scipy.spatial.transform import Rotation as Ro
     for (o, a), k in zip(LEAVES, SWUNG[f % len(SWUNG)] if SWUNG is not None else [0] * len(LEAVES)): at(o, a[0] + a[4] * k, a[1] + a[5] * k, a[2] + a[6] * k, a[3])
     for (o, c, V, w, seat), d in zip(FOLK, DATA[f % len(DATA)]):
@@ -54,6 +55,28 @@ def pose(f):
         o.data.vertices.foreach_set('co', P.astype('f4').ravel()); o.data.update(); yaw = math.degrees(d[3]); at(o, *(d[:3] * 100), yaw); cs, sn = math.cos(d[3]), math.sin(d[3])
         if seat: at(o, d[0] * 100 + seat[0] * cs - seat[1] * sn, d[1] * 100 + seat[0] * sn + seat[1] * cs, d[2] * 100 + seat[2], yaw); at(c, *(d[:3] * 100), yaw); continue
         if c: at(c, d[0] * 100 + 113 * math.cos(d[3]), d[1] * 100 + 113 * math.sin(d[3]), d[2] * 100, yaw)
+SERVE = None
+if os.environ.get('SERVICE'):   # the numbers of shofar-unreal/tools/crew/service.cpp, at the same pictures a second as the motion .bin: the service on pad 3 over it
+    names = list(dict.fromkeys(r['Worker'] for r in csv.DictReader(open(f'{D}/Bay_Service_Stops.csv')))); k = 53 + len(names) * (8 + 7 * nb); SERVE = np.fromfile(os.environ['SERVICE'], 'f4').reshape(-1, k + 156); where = [next(i for i, r in enumerate(PEOPLE) if r['Name'] == n) for n in names]
+    def extra(mesh): o = bpy.data.objects.new(mesh, get('SM_Bay_' + mesh)); sc.collection.objects.link(o); return o
+    MID, TOP, ROUNDS, NOZ, PLUG, TORCH = extra('Loader_Mid'), extra('Loader_Cradle'), [extra('Missile') for _ in range(4)], extra('Nozzle'), extra('Nozzle'), extra('Torch'); PLUG.scale = (0.6, 0.6, 0.6)
+    ROPE = []
+    for r in (0.030, 0.014): q = bpy.data.curves.new('Rope', 'CURVE'); q.dimensions = '3D'; q.bevel_depth = r; q.use_fill_caps = True; sp = q.splines.new('POLY'); sp.points.add(23); m = bpy.data.materials.new('Rope'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs[0].default_value = (0.012, 0.012, 0.013, 1); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.55; q.materials.append(m); o = bpy.data.objects.new('Rope', q); sc.collection.objects.link(o); ROPE.append(o)
+    me = bpy.data.meshes.new('Sparks'); SPARKS = bpy.data.objects.new('Sparks', me); m = bpy.data.materials.new('Spark'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, 0.55, 0.18, 1); b.inputs['Emission Strength'].default_value = 60; me.materials.append(m); sc.collection.objects.link(SPARKS); l = bpy.data.lights.new('Arc', 'POINT'); l.color = (0.75, 0.85, 1); l.shadow_soft_size = 0.02; ARC = bpy.data.objects.new('Arc', l); sc.collection.objects.link(ARC); SEAM = [float(next(r for r in csv.DictReader(open(f'{D}/Bay_Service_Points.csv')) if r['Name'] == 'Seam')[k]) for k in 'XYZ']
+
+def serve(f):
+    d = SERVE[min(f, len(SERVE) - 1)]; W = d[53:53 + len(names) * (8 + 7 * nb)].reshape(len(names), -1); L = lambda p: Vector((p[0] - 2, -(p[1] - 1360), p[2] - FL / 100)); aim = lambda o, p, w: (setattr(o, 'location', L(p)), setattr(o, 'rotation_mode', 'QUATERNION'), setattr(o, 'rotation_quaternion', Vector((w[0], -w[1], w[2])).to_track_quat('X', 'Z')))
+    for i, w in zip(where, W): q = DATA[f % len(DATA), i]; q[:3] = w[:3]; q[3] = math.radians(w[3]); q[5:] = w[8:]
+    k = names.index('Armorer_1'); p, yaw = W[k, :3] * 100, float(W[k, 3]); at(MID, *p, yaw).location.z += d[18] / 2; at(TOP, *p, yaw).location.z += d[18]
+    for i, o in enumerate(ROUNDS): q = d[19 + 4 * i:23 + 4 * i]; at(o, *(q[1:] * 100), yaw if q[0] < 1 else 180)
+    e = d[-156:].reshape(2, 26, 3); aim(NOZ, e[0, 0], e[0, 1]); aim(PLUG, e[1, 0], e[1, 1])
+    for o, q in zip(ROPE, e): [setattr(pt, 'co', (*L(p), 1)) for pt, p in zip(o.data.splines[0].points, q[2:])]
+    h = d[47:53].reshape(2, 3).copy(); h[:, 2] += 1.735; h[:, 1] -= 0; s_ = np.array(SEAM) / 100; i = names.index('Mechanic_1'); y = math.radians(W[i, 3]); h[:, 0] += 0.29 * math.cos(y); h[:, 1] += 0.29 * math.sin(y); clip = W[i, 5]; w = s_ - h[1]; TORCH.hide_render = bool(np.linalg.norm(w) > 0.4); aim(TORCH, h[1], w / np.linalg.norm(w)); on = d[6] > 0.5; ARC.data.energy = (60 + 90 * abs(math.sin(f * 12.9898) * 43758.5 % 1)) * on; ARC.location = L(s_ + [0, 0.06, 0]); V, F = [], []
+    for j in range(70 * on):
+        c = lambda n: (math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1; life = 0.35 + 0.5 * c(j * 1.7); turn = d[0] / life + c(j * 3.1); of = math.floor(turn); age = (turn - of) * life; sd = j * 7.3 + of * 1.13; side = c(sd) * 6.2831853; wide = 0.25 + 1.5 * c(sd + 0.31); quick = 1 + 2.4 * c(sd + 0.77); vel = np.array([-wide * math.cos(side), quick, wide * math.sin(side) + 0.6 - 9.81 * age]); pos = np.array([-wide * math.cos(side) * age, quick * age, (wide * math.sin(side) + 0.6) * age - 4.905 * age * age])
+        if pos[2] < -2.8: continue
+        a, b2 = L(s_ + pos), L(s_ + pos - vel * 0.022); t = Vector((0, 0, 0.0035)); V += [a + t, a - t, b2]; F.append((len(V) - 3, len(V) - 2, len(V) - 1))
+    SPARKS.data.clear_geometry(); SPARKS.data.from_pydata([tuple(v) for v in V], [], F)
 def plain(n, c, r=0.6): m = bpy.data.materials.new(n); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs[0].default_value = (*c, 1); b.inputs['Roughness'].default_value = r; return m
 s = np.load(SH); v = (s['v'] - [200, 136000, FL]) / 100 * [1, -1, 1]; f = s['f']; c = v[f]; f = f[(np.abs(c[:, :, 0]).min(1) < 130) & (np.abs(c[:, :, 1]).min(1) < 150) & (c[:, :, 2].min(1) < 60) & (c[:, :, 2].max(1) > -15)]; me = bpy.data.meshes.new('Bay'); me.from_pydata(v.tolist(), [], f.tolist()); me.materials.append(plain('Bay', (0.2, 0.21, 0.22), 0.7)); sc.collection.objects.link(bpy.data.objects.new('Bay', me))
 for n, y, z in (('SM_Gidon_Ivory', 136000, -18740), ('SM_Gidon_Wingman_Ivory', 131200, -18780)):

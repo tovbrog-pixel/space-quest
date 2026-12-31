@@ -22,6 +22,7 @@ Turns the game's own meshes into detailed Blender models, 4K renders, labelled s
 | 16. The bay's machines | `python3 machinelight.py <bay>`, then `machinehd.py <bay> [names]`; about 2 minutes a machine |
 | 17. Who and what stands where | `python3 bayset.py` measures every sole, wheel and gap, then writes the three `Bay_*.csv` files |
 | 17b. The gallery, gates and hatches | `python3 bayrooms.py <bay> [names]` (4 to 10 minutes for each big one; `SIZE=512` for a draft), then `bayroomset.py` after `bayset.py`. It adds the rooms, doors, officers and the tractor to the tables |
+| 17c. The service on pad 3 | `python3 servicekit.py <bay>` (loader, round, coupling, hose, spark, shade), then `serviceset.py` after `bayroomset.py`. It writes the three `Bay_Service*.csv` files, plays the service with `tools/crew/service.cpp` of shofar-unreal and measures it against the ship |
 | 18. A preview of the bay | `python3 baypic.py`, with motion from `tools/crew/play.cpp` in shofar-unreal |
 
 Steps 15 to 18 also need `pip install meshoptimizer scipy pillow`. Their files go to `Shofar/SourceAssets/Bay` in shofar-unreal.
