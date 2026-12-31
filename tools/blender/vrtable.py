@@ -6,7 +6,7 @@ OUT, CSV = sys.argv[1:3]; EDGE = (0, 350, 2600, 11000); rows = []
 for f in sorted(glob.glob(f'{OUT}/SM_*_VR_*.glb')):
     n = os.path.basename(f)[:-4]
     if 'LOD' in n or n == 'SM_VR_Materials': continue
-    ship, part = n[3:].split('_VR_'); P = None; u = {'Yoav': .7, 'Benayahu': .4, 'Zevach': .4, 'Orev': .13, 'OrevClaw': .13, 'Shuttle_Delta': .25, 'YardTug': .25, 'Zevulun': .35, 'Freighter_B': .35, 'Freighter_C': .35}.get(ship, VP.UNIT.get(ship, 1.0))
+    ship, part = n[3:].split('_VR_'); P = None; u = {'Yoav': .7, 'Benayahu': .4, 'Zevach': .4, 'Orev': .13, 'OrevClaw': .13, 'Gidon': .13, 'GidonWing': .13, 'GidonNavy': .13, 'Shuttle_Delta': .25, 'YardTug': .25, 'Zevulun': .35, 'Freighter_B': .35, 'Freighter_C': .35}.get(ship, VP.UNIT.get(ship, 1.0))
     for lod in range(4):
         g = f[:-4] + (f'_LOD{lod}' if lod else '') + '.glb'
         if not os.path.exists(g): continue

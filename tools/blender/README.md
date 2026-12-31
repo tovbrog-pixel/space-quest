@@ -36,3 +36,5 @@ Steps 15 to 18 also need `pip install meshoptimizer scipy pillow`. Their files g
 Read `CHECKLIST.md` first: it lists past faults and the check that catches each one. `crewmake.py` prepares the people from the San Francisco project and writes them to the folder in `CREW`.
 
 Run at most two renders at once on four cores. `sheet.py`, `rangemap.py` and `syssheet.py` print OVERLAP or OFF PAGE when a label is badly placed.
+- Smooth Gidon stills: `concepts/smooth_gidon.py` (shape) and `concepts/smooth_gidon_view.py` (before and after pictures; paint is a shader, so the game mesh is made apart).
+- Smooth Gidon game files: `concepts/gidon_vr.py` writes the player's ship in parts, the wingman and the patrol Gidon, and adds their 10 paints to `SM_VR_Materials.glb`; `concepts/gidon_vr_view.py` renders those files. A new hull shape also means new `Bay_Service_Points.csv` checks and a new `tools/flight/hull/SM_Gidon_VR_Own.glb` in shofar-unreal.
