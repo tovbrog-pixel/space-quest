@@ -36,3 +36,4 @@ Steps 15 to 18 also need `pip install meshoptimizer scipy pillow`. Their files g
 Read `CHECKLIST.md` first: it lists past faults and the check that catches each one. `crewmake.py` prepares the people from the San Francisco project and writes them to the folder in `CREW`.
 
 Run at most two renders at once on four cores. `sheet.py`, `rangemap.py` and `syssheet.py` print OVERLAP or OFF PAGE when a label is badly placed.
+- Smooth Gidon stills: `concepts/smooth_gidon.py` (shape) and `concepts/smooth_gidon_view.py` (before and after pictures; paint is a shader, so a game mesh still needs its paint cut in and its distance versions made).
