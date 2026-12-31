@@ -56,6 +56,7 @@ Read this before starting a scene. Add a line whenever someone finds a new fault
 | Black, flickering command center floor | Claude, 2026-12-31 | The cap of the hull below lay in the plane of the floor | The cap sits 6 cm lower; `check_fleet.py` lists faces within 8 mm of another paint |
 | Saw-toothed fins, twice in one day: Yehoshua, then the raider fighters | Claude, 2026-12-31 | A fin tip thinner than the grid that draws it | Half the tip's thickness is at least 1.5 grid steps, with a blunt section (exponent 3). Look at every fin edge from close by |
 | Solar wings and cargo tanks that touched nothing, a spine through the bay roof, lamps over a groove | Claude, 2026-12-31 | New outlines moved away from parts that stayed | `concepts/check_fleet.py` on every new hull, against the hull it replaces |
+| Tov could not find the command centers: rooms 3 to 10 m high read as a thin stripe | Tov, 2026-12-31 | Every check and picture was made from close by | Taller glass, and rooms with a glow of their own (`cicroom.GLOW`). Look at every new place from 300 m with the lamps off |
 | Blender crashed on both frigates | Claude, 2026-12-31 | Two triangles of the situation table's picture named one corner twice, left over from joining corners; Yehoshua's bridge had them too | `gidon_paint.prim` drops them; `check_fleet.py` counts them in every file |
 | The floor's light ring lay beside the situation table | Claude, 2026-12-31 | One floor piece ran past the edge of its picture and stretched it | The floor is cut where the picture ends (`cicroom.room`) |
 

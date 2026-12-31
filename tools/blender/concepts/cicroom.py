@@ -3,6 +3,7 @@ room(kind, ...) -> Model in the room's own frame: x across, y up from the floor,
 import io, math, numpy as np; from PIL import Image, ImageDraw, ImageFilter; from gamekit import *
 S = 2048; CY, AM, GR, RD, CL, SOFT = (40, 150, 255), (255, 130, 40), (60, 235, 140), (255, 60, 45), (170, 205, 255), (25, 80, 190)
 SW = dict(wall=(.33, .36, .41), ceil=(.12, .135, .16), trim=(.60, .63, .68), dark=(.03, .036, .046), seat=(.05, .06, .085), floor=(.085, .095, .11), cy=CY, am=AM, gr=GR, rd=RD, cl=CL, soft=SOFT, out=(.55, .58, .63), warm=(255, 200, 130))
+GLOW = dict(ceil=(92, 102, 122), wall=(80, 89, 107), floor=(22, 25, 31), trim=(44, 48, 58))   # a little light of their own, so a room still shows from 300 m, where its lamps are off
 REG = dict(plot=(0, 0, 1408, 748), floor=(1408, 0, 640, 748), wall=(0, 1632, 512, 256), pane=(1024, 1344, 1024, 160)); REG.update({f's{i}': (512 * (i % 4), 768 + 288 * (i // 4), 512, 288) for i in range(8)}); REG.update(desk0=(0, 1344, 512, 160), desk1=(512, 1344, 512, 160))
 REG.update({f'_{k}': (64 * (i % 28), 1536 + 64 * (i // 28), 64, 64) for i, k in enumerate(SW)})
 def uv(k, u, v): x, y, w, h = REG[k]; return np.stack([(x + 2 + (w - 4) * np.asarray(u, float)) / S, (y + 2 + (h - 4) * np.asarray(v, float)) / S], -1)
@@ -10,7 +11,7 @@ def card():
     a = Image.new('RGB', (S, S), (8, 10, 13)); e = Image.new('RGB', (S, S)); A, E = ImageDraw.Draw(a), ImageDraw.Draw(e); rg = np.random.default_rng(12); srgb = lambda c: tuple(int(255 * (x * 12.92 if x <= .0031308 else 1.055 * x ** (1 / 2.4) - .055)) for x in c); dim = lambda c, k: tuple(int(v * k) for v in c)
     for k, c in SW.items():
         x, y, w, h = REG['_' + k]; lit = isinstance(c[0], int); A.rectangle((x, y, x + w, y + h), dim(c, .3) if lit else srgb(c))
-        if lit: E.rectangle((x, y, x + w, y + h), c)
+        if lit or k in GLOW: E.rectangle((x, y, x + w, y + h), c if lit else GLOW[k])
     def scr(k): x, y, w, h = REG[k]; A.rectangle((x, y, x + w - 1, y + h - 1), (6, 12, 20)); E.rectangle((x, y, x + w - 1, y + h - 1), (2, 8, 16)); return x, y, w, h
     def ell_(cx, cy, r, ry, c, w=2): E.ellipse((cx - r, cy - ry, cx + r, cy + ry), outline=c, width=w)
     def word(x, y, n, c, s=3):   # rows of small signs, read as text from a desk away
@@ -37,9 +38,9 @@ def card():
             pts = [(x + 40, y + 150), (x + 120, y + 110), (x + 330, y + 104), (x + 470, y + 142), (x + 470, y + 160), (x + 330, y + 196), (x + 120, y + 190)]; E.polygon(pts, outline=AM, fill=(20, 12, 4)); [E.line((x + a, y + 112, x + a, y + 188), dim(AM, .7), 2) for a in (120, 180, 240, 300, 360)]; [E.rectangle((x + 130 + j * 60, y + 130, x + 168 + j * 60, y + 168), fill=(dim(GR, .7), dim(GR, .7), dim(AM, .8), dim(GR, .7))[j % 4]) for j in range(4)]; [word(x + 24 + (j % 3) * 160, y + 218 + (j // 3) * 24, 13, (AM, GR)[j % 2], 4) for j in range(6)]
     for i in (0, 1):   # desk tops: a glass strip of keys
         x, y, w, h = REG[f'desk{i}']; A.rectangle((x, y, x + w, y + h), srgb(SW['trim'])); A.rounded_rectangle((x + 26, y + 40, x + w - 26, y + h - 14), 14, (10, 14, 20)); [E.rounded_rectangle((x + 44 + a * 26, y + 58 + b * 24, x + 60 + a * 26, y + 70 + b * 24), 3, fill=dim((CY, CY, CL, GR, AM)[rg.integers(5)], .25 + .6 * rg.random())) for a in range(16) for b in range(3) if rg.random() > .18]
-    x, y, w, h = REG['floor']; f = np.full((h, w, 3), .13) * [1, 1.1, 1.28]; yy_, xx_ = np.mgrid[0:h, 0:w]; u, v = xx_ / w - .5, yy_ / h - .5; f *= (1.35 - 1.1 * np.clip(np.hypot(u * 1.2, v * 1.2) - .1, 0, .6))[..., None]; r = np.hypot(u / .115, (v) / .075); f *= (1 - .75 * np.clip(1.5 - r, 0, 1))[..., None]; g = np.minimum(np.abs((xx_ / w * 14) % 1 - .5), np.abs((yy_ / h * 12) % 1 - .5)); f *= np.where(g < .018, .62, 1)[..., None]; a.paste(Image.fromarray(np.array([[srgb(c) for c in row] for row in np.clip(f, 0, 1)[::4, ::4]], 'u1')).resize((w, h), 3) if False else Image.fromarray((np.clip(1.055 * np.maximum(f, 1e-5) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')), (x, y))
+    x, y, w, h = REG['floor']; E.rectangle((x, y, x + w - 1, y + h - 1), GLOW['floor']); f = np.full((h, w, 3), .13) * [1, 1.1, 1.28]; yy_, xx_ = np.mgrid[0:h, 0:w]; u, v = xx_ / w - .5, yy_ / h - .5; f *= (1.35 - 1.1 * np.clip(np.hypot(u * 1.2, v * 1.2) - .1, 0, .6))[..., None]; r = np.hypot(u / .115, (v) / .075); f *= (1 - .75 * np.clip(1.5 - r, 0, 1))[..., None]; g = np.minimum(np.abs((xx_ / w * 14) % 1 - .5), np.abs((yy_ / h * 12) % 1 - .5)); f *= np.where(g < .018, .62, 1)[..., None]; a.paste(Image.fromarray(np.array([[srgb(c) for c in row] for row in np.clip(f, 0, 1)[::4, ::4]], 'u1')).resize((w, h), 3) if False else Image.fromarray((np.clip(1.055 * np.maximum(f, 1e-5) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')), (x, y))
     E.ellipse((x + w * .5 - w * .17, y + h * .5 - h * .118, x + w * .5 + w * .17, y + h * .5 + h * .118), outline=dim(SOFT, .8), width=3)
-    x, y, w, h = REG['wall']; q = np.linspace(1.15, .55, h)[:, None, None] * np.array(SW['wall']) * np.ones((h, w, 1)); q[:, [0, 1, w // 2, w // 2 + 1]] *= .45; q[int(h * .72):int(h * .73)] *= .4; q[int(h * .9):] *= .35; a.paste(Image.fromarray((np.clip(1.055 * np.maximum(q, 1e-5) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')), (x, y)); E.rectangle((x, y + int(h * .885), x + w, y + int(h * .9)), fill=dim(SOFT, .9)); E.rectangle((x, y + 4, x + w, y + 9), fill=CL)
+    x, y, w, h = REG['wall']; q = np.linspace(1.15, .55, h)[:, None, None] * np.array(SW['wall']) * np.ones((h, w, 1)); q[:, [0, 1, w // 2, w // 2 + 1]] *= .45; q[int(h * .72):int(h * .73)] *= .4; q[int(h * .9):] *= .35; a.paste(Image.fromarray((np.clip(1.055 * np.maximum(q, 1e-5) ** (1 / 2.4) - .055, 0, 1) * 255).astype('u1')), (x, y)); [E.line((x, y + j, x + w, y + j), dim(GLOW['wall'], 1.25 - .6 * j / h)) for j in range(h)]; E.rectangle((x, y + int(h * .885), x + w, y + int(h * .9)), fill=dim(SOFT, .9)); E.rectangle((x, y + 4, x + w, y + 9), fill=CL)
     x, y, w, h = REG['pane']   # lit cabins behind the rest of the glass band
     for i in range(16): c = (255, 196, 120) if rg.random() < .62 else (190, 214, 255); k_ = (.10, .32, .5, .62)[rg.integers(4)]; [E.line((x + i * 64, y + j, x + i * 64 + 58, y + j), dim(c, k_ * (1 - .6 * j / h))) for j in range(h)]; rg.random() < .5 and E.rectangle((x + i * 64 + 12, y + 88, x + i * 64 + 20, y + h), fill=(6, 5, 4))
     e = Image.blend(e, e.filter(ImageFilter.GaussianBlur(2.2)), .4); p = lambda i: (lambda b: (i.save(b, 'PNG'), b.getvalue())[1])(io.BytesIO()); o = Image.new('RGB', (64, 64), (255, 110, 0)); return dict(T_Cic_Card_BC=p(a), T_Cic_Card_Emissive=p(e), T_Cic_Card_ORM=p(o))
@@ -74,19 +75,22 @@ def face(A, d):   # turned so that its picture side looks along d, the picture k
 def up_fix(A): return face(A, (0, 1, 0))
 def chair(R, x, z, yw):
     f = at(x, z, yw); R.box(f(0, .2, 0), (.09, .4, .09), 'dark', yw, skip=((0, 1, 0), (0, -1, 0))); R.box(f(0, .03, 0), (.46, .05, .46), 'dark', yw, skip=((0, -1, 0),)); R.box(f(0, .42, 0), (.5, .09, .48), 'seat', yw); R.box(f(0, .82, -.27), (.46, .6, .08), 'seat', yw)
-SPEC = dict(big=dict(X=14, zb=-11.5, HT=4.2, ta=3.2, tb=1.7, tz=-1.2), cruiser=dict(X=8.5, zb=-6.5, HT=3.4, ta=2.1, tb=1.15, tz=-.8), small=dict(X=5.5, zb=-4.6, HT=2.9, ta=1.3, tb=.8, tz=-.6))
+SPEC = dict(grand=dict(X=24, zb=-16, HT=18.0, hp=6.4, ta=6.0, tb=3.3, tz=-1.5, n=(9, 4.4, 2.1), side=(-11.5, -7.6, -3.7, .2, 4.1), sb=(1.7, .95, 4.6), wb=((0, 7.4, 6.4, 3.6), (-15, 7.4, 6.4, 3.6), (15, 7.4, 6.4, 3.6), (-16, 14.2, 3.6, 2), (-8, 14.2, 3.6, 2), (0, 14.2, 3.6, 2), (8, 14.2, 3.6, 2), (16, 14.2, 3.6, 2))),   # Shilo: one tall hall through three decks
+            big=dict(X=24, zb=-11.5, HT=9.0, hp=5.2, ta=4.2, tb=2.3, tz=-1.2, n=(8, 4.2, 1.9), side=(-7.6, -4.4, -1.2, 2.0), sb=(1.4, .8, 3.6), wb=((0, 5.7, 4, 2.25), (-8.8, 5.7, 4, 2.25), (8.8, 5.7, 4, 2.25), (-17.6, 5.7, 4, 2.25), (17.6, 5.7, 4, 2.25))),
+            cruiser=dict(X=11.5, zb=-6.5, HT=6.6, hp=4.2, ta=2.8, tb=1.53, tz=-.8, n=(5, 3.0, 1.7), side=(-2.9, -.1), sb=(1.2, .68, 3.2), wb=((0, 4.4, 2.9, 1.63), (-6.6, 4.4, 2.9, 1.63), (6.6, 4.4, 2.9, 1.63))),
+            small=dict(X=6.0, zb=-4.6, HT=5.0, hp=3.4, ta=1.6, tb=.88, tz=-.6, n=(3, 2.1, 1.5), side=(-.9,), sb=(.95, .53, 2.8), wb=((0, 3.6, 1.7, .95), (-3.75, 3.6, 1.7, .95), (3.75, 3.6, 1.7, .95))))
 def seats(kind, front):
     """desks: (x, z, yaw, seed, width); front(x) -> z of the glass"""
-    c = SPEC[kind]; D = []; n, step, w = dict(big=(6, 3.3, 1.9), cruiser=(4, 2.7, 1.7), small=(3, 1.9, 1.5))[kind]
+    c = SPEC[kind]; D = []; n, step, w = c['n']
     for i in range(n): x = (i - (n - 1) / 2) * step; D.append((x, front(x) - 1.45, math.atan2(front(x + .5) - front(x - .5), 1) * -1.0, 10 + i, w))
     for s in (-1, 1):
-        for i, z in enumerate(dict(big=(-6.4, -3.7, -1.0, 1.7), cruiser=(-2.9, -.4), small=(-.9,))[kind]): D.append((s * (c['X'] - 2.3 if kind != 'small' else c['X'] - .95), z, s * math.pi / 2, 30 + i + 5 * (s > 0), 1.8))
+        for i, z in enumerate(c['side']): D.append((s * (c['X'] - 2.3 if kind != 'small' else c['X'] - .95), z, s * math.pi / 2, 30 + i + 5 * (s > 0), 1.8))
     return D
 def room(kind, front, lod=0, cut=None):
     """front(x): how far forward the glass stands. The glass and what holds it belong to the ship"""
-    c = SPEC[kind]; X, zb, HT, ta, tb, tz = (c[k] for k in ('X', 'zb', 'HT', 'ta', 'tb', 'tz')); R = Room(c); big = kind == 'big'; xs_ = np.linspace(-X, X, 17 if lod == 0 else 7); zf = np.array([front(x) for x in xs_]); fu, fv = lambda x: x / (2 * X) + .5, lambda z: .5 + (z - tz) / (2 * 12.5 * (1 if big else X / 14))
+    c = SPEC[kind]; X, zb, HT, ta, tb, tz = (c[k] for k in ('X', 'zb', 'HT', 'ta', 'tb', 'tz')); R = Room(c); hall = kind == 'grand'; big = kind in ('big', 'grand'); BX = 14 * ta / 4.2; xs_ = np.unique(np.r_[np.linspace(-X, X, 17 if lod == 0 else 7), [s * BX for s in (-1, 1) if BX < X]]); zf = np.array([front(x) for x in xs_]); fu, fv = lambda x: x / (2 * BX) + .5, lambda z: .5 + (z - tz) / (2 * 12.5 * BX / 14)   # the picture is as wide as the table asks: its ring lies round the crew
     for a, b, za, zb_ in zip(xs_[:-1], xs_[1:], zf[:-1], zf[1:]):
-        zm = tz + 12.5 * (1 if big else X / 14); ma, mb = min(za, zm), min(zb_, zm)   # beyond the picture's edge the floor goes on in its last tone; one stretched piece pulled the ring off the table (31 Dec 2026)
+        zm = tz + 12.5 * BX / 14; ma, mb = min(za, zm), min(zb_, zm)   # beyond the picture's edge the floor goes on in its last tone; one stretched piece pulled the ring off the table (31 Dec 2026)
         for (p, q, r_, t) in (((a, zb), (b, zb), (b, mb), (a, ma)), ((a, ma), (b, mb), (b, zb_), (a, za))):
             if max(r_[1] - q[1], t[1] - p[1]) > .01: R.put(up_fix(quad((p[0], 0, p[1]), (q[0], 0, q[1]), (r_[0], 0, r_[1]), (t[0], 0, t[1]), uv=uv('floor', np.clip([fu(w[0]) for w in (p, q, r_, t)], 0, 1), np.clip([fv(w[1]) for w in (p, q, r_, t)], 0, 1)))))
         q = quad((a, HT, zb), (b, HT, zb), (b, HT, zb_), (a, HT, za)); q[..., 6:8] = uv('_ceil', .5, .5); R.put(face(q, (0, -1, 0)))
@@ -96,31 +100,36 @@ def room(kind, front, lod=0, cut=None):
     # the table and the projector over it
     R.oval([(0, ta * .92, tb * .92), (.14, ta * .92, tb * .92), (.15, ta * .55, tb * .55), (.82, ta * .88, tb * .88), (.83, ta * 1.0, tb * 1.0), (.95, ta * 1.04, tb * 1.05), (.965, ta * .97, tb * .955)] if lod == 0 else [(0, ta * .6, tb * .6), (.83, ta, tb), (.96, ta, tb)], 'trim', n, None, tz); R.oval([(.965, ta * .97, tb * .955), (.966, ta * .955, tb * .935)], 'cy', n, 'plot', tz)
     if lod == 0: R.oval([(.165, ta * .95, tb * .95), (.18, ta * .95, tb * .95)], 'soft', n, None, tz)
-    R.oval([(HT, ta * 1.45, tb * 1.45), (HT - .3, ta * 1.25, tb * 1.25), (HT - .301, ta * .2, tb * .2)], 'dark', n, None, tz); R.oval([(HT - .28, ta * 1.27, tb * 1.27), (HT - .31, ta * 1.25, tb * 1.25)], 'cl', n, None, tz)
+    hp = c['hp']; R.oval([(HT, ta * .22, tb * .3), (hp + .5, ta * .22, tb * .3), (hp + .3, ta * 1.38, tb * 1.38), (hp, ta * 1.45, tb * 1.45), (hp - .3, ta * 1.25, tb * 1.25), (hp - .301, ta * .2, tb * .2)], 'dark', n, None, tz); R.oval([(hp - .28, ta * 1.27, tb * 1.27), (hp - .31, ta * 1.25, tb * 1.25)], 'cl', n, None, tz)
     if lod < 2:
-        for i in range((9, 5)[min(lod, 1)] if big else 4): x = (i - 4) * X / 5 if big else (i - 1.5) * X / 2.2; [R.box((x, HT - .02, z), (.12, .03, 2.0 if big else 1.2), 'cl', skip=((0, 1, 0),)) for z in ((zb + 2.2, zb + 6 if big else zb + 3.4, front(x) - 2.0)) if abs(z - tz) > tb * 1.5 + 1 or abs(x) > ta * 1.5]
+        for i in range((9, 5)[min(lod, 1)] if big else 4): x = (i - 4) * X / 5 if big else (i - 1.5) * X / 2.2; [R.box((x, HT - .02, z), (.5 if big else .3, .03, 3.0 if big else 1.4), 'cl', skip=((0, 1, 0),)) for z in ((zb + 2.2, zb + 6 if big else zb + 3.4, front(x) - 2.0)) if abs(z - tz) > tb * 1.5 + 1 or abs(x) > ta * 1.5]
     D = seats(kind, front); rg = np.random.default_rng(4)
     for d in D: desk(R, *d, lod)
     if lod == 0:
         for x, z, yw, seed, w in D: p = at(x, z, yw)(0, 0, -.80); chair(R, p[0], p[2], yw)
         k = tb * .86
-        for j in range(17 if big else 9):   # ships over the plot on their stalks
-            r, t = k * math.sqrt(rg.uniform(.05, .95)), rg.uniform(0, 6.28); x, z, h = r * math.cos(t) * 1.4, tz + r * math.sin(t), rg.uniform(.14, .6) * (1 if big else .6); m = 'cy' if j % 3 else ('am' if j % 2 else 'rd'); R.box((x, .966 + h / 2, z), (.006, h, .006), m, skip=((0, 1, 0), (0, -1, 0))); s_ = .10 if big else .06; a = rg.uniform(0, 6.28); P = np.array([[1.4, 0, 0], [-.8, .18, 0], [-.8, -.1, .62], [-.8, -.1, -.62]]) * s_ @ yaw(a).T + [x, .966 + h, z]
+        for j in range(26 if hall else 17 if big else 9):   # ships over the plot on their stalks
+            r, t = k * math.sqrt(rg.uniform(.05, .95)), rg.uniform(0, 6.28); x, z, h = r * math.cos(t) * 1.4, tz + r * math.sin(t), rg.uniform(.14, .6) * (1.6 if hall else 1 if big else .6); m = 'cy' if j % 3 else ('am' if j % 2 else 'rd'); R.box((x, .966 + h / 2, z), (.006, h, .006), m, skip=((0, 1, 0), (0, -1, 0))); s_ = .17 if hall else .12 if big else .06; a = rg.uniform(0, 6.28); P = np.array([[1.4, 0, 0], [-.8, .18, 0], [-.8, -.1, .62], [-.8, -.1, -.62]]) * s_ @ yaw(a).T + [x, .966 + h, z]
             for q in ((0, 1, 2), (0, 2, 3), (0, 3, 1), (1, 3, 2)): v = P[list(q)]; nn = np.cross(v[1] - v[0], v[2] - v[0]); nn /= np.linalg.norm(nn); A = np.concatenate([v, np.tile(nn, (3, 1)), np.zeros((3, 2))], 1)[None]; nn @ (v.mean(0) - P.mean(0)) < 0 and A.__setitem__(slice(None), A[:, ::-1]); R.sw(A, m)
     # boards on the walls
-    for i, x in enumerate((-9.6, -5.2, 5.2, 9.6) if big else (-5, 5) if kind == 'cruiser' else (-3.1, 3.1)): w, h = (1.85, .9) if big else (1.3, .6); y = HT * .58; R.box((x, y, zb + .05), (2 * w + .12, 2 * h + .12, .08), 'dark', skip=((0, 0, -1),)); R.pic((x, y, zb + .095), (w, 0, 0), (0, h, 0), f's{(0, 3, 4, 1)[i]}'); R.T[-1] = face(R.T[-1], (0, 0, 1))
+    for i, (x, y, w, h) in enumerate(c['wb']): R.box((x, y, zb + .05), (2 * w + .12, 2 * h + .12, .08), 'dark', skip=((0, 0, -1),)); R.pic((x, y, zb + .095), (w, 0, 0), (0, h, 0), f's{(0, 3, 4, 1, 6, 5, 2, 7)[i]}'); R.T[-1] = face(R.T[-1], (0, 0, 1))
     for s in (-1, 1):
-        for i, d in enumerate([d for d in D if abs(d[2]) > 1.5 and d[0] * s > 0]): w, h = (1.1, .58) if big else (.85, .42); R.box((s * (X - .05), HT * .66, d[1]), (.08, 2 * h + .1, 2 * w + .1), 'dark', skip=((s, 0, 0),)); R.pic((s * (X - .095), HT * .66, d[1]), (0, 0, s * w), (0, h, 0), f's{(4, 2, 5, 6)[(i + (s > 0)) % 4]}'); R.T[-1] = face(R.T[-1], (-s, 0, 0))
+        for i, d in enumerate([d for d in D if abs(d[2]) > 1.5 and d[0] * s > 0]): w, h, y = c['sb']; R.box((s * (X - .05), y, d[1]), (.08, 2 * h + .1, 2 * w + .1), 'dark', skip=((s, 0, 0),)); R.pic((s * (X - .095), y, d[1]), (0, 0, s * w), (0, h, 0), f's{(4, 2, 5, 6)[(i + (s > 0)) % 4]}'); R.T[-1] = face(R.T[-1], (-s, 0, 0))
     # the door in the back wall
     R.box((0, 1.15, zb + .04), (1.9 if big else 1.2, 2.3, .06), 'dark', skip=((0, 0, -1),)); R.box((0, 1.12, zb + .08), (1.5 if big else .9, 2.14, .04), 'trim', skip=((0, 0, -1),)); R.box((0, 2.42, zb + .06), (1.5 if big else .9, .04, .06), 'gr')
     return np.concatenate(R.T)
 def places(kind, front):
     """(body, pose, x, z, facing x, facing z, start). Round the table first; the seated watch sits at every desk but one"""
     c = SPEC[kind]; ta, tb, tz = c['ta'], c['tb'], c['tz']; P = []
-    ring = dict(big=[(.02, 'Captain', 'Behind'), (.14, 'Exec', 'Point'), (.27, 'OfficerB_Tablet', 'Tablet'), (.37, 'RatingC', 'Listen'), (.50, 'OfficerC', 'Talk'), (.61, 'OfficerA', 'Point'), (.71, 'RatingE', 'Hips'), (.80, 'OfficerC', 'Listen'), (.90, 'RatingA', 'Controls')], cruiser=[(.02, 'Captain', 'Behind'), (.18, 'Exec', 'Point'), (.33, 'OfficerB_Tablet', 'Tablet'), (.52, 'OfficerC', 'Talk'), (.70, 'RatingC', 'Listen'), (.86, 'RatingA', 'Controls')], small=[(.02, 'Captain', 'Point'), (.22, 'Exec', 'Listen'), (.48, 'OfficerB_Tablet', 'Tablet'), (.72, 'RatingC', 'Controls')])[kind]
+    ring = dict(grand=[(.02, 'Captain', 'Behind'), (.10, 'Exec', 'Point'), (.18, 'OfficerB_Tablet', 'Tablet'), (.25, 'RatingC', 'Listen'), (.33, 'OfficerA', 'Hips'), (.41, 'RatingE', 'Controls'), (.49, 'OfficerC', 'Talk'), (.57, 'OfficerB', 'Listen'), (.66, 'OfficerA', 'Point'), (.74, 'RatingD', 'Hips'), (.83, 'OfficerC', 'Listen'), (.92, 'RatingA', 'Controls')], big=[(.02, 'Captain', 'Behind'), (.14, 'Exec', 'Point'), (.27, 'OfficerB_Tablet', 'Tablet'), (.37, 'RatingC', 'Listen'), (.50, 'OfficerC', 'Talk'), (.61, 'OfficerA', 'Point'), (.71, 'RatingE', 'Hips'), (.80, 'OfficerC', 'Listen'), (.90, 'RatingA', 'Controls')], cruiser=[(.02, 'Captain', 'Behind'), (.18, 'Exec', 'Point'), (.33, 'OfficerB_Tablet', 'Tablet'), (.52, 'OfficerC', 'Talk'), (.70, 'RatingC', 'Listen'), (.86, 'RatingA', 'Controls')], small=[(.02, 'Captain', 'Point'), (.22, 'Exec', 'Listen'), (.48, 'OfficerB_Tablet', 'Tablet'), (.72, 'RatingC', 'Controls')])[kind]
     for q, b, p in ring: t = 2 * math.pi * q + math.pi / 2; g = lambda v, a: math.copysign(abs(v) ** (2 / 2.3), v) * a; x, z = g(math.cos(t), ta * 1.05 + .42), g(math.sin(t), tb * 1.05 + .42); P.append((b, p, x, z + tz, -x, -z, q * 9))
     for i, (x, z, yw, seed, w) in enumerate(seats(kind, front)):
         if kind == 'big' and i == 7: continue
         p = at(x, z, yw)(0, 0, -.72); P.append((['RatingB', 'RatingD', 'RatingA', 'RatingC', 'RatingE'][i % 5], ['SitDesk', 'SitDeskB', 'SitPoint', 'SitDeskB', 'SitBack'][i % 5], p[0], p[2], math.sin(yw), math.cos(yw), i + .5))
-    if kind == 'big': P += [('OfficerA', 'Listen', 8.7, -5.0, .9, .3, 2), ('OfficerC', 'Point', -8.75, .35, -1, -.2, 3), ('OfficerB', 'Hips', -3.4, 5.1, .2, 1, 4)]
+    if kind == 'big': P += [('OfficerA', 'Listen', 18.4, -5.0, .9, .3, 2), ('OfficerC', 'Point', -18.4, .35, -1, -.2, 3), ('OfficerB', 'Hips', -3.4, 5.1, .2, 1, 4)]
+    if kind == 'grand': P += [('OfficerA', 'Listen', 18.2, -5.6, .9, .3, 2), ('OfficerC', 'Point', -18.2, 2.2, -1, -.2, 3), ('Exec', 'Hips', -6.2, 11.0, .2, 1, 4), ('RatingC', 'Talk', 5.2, -14.0, -1, .1, 5), ('RatingE', 'Listen', 4.2, -13.9, 1, -.1, 6)]
     return P
+def cabins(p, q, y, h, i, rows=2):   # the rest of a tall glass band: lit cabins, floor over floor, with a slab between
+    (x0, z0), (x1, z1) = p, q; s = h / rows; O = [quad((x0, y + j * s + .12 * (j > 0), z0), (x1, y + j * s + .12 * (j > 0), z1), (x1, y + j * s + s - .12 * (j < rows - 1), z1), (x0, y + j * s + s - .12 * (j < rows - 1), z0), uv=uv('pane', np.array([0, 1, 1, 0]) * .125 + ((i + 3 * j) % 8) * .125, [1, 1, 0, 0])) for j in range(rows)]
+    for j in range(1, rows): b = quad((x0, y + j * s - .12, z0), (x1, y + j * s - .12, z1), (x1, y + j * s + .12, z1), (x0, y + j * s + .12, z0)); b[..., 6:8] = uv('_out', .5, .5); O.append(b)
+    return np.concatenate(O)

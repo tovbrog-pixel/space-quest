@@ -76,7 +76,7 @@ def gunhouse(sh, lo, hi, s, lod, zs, foot):
     return O
 def light(lod): sh = lambda P: np.maximum(un(ell(P, (0, 9, 0), (26, 11, 21)), sweep(P, 0, [-6, 8, 28, 34], [10, 10, 9.5, 9.5], 0, [8, 8, 5, 2], [18, 17, 12, 6], 2.6), 8), -P[1] + F(1.5)); return gunhouse(sh, (-28, 0, -23), (37, 22, 23), .5, lod, (-6, 6), 21)
 # the command center: a lens of glass on the sail, one story high; the room fills its front
-DECK, HT, LENS, X0 = 312.0, 4.2, (-455.0, 90.0, 42.0), -379.0
+DECK, HT, LENS, X0 = 312.0, CR.SPEC['big']['HT'], (-455.0, 90.0, 42.0), -379.0
 def lens(t): c, q = np.cos(t), np.sin(t); return LENS[0] + np.sign(c) * np.abs(c) ** (2 / 2.4) * LENS[1], np.sign(q) * np.abs(q) ** (2 / 2.4) * LENS[2]
 front = lambda x: LENS[0] + LENS[1] * (1 - (abs(x) / LENS[2]) ** 2.4) ** (1 / 2.4) - X0 - .30
 ROOM = lambda A: move(A, np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), (X0, DECK, 0))   # room frame to ship frame
@@ -86,7 +86,7 @@ def bridge(M, lod):
     k = (1, 1, 2, 3)[lod]; top = [(y + HT + d, bx + q, 0, ba * a, bb_ * b) for d, q, a, b in ((.01, 0, .97, .97), (0, 0, 1.008, 1.012), (.9, 0, 1.016, 1.03), (1.8, -1, 1.0, 1.0), (3.4, -3, .94, .92), (5.6, -7, .82, .78), (8, -12, .64, .58), (9.6, -17, .42, .36), (10.4, -20, .18, .15))]; low = [(y - d, bx, 0, ba * a, bb_ * b) for d, a, b in ((24, .90, .72), (17, .925, .77), (10, .955, .86), (4.6, .99, .965), (2, 1.012, 1.02), (.7, 1.012, 1.02), (.06, 1.0, 1.0))]
     M.add(boxuv(loft(top[::k] + top[-1:] * (k > 1), n, m=ts)), 'Fleet_hull', 'Tower'); M.add(boxuv(loft(low[::k] + low[-1:] * (k > 1), n, m=ts)), 'Fleet_hull', 'Tower')
     for i in range(n):
-        (x0, z0), (x1, z1) = lens(ts[i]), lens(ts[i + 1]); mx, mz = (x0 + x1) / 2, (z0 + z1) / 2; out = np.array([mx - bx, 0, mz * 3]); room = abs(mz) < 14 and mx > X0; q = quad((x0, y, z0), (x1, y, z1), (x1, y + HT, z1), (x0, y + HT, z0), uv=CR.uv('pane', np.array([0, 1, 1, 0]) * .125 + (i % 8) * .125, [1, 1, 0, 0])); M.add(CR.face(q, out), ('glass' if room else 'Cic_Card') if lod < 2 else 'litW1', 'Bridge')
+        (x0, z0), (x1, z1) = lens(ts[i]), lens(ts[i + 1]); mx, mz = (x0 + x1) / 2, (z0 + z1) / 2; out = np.array([mx - bx, 0, mz * 3]); room = abs(mz) < CR.SPEC['big']['X'] and mx > X0; q = quad((x0, y, z0), (x1, y, z1), (x1, y + HT, z1), (x0, y + HT, z0), uv=CR.uv('pane', np.array([0, 1, 1, 0]) * .125 + (i % 8) * .125, [1, 1, 0, 0])) if room or lod > 1 else CR.cabins((x0, z0), (x1, z1), y, HT, i); M.add(CR.face(q, out), ('glass' if room else 'Cic_Card') if lod < 2 else 'litW1', 'Bridge')
         if lod == 0: a = -math.atan2(z1 - z0, x1 - x0); b = boxes((x0, y + HT / 2, z0), (.22, HT, .5), yaw(a).T); b[..., 6:8] = CR.uv('_dark', .5, .5); M.add(b, 'Cic_Card', 'Bridge')
     if lod < 2: M.add(ROOM(CR.room('big', front, lod)), 'Cic_Card', 'Bridge')
     M.add(lathe((bx - 30, y + 11, 0), (-.45, 1, 0), [(0, 5), (26, 2.2), (52, .9)], (12, 6, 4, 3)[lod]), 'Fleet_dark', 'Tower'); q = np.array([bx - 30, y + 11, 0]) + np.array([-.45, 1, 0]) / math.hypot(.45, 1) * 53; M.add(octa(q, (1.4, 2, 4, 7)[lod]), 'lampR', 'Tower')

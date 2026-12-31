@@ -55,13 +55,47 @@ def room(name, lod):
     for k in set(K[out == 'Cic_Card']) - {'emi_0p02_0p06_0p11'}: V[K == k, :, 6:8] = CR.uv('_' + CEN[k], .5, .5)
     g = np.unique(np.c_[L[back], np.round(nn[back] * 4)], axis=0, return_inverse=True)[1].reshape(-1); m = g.max() + 1 if len(g) else 0; a_, b_ = a[back], b[back]; l0, l1, h0, h1 = np.full(m, 1e9), np.full(m, 1e9), np.full(m, -1e9), np.full(m, -1e9); np.minimum.at(l0, g, a_.min(1)); np.maximum.at(h0, g, a_.max(1)); np.minimum.at(l1, g, b_.min(1)); np.maximum.at(h1, g, b_.max(1)); big = ((h0 - l0) > .25) & ((h1 - l1) > .2); u, v = (a_ - l0[g][:, None]) / np.maximum(h0 - l0, 1e-6)[g][:, None], 1 - (b_ - l1[g][:, None]) / np.maximum(h1 - l1, 1e-6)[g][:, None]; pic = np.random.default_rng(2).integers(0, 8, m)[g]; uvs = np.zeros((len(g), 3, 2))
     for i in range(8): t = pic == i; uvs[t] = CR.uv(f's{i}', np.clip(u[t], 0, 1), np.clip(v[t], 0, 1))
-    uvs[~big[g]] = CR.uv('_dark', .5, .5); V[back, :, 6:8] = uvs; print('  ', name, 'LOD%d' % lod, len(V), 'triangles,', int(big.sum()), 'screens', flush=True); return V, out
+    uvs[~big[g]] = CR.uv('_dark', .5, .5); V[back, :, 6:8] = uvs; print('  ', name, 'LOD%d' % lod, len(V), 'triangles,', int(big.sum()), 'screens', flush=True); 
+    if name == 'Command': V, out = hollow(V, out)
+    return V, out
+# the hall: 48 m of the front, open through all three decks and a clerestory above them, with the plotting table on its floor
+HX, HB, FLOOR, HZ, RISE, RIM, SKY = 24.4, 119.0, 528.0, 136.0, 6.2, (89.5, 110.5, 2.8), 546.25
+def edge(x): return 40 + RIM[1] * (1 - np.abs(np.asarray(x, float) / RIM[0]) ** RIM[2]) ** (1 / RIM[2])   # how far forward the new glass stands
+front = lambda x: float(edge(x)) - HZ - .3
+HALL = lambda A: move(A, np.eye(3), (0, FLOOR, HZ))
+def hollow(V, K):
+    A, k = [], []
+    for q in sorted(set(K.tolist())):
+        a = YV.cuts(V[K == q], *[(f, lambda lo, hi, c: hi[:, 2] > HB) for f in (lambda P: P[:, 0] - HX, lambda P: P[:, 0] + HX)], (lambda P: P[:, 2] - HB, lambda lo, hi, c: np.abs(c[:, 0]) < HX)); c = a[..., :3].mean(1); a = a[~((np.abs(c[:, 0]) < HX) & (c[:, 2] > HB))]; A.append(a); k += [q] * len(a)
+    return np.concatenate(A), np.array(k)
+def hall(P, lod):
+    top = SKY - .05; tint = lambda A, k: (A.__setitem__((..., slice(6, 8)), CR.uv('_' + k, .5, .5)), A)[1]; put = lambda A, k='Cic_Card': P.add(A, k, at='Command'); a, b, p = RIM
+    rim = lambda t: (np.sign(np.cos(t)) * np.abs(np.cos(t)) ** (2 / p) * a, 40 + np.sign(np.sin(t)) * np.abs(np.sin(t)) ** (2 / p) * b)
+    if lod < 2:
+        put(HALL(CR.room('grand', front, lod))); xs = np.linspace(-HX, HX, 13 if lod == 0 else 9)
+        for i, (x0, x1) in enumerate(zip(xs[:-1], xs[1:])): put(CR.face(quad((x0, FLOOR, edge(x0)), (x1, FLOOR, edge(x1)), (x1, top, edge(x1)), (x0, top, edge(x0))), (0, 0, 1)), 'glass')
+        for i, x in enumerate(xs): e = i in (0, len(xs) - 1); put(tint(boxes((x, (FLOOR + top) / 2, float(edge(x)) - (1.6 if e else 0)), (.9 if e else .3, top - FLOOR, 4.2 if e else .6)), 'trim' if e else 'dark'))
+        if lod == 0: [put(tint(boxes(((x0 + x1) / 2, y, float(edge((x0 + x1) / 2))), (x1 - x0, .22, .4)), 'dark')) for y in (534.0, 540.45) for x0, x1 in zip(xs[:-1], xs[1:])]
+        for s in (-1, 1): put(tint(CR.face(quad((s * (HX + .05), 527.8, HB), (s * (HX + .05), 527.8, 147.6), (s * (HX + .05), 540.1, 147.6), (s * (HX + .05), 540.1, HB)), (s, 0, 0)), 'wall'))   # the end wall of the decks beside the hall
+        # the slab between the decks and the clerestory, open over the hall
+        n = 26 if lod == 0 else 14; X = np.unique(np.r_[np.linspace(-92, 92, n), -HX, HX]); X = X[(np.abs(np.abs(X) - HX) < 1e-9) | (np.abs(np.abs(X) - HX) > 1)]; h = lambda x: 114.6 * max(0, 1 - abs(x / 93.4) ** 2.8) ** (1 / 2.8)
+        for x0, x1 in zip(X[:-1], X[1:]):
+            mid = abs(x0 + x1) / 2 < HX; z = [(40 - h(x0), HB if mid else 40 + h(x0)), (40 - h(x1), HB if mid else 40 + h(x1))]
+            for y, d in ((540.04, -1), (540.82, 1)): put(tint(CR.face(quad((x0, y, z[0][0]), (x1, y, z[1][0]), (x1, y, z[1][1]), (x0, y, z[0][1])), (0, d, 0)), 'ceil'))
+        t0 = math.acos((HX / a) ** (p / 2)); s_ = np.linspace(math.pi - t0, 2 * math.pi + t0, 4000); px, pz = rim(s_); L = np.r_[0, np.cumsum(np.hypot(np.diff(px), np.diff(pz)))]; n = (96, 40)[lod]; t = np.interp(np.linspace(0, L[-1], n + 1), L, s_); R = np.stack(rim(t), 1)
+        for i in range(n):
+            q = CR.cabins(R[i], R[i + 1], 540.8, SKY - 540.8, i); o = R[i:i + 2].mean(0) - [0, 40]; put(CR.face(q, (o[0], 0, o[1])))
+            if lod == 0: d = R[i + 1] - R[i]; put(tint(boxes((R[i][0], (540.8 + SKY) / 2, R[i][1]), (.25, SKY - 540.8, .6), yaw(-math.atan2(d[1], d[0])).T), 'dark'))
+    else:
+        w = HX if lod == 2 else HX * 1.2; put(boxes((0, 537, 146), (2 * w, 17, 12)), 'litC')
 def dome(P, lod):   # the smooth lip and roof round the three glass decks
-    n = (80, 44, 24, 14)[lod]; k = (1, 1, 2, 3)[lod]; low = [(494, 0, 40, 69, 90), (505, 0, 40, 78, 99.5), (510, 0, 40, 82, 104), (516, 0, 40, 86.5, 108.2), (521, 0, 40, 90.5, 111.5), (524.5, 0, 40, 93.4, 114.2), (526.6, 0, 40, 94, 115), (527.75, 0, 40, 93.2, 114)]; top = [(540.05, 0, 40, 93.4, 114.6), (540.25, 0, 40, 95.4, 117), (541.6, 0, 40, 96, 117.6), (543.6, 0, 40, 93.5, 115), (547, 0, 40, 84, 103), (551, 0, 40, 66, 80), (554, 0, 40, 45, 54), (556, 0, 40, 20, 24)]
+    n = (80, 44, 24, 14)[lod]; k = (1, 1, 2, 3)[lod]; low = [(494, 0, 40, 69, 90), (505, 0, 40, 78, 99.5), (510, 0, 40, 82, 104), (516, 0, 40, 86.5, 108.2), (521, 0, 40, 90.5, 111.5), (524.5, 0, 40, 93.4, 114.2), (526.6, 0, 40, 94, 115), (527.75, 0, 40, 93.2, 114)]; top = [(y + RISE, 0, 40, u, v) for y, u, v in ((540.05, 93.4, 114.6), (540.25, 95.4, 117), (541.6, 96, 117.6), (543.6, 93.5, 115), (547, 84, 103), (551, 66, 80), (554, 45, 54), (556, 20, 24))]
     for r, c in ((low, (False, True)), (top, (True, True))): A = loft(r[::k] + r[-1:] * (k > 1), n, p=2.8, cap=c); P.add(boxuv(A), 'Fleet_hull', at=(0, 520, 40))
-    P.add(lathe((0, 554, 40), (0, 1, -.05), [(0, 9), (3, 6), (34, 2.6), (70, 1.0)] if lod < 2 else [(0, 7), (70, 1)], (14, 8, 5, 3)[lod]), 'Fleet_dark', at=(0, 520, 40)); P.add(octa((0, 625, 36.4), (1.6, 2.4, 6, 10)[lod]), 'lampR', at=(0, 520, 40))
-    for x, z, r in ((0, 96, 8), (0, -10, 6)) if lod < 2 else (): P.add(lathe((x, 543, z), (0, 1, 0), [(0, r * 1.0)] + [(r * .9 + r * math.sin(a), r * math.cos(a)) for a in np.linspace(0, PI / 2, 5)], (20, 10)[lod]), 'Fleet_hull', at=(0, 520, 40))
-    if lod > 1: A = loft([(527.7, 0, 40, 88, 109), (540.1, 0, 40, 90, 111)], n, p=2.8); P.add(A, 'Fleet_win', at='Command'); P.add(boxes((-116, -66, 1360), (10, 12, 150)), 'Fleet_win', at='Gallery')
+    hall(P, lod)
+    if lod < 2: P.add(boxuv(np.concatenate([q for q in [loft([(540.0, 0, 40, 93.3, 114.5), (540.1, 0, 40, 94.8, 116), (540.76, 0, 40, 94.8, 116), (540.86, 0, 40, 93.3, 114.5)], n, p=2.8, cap=(False, False))]])), 'Fleet_hull', at=(0, 520, 40))
+    P.add(lathe((0, 554 + RISE, 40), (0, 1, -.05), [(0, 9), (3, 6), (34, 2.6), (70, 1.0)] if lod < 2 else [(0, 7), (70, 1)], (14, 8, 5, 3)[lod]), 'Fleet_dark', at=(0, 520, 40)); P.add(octa((0, 625 + RISE, 36.4), (1.6, 2.4, 6, 10)[lod]), 'lampR', at=(0, 520, 40))
+    for x, z, r in ((0, 96, 8), (0, -10, 6)) if lod < 2 else (): P.add(lathe((x, 543 + RISE, z), (0, 1, 0), [(0, r * 1.0)] + [(r * .9 + r * math.sin(a), r * math.cos(a)) for a in np.linspace(0, PI / 2, 5)], (20, 10)[lod]), 'Fleet_hull', at=(0, 520, 40))
+    if lod > 1: A = loft([(527.7, 0, 40, 88, 109), (540.1 + RISE, 0, 40, 90, 111)], n, p=2.8); P.add(A, 'Fleet_win', at='Command'); P.add(boxes((-116, -66, 1360), (10, 12, 150)), 'Fleet_win', at='Gallery')
 def station(lod):
     P = Part(); nv = (72, 36, 20, 12)[lod]; vs = np.linspace(0, 1, nv + 1); hi, mid = lod == 0, lod < 2; g = lambda *a: list(a) if mid else []
     # the fixed band with the tower
