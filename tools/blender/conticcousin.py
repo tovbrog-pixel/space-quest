@@ -11,7 +11,7 @@ def art(fonts, out):
     S = 2048; P = S / W; R = np.random.default_rng(7); lin = lambda c: np.array([(v / 255 / 12.92) if v < 11 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in c]); CREAM, RED, YEL, INK = (236, 226, 200), (170, 24, 26), (238, 168, 28), (18, 18, 22)
     def denim(name, patches, seams):
         y, x = np.mgrid[0:S, 0:S]; big, mid, fine = ca.fbm(S, S, 5), ca.fbm(S, S, 30), ca.fbm(S, S, 300, 3); twill = 0.5 + 0.5 * np.sin((x + y) * 2 * pi / 9 + 3 * mid); slub = cv2.GaussianBlur(R.random((S, S)).astype('f4'), (0, 0), 0.6, sigmaY=14); slub = (slub - slub.mean()) / slub.std()
-        fade = np.clip(0.17 + 0.20 * (big - 0.5) + 0.10 * (mid - 0.5), 0, 1); H = np.zeros((S, S), 'f4'); th = np.zeros((S, S), 'f4'); pk = np.zeros((S, S), 'f4')
+        fade = np.clip(0.42 + 0.20 * (big - 0.5) + 0.10 * (mid - 0.5), 0, 1); H = np.zeros((S, S), 'f4'); th = np.zeros((S, S), 'f4'); pk = np.zeros((S, S), 'f4')
         for q in seams:
             q = [(int(a * P), int(S - (b - Z0) * P)) for a, b in q]; one = np.zeros((S, S), 'f4'); cv2.polylines(one, [np.array(q, 'i4')], False, 1.0, int(0.013 * P), cv2.LINE_AA); pk = np.maximum(pk, cv2.GaussianBlur(one, (0, 0), 0.006 * P)); H += cv2.GaussianBlur(one, (0, 0), 1.5) * 1.6
             for o in (-0.004, 0.004):
