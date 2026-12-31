@@ -7,7 +7,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; BX = l
 def load(f): old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{DIR}/{f}'); return [o for o in bpy.data.objects if o not in old]
 ship, tur = load('SM_Gidon_Wingman_Ivory.glb'), load('SM_Gidon_NoseTurret_Ivory.glb')
 if WHAT == 'before':
-    for o in tur: o.location = BX(4.9, .57, 0)
+    for o in tur: o.location = BX(5.9, .20, 0)
 else:
     white, blue, dark = (.60, .632, .688), (.014, .075, .33), (.05, .058, .074); D = flat('dark', dark, .38, .5); WH = flat('white', white, .34, 0, 0, .35); RED = flat('red', (.45, .03, .02), .4); BL = flat('blue', blue, .34, 0, 0, .35)
     def keep(objs, names, loose=None):   # a copy of only some paints of a .glb
