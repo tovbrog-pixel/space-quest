@@ -77,7 +77,7 @@ def station(lod):
                 if ax == 0 and sg == -1: keep = ~((abs(r - 455) < 26) & (np.abs(o[:, 2] - 42) < 34))   # the wall where the Contic brothers work stays bare
                 O.append(o[m & keep]); D.append(d[m & keep])
         O, D = np.concatenate(O), np.concatenate(D); t, i, Q = hit(O, D); ok = i >= 0; Q, i, D = Q[ok], i[ok], D[ok]; N = T[i, :, 3:6].mean(1); N /= np.linalg.norm(N, axis=1)[:, None]; ok = (np.abs(N[:, 1]) < .55) & ((N * -D).sum(1) > .62); Q, N, D = Q[ok], N[ok], D[ok]
-        for ax in (0, 2): m = np.abs(D[:, ax]) > .5; q = YV.panes(Q[m], N[m], (0, 0, 1) if ax == 0 else (1, 0, 0), w, 1.7 if mid else 2.6, off); P.add(q, np.repeat(np.where(np.random.default_rng(ax).random(m.sum()) < (.62 if hi else 2), 'litW1', 'glassOff'), 2))
+        for ax in (0, 2): m = (np.abs(D[:, ax]) > .5) & ~((np.abs(Q[:, 1] - 455) < 9) & (np.abs(Q[:, 2] - 42) < 12) & (Q[:, 0] < 0)); q = YV.panes(Q[m], N[m], (0, 0, 1) if ax == 0 else (1, 0, 0), w, 1.7 if mid else 2.6, off); P.add(q, np.repeat(np.where(np.random.default_rng(ax).random(m.sum()) < (.62 if hi else 2), 'litW1', 'glassOff'), 2))
     dome(P, lod)
     # spine: a waisted hull that flares to the drum and to the bow
     zs, rs = [500, 520, 640, 800, 1000, 1200, 1450, 1650, 1900, 2140, 2300, 2420, 2440], [150, 146, 96, 76, 74, 78, 82, 104, 90, 84, 104, 150, 158]; gr = [z for z in range(700, 2400, 170) if not 1096 < z < 1630] if mid else []; e, dep = ring(gr, 6, 6); f = turned(zs, rs); us = steps([500, 1510, 1840, 2290, 2440] + e, (34, 18, 10, 6)[lod]); P.surf(f, us, vs, tw(90), lambda u, v: paint(u, *[(z - 3, z + 3, 'Fleet_dark') for z in gr]), depth=dep if gr else None)
@@ -129,7 +129,7 @@ def station(lod):
         x = [58, 130, 400, 500, 512]; m = lambda v: v if s > 0 else v[::-1]; P.surf(swept(0, m([s * q for q in x]), 0, m([760, 760, 772, 790, 794]), m([4, 6, 5, 4, 1.5]), m([60, 128, 140, 104, 50]), 3), steps([s * 58, s * 512], (14, 9, 6, 4)[lod]), np.linspace(0, 1, (24, 14, 10, 8)[lod] + 1), 5, 'Fleet_hull')
         for i in range(5):
             xx = s * (164 + i * 66); b = boxes((xx, 0, 762 + i * 3), (56, 13.4, 236 - 7 * i)); b[..., 6], b[..., 7] = b[..., 2] / 18, b[..., 0] / 18; q = np.abs(b[:, 0, 4]) > .5 if not hi else np.ones(len(b), bool); P.add(b[q], np.where(np.abs(b[q][:, 0, 4]) > .5, 'Fleet_cell', 'Fleet_dark'))
-    for q, k in (((430.5, 0, 1650), 'emi_0p29_16_1'), ((-430.5, 0, 1650), 'lampR'), ((514, 0, 794), 'emi_0p29_16_1'), ((-514, 0, 794), 'lampR'), ((0, 249, -2250), 'lampW'), ((0, -249, -2250), 'lampW'), ((0, 249, -950), 'lampR'), ((0, -249, -950), 'lampR'), ((0, 0, -2863), 'lampW')): P.add(octa(q, (1.6, 2.6, 6, 10)[lod]), k)
+    for q, k in (((423.6, 0, 1650), 'emi_0p29_16_1'), ((-423.6, 0, 1650), 'lampR'), ((514, 0, 794), 'emi_0p29_16_1'), ((-514, 0, 794), 'lampR'), ((0, 249, -2250), 'lampW'), ((0, -249, -2250), 'lampW'), ((0, 249, -950), 'lampR'), ((0, -249, -950), 'lampR'), ((0, 0, -2863), 'lampW')): P.add(octa(q, (1.6, 2.6, 6, 10)[lod]), k)
     return P.M.get()
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)

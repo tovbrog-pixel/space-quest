@@ -5,7 +5,7 @@ from embreex import rtcore_scene as RS; from embreex.mesh_construction import Tr
 def loops(kind):   # walkers: (body, points in the room, stops: share of the way -> seconds)
     t = np.linspace(0, 2 * np.pi, 400, endpoint=False); g = lambda v, a: np.sign(v) * np.abs(v) ** (2 / 3) * a; oval = lambda a, b, z: np.c_[g(np.cos(t), a), z + g(np.sin(t), b)]
     def lane(x0, x1, z, w=.36): a = np.linspace(x0, x1, 120); e = np.linspace(-np.pi / 2, np.pi / 2, 9)[1:-1]; return np.r_[np.c_[a, np.full(120, z - w)], np.c_[x1 + w * np.cos(e), z + w * np.sin(e)], np.c_[a[::-1], np.full(120, z + w)], np.c_[x0 - w * np.cos(e), z - w * np.sin(e)]]
-    return dict(big=[('OfficerB_Tablet', oval(7.0, 5.1, -1.2), {0: 6, .3: 5, .55: 8, .8: 4}), ('RatingC', lane(-7.5, 7.5, 6.65), {0: 5, .5: 7}), ('RatingA_Tablet', lane(-8, 8, -9.4), {0: 7, .5: 5})], cruiser=[('OfficerB_Tablet', oval(4.4, 3.3, -.8), {0: 6, .5: 8})], small=[])[kind]
+    return dict(big=[('OfficerB_Tablet', oval(7.0, 5.1, -1.2), {0: 6, .3: 5, .55: 8, .8: 4}), ('RatingC', lane(-7.5, 7.5, 6.65), {0: 5, .5: 7}), ('RatingD_Tablet', lane(-8, 8, -9.4), {0: 7, .5: 5})], cruiser=[('OfficerB_Tablet', oval(4.4, 3.3, -.8), {0: 6, .5: 8})], small=[])[kind]
 def even(P, d=.17): Q = np.r_[P, P[:1]]; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; n = int(L[-1] / d); s = np.arange(n) * L[-1] / n; return np.c_[np.interp(s, L, Q[:, 0]), np.interp(s, L, Q[:, 1])]
 def crew(kind, front, tag, pose, deck):
     """pose(x, y, z) -> ship metres in glb axes; returns tables"""
@@ -24,11 +24,12 @@ def crew(kind, front, tag, pose, deck):
         for h in (.3, .9, 1.5):
             for s in (-1, 1): r = ray(np.c_[P[:, 0], np.full(len(P), h), P[:, 1]], np.c_[-n[:, 1] * s, np.zeros(len(P)), n[:, 0] * s], 9).min(); r < .33 and bad.append(f'{nm}: way {r:.2f} m wide to one side at {h} m')
         [bad.append(f'{nm}: crosses {w[0]}') for w in W[:i] if np.linalg.norm(P[:, None] - w[1][None], axis=2).min() < .8]
-    c = CR.SPEC[kind]; X, H = c['X'], c['HT'] - .75; L = [(x, H, z) for x in ((-.62 * X, 0, .62 * X) if kind == 'big' else (0,) if kind == 'small' else (-.5 * X, .5 * X)) for z in ((c['tz'] - 5.2, c['tz'] + 4.6) if kind == 'big' else (c['tz'] + .8,))]; lamps = [(f'{tag}_Lamp_{i + 1}', *(np.array(pose(*q))[[0, 2, 1]] * 100).round(1)) for i, q in enumerate(L)]
+    c = CR.SPEC[kind]; X, H = c['X'], c['HT'] - .75; L = [(x, H, z) for x in ((-.62 * X, 0, .62 * X) if kind == 'big' else (0,) if kind == 'small' else (-.5 * X, .5 * X)) for z in ((c['tz'] - 5.2, c['tz'] + 4.6) if kind == 'big' else (c['tz'] + (3.6 if kind == 'cruiser' else .8),))]; lamps = [(f'{tag}_Lamp_{i + 1}', *(np.array(pose(*q))[[0, 2, 1]] * 100).round(1)) for i, q in enumerate(L)]
     return people, routes, lamps, bad
 def save(out, ship, t):
     for k, h, r in (('People', 'Name,Body,Rest,Walk,X,Y,Z,Yaw,Start,Speed,Pushes,Job', t[0]), ('Routes', 'Name,Index,X,Y,Z,Stop', t[1]), ('Lamps', 'Name,X,Y,Z', t[2])):
         with open(f'{out}/{ship}_{k}.csv', 'w', newline='') as f: w = csv.writer(f, lineterminator='\n'); w.writerow(h.split(',')); w.writerows(r)
+    have = {'Captain', 'Exec', 'OfficerA', 'OfficerB', 'OfficerC', 'OfficerB_Tablet', 'RatingA_Tablet', 'RatingA', 'RatingB', 'RatingC', 'RatingD', 'RatingE', 'RatingD_Tablet', 'OfficerA_Tablet', 'OfficerC_Tablet'}; t[3].extend(f'no such body: {r[1]}' for r in t[0] if r[1] not in have)   # the bodies in SourceAssets/Bay
     print(ship, len(t[0]), 'people', sum(bool(r[3]) for r in t[0]), 'walking', len(t[2]), 'lamps'); [print('BAD', b) for b in t[3]]; return not t[3]
 if __name__ == '__main__':
     ship, out = sys.argv[1:3]; ok = True
