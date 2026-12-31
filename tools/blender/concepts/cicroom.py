@@ -86,7 +86,10 @@ def room(kind, front, lod=0, cut=None):
     """front(x): how far forward the glass stands. The glass and what holds it belong to the ship"""
     c = SPEC[kind]; X, zb, HT, ta, tb, tz = (c[k] for k in ('X', 'zb', 'HT', 'ta', 'tb', 'tz')); R = Room(c); big = kind == 'big'; xs_ = np.linspace(-X, X, 17 if lod == 0 else 7); zf = np.array([front(x) for x in xs_]); fu, fv = lambda x: x / (2 * X) + .5, lambda z: .5 + (z - tz) / (2 * 12.5 * (1 if big else X / 14))
     for a, b, za, zb_ in zip(xs_[:-1], xs_[1:], zf[:-1], zf[1:]):
-        U = lambda: uv('floor', np.clip([fu(a), fu(b), fu(b), fu(a)], 0, 1), np.clip([fv(zb), fv(zb), fv(zb_), fv(za)], 0, 1)); R.put(up_fix(quad((a, 0, zb), (b, 0, zb), (b, 0, zb_), (a, 0, za), uv=U()))); q = quad((a, HT, zb), (b, HT, zb), (b, HT, zb_), (a, HT, za)); q[..., 6:8] = uv('_ceil', .5, .5); R.put(face(q, (0, -1, 0)))
+        zm = tz + 12.5 * (1 if big else X / 14); ma, mb = min(za, zm), min(zb_, zm)   # beyond the picture's edge the floor goes on in its last tone; one stretched piece pulled the ring off the table (31 Dec 2026)
+        for (p, q, r_, t) in (((a, zb), (b, zb), (b, mb), (a, ma)), ((a, ma), (b, mb), (b, zb_), (a, za))):
+            if max(r_[1] - q[1], t[1] - p[1]) > .01: R.put(up_fix(quad((p[0], 0, p[1]), (q[0], 0, q[1]), (r_[0], 0, r_[1]), (t[0], 0, t[1]), uv=uv('floor', np.clip([fu(w[0]) for w in (p, q, r_, t)], 0, 1), np.clip([fv(w[1]) for w in (p, q, r_, t)], 0, 1)))))
+        q = quad((a, HT, zb), (b, HT, zb), (b, HT, zb_), (a, HT, za)); q[..., 6:8] = uv('_ceil', .5, .5); R.put(face(q, (0, -1, 0)))
     def wall(p, q, d, n): p, q = np.array(p, float), np.array(q, float); [R.put(face(quad(p + (q - p) * i / n, p + (q - p) * (i + 1) / n, p + (q - p) * (i + 1) / n + [0, HT, 0], p + (q - p) * i / n + [0, HT, 0], uv=uv('wall', [0, 1, 1, 0], [1, 1, 0, 0])), d)) for i in range(n)]
     wall((-X, 0, zb), (X, 0, zb), (0, 0, 1), 6 if big else 3); [wall((s * X, 0, zb), (s * X, 0, front(s * X)), (-s, 0, 0), 5 if big else 2) for s in (-1, 1)]
     n = (40, 16)[min(lod, 1)]

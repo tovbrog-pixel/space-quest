@@ -29,7 +29,7 @@ def drum(lod):
             if lod < 2: k[(u > 276) & (u < 326) & (t > .25) & (t < .75)] = 'Fleet_rad'   # twelve radiator panels: they show that the drum turns
             return k
         P.surf(f, us, vs, tw(300), slot, depth=dep); z = 226 if s > 0 else -146; P.add(lathe((0, 0, z), (0, 0, -s), [(0, 292), (.01, 250)], nv), 'Fleet_dark')
-        for i in range(12 if lod < 2 else 0): t = 2 * PI * (i + .0) / 12; P.add(octa((301 * math.cos(t), 301 * math.sin(t), s * (520 - 40 - (0 if s > 0 else 0)) * .0 + (z + s * 14)), (1.5, 2.2)[lod]), 'lampW')
+        for i in range(12 if lod < 2 else 0): t = 2 * PI * (i + .0) / 12; P.add(octa((295 * math.cos(t), 295 * math.sin(t), s * (520 - 40 - (0 if s > 0 else 0)) * .0 + (z + s * 14)), (1.5, 2.2)[lod]), 'lampW')
     P.surf(turned([-150, 40, 230], [250, 250, 250]), [-150, 0, 230], vs, tw(250), 'Fleet_win'); return P.M.get()
 def towertop(P): return sweep(P, 1, [200, 280, 350, 430, 480, 500, 512], 0, [30, 34, 38, 40, 40, 40, 40], [160, 106, 79, 70.18, 70.18, 76, 81], [190, 136, 102, 92, 92, 97, 102], [2.2, 2.2, 2.4, 3.2, 3.2, 3, 3])
 def band(P): return un(rev(P, 2, [-124, -118, -60, 40, 140, 198, 204], [262, 280, 296, 300, 296, 280, 262]), towertop(P), 90)
@@ -80,12 +80,12 @@ def station(lod):
         for ax in (0, 2): m = np.abs(D[:, ax]) > .5; q = YV.panes(Q[m], N[m], (0, 0, 1) if ax == 0 else (1, 0, 0), w, 1.7 if mid else 2.6, off); P.add(q, np.repeat(np.where(np.random.default_rng(ax).random(m.sum()) < (.62 if hi else 2), 'litW1', 'glassOff'), 2))
     dome(P, lod)
     # spine: a waisted hull that flares to the drum and to the bow
-    zs, rs = [500, 520, 640, 800, 1000, 1200, 1450, 1650, 1900, 2140, 2300, 2420, 2440], [150, 146, 96, 76, 74, 84, 100, 112, 90, 84, 104, 150, 158]; gr = [z for z in range(700, 2400, 170) if not 1096 < z < 1630] if mid else []; e, dep = ring(gr, 6, 6); f = turned(zs, rs); us = steps([500, 1510, 1840, 2290, 2440] + e, (34, 18, 10, 6)[lod]); P.surf(f, us, vs, tw(90), lambda u, v: paint(u, *[(z - 3, z + 3, 'Fleet_dark') for z in gr]), depth=dep if gr else None)
+    zs, rs = [500, 520, 640, 800, 1000, 1200, 1450, 1650, 1900, 2140, 2300, 2420, 2440], [150, 146, 96, 76, 74, 78, 82, 104, 90, 84, 104, 150, 158]; gr = [z for z in range(700, 2400, 170) if not 1096 < z < 1630] if mid else []; e, dep = ring(gr, 6, 6); f = turned(zs, rs); us = steps([500, 1510, 1840, 2290, 2440] + e, (34, 18, 10, 6)[lod]); P.surf(f, us, vs, tw(90), lambda u, v: paint(u, *[(z - 3, z + 3, 'Fleet_dark') for z in gr]), depth=dep if gr else None)
     if lod < 3:
         q = np.arange(700, 2380, (6, 18, 60)[lod]); rg = np.random.default_rng(3)
         for th in ((.045, -.045, .025, .455, .545, .475) if mid else (.03, .47)): m = (rg.random(len(q)) < .55) & (np.sin(q * .013 + th * 40) > -.5) & ((np.abs(q - 1360) > 270) | (th < .25)); u = q[m]; v = np.full(len(u), th); X, C = f(u, v); N = X - C; N /= np.linalg.norm(N, axis=1)[:, None]; P.add(YV.panes(X, N, (0, 0, 1), (3.2, 10, 34)[lod], (1.8, 1.8, 2.6)[lod], (.15, .5, 1.2)[lod]), np.repeat(np.where(rg.random(len(u)) < (.7 if hi else 2), 'litW1', 'glassOff'), 2))
     # neck, cradle, tanks, stern
-    f = turned([-862, -852, -780, -640, -540, -500], [90, 140, 196, 170, 110, 90]); e, dep = ring(g(-790), 7); P.surf(f, steps([-862, -720, -696, -690, -500] + e, (14, 8, 5, 4)[lod]), vs, tw(170), lambda u, v: paint(u, (-720, -696, 'Fleet_win'), *[(z - 4, z + 4, 'Fleet_dark') for z in g(-790)]), depth=dep if mid else None)
+    f = turned([-862, -852, -780, -640, -540, -500], [42, 122, 196, 170, 110, 90]); e, dep = ring(g(-790), 7); P.surf(f, steps([-862, -720, -696, -690, -500] + e, (14, 8, 5, 4)[lod]), vs, tw(170), lambda u, v: paint(u, (-720, -696, 'Fleet_win'), *[(z - 4, z + 4, 'Fleet_dark') for z in g(-790)]), depth=dep if mid else None)
     cut_ = [-2337, -1520, -690]; w2 = np.linspace(0, 1, (28, 16, 10, 8)[lod] + 1)
     for s in (1, -1): f = swept(2, [-2440, -2400, -2250, -950, -760, -700], 0, s * np.array([150, 190, 214, 214, 190, 150]), [20, 60, 92, 92, 60, 20], [10, 24, 34, 34, 24, 10], 2.4); e, dep = ring(g(-2000, -1240), 5, 6); P.surf(f, steps([-2440, -700] + cut_[:2] + e + ([-2160, -1040] if lod < 3 else []), (24, 12, 8, 5)[lod]), w2, 4, lambda u, v: np.where((np.abs(v - (.25 if s > 0 else .75)) < .09) & (u > -2160) & (u < -1040) & (np.abs(u + 1520) > 24), 'Fleet_rad', 'Fleet_hull') if lod < 3 else np.full(np.shape(u), 'Fleet_hull', 'U14'), depth=dep if mid else None)
     P.surf(swept(2, [-2440, -2300, -900, -700], 0, 0, [70, 46, 46, 70], [70, 40, 40, 70], 2.4), steps([-2440, -700] + cut_[:2], (8, 6, 4, 4)[lod]), w2, 3, 'Fleet_dark')
@@ -94,10 +94,11 @@ def station(lod):
         for y in (106, -106):
             for x in (-62, 62):
                 q = np.linspace(0, PI / 2, (6, 4, 2, 2)[lod] + 1); prof = [(26 + 50 * math.sin(a), 50 * math.cos(a)) for a in q]; prof = [(-a, b) for a, b in prof[::-1]] + prof; A = lathe((x, y, z), (0, 0, 1), prof, (20, 12, 7, 5)[lod]); n = A[..., :3] - np.array([x, y, 0]); n[..., 2] = np.sign(A[..., 2] - z) * np.maximum(np.abs(A[..., 2] - z) - 26, 0); A[..., 3:6] = n / np.linalg.norm(n, axis=2, keepdims=True); A[..., 6] *= 1; tan = (i * 7 + (y > 0) * 3 + (x > 0) * 5) % 11 < 5; P.add(A, 'Fleet_tan' if tan else 'Fleet_hull', at=(x, y, z))
+                if lod < 3: P.add(boxes((x * .93, math.copysign(170, y), z), (9, 44, 22)), 'Fleet_dark', at=(x, y, z))   # the saddle that holds the tank to the rail
                 if hi: P.add(lathe((x, y, z - 4), (0, 0, 1), [(0, 49.5), (0, 52), (8, 52), (8, 49.5)], 20), 'Fleet_dark', at=(x, y, z))
         if mid:   # ribs of the cradle
             for s in (1, -1): f = torus(z - 78, 196, 7, 11, 2.4); a = np.linspace(.125, .375, (14, 8)[lod] + 1) + (0 if s > 0 else .5); P.surf(f, a, np.linspace(0, 1, (8, 5)[lod] + 1), 1, 'Fleet_dark', at=(0, 0, z - 78))
-    f = turned([-2862, -2850, -2790, -2680, -2540, -2420, -2380], [40, 92, 140, 186, 196, 160, 120]); gs = g(-2470, -2720); e, dep = ring(gs, 8); P.surf(f, steps([-2862, -2660, -2636, -2560, -2512, -2380] + e, (22, 12, 8, 6)[lod]), vs, tw(180), lambda u, v: paint(u, (-2660, -2636, 'Fleet_blue'), (-2560, -2512, 'Fleet_win'), *[(z - 4, z + 4, 'Fleet_dark') for z in gs]), depth=dep if mid else None); P.add(lathe((0, 0, -2861), (0, 0, -1), [(0, 40), (.01, 0)], nv), 'Fleet_dark')
+    f = turned([-2862, -2850, -2790, -2680, -2540, -2420, -2380], [40, 92, 140, 186, 196, 150, 40]); gs = g(-2470, -2720); e, dep = ring(gs, 8); P.surf(f, steps([-2862, -2660, -2636, -2560, -2512, -2380] + e, (22, 12, 8, 6)[lod]), vs, tw(180), lambda u, v: paint(u, (-2660, -2636, 'Fleet_blue'), (-2560, -2512, 'Fleet_win'), *[(z - 4, z + 4, 'Fleet_dark') for z in gs]), depth=dep if mid else None); P.add(lathe((0, 0, -2861), (0, 0, -1), [(0, 40), (.01, 0)], nv), 'Fleet_dark')
     # dock ring and its four arms
     nm = 16; k = .010; us = []
     for i in range(nm): c = i / nm; us += [c - k - 1e-6, c - k + 1e-6, c, c + k - 1e-6, c + k + 1e-6] if mid else [c]; us += list(np.linspace(c + k, (i + 1) / nm - k, (5, 3, 2, 1)[lod] + 1)[1:-1])
@@ -120,12 +121,12 @@ def station(lod):
     smoothpart(P, housing, (-150, -250, 1000), (150, 112, 1652), (2.5, 3.5, 6, 9)[lod], (9000, 2800, 900, 300)[lod], lod, lb, hp, hu)
     P.add(boxes((-92, -79.0, 1360), (66, 5.6, 270)), 'Fleet_hull')   # the sill between the gallery and the bay's roof
     # frigate arm and clamp
-    P.surf(swept(1, [-676, -600, -300, -60], 0, 2150, [22, 17, 19, 40], [34, 22, 26, 56], 2.3), steps([-676, -60], (16, 9, 5, 4)[lod]), w2, 2, lambda u, v: paint(u, *([(-640, -622, 'Fleet_blue'), (-616, -606, 'Fleet_blue')] if lod == 0 else [])))
+    P.surf(swept(1, [-711, -697, -655, -600, -300, -60], 0, 2150, [29, 33, 22, 17, 19, 40], [36, 41, 30, 22, 26, 56], 2.5), steps([-711, -697, -60], (16, 9, 5, 4)[lod]), w2, 2, lambda u, v: paint(u, *([(-640, -622, 'Fleet_blue'), (-616, -606, 'Fleet_blue')] if lod == 0 else [])))
     if lod < 2: A, K = boxed(lod); P.add(A, K, at=(0, -700, 2150))
     else: P.add(boxes((0, -700, 2150), (60, 40, 150)), 'Fleet_hull')
     # solar wings
     for s in (1, -1):
-        x = [90, 130, 400, 500, 512]; m = lambda v: v if s > 0 else v[::-1]; P.surf(swept(0, m([s * q for q in x]), 0, m([760, 760, 772, 790, 794]), m([4, 6, 5, 4, 1.5]), m([60, 128, 140, 104, 50]), 3), steps([s * 90, s * 512], (14, 9, 6, 4)[lod]), np.linspace(0, 1, (24, 14, 10, 8)[lod] + 1), 5, 'Fleet_hull')
+        x = [58, 130, 400, 500, 512]; m = lambda v: v if s > 0 else v[::-1]; P.surf(swept(0, m([s * q for q in x]), 0, m([760, 760, 772, 790, 794]), m([4, 6, 5, 4, 1.5]), m([60, 128, 140, 104, 50]), 3), steps([s * 58, s * 512], (14, 9, 6, 4)[lod]), np.linspace(0, 1, (24, 14, 10, 8)[lod] + 1), 5, 'Fleet_hull')
         for i in range(5):
             xx = s * (164 + i * 66); b = boxes((xx, 0, 762 + i * 3), (56, 13.4, 236 - 7 * i)); b[..., 6], b[..., 7] = b[..., 2] / 18, b[..., 0] / 18; q = np.abs(b[:, 0, 4]) > .5 if not hi else np.ones(len(b), bool); P.add(b[q], np.where(np.abs(b[q][:, 0, 4]) > .5, 'Fleet_cell', 'Fleet_dark'))
     for q, k in (((430.5, 0, 1650), 'emi_0p29_16_1'), ((-430.5, 0, 1650), 'lampR'), ((514, 0, 794), 'emi_0p29_16_1'), ((-514, 0, 794), 'lampR'), ((0, 249, -2250), 'lampW'), ((0, -249, -2250), 'lampW'), ((0, 249, -950), 'lampR'), ((0, -249, -950), 'lampR'), ((0, 0, -2863), 'lampW')): P.add(octa(q, (1.6, 2.6, 6, 10)[lod]), k)

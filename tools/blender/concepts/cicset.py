@@ -33,4 +33,6 @@ def save(out, ship, t):
 if __name__ == '__main__':
     ship, out = sys.argv[1:3]; ok = True
     if ship == 'Yehoshua': import yehoshua_vr as Y; ok = save(out, ship, crew('big', Y.front, 'Bridge', lambda x, y, z: (Y.X0 + z, Y.DECK + y, -x), Y.DECK))
+    else:
+        import warships_vr as W; x0, fr = W.front(ship); y = W.S[ship]['lens'][1]; ok = save(out, ship, crew(W.S[ship]['room'], fr, ship, lambda x, h, z: (x0 + z, y + h, -x), y))
     sys.exit(not ok)
