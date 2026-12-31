@@ -1,7 +1,8 @@
-"""The brothers' suits in Blender: mesh(bpy, D, Z, who) from suit.npz, with cloth, rubber, enamel and a gold visor. who: 1 orange, 2 white. D: the pictures of conticart.py."""
+"""The brothers' suits in Blender: mesh(bpy, D, Z, who) from suit.npz, with cloth, rubber, enamel and a gold visor. who: 1 orange, 2 white, 3 the cousin in dark red. D: the pictures of conticart.py."""
 import numpy as np, conticvan
 from conticsuit import SLOT
-CLOTH = {1: ((0.62, 0.15, 0.022), (0.012, 0.035, 0.16)), 2: ((0.66, 0.64, 0.58), (0.42, 0.014, 0.014))}
+CLOTH = {1: ((0.62, 0.15, 0.022), (0.012, 0.035, 0.16)), 2: ((0.66, 0.64, 0.58), (0.42, 0.014, 0.014)), 3: ((0.30, 0.030, 0.036), (0.022, 0.022, 0.026))}
+MORE = ['VestB', 'VestF', 'VestS', 'Comm', 'Screen', 'Strap']   # the cousin's own slots, after those of the suits (conticcousin.py)
 def _mat(bpy, name): m = bpy.data.materials.new(name); m.use_nodes = True; return m, m.node_tree, next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
 def cloth(bpy, who):
     m, nt, b = _mat(bpy, f'Contic_Cloth{who}'); N = nt.nodes.new; L = nt.links.new; base, trim = CLOTH[who]; a = N('ShaderNodeAttribute'); a.attribute_name = 'paint'; s = N('ShaderNodeSeparateXYZ'); L(a.outputs['Vector'], s.inputs[0]); u = N('ShaderNodeAttribute'); u.attribute_name = 'rest'
@@ -18,8 +19,11 @@ def plain(bpy, name, c, r, me=0.0, e=0.0):
     if e: b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = e
     return m
 def mesh(bpy, D, Z, who):
-    V, F, S = Z['v'], Z['f'], Z['s']; me = bpy.data.meshes.new(f'Crew_Contic_{who}'); me.from_pydata(V.tolist(), [], F.tolist()); shell = CLOTH[who][0] if who == 1 else (0.72, 0.71, 0.67)
-    pic = lambda k: conticvan.picture(D, k); mats = dict(Cloth=cloth(bpy, who), Rubber=plain(bpy, f'Contic_Rubber{who}', (0.035, 0.036, 0.040), 0.62), Shell=plain(bpy, f'Contic_Shell{who}', shell, 0.24), Visor=plain(bpy, f'Contic_Visor{who}', (0.95, 0.58, 0.16), 0.035, 1.0), Grey=plain(bpy, f'Contic_Grey{who}', (0.17, 0.175, 0.185), 0.45), Metal=plain(bpy, f'Contic_Metal{who}', (0.56, 0.57, 0.59), 0.25, 1.0), Patch=pic('Patch'), Lamp=plain(bpy, f'Contic_Lamp{who}', (1, 0.95, 0.85), 0.3, 0, 7), Glow=plain(bpy, f'Contic_Glow{who}', (0.12, 1.0, 0.35), 0.3, 0, 2.5), Tag=pic(f'Tag{who}')); [me.materials.append(mats[k]) for k in SLOT]
+    V, F, S = Z['v'], Z['f'], Z['s']; me = bpy.data.meshes.new(f'Crew_Contic_{who}'); me.from_pydata(V.tolist(), [], F.tolist()); shell = {1: CLOTH[1][0], 2: (0.72, 0.71, 0.67), 3: (0.016, 0.016, 0.019)}[who]
+    pic = lambda k: conticvan.picture(D, k); mats = dict(Cloth=cloth(bpy, who), Rubber=plain(bpy, f'Contic_Rubber{who}', (0.035, 0.036, 0.040), 0.62), Shell=plain(bpy, f'Contic_Shell{who}', shell, 0.24), Visor=plain(bpy, f'Contic_Visor{who}', (0.95, 0.58, 0.16), 0.035, 1.0), Grey=plain(bpy, f'Contic_Grey{who}', (0.17, 0.175, 0.185), 0.45), Metal=plain(bpy, f'Contic_Metal{who}', (0.56, 0.57, 0.59), 0.25, 1.0), Patch=pic('Patch'), Lamp=plain(bpy, f'Contic_Lamp{who}', (1, 0.95, 0.85), 0.3, 0, 7), Glow=plain(bpy, f'Contic_Glow{who}', (0.12, 1.0, 0.35), 0.3, 0, 2.5), Tag=pic(f'Tag{min(who, 2)}')); [me.materials.append(mats[k]) for k in SLOT]
+    if who == 3:
+        [me.materials.append(pic(k)) for k in MORE[:3]]; me.materials.append(plain(bpy, 'Contic_Comm', (0.02, 0.02, 0.024), 0.3)); m, nt, b = _mat(bpy, 'Contic_Screen'); x = nt.nodes.new('ShaderNodeTexImage'); x.image = bpy.data.images.load(f'{D}/T_Contic_Screen_BC.png', check_existing=True); nt.links.new(x.outputs[0], b.inputs['Emission Color']); b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Emission Strength'].default_value = 6; me.materials.append(m); me.materials.append(plain(bpy, 'Contic_Strap', (0.75, 0.42, 0.02), 0.7))
     me.polygons.foreach_set('material_index', S.astype('i4')); flat = np.isin(S, [SLOT.index(k) for k in ('Patch', 'Tag')]); me.polygons.foreach_set('use_smooth', ~flat); uv = np.zeros((len(F), 3, 2), 'f4')
-    for k in ('Patch', 'Tag'): i = np.where(S == SLOT.index(k))[0]; uv[i[0]] = [(0, 0), (1, 0), (1, 1)]; uv[i[1]] = [(0, 0), (1, 1), (0, 1)]
+    if 'uv' in Z: uv[:] = Z['uv']
+    for k in ('Patch', 'Tag') if who < 3 else (): i = np.where(S == SLOT.index(k))[0]; uv[i[0]] = [(0, 0), (1, 0), (1, 1)]; uv[i[1]] = [(0, 0), (1, 1), (0, 1)]
     me.uv_layers.new(name='UVMap').data.foreach_set('uv', uv.ravel()); me.attributes.new('paint', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', Z['x'][:, :3].astype('f4').ravel()); me.attributes.new('skin', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.column_stack([Z['x'][:, 3:], 0 * Z['x'][:, 0]]).astype('f4').ravel()); me.attributes.new('rest', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', V.astype('f4').ravel()); me.set_sharp_from_angle(angle=0.9); me.update(); return me

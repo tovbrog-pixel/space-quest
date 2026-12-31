@@ -44,8 +44,8 @@ def step(P, old, B, BN, end, out, anchor, s, tight, keep):
                     if h < keep:
                         for a in range(3): Q[i, a] += BN[m, a] * (keep - h)
     return Q
-def lines(Z, G, T, CALM=None, FPS=24, chest=2):
-    """G, T: turns and places of both brothers. With CALM, the quiet round, the line starts in its shape and settles back into it."""
+def lines(Z, G, T, CALM=None, FPS=24, chest=2, pay=None):
+    """G, T: turns and places of both brothers. With CALM, the quiet round, the line starts in its shape and settles back into it. pay: how much longer the reel lets each line get, for each picture."""
     S = suit(Z); N = len(G); two = [posed(S, G[:, w], T[:, w]) for w in (0, 1)]; B, BN = (np.concatenate([two[0][k], two[1][k]], 1) for k in (0, 1)); out = np.zeros((N, 2, NP, 3)); Zc = Z['rest'][chest]
     for w in (0, 1):
         e = np.einsum('nij,j->ni', G[:, w, chest], RING - Zc) + T[:, w, chest]; o = np.einsum('nij,j->ni', G[:, w, chest], np.array([-0.75, 0.25, -0.6])); s = LEN[w] / (NP - 1); u = np.linspace(0, 1, NP)[:, None]
@@ -53,7 +53,7 @@ def lines(Z, G, T, CALM=None, FPS=24, chest=2):
         else: P = CALM['lines'][0, w].copy(); old = P - (P - CALM['lines'][-1, w]) / SUB; first = 0
         for i in range(first, N):
             a, b = (i - 1) % N, i % N
-            for k in range(1, SUB + 1): q = k / SUB; Q = step(P, old, B[a] * (1 - q) + B[b] * q, BN[b], e[a] * (1 - q) + e[b] * q, o[b], ANCHOR[w], s, TIGHT, KEEP); old, P = P, Q
+            for k in range(1, SUB + 1): q = k / SUB; Q = step(P, old, B[a] * (1 - q) + B[b] * q, BN[b], e[a] * (1 - q) + e[b] * q, o[b], ANCHOR[w], s * (1 if pay is None else pay[b, w]), TIGHT, KEEP); old, P = P, Q
             if CALM is not None:   # drawn toward the quiet line over the last five seconds
                 k = max(0.0, min(1.0, (i / FPS - (N / FPS - 5)) / 4.5)); k = k * k * (3 - 2 * k); P = P * (1 - k) + CALM['lines'][i, w] * k
             if i >= 0:
@@ -75,7 +75,7 @@ def check(Z, G, T, L, every=6):
             if deep > worst[0]: worst[0], worst[1], worst[2] = deep, f[n] / 24, w
             hits += deep > 0.01
     d = np.diff(L, axis=2); l = np.linalg.norm(d, axis=3); u = d / l[..., None]; bend = np.degrees(np.arccos(np.clip((u[:, :, 1:] * u[:, :, :-1]).sum(-1), -1, 1))); j = np.unravel_index(bend.argmax(), bend.shape); jump = np.linalg.norm(np.diff(L, axis=0), axis=3).max()
-    print('lines: deepest %.1f cm in a suit at %.2f s (line %d), %d of %d pictures over 1 cm; sharpest bend %.0f degrees at %.2f s, line %d, ring %d; stretch %.0f%%; fastest %.2f m a picture; loop gap %.3f m' % (worst[0] * 100, worst[1], worst[2], hits, 2 * len(f), bend.max(), j[0] / 24, j[1], j[2], 100 * (l.max() / l.mean() - 1), jump, np.linalg.norm(L[0] - L[-1], axis=2).max()))
+    print('lines: deepest %.1f cm in a suit at %.2f s (line %d), %d of %d pictures over 1 cm; sharpest bend %.0f degrees at %.2f s, line %d, ring %d; stretch %.0f%%; fastest %.2f m a picture; loop gap %.3f m' % (worst[0] * 100, worst[1], worst[2], hits, 2 * len(f), bend.max(), j[0] / 24, j[1], j[2], 100 * (l / l.mean(2, keepdims=True)).max() - 100, jump, np.linalg.norm(L[0] - L[-1], axis=2).max()))
     if worst[0] > 0.015: bad.append('a line runs through a suit')
     if bend.max() > 40: bad.append('a line has a corner')
     if jump > 0.35: bad.append('a line whips')

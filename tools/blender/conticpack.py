@@ -1,6 +1,6 @@
-"""python3 conticpack.py <scene.blend> <pictures> <suit.npz> <m_quiet.npz>,<m_scene.npz>,... <out> [van] [gear] [suits]   The Contic Bros. for Unreal, from the scene conticscene.py built.
+"""python3 conticpack.py <scene.blend> <pictures> <suit.npz> <m_quiet.npz>,<m_scene.npz>,... <out> [van] [gear] [suits] [cousin]   The Contic Bros. for Unreal, from the scene conticscene.py built.
 SM_Contic_Van_L0..2, SM_Contic_Site_L0..2 (panel, rail, lamps, booms; its origin is the middle of the panel), SK_Contic_Gear (tools, hose, spark, both lines), SK_Contic_1 and _2 _L0..2, and Contic_Plan.json with the places.
-Each _L0 and the gear hold one motion in rounds of 26 s: quiet work, then each scene of conticmotion.py. All rounds start and end in the same pose.
+Each _L0 and the gear hold one motion in rounds of 26 s: quiet work, then each scene of conticmotion.py and conticgags.py. The cousin's suit3.npz lies beside suit.npz, and his motions c_<scene>.npz beside theirs. All rounds start and end in the same pose.
 All flat colours share one small picture, and each suit has one set of pictures, so a suit is one draw and the van seven."""
 import sys, os, json, math, struct, time
 import numpy as np, bpy
@@ -51,11 +51,18 @@ def still(name, objs, inv, lods):
     for i, want in enumerate(lods):
         a = M == 0; v, f, u, _ = thin(V, F[a], U[a], None, max(want - int((~a).sum()), 50)); glb.write(f'{OUT}/SM_Contic_{name}_L{i}.glb', np.concatenate([v, V]), np.concatenate([f, F[~a] + len(v)]), np.concatenate([u, U[~a]]), np.r_[np.zeros(len(f), int), M[~a]], names, hard=38); out.append(len(f) + int((~a).sum()))
     print(name, 'triangles', out, 'draws', len(names), 'size', np.round(np.ptp(V, 0), 2)); return V
-def suit(who, Z):
+def suit(who, Z):   # 1 and 2 the brothers, 3 the cousin of conticcousin.py
     """One skin, one picture set: the full suit's colours, shine, glow and folds are baked onto its 40,000-triangle version."""
-    t0 = time.time(); hi = next(o for o in bpy.data.objects if o.name == f'Brother{who}'); hi.data = hi.data.copy(); hi.data.vertices.foreach_set('co', Z['v'].astype('f4').ravel()); hi.data.update(); hi.parent = None; hi.matrix_world.identity(); S = Z['s']; F, V, w = Z['f'], Z['v'], Z['w']; U = np.zeros((len(F), 3, 2)); x = Z['x']; U[:, :, 0] = S[:, None] * 0.2 + np.round(np.maximum(x[F][:, :, :4], 0)) @ [0.05, 0.05, 0.05, 0.05]
+    t0 = time.time(); import conticmat
+    if who == 3: bpy.context.scene.collection.objects.link(bpy.data.objects.new('Brother3', conticmat.mesh(bpy, D, Z, 3)))
+    hi = next(o for o in bpy.data.objects if o.name == f'Brother{who}'); hi.data = hi.data.copy(); hi.data.vertices.foreach_set('co', Z['v'].astype('f4').ravel()); hi.data.update(); hi.parent = None; hi.matrix_world.identity(); S = Z['s']; F, V, w = Z['f'], Z['v'], Z['w']; U = np.zeros((len(F), 3, 2)); x = Z['x']; U[:, :, 0] = S[:, None] * 0.2 + np.round(np.maximum(x[F][:, :, :4], 0)) @ [0.05, 0.05, 0.05, 0.05]
     v, f, _, wl = thin(V, F, U, w, 40000); me = bpy.data.meshes.new('lo'); me.from_pydata(v.tolist(), [], f.tolist()); lo = bpy.data.objects.new('lo', me); sc = bpy.context.scene; sc.collection.objects.link(lo); me.polygons.foreach_set('use_smooth', np.ones(len(f), bool)); crewlight.only(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0.0); bpy.ops.object.mode_set(mode='OBJECT')
-    u = np.empty(len(f) * 6, 'f4'); me.uv_layers[0].data.foreach_get('uv', u); u = u.reshape(-1, 3, 2); c = v[f].mean(1); logo = (c[:, 0] < -0.35) & (abs(c[:, 1]) < 0.19) & (c[:, 2] > 1.07) & (c[:, 2] < 1.43) & (np.abs(np.cross(v[f][:, 1] - v[f][:, 0], v[f][:, 2] - v[f][:, 0])[:, 0]) > 1e-3); print('logo faces', int(logo.sum())); u[logo] = u[logo] * 2.6 + 3; me.uv_layers[0].data.foreach_set('uv', u.ravel())
+    u = np.empty(len(f) * 6, 'f4'); me.uv_layers[0].data.foreach_get('uv', u); u = u.reshape(-1, 3, 2); c = v[f].mean(1); logo = (c[:, 0] < -0.35) & (abs(c[:, 1]) < 0.19) & (c[:, 2] > 1.07) & (c[:, 2] < 1.43) & (np.abs(np.cross(v[f][:, 1] - v[f][:, 0], v[f][:, 2] - v[f][:, 0])[:, 0]) > 1e-3); grow = [(logo, 2.6)]
+    if who == 3:   # the patches on the vest, the small ones in front, and the screen
+        nx = np.cross(v[f][:, 1] - v[f][:, 0], v[f][:, 2] - v[f][:, 0]); nx = nx[:, 0] / np.maximum(np.linalg.norm(nx, axis=1), 1e-12); scr = Z['bindT'][list(Z['bones']).index('Comm')]; near = np.linalg.norm(c - scr, axis=1) < 0.2; grow = [((nx < -0.45) & (c[:, 0] < -0.2) & (abs(c[:, 1]) < 0.24) & (c[:, 2] > 1.02) & (c[:, 2] < 1.5) & ~near, 1.9), ((nx > 0.45) & (c[:, 0] > 0.02) & (abs(c[:, 1]) > 0.10) & (abs(c[:, 1]) < 0.21) & (c[:, 2] > 1.10) & (c[:, 2] < 1.39) & ~near, 1.7), (near & (nx < -0.9), 2.2)]
+    print('faces with writing', [int(g.sum()) for g, _ in grow])
+    for g, k in grow: u[g] = u[g] * k + 3 * k
+    me.uv_layers[0].data.foreach_set('uv', u.ravel())
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=0.0015, rotate=True); bpy.ops.object.mode_set(mode='OBJECT'); me.uv_layers[0].data.foreach_get('uv', q := np.empty(len(f) * 6, 'f4')); u = q.reshape(-1, 3, 2).astype(float); assert u.min() > -0.01 and u.max() < 1.01
     for o in list(sc.objects):
         if o not in (hi, lo): o.hide_render = True
@@ -72,7 +79,7 @@ def suit(who, Z):
         if s.links: nt.links.new(s.links[0].from_socket, sock)
         else: d = s.default_value; sock.default_value = tuple(d) if hasattr(d, '__len__') else ((d,) * 3 + (1,))
     bc = lit(lambda nt, b, e: feed(nt, b, 'Base Color', e.inputs[0])); rough = lit(lambda nt, b, e: feed(nt, b, 'Roughness', e.inputs[0]))[..., :1]; metal = lit(lambda nt, b, e: feed(nt, b, 'Metallic', e.inputs[0]))[..., :1]; k = {mt.name: b.inputs['Emission Strength'].default_value for mt in hi.data.materials for b in mt.node_tree.nodes if b.type == 'BSDF_PRINCIPLED'}
-    def glow(nt, b, e): s = b.inputs['Emission Strength'].default_value; e.inputs[0].default_value = b.inputs['Emission Color'].default_value if not b.inputs['Emission Color'].links else (0, 0, 0, 1); e.inputs[1].default_value = s / GLOW
+    def glow(nt, b, e): s = b.inputs['Emission Strength'].default_value; feed(nt, b, 'Emission Color', e.inputs[0]); e.inputs[1].default_value = s / GLOW
     em = lit(glow); em[~np.isfinite(em)] = 0; save(f'Suit{who}', np.where(em.max(-1, keepdims=True) > 0.02, 0, bc), np.concatenate([np.ones_like(rough), rough, metal], -1), em, N)
     B = [str(b) for b in Z['bones']]; bones = {b: (B[p] if (p := Z['parent'][i]) >= 0 else None, Z['bindT'][i]) for i, b in enumerate(B)}; u[:, :, 1] = 1 - u[:, :, 1]; out = []
     # the far one goes without pruning, which took its helmet, hands and logo off
@@ -93,9 +100,14 @@ def animate(path, name, par, G, T, fps, S=None):
         if S and i in S: q = np.append(S[i], S[i][0]); tracks.append(('scale', np.repeat(q[:, None], 3, 1), 'VEC3'))
         for path_, a, typ in tracks: sam.append(dict(input=t, output=put(a, typ), interpolation='LINEAR')); ch.append(dict(sampler=len(sam) - 1, target=dict(node=i, path=path_)))
     j['animations'] = [dict(name=name, samplers=sam, channels=ch)]; blob += b'\0' * (-len(blob) % 4); j['buffers'][0]['byteLength'] = len(blob); js = json.dumps(j).encode(); js += b' ' * (-len(js) % 4); open(path, 'wb').write(struct.pack('<4sIIII', b'glTF', 2, 28 + len(js) + len(blob), len(js), 0x4E4F534A) + js + struct.pack('<II', len(blob), 0x004E4942) + blob)
-def move(path, Z, who, B): M = motion(); animate(path, f'Contic_{who}', Z['parent'], M['G'][:, who - 1] @ np.transpose(Z['bindG'], (0, 2, 1)), M['T'][:, who - 1], M['fps'])
+def move(path, Z, who, B):
+    M = motion()
+    if who == 3: R = [np.load(os.path.join(os.path.dirname(f), 'c' + os.path.basename(f)[1:])) for f in MO.split(',')]; M = dict(G=np.concatenate([r['G'] for r in R])[:, None], T=np.concatenate([r['T'] for r in R])[:, None], fps=R[0]['fps']); animate(path, 'Contic_3', Z['parent'], M['G'][:, 0] @ np.transpose(Z['bindG'], (0, 2, 1)), M['T'][:, 0], M['fps']); return
+    animate(path, f'Contic_{who}', Z['parent'], M['G'][:, who - 1] @ np.transpose(Z['bindG'], (0, 2, 1)), M['T'][:, who - 1], M['fps'])
 def motion():   # rounds of 26 s, one after the other: quiet work first, then each scene
-    R = [np.load(f) for f in MO.split(',')]; return {k: R[0][k] if k == 'fps' else np.concatenate([r[k] for r in R]) for k in R[0].files}
+    R = [dict(np.load(f)) for f in MO.split(',')]
+    for r in R: [r.setdefault(k, np.tile(p, (len(r['T']), 1))) for k, p in (('tip', (0.60, -0.215, 0.30)), ('arc', (0.60, -0.215, 0.30)), ('pivot', (-0.55, -0.215, 0.36)))]   # where the torch points, where it sparks, and what the wrench turns on: only the gags move them
+    return {k: R[0][k] if k == 'fps' else np.concatenate([r[k] for r in R]) for k in R[0]}
 def frames(P):   # a turn for every ring of a line: along it, and without a twist
     D = np.gradient(P, axis=0); D /= np.maximum(np.linalg.norm(D, axis=1), 1e-9)[:, None]; u = np.cross(D[0], [0.3, 0.2, 1]); out = []
     for d in D: u = u - d * (u @ d); u /= np.linalg.norm(u); out.append(np.stack([u, np.cross(d, u), d], 1))
@@ -108,10 +120,10 @@ def gear():
         nonlocal o
         b = np.broadcast_to(b, len(v)); V.append(np.array([G[k][0] @ q + T[k][0] for k, q in zip(b, v)])); F.append(np.asarray(f) + o); U.append(u); W.append(b); o += len(v)
     def own(name): v, f, u, m, _ = gather([bpy.data.objects[name]], bpy.data.objects[name].matrix_world.inverted()); return v, f, u
-    a = M['wrench'][:, 3]; c, s, z = np.cos(-a), np.sin(-a), 0 * a; piece(*own('Wrench'), bone('Wrench', np.stack([np.stack([c, z, s], -1), np.stack([z, z + 1, z], -1), np.stack([-s, z, c], -1)], 1), np.tile([-0.55, -0.215, 0.36], (n, 1))))
-    tip = np.array([0.60, -0.215, 0.30]); d = tip - (M['torch'] + [0, 0.075, 0.03]); d /= np.linalg.norm(d, axis=1)[:, None]; R = []
+    a = M['wrench'][:, 3]; c, s, z = np.cos(-a), np.sin(-a), 0 * a; piece(*own('Wrench'), bone('Wrench', np.stack([np.stack([c, z, s], -1), np.stack([z, z + 1, z], -1), np.stack([-s, z, c], -1)], 1), M['pivot']))
+    tip = M['tip']; d = tip - (M['torch'] + [0, 0.075, 0.03]); d /= np.linalg.norm(d, axis=1)[:, None]; R = []
     for q in d: x = np.cross([0, 0, 1.0], q); x /= np.linalg.norm(x); R.append(np.stack([x, np.cross(q, x), q], 1))
-    piece(*own('Torch'), bone('Torch', np.array(R), tip - d * 0.215)); v, f, u = own('Arc'); size = {bone('Arc', np.tile(np.eye(3), (n, 1, 1)), np.tile(tip, (n, 1))): np.maximum(M['fire'], 0.001)}; piece(v, f, u, len(names) - 1)
+    piece(*own('Torch'), bone('Torch', np.array(R), tip - d * 0.215)); v, f, u = own('Arc'); size = {bone('Arc', np.tile(np.eye(3), (n, 1, 1)), M['arc']): np.maximum(M['fire'], 0.001)}; piece(v, f, u, len(names) - 1)
     def line(name, P, r, k):   # P: pictures by rings by 3
         N = P.shape[1]; g = np.array([frames(p) for p in P]); b = [bone(f'{name}{i:02d}', g[:, i], P[:, i]) for i in range(N)]; q = np.arange(8) * 2 * math.pi / 8; ring = np.column_stack([np.cos(q), np.sin(q), 0 * q]) * r; f = np.array([t for i in range(N - 1) for j in range(8) for t in ((i * 8 + j, i * 8 + (j + 1) % 8, (i + 1) * 8 + (j + 1) % 8), (i * 8 + j, (i + 1) * 8 + (j + 1) % 8, (i + 1) * 8 + j))]); u = np.zeros((len(f), 3, 2)); u[:] = place(k); piece(np.tile(ring, (N, 1)), f, u, np.repeat(b, 8))
     base = tip - d * 0.37; sp = conticscene.spline; line('Hose', np.array([sp([p, p - e * 0.12, (0.95, -0.55, -0.45), (1.35, -0.75, -0.95), (1.5, -0.62, -1.2)], 3) for p, e in zip(base, d)]), 0.009, 'black'); [line('AB'[w], M['lines'][:, w], 0.011, 'orange') for w in (0, 1)]
@@ -127,5 +139,6 @@ if __name__ == '__main__':
             for c in ('BC', 'ORM', 'N'): im = cv2.imread(f'{D}/T_Contic_{k}_{c}.png'); im[..., 1] = 255 - im[..., 1] if c == 'N' else im[..., 1]; cv2.imwrite(f'{OUT}/T_Contic_{k}_{c}.png', im)   # Unreal reads a normal map's green the other way up
     if 'van' in WHAT or 'gear' in WHAT:
         gear(); M = motion(); u = lambda q: [round(float(v) * 100, 2) for v in (q[0], -q[1], q[2])]   # Unreal's axes, cm
-        json.dump(dict(note='Unreal axes and cm, counted from the middle of the panel', fps=float(M['fps']), round_seconds=26.0, rounds=[os.path.basename(f)[2:-4] for f in MO.split(',')], van_at=u(van.location), van_yaw=round(-math.degrees(van.rotation_euler.z), 3), hips_at_start=[u(M['T'][0, w, 0]) for w in (0, 1)], hips_after_shove=[u(M['T'][624 + 384, w, 0]) for w in (0, 1)], lamps=[u(o.location) for o in site.children if o.type == 'LIGHT' and o.data.type == 'AREA']), open(f'{OUT}/Contic_Plan.json', 'w'), indent=1)
+        json.dump(dict(note='Unreal axes and cm, counted from the middle of the panel', fps=float(M['fps']), round_seconds=26.0, rounds=[os.path.basename(f)[2:-4] for f in MO.split(',')], van_at=u(van.location), van_yaw=round(-math.degrees(van.rotation_euler.z), 3), hips_at_start=[u(M['T'][0, w, 0]) for w in (0, 1)] + [u(np.load(os.path.join(os.path.dirname(MO.split(',')[0]), 'c_quiet.npz'))['T'][0, 0])], lamps=[u(o.location) for o in site.children if o.type == 'LIGHT' and o.data.type == 'AREA']), open(f'{OUT}/Contic_Plan.json', 'w'), indent=1)
     if 'suits' in WHAT: Z = dict(np.load(SUIT)); [suit(w, Z) for w in (1, 2)]
+    if 'cousin' in WHAT: suit(3, dict(np.load(SUIT.replace('suit.npz', 'suit3.npz'))))
