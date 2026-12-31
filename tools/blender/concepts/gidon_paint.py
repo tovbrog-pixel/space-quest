@@ -15,7 +15,7 @@ def view(j, B, data, target=None):
     while len(B) % 4: B += b'\0'
     j['bufferViews'].append(dict(buffer=0, byteOffset=len(B), byteLength=len(data), **({'target': target} if target else {}))); B += data; return len(j['bufferViews']) - 1
 def prim(j, B, V, mat):   # V: (n, 8) position, normal, uv
-    U, ix = np.unique(np.round(V, 6).astype('<f4'), axis=0, return_inverse=True); A = {}
+    U, ix = np.unique(np.round(V, 6).astype('<f4'), axis=0, return_inverse=True); A = {}; ix = ix.reshape(-1, 3); ix = ix[(ix[:, 0] != ix[:, 1]) & (ix[:, 1] != ix[:, 2]) & (ix[:, 0] != ix[:, 2])]   # a triangle that names one corner twice crashes Blender
     for k, s, t in (('POSITION', slice(0, 3), 'VEC3'), ('NORMAL', slice(3, 6), 'VEC3'), ('TEXCOORD_0', slice(6, 8), 'VEC2')):
         x = U[:, s]; a = dict(bufferView=view(j, B, x.tobytes(), 34962), componentType=5126, count=len(x), type=t); k == 'POSITION' and a.update(min=x.min(0).tolist(), max=x.max(0).tolist()); j['accessors'].append(a); A[k] = len(j['accessors']) - 1
     j['accessors'].append(dict(bufferView=view(j, B, ix.reshape(-1).astype('<u4').tobytes(), 34963), componentType=5125, count=ix.size, type='SCALAR')); return dict(attributes=A, indices=len(j['accessors']) - 1, material=mat)
