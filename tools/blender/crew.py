@@ -73,7 +73,10 @@ def posed(name, act, seed, desk=(0.98, 0.42), also=(), still=None):   # still: (
     if still:
         for S in 'LR':
             g = still[4] and still[4](S, at, f, l, up, T)
-            if g: reach(S, T['Hand' + S] * (1 - g[0]) + g[1] * g[0], g[2] * g[0] + G['Hand' + S] @ np.array([0, 0, -1.0]) * (1 - g[0]) if g[2] is not None else None, g[3] if len(g) > 3 else None)
+            if isinstance(g, dict): g1, g2, g3 = g['turns']; loc['Upper' + S] = G['Chest'].T @ g1; loc['Fore' + S] = g1.T @ g2; loc['Hand' + S] = g2.T @ g3; g = (1, None, None, None, g['grip'])   # whole arms given as turns
+            elif g: reach(S, T['Hand' + S] * (1 - g[0]) + g[1] * g[0], g[2] * g[0] + G['Hand' + S] @ np.array([0, 0, -1.0]) * (1 - g[0]) if g[2] is not None else None, g[3] if len(g) > 3 else None)
+            if g and len(g) > 5:   # the whole hand is given; half of the roll sits in the forearm, as it does in an arm
+                fore = G['Chest'] @ loc['Upper' + S] @ loc['Fore' + S]; bone = H['Hand' + S] - H['Fore' + S]; bone = bone / np.linalg.norm(bone); x = fore.T @ g[5] @ np.array([1.0, 0, 0]); x = x - bone * (x @ bone); y0 = np.array([1.0, 0, 0]) - bone * bone[0]; roll = math.atan2(np.cross(y0, x) @ bone, y0 @ x) / 2; half = ax(bone, roll); loc['Fore' + S] = loc['Fore' + S] @ half; loc['Hand' + S] = (fore @ half).T @ g[5]
             if g and len(g) > 4: loc['Grip' + S] = ax((1, 0, 0), g[4] * (-1 if S == 'L' else 1)); loc['Tip' + S] = ax((1, 0, 0), g[4] * 0.9 * (-1 if S == 'L' else 1))
         run(); return loc, G, T, O, f
     if hands == 'desk':
