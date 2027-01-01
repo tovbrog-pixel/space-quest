@@ -67,6 +67,8 @@ def paint(name, col, P, arm, cloth, joints, sew):
         for j, g, span in (('ForeL', sleeve, .085), ('CalfL', leg, .10)):
             J = joints[j]; h = z - J[2]; t = np.arctan2(y - S * J[1], x - J[0]); f = np.sin(h * 2 * math.pi / .034 + 1.6 * np.sin(t + seed + S) + 6 * noise(p, .06, seed + 9)); lay(np.clip(f - .35, 0, 1) * np.exp(-(h / span) ** 2) * on * g * .34, c * .55)
     f = np.sin(z * 2 * math.pi / .030 + 7 * noise(p * [1, 1, .6], .07, seed + 8)); lay(np.clip(f - .4, 0, 1) * (np.exp(-((z - 1.03) / .035) ** 2) * trunk + np.exp(-((z - .13) / .05) ** 2) * leg) * .32, c * .55)
+    # belt, knee pads and zip once more, flat, for the far versions that have no such pieces
+    lay(soft(np.abs(z - .992) - .022) * ~sleeve * ~top, (42, 44, 46)); lay(soft(np.maximum(np.abs(ay - .5 * (joints['CalfL'][1] + joints['ThighL'][1])) - .050, np.abs(z - .49) - .083)) * leg * (x > 0) * ~top, DARK); lay(soft(np.maximum(np.abs(y) - .008, np.abs(z - 1.147) - .135)) * trunk * (x > .03) * ~top, DARK)
     # marks
     big = text('SHILO', 1200, 260, .92); small = text(job, 1200, 150, .86); back = trunk & (x < -.02)
     for pic, z0, h, wide in ((big, 1.160, .052, .215), (small, 1.118, .027, .215)): u, v = .5 - y / wide, (z - z0) / h; lay(at(pic, u, v) * back * (u > 0) * (u < 1) * (v > 0) * (v < 1) * (.9 + .1 * w), PALE)

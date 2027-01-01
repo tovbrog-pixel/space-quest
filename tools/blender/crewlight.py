@@ -12,6 +12,7 @@ import meshoptimizer.simplifier as _ms
 _z, _p = ctypes.c_size_t, ctypes.c_void_p; _c = _ms.lib.meshopt_simplifyWithAttributes; _c.restype = _z; _c.argtypes = [_p, _p, _z, _p, _z, _z, _p, _z, _p, _z, _p, _z, ctypes.c_float, ctypes.c_uint, _p]   # the Python package leaves these out, and sizes on the stack then arrive broken
 SIZE, LODS = 2048, (10 ** 9, 8000, 2500, 1200)   # the first is the full body: what stands near the cockpit has to look real
 from crewlight_uv import STRIP, STRIP_H, strip_uv
+SEWN = ('Coverallsewn', 'Coverdark', 'Coverweb')   # pockets, pads and belt of a coverall: painted on the cloth under them too, so the far versions go without
 FACE = 2.0   # a face gets this much more of the picture, by length
 HARD = ('Board', 'Lace', 'Braid', 'Flash', 'Nickel', 'Onyx', 'Steel', 'Ribbon')
 
@@ -127,12 +128,12 @@ def seen(V, F, shapes, only, n=14, block=None):   # block: the faces that can hi
 def read(o, W, layer):
     me = o.data; v = np.zeros(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', v); f = np.zeros(len(me.polygons) * 3, 'i4'); me.polygons.foreach_get('vertices', f); uv = np.zeros(len(me.loops) * 2, 'f4'); me.uv_layers[layer].data.foreach_get('uv', uv); ix = np.zeros(len(me.polygons), 'i4'); me.polygons.foreach_get('material_index', ix)
     w = W['w'][o['used'].to_list() if hasattr(o['used'], 'to_list') else list(o['used'])]; top = np.sort(w, 1)[:, -4][:, None]; w = np.where(w >= top, w, 0); w = w / np.maximum(w.sum(1), 1e-6)[:, None]   # four bones a point, as Unreal draws them
-    return v.reshape(-1, 3), f.reshape(-1, 3), uv.reshape(-1, 3, 2), w, np.array([m.name.startswith(HARD) for m in me.materials])[ix]
+    return v.reshape(-1, 3), f.reshape(-1, 3), uv.reshape(-1, 3, 2), w, np.array([m.name.startswith(HARD + SEWN) for m in me.materials])[ix]
 
 
 def light(name):
     from PIL import Image
-    t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); W = crew.who(name); crew.shoes(W); names = [str(n) for n in W['names']]; hair = np.isin(W['m'], [i for i, n in enumerate(names) if n.startswith('Hair')]); trim = np.isin(W['m'], [i for i, n in enumerate(names) if n.startswith(HARD)]); o = mesh(W, ~hair, 'Body'); full = charts(o)
+    t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); W = crew.who(name); crew.shoes(W); names = [str(n) for n in W['names']]; hair = np.isin(W['m'], [i for i, n in enumerate(names) if n.startswith('Hair')]); trim = np.isin(W['m'], [i for i, n in enumerate(names) if n.startswith(HARD + SEWN)]); o = mesh(W, ~hair, 'Body'); full = charts(o)
     col = srgb(bake(o, 'COLOUR', SIZE)); ao = bake(o, 'AO', SIZE // 2); orm = bake(o, 'ORM', SIZE // 2); orm[:, :, 0] = np.clip(ao[:, :, 0], 0, 1) * 0.9 + 0.1
     if any(n.startswith('Coverall') for n in names):
         import coverpaint; B = [str(b) for b in W['bones']]; arm = W['w'][:, [i for i, b in enumerate(B) if b.startswith(('Upper', 'Fore', 'Hand'))]].sum(1)[list(o['used'])]; q = o.data.color_attributes.new('Arm', 'FLOAT_COLOR', 'POINT'); q.data.foreach_set('color', np.repeat(arm[:, None], 4, 1).astype('f4').ravel())

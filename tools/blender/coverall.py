@@ -3,6 +3,7 @@ Tov, 1 January 2027: nobody out on the bay wears the semi-dress uniform of the b
 one-piece coverall, zip, turned-down collar over a grey undershirt, flap pockets, knee pads, webbing belt, work boots, some with gloves.
 This script makes the cloth. Seams, bands, wear, the back print and the rank are painted on by coverpaint.py, by place on the body."""
 import sys, math
+from scipy.spatial import cKDTree
 ARGS = sys.argv[1:]; sys.argv = [sys.argv[0], ARGS[0], ARGS[1]]
 from crewmake import F, CREW, OUT, SF, save, np, Vector, BVHTree
 AT, BONES, Piece = F.AT, F.BONES, F.Piece
@@ -61,19 +62,25 @@ def body(name):
     LOW = 1.285; under = F.shell(s, lambda v, w, a: np.minimum(np.minimum(neck(v) - .002, v[:, 2] - LOW + .03), .062 - np.abs(v[:, 1])), tee, .003, soft=1, close=False)
     J = F.shell(s, lambda v, w, a: np.minimum(np.where(a > .3, 1., v[:, 2] - .978), free(v, a, np.minimum(neck(v) - .004, vee(v, LOW)))), cloth, .013, over=(T,), soft=12, tile=3)
     arm = J.w[:, ARM].sum(1); z = J.v[:, 2]; r = np.hypot(J.v[:, 0], J.v[:, 1]); g = np.arctan2(J.v[:, 1], J.v[:, 0]); bag = (1 - ramp(arm, 0, .3)) * (.013 * np.exp(-((z - 1.035) / .028) ** 2) + .004 * np.exp(-((z - 1.09) / .05) ** 2)) * (1 + .2 * np.sin(g * 7 + s.dice.uniform(0, 6))); J.v[:, :2] *= (1 + bag / np.maximum(r, .05))[:, None]
+    boot = F.shoes(s, 'black'); leather = F.stuff('Shoework', '8a7f74', 'Fk16ShoeBlack.jpg', .62); boot.m = [leather] * len(boot.f); up = ramp(boot.v[:, 2], .012, .05); mid = np.sign(boot.v[:, 1]) * .09; boot.v[:, 2] *= 1 + .14 * up; boot.v[:, 1] = mid + (boot.v[:, 1] - mid) * 1.07; boot = F.cut(boot, .104 - boot.v[:, 2])   # fuller than the dress shoe it was, and cut off under the shaft
+    HEM = .168; boots = F.shell(s, lambda v, w, a: np.where(a + w[:, F.HANDS].sum(1) > .1, -1., np.minimum(.235 - v[:, 2], v[:, 2] - .088)), F.stuff('Coverboot', '24211f', '', .6), .012, over=(boot,), gap=.003, soft=2)   # laced boots to the shin, with the trouser legs bloused over them
+    T = F.cut(T, T.v[:, 2] - HEM); hold = tree_of(boots); k = T.v[:, 2] < HEM + .07
+    side_ = lambda p: np.where(p.w[:, [AT[q + 'L'] for q in ('Thigh', 'Calf', 'Foot', 'Toe')]].sum(1) > p.w[:, [AT[q + 'R'] for q in ('Thigh', 'Calf', 'Foot', 'Toe')]].sum(1), 1, -1); sT, sB = side_(T), side_(boots)
+    for i in np.nonzero(k)[0]:   # the cloth swells over the boot and closes round it
+        h = T.v[i, 2]; c = boots.v[(sB == sT[i]) & (np.abs(boots.v[:, 2] - min(h, .20)) < .03), :2]; c = (c.min(0) + c.max(0)) / 2; d = T.v[i, :2] - c; r = np.linalg.norm(d); d /= r; g = hold.ray_cast(Vector((*c, min(h, .22))), Vector((*d, 0)), .09)[0]; t = (h - HEM) / .07; far = (np.linalg.norm(np.array(g)[:2] - c) if g else r - .012) + .004; u = min(1, t * 2.5); T.v[i, :2] = c + d * (far * (1 - u) + max(far, r + .004 * math.sin(math.pi * t)) * u)
+    _, j = cKDTree(boots.v + np.array([[0, 1., 0]]) * sB[:, None]).query(T.v + np.array([[0, 1., 0]]) * sT[:, None]); t = (1 - ramp(T.v[:, 2], HEM, HEM + .07))[:, None]; T.w = T.w * (1 - t) + boots.w[j] * t
     F.armpits(J); J = folds(J, len(name) * 7 + ord(name[-1])); T = folds(T, ord(name[3]) + 3); J.m = [cloth] * len(J.f); J, = F.liftable([J]); tj, tt = tree_of(J), tree_of(T); inner = lambda v: np.minimum(neck(v) - .002, vee(v, LOW - .012))
     C = F.shell(s, lambda v, w, a: np.minimum(np.minimum(inner(v), .047 + .030 * ramp(v[:, 0], .03, .09) * (1 - ramp(np.abs(v[:, 1]), .05, .10)) - neck(v)), np.where(v[:, 2] > LOW + .005, 1., -1.)), cloth, .013, over=(J,), gap=.0035, soft=6, tile=3); F.liftable([C])
-    hems = []
-    for l in F.edges(T):   # a straight hem with a turned edge, 4 cm over the boot's sole
-        if T.v[l, 2].mean() < .2 and len(l) > 8: T.v[l, 2] = .048 + .25 * np.clip(T.v[l, 0], 0, .05); hems.append(F.cord(T.v[l], T.w[l], .0035, cloth, True, 1.))
-    res = [T, under, J, C] + hems; add = lambda p: res.append(p) if p is not None else print('  lost a piece of', name)
+    hems = [F.cord(T.v[l], T.w[l], .0032, cloth, True, 1.) for l in F.edges(T) if T.v[l, 2].mean() < .25 and len(l) > 8]; res = [T, under, J, C, boots, boot] + hems; add = lambda p: res.append(p) if p is not None else print('  lost a piece of', name, len(res))
     front = lambda y0, y1, z0, z1: lambda a, b: ((.6, y0 + (y1 - y0) * a, z0 + (z1 - z0) * b), (-1, 0, 0))
     add(sheet(J, front(-.009, .009, 1.012, LOW - .004), dark, .0032, (2, 16), tree=tj)); add(sheet(J, front(-.0032, .0032, 1.014, LOW - .002), steel, .0052, (1, 16), tree=tj)); add(sheet(J, front(-.005, .005, LOW - .032, LOW - .006), steel, .009, (2, 3), .1, tree=tj))
     for S in (1, -1):   # chest pockets with flaps, thigh pockets outside, knee pads
         add(sheet(J, front(S * .050, S * .124, 1.135, 1.232), cloth, .0055, (6, 7), .04, tj)); add(sheet(J, front(S * .047, S * .127, 1.208, 1.243), cloth, .0095, (6, 3), .05, tj)); add(sheet(J, front(S * .083, S * .092, 1.213, 1.221), steel, .0118, (2, 2), .2, tj))
-        side = lambda x0, x1, z0, z1, S=S: lambda a, b: ((x0 + (x1 - x0) * a, S * .5, z0 + (z1 - z0) * b), (0, -S, 0)); add(sheet(T, side(-.055, .060, .60, .755), cloth, .011, (6, 7), .05, tt)); add(sheet(T, side(-.060, .065, .722, .775), cloth, .0165, (6, 3), .05, tt)); [add(sheet(T, side(x, x + .010, .732, .742), steel, .019, (2, 2), .2, tt)) for x in (-.040, .034)]
-        y = S * float(np.abs(T.v[(np.abs(T.v[:, 2] - .49) < .03) & (T.v[:, 0] > .0)][:, 1]).mean()); add(sheet(T, front(y - .052, y + .052, .405, .575), dark, .006, (7, 9), .06, tt))
-    waist = Piece(J.v, [f for f in J.f if J.w[f][:, ARM].sum(1).max() < .2], [], [], J.w); belt = F.band([waist, T], .992, .044, web, .006, True); res.append(belt); bt = tree_of(belt)
+        g = T.v[(T.v[:, 1] * S > .12) & (np.abs(T.v[:, 2] - .69) < .08), 0]; xm = (g.min() + g.max()) / 2 if len(g) > 3 else 0.; side = lambda x0, x1, z0, z1, S=S, xm=xm: lambda a, b: ((xm + x0 + (x1 - x0) * a, S * .5, z0 + (z1 - z0) * b), (0, -S, 0)); add(sheet(T, side(-.055, .060, .60, .755), cloth, .011, (6, 7), .05, tt)); add(sheet(T, side(-.060, .065, .722, .775), cloth, .0165, (6, 3), .05, tt)); [add(sheet(T, side(x, x + .010, .732, .742), steel, .019, (2, 2), .2, tt)) for x in (-.040, .034)]
+        g = T.v[(np.abs(T.v[:, 2] - .49) < .03) & (T.v[:, 1] * S > 0), 1]; y = (g.min() + g.max()) / 2
+        add(next((q for q in (sheet(T, front(y - w, y + w, .405, .575), dark, .0095, (7, 9), .06, tt) for w in (.052, .046, .040)) if q is not None), None))
+    waist = Piece(J.v, [f for f in J.f if J.w[f][:, ARM].sum(1).max() < .2], [], [], J.w); belt = F.band([waist, T], .992, .044, web, .006, True); 
+    full = Piece(np.concatenate([waist.v, T.v]), waist.f + [[i + len(waist.v) for i in f] for f in T.f], [], [], np.concatenate([J.w, T.w])); ok = (full.w[:, ARM].sum(1) < .1) & (np.abs(full.v[:, 2] - .985) < .06); d, j = cKDTree(full.v[ok]).query(belt.v, 6); q = 1 / (d + .004); belt.w = (full.w[ok][j] * (q / q.sum(1)[:, None])[..., None]).sum(1); res.append(belt); bt = tree_of(belt)
     add(sheet(belt, front(-.024, .024, .973, 1.011), steel, .006, (3, 3), .08, bt)); add(sheet(belt, front(-.015, .015, .981, 1.003), dark, .0075, (2, 2), .0, bt))
     for q in 'LR':   # cuffs on a tab
         S = 1 if q == 'L' else -1; A, B = (np.array(F.SKELETON[b + q][1], float) for b in ('Fore', 'Hand')); d = (B - A) / np.linalg.norm(B - A); mid = B - d * .022; P, W = [], []
@@ -81,7 +88,6 @@ def body(name):
             e = np.array([math.cos(t), math.sin(t), 0.]); e -= d * (e @ d); e /= np.linalg.norm(e); h, _, f, _ = tj.ray_cast(Vector(mid + e * .09), Vector(-e), .09)
             if h: P.append(np.array(h) + e * .0005); W.append(J.w[J.f[f]].mean(0))
         if len(P) > 14: c = F.cord(P, W, .0035, cloth, True, 1.); c.v[:, 2] = np.repeat(np.array(P)[:, 2], 6) + (c.v[:, 2] - np.repeat(np.array(P)[:, 2], 6)) * 3.2; res.append(c)
-    boot = F.shoes(s, 'black'); leather = F.stuff('Shoework', '8a7f74', 'Fk16ShoeBlack.jpg', .62); boot.m = [leather] * len(boot.f); up = ramp(boot.v[:, 2], .012, .05); mid = np.sign(boot.v[:, 1]) * .09; boot.v[:, 2] *= 1 + .14 * up; boot.v[:, 1] = mid + (boot.v[:, 1] - mid) * 1.07; res.append(boot);   # fuller than the dress shoe it was
     s.dice.setstate(dice); res += s.head() + (F.headset(s) if phones else [])
     if gloved: F.gloves(res, '5a4a36')
     for p in res: p.m = ['Coverglove' + m[5:] if m.startswith('Glove') else m for m in p.m]
