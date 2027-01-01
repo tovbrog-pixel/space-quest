@@ -48,16 +48,16 @@ CREW = dict(  # role, look, sex, headset, face
  RatingD=('rating', 'Mexican', 'f', 0, dict(age=.52, build=.4, hair='chignon', shade='dark')), RatingE=('rating', 'Asian', 'm', 1, dict(age=.5, build=.42, hair='part', shade='raven')), DeckA=('deck', 'White', 'm', 0, dict(age=.6, build=.62, hair='back', shade='chestnut')), DeckB=('deck', 'Black', 'f', 0, dict(age=.52, build=.42, hair='bun', shade='raven')),
  DeckC=('deck', 'Asian', 'm', 1, dict(age=.5, build=.46, hair='part', shade='raven')), DeckD=('deck', 'Mexican', 'f', 0, dict(age=.5, build=.4, hair='bun', shade='dark')),
  DeckE=('deck', 'White', 'f', 1, dict(age=.54, build=.4, hair='bun', shade='sand')), DeckF=('deck', 'Black', 'm', 0, dict(age=.56, build=.56, hair='')))
-if __name__ == '__main__':
-    for n, (role, look, sex, ph, face) in CREW.items():
-        if want and n not in want: continue
-        c, l, t = CLOTH[role]; P = [p for p in F.bellhop('Fleet' + n, look, colour=c, legs=l, trim=t, hem=.90, rows=(1,) if role != 'command' else (-1, 1), cap=bare, sex=sex, worn=badges(role, ph), **face) if p and len(p.f)]; P = F.beneath(P)
-        V = np.concatenate([p.v for p in P]).astype('f4'); W = np.concatenate([p.w for p in P]).astype('f4'); f, uv, m, k = [], [], [], 0
-        for p in P:
-            for q, u, a in zip(p.f, p.uv, p.m):
-                for i in range(1, len(q) - 1): f.append([q[0] + k, q[i] + k, q[i + 1] + k]); uv.append([u[0], u[i], u[i + 1]]); m.append(a)
-            k += len(p.v)
-        names = sorted(set(m)); cloth = np.unique(np.array(f)[[a.startswith('Livery') for a in m]]); press(V, W / W.sum(1)[:, None], cloth, [str(b) for b in F.BONES]); np.savez_compressed(OUT / f'{n}.npz', v=V, w=W / W.sum(1)[:, None], f=np.array(f, 'i4'), uv=np.array(uv, 'f4'), m=np.array([names.index(a) for a in m], 'i2'), names=np.array(names), bones=np.array(F.BONES)); print(n, len(V), len(f), names, flush=True)
+def save(n, P, cloth='Livery', flat=True):
+    """One person's parts as <n>.npz. flat: lay the jacket's shelf flat."""
+    V = np.concatenate([p.v for p in P]).astype('f4'); W = np.concatenate([p.w for p in P]).astype('f4'); f, uv, m, k = [], [], [], 0
+    for p in P:
+        for q, u, a in zip(p.f, p.uv, p.m):
+            for i in range(1, len(q) - 1): f.append([q[0] + k, q[i] + k, q[i + 1] + k]); uv.append([u[0], u[i], u[i + 1]]); m.append(a)
+        k += len(p.v)
+    names = sorted(set(m)); flat and press(V, W / W.sum(1)[:, None], np.unique(np.array(f)[[a.startswith(cloth) for a in m]]), [str(b) for b in F.BONES]); np.savez_compressed(OUT / f'{n}.npz', v=V, w=W / W.sum(1)[:, None], f=np.array(f, 'i4'), uv=np.array(uv, 'f4'), m=np.array([names.index(a) for a in m], 'i2'), names=np.array(names), bones=np.array(F.BONES)); print(n, len(V), len(f), names, flush=True)
+def finish():
+    """The materials and pictures of everybody in the folder, the skeleton and the clips."""
     plan = {**F.bodies.NEW, **json.loads((SF / 'SF1939/Studio/People/people.json').read_text())['materials'], **F.STUFF}; old = json.loads((OUT / 'materials.json').read_text()) if (OUT / 'materials.json').exists() else {}
     used = {str(a) for z in OUT.glob('*.npz') if z.stem != 'clips' for a in np.load(z)['names']}; mats = {k: plan.get(k) or old.get(k) for k in sorted(used)}; (OUT / 'materials.json').write_text(json.dumps(mats, indent=1)); print('no recipe:', [k for k, v in mats.items() if not v])
     for v in mats.values():
@@ -67,3 +67,9 @@ if __name__ == '__main__':
             elif pic: print('no picture', pic)
     (OUT / 'skeleton.json').write_text(json.dumps({b: [p, list(h)] for b, (p, h, t) in F.SKELETON.items()})); T = (SF / 'Windows/Source/SF1939/Clips39.inl').read_text(); C = re.findall(r'\{(\d+),(\d+),[\d.]+,([\d.]+),\w+\}, // (\w+)', T)
     body = T[T.index('};', T.index('Clips39[]')) + 2:]; body = body[body.index('{') + 1:]; X = np.array([int(q) if '.' not in q else float(q) for q in re.findall(r'-?\d+(?:\.\d+)?', re.sub(r'//.*', '', body))], 'f8'); n = max(int(a) + int(b) for a, b, _, _ in C); print('clip numbers', len(X), 'frames', n, 'per row', len(X) / n); np.savez_compressed(OUT / 'clips.npz', rows=X, table=json.dumps({c: [int(a), int(b)] for a, b, _, c in C}))
+if __name__ == '__main__':
+    for n, (role, look, sex, ph, face) in CREW.items():
+        if want and n not in want: continue
+        c, l, t = CLOTH[role]; P = [p for p in F.bellhop('Fleet' + n, look, colour=c, legs=l, trim=t, hem=.90, rows=(1,) if role != 'command' else (-1, 1), cap=bare, sex=sex, worn=badges(role, ph), **face) if p and len(p.f)]; P = F.beneath(P)
+        save(n, P)
+    finish()
