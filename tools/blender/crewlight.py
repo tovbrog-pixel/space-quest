@@ -69,6 +69,10 @@ def bake(o, what, size):
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 24 if what == 'AO' else 1; sc.render.bake.margin = 6; im = bpy.data.images.new(what, size, size, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
     for m in o.data.materials:
         nt = m.node_tree; e = nt.nodes['E']; t = nt.nodes.new('ShaderNodeTexImage'); t.name = 'Bake'; t.image = im; nt.nodes.active = t
+        if what in ('PLACE', 'KIND'):   # where on the body each point of the picture lies, and what it is made of, for coverpaint.py
+            for l in list(e.inputs[0].links): nt.links.remove(l)
+            if what == 'KIND': a = nt.nodes.get('Arm') or nt.nodes.new('ShaderNodeVertexColor'); a.name = 'Arm'; a.layer_name = 'Arm'; x = nt.nodes.new('ShaderNodeCombineColor'); nt.links.new(a.outputs[0], x.inputs[0]); x.inputs[1].default_value = m.name.startswith('Coverall'); x.inputs[2].default_value = m.name.startswith('Coverallsewn'); nt.links.new(x.outputs[0], e.inputs[0])
+            else: g = nt.nodes.new('ShaderNodeNewGeometry'); x = nt.nodes.new('ShaderNodeVectorMath'); x.inputs[1].default_value = (2, 2, 2); nt.links.new(g.outputs['Position'], x.inputs[0]); nt.links.new(x.outputs[0], e.inputs[0])
         if what == 'ORM':
             for l in list(e.inputs[0].links): nt.links.remove(l)
             e.inputs[0].default_value = (*m['orm'], 1)
@@ -130,6 +134,10 @@ def light(name):
     from PIL import Image
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); W = crew.who(name); crew.shoes(W); names = [str(n) for n in W['names']]; hair = np.isin(W['m'], [i for i, n in enumerate(names) if n.startswith('Hair')]); trim = np.isin(W['m'], [i for i, n in enumerate(names) if n.startswith(HARD)]); o = mesh(W, ~hair, 'Body'); full = charts(o)
     col = srgb(bake(o, 'COLOUR', SIZE)); ao = bake(o, 'AO', SIZE // 2); orm = bake(o, 'ORM', SIZE // 2); orm[:, :, 0] = np.clip(ao[:, :, 0], 0, 1) * 0.9 + 0.1
+    if any(n.startswith('Coverall') for n in names):
+        import coverpaint; B = [str(b) for b in W['bones']]; arm = W['w'][:, [i for i, b in enumerate(B) if b.startswith(('Upper', 'Fore', 'Hand'))]].sum(1)[list(o['used'])]; q = o.data.color_attributes.new('Arm', 'FLOAT_COLOR', 'POINT'); q.data.foreach_set('color', np.repeat(arm[:, None], 4, 1).astype('f4').ravel())
+        place, kind = bake(o, 'PLACE', SIZE) - 2, bake(o, 'KIND', SIZE); k, rough = coverpaint.paint(name, col, place, kind[:, :, 0], kind[:, :, 1] > .5, {b: np.array(h) for b, (p, h) in crew._C['sk'].items()}, kind[:, :, 2] > .5)
+        r = np.repeat(np.repeat(orm[:, :, 1], 2, 0), 2, 1); r.ravel()[k] = rough; orm[:, :, 1] = (r[::2, ::2] + r[1::2, ::2] + r[::2, 1::2] + r[1::2, 1::2]) / 4
     h0 = int(SIZE * STRIP_H * 0.8); wd = SIZE // len(STRIP)
     for i, c in enumerate(STRIP.values()): col[SIZE - h0:, i * wd:(i + 1) * wd] = srgb(np.array(c)); orm[SIZE // 2 - h0 // 2:, i * wd // 2:(i + 1) * wd // 2] = (1, 0.5, 0)
     Image.fromarray((col * 255 + 0.5).astype('u1')).save(f'{OUT}/T_Crew_{name}_BC.png'); Image.fromarray((np.clip(orm, 0, 1) * 255 + 0.5).astype('u1')).save(f'{OUT}/T_Crew_{name}_ORM.png')
